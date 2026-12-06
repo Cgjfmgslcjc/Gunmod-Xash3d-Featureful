@@ -44,3 +44,18 @@ diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 +endif()
 +
  include_directories (. wpn_shared ../common ../engine ../pm_shared ../game_shared ../public)
+diff --git a/dlls/game.cpp b/dlls/game.cpp
+--- a/dlls/game.cpp
++++ b/dlls/game.cpp
+@@ -298,6 +298,7 @@ bool ModFeatures::EnableWeapon(const char *name, bool enable)
+ 		WeaponNameAndId("nailgun", WEAPON_NAILGUN),
+ 		WeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),
++		WeaponNameAndId("gravgun", WEAPON_GRAVGUN),
+ 		WeaponNameAndId("melee", WEAPON_MELEE),
+ 		WeaponNameAndId("pistol", WEAPON_PISTOL),
+@@ -346,4 +347,5 @@ void ModFeatures::EnableDefaultWeapons()
+ 	weapons[WEAPON_SATCHEL] = true;
+ 	weapons[WEAPON_TRIPMINE] = true;
+ 	weapons[WEAPON_SNARK] = true;
++	weapons[WEAPON_GRAVGUN] = true;
+ }
