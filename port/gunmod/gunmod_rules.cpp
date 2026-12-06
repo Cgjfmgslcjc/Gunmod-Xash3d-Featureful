@@ -116,7 +116,10 @@ void GunmodRules_RegisterCVars()
 
 bool GunmodRules_UseCustomSpawnLoadout()
 {
-    return mp_gunmod.value != 0;
+    // In the original Gunmod, mp_gunmod controls custom-weapon precaching,
+    // not the multiplayer spawn allow-list. GM_AddWeapons/GM_AddAmmo run
+    // for every non-Co-op spawn regardless of this cvar.
+    return true;
 }
 
 void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
