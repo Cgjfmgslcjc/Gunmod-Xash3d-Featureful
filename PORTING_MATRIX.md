@@ -12,14 +12,14 @@ Legend:
 | Gunmod weapon | Source / class | Current status | Missing work |
 |---|---|---|---|
 | Gravity Gun | `gravgun.cpp`, `gravgunmod.cpp` | Ported (partial) | Compare all grab/push stages, ownership, prediction compensation, cooldowns, map props, multiplayer edge cases and effects against original |
-| AR2 | `ar2.cpp`, `ar2ball.cpp` | Ported (partial, server-side) | Client prediction/events, HUD icons/ammo display, weapon animation parity, beam/impact visuals, ammo pickup behavior, projectile replication/save-restore and in-game parity |
+| AR2 | `ar2.cpp`, `ar2ball.cpp` | Ported (partial, server-side) | HUD icons/ammo display, weapon animation parity, beam/impact visuals, ammo pickup behavior, projectile replication/save-restore and in-game parity; AR2 derives from Gunmod's unpredicted weapon base, so do not assume it needs client-side prediction |
 | Big Cock | `big_cock.cpp` | Not ported | Weapon, alternate aliases, firing/reload, custom events, ammo and HUD |
 | Gate of Babylon | `gateofbabylon.cpp` | Not ported | Spawner, weapon, bolt projectile, effects, ammo and HUD |
 | M249 | `m249.cpp` | Not ported | Weapon behavior, ammo, models, sounds, events and HUD |
-| Knife | `knife.cpp` | Not ported | Melee traces/damage, animations, sounds, prediction and HUD |
+| Knife | `knife.cpp` | Not ported | Melee traces/damage, animations, sounds, HUD and authority/prediction behavior audit |
 | Shock Rifle | `shockrifle.cpp`, `shock.cpp` | Not ported | Weapon/projectile behavior, shock effects, damage, events, prediction and HUD |
-| Displacer | `displacer.cpp` | Not ported | Primary/secondary behavior, teleport logic, effects, sounds, ammo and HUD |
-| Grapple | `grapple.cpp` | Not ported | Hook entity, rope/tether behavior, player movement, release logic, prediction and HUD |
+| Displacer | `displacer.cpp` | Not ported | Primary/secondary behavior, teleport logic, effects, sounds, ammo and HUD; audit its explicit UseDecrement override |
+| Grapple | `grapple.cpp` | Not ported | Hook entity, rope/tether behavior, player movement, release logic, HUD and explicit UseDecrement override |
 
 ## Other Gunmod-specific server/shared systems
 
@@ -48,12 +48,12 @@ Co-op is intentionally scheduled for the final implementation phase. It is not c
 
 ## Client DLL, prediction and HUD
 
-The original Gunmod Android client build includes the stock weapon client code and a complete HUD/input/rendering stack. This integration repository currently has no dedicated Gunmod client-port source directory or client patch set identified in the staged implementation.
+The pinned Gunmod Android client build includes the stock weapon client code and a complete HUD/input/rendering stack, but its `cl_dll/Android.mk` does **not** compile the custom weapon source files. The custom weapons are primarily server-authoritative and use `CBasePlayerWeaponU`; AR2 and Gravity Gun explicitly disable decrement/prediction. Displacer and Grapple override `UseDecrement` back to true and therefore need individual investigation. Consequently, a blanket port of every custom weapon into the client DLL would be incorrect. Client work should be driven by actual networked viewmodel state, HUD/ammo metadata, and event/effect call sites.
 
 | Area | Current status | Missing work |
 |---|---|---|
-| Custom weapon client code | Not ported | Viewmodel animation, local effects, weapon-specific event handlers and prediction hooks |
-| Weapon prediction | Not ported / needs audit | Compare `CLIENT_WEAPONS`, `GetWeaponData`, `CmdStart/CmdEnd`, client weapon state and server reconciliation |
+| Custom weapon client code | Needs audit | Original client build omits the custom weapon .cpp files; implement only the client-side viewmodel, HUD, event and local-effect behavior actually required by each server-authoritative weapon |
+| Weapon prediction | Needs audit | Most custom weapons use `CBasePlayerWeaponU`/server authority; verify exceptions such as Displacer and Grapple, and compare actual `CLIENT_WEAPONS`/weapon-state paths before implementing prediction |
 | Weapon events | Not ported | Register and port Gunmod event scripts/handlers, muzzle flashes, shell ejection, sounds, tracers and impact effects |
 | HUD weapon selection | Not ported | Custom weapon IDs, slot/position, selection icons and weapon list |
 | Primary/secondary ammo HUD | Not ported | Custom ammo names, secondary ammo panel and pickup notifications |
@@ -74,7 +74,7 @@ The original Gunmod Android client build includes the stock weapon client code a
 
 The pinned Gunmod Android server build explicitly includes additional sources beyond the stock Half-Life/Featureful baseline, including `gravgun.cpp`, `ar2.cpp`, `big_cock.cpp`, `gateofbabylon.cpp`, `shock.cpp`, `shockrifle.cpp`, `displacer.cpp`, `m249.cpp`, `knife.cpp`, `gunmod.cpp`, `BMOD_flyingcrowbar.cpp`, `bottle.cpp`, `grapple.cpp`, `unpredictedweapon.cpp`, `coop.cpp`, `gravgunmod.cpp`, `enttools.cpp` and `prop.cpp`. The current integration CMake patch adds only the adapted prop, gravity gun, AR2 weapon and AR2 energy-ball files to the Featureful **server** target. Therefore the current port is demonstrably incomplete even before runtime testing.
 
-The original Gunmod Android client build also contains its own client DLL/HUD implementation; simply reusing Featureful's client library does not establish client parity.
+The original Gunmod Android client build also contains its own client DLL/HUD implementation; simply reusing Featureful's client library does not establish HUD or visual parity. However, the custom weapon source files are not in the original client Android source list, so their server-authoritative design must be preserved rather than inventing client-side prediction for all weapons.
 
 ## Completion criteria
 
