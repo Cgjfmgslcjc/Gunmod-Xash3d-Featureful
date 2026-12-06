@@ -51,7 +51,7 @@ The integration patch registers the gravity gun with Featureful's weapon-feature
 - [x] Pin Xash3D FWGS 0.21, Featureful SDK and Gunmod source snapshots.
 - [x] Verify the pinned Xash3D commit identifies itself as version 0.21 in its Android build configuration.
 - [x] Diff Gunmod against Featureful and classify server/client/shared changes.
-- [x] Port initial prop + gravity-gun server source to Featureful interfaces (compile verification pending).
+- [x] Adapt prop and gravity-gun server code plus common grab/push interaction hooks (native compile verification pending).
 - [ ] Port remaining server DLL and shared gameplay code.
 - [ ] Port client DLL, HUD, weapon prediction, and events.
 - [ ] Migrate Android asset packaging.
