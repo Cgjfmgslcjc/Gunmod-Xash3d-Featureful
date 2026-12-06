@@ -1,15 +1,33 @@
 # Android build and native library layout
 
-## Runtime model
+## Runtime and SDK relationship
 
-This project targets the Xash3D FWGS Android application as the runtime. The game is an Android game extension, not a standalone engine APK.
+The runtime engine target is **Xash3D FWGS 0.21**. The integration repository pins the engine source at:
 
-Featureful's Android Gradle project invokes its root CMake build. CMake creates two independent shared libraries:
+```
+3372becffbaa5ed0cf004c153a3b8f3eca9f3f42
+```
+
+The pinned engine commit's `android/app/build.gradle.kts` declares `versionName = "0.21-" + getGitHash()`. This verifies the engine version line rather than inferring it from a build number.
+
+Half-Life Featureful is the game-DLL SDK and Android mod-extension project. Its Android Gradle project builds the Featureful client/server game libraries and mod launcher extension; it does **not** rebuild or replace the installed Xash3D engine APK. The Featureful Android manifest queries the `su.xash.engine` runtime package and declares its mod intent integration. Install a compatible Xash3D FWGS 0.21 runtime on the device before testing the resulting mod extension.
+
+The pinned Featureful source snapshot is:
+
+```
+bd4ef3abccb37023c775439ba73fdcf44c5c1e66
+```
+
+Both the engine and Featureful snapshots are from 2026-12-05. Keep these pins explicit and review compatibility changes before advancing either one.
+
+## Native game libraries
+
+Featureful's CMake build creates two independent shared libraries:
 
 - Server game DLL target: `server`, with `SERVER_LIBRARY_NAME=hl`.
 - Client game DLL target: `client`.
 
-On Android, Xash3D's library naming scheme requires the OS and architecture suffix and the Android APK must retain the `lib` prefix. For the primary ABI, the expected packaged paths are:
+On Android, Xash3D's library naming scheme requires the OS and architecture suffix, and the APK must retain the `lib` prefix. For the primary ABI, the expected packaged paths are:
 
 - `lib/arm64-v8a/libhl_android_arm64.so`
 - `lib/arm64-v8a/libclient_android_arm64.so`
@@ -18,16 +36,17 @@ These are actual ELF shared objects. A Windows `.dll` is not renamed or loaded o
 
 ## Gravity-gun and prop compile gate
 
-Run:
+Initialize the exact pinned sources and run the ARM64 build:
 
 ```sh
-git submodule update --init upstream/halflife-featureful
+git submodule update --init upstream/xash3d-fwgs upstream/halflife-featureful upstream/gunmod
+bash scripts/verify-upstreams.sh
 bash scripts/build-android-baseline.sh
 ```
 
-The script narrows Featureful's Gradle ABI filter to `arm64-v8a`, applies the integration-only CMake hook for the adapted `CProp` entity and gravity-gun weapon, enables both sources in the server target, invokes the existing Gradle/CMake build, and checks that both expected game libraries are present in the APK.
+The script narrows Featureful's Gradle ABI filter to `arm64-v8a`, applies the integration-only CMake hook for the adapted `CProp` entity and gravity-gun weapon, enables both sources in the server target, invokes the existing Featureful Gradle/CMake build, and checks that both expected game libraries are present in the generated APK.
 
-This is the first **gravity-gun-and-prop native compile gate**, not a complete gameplay port. The prop entity and gravity-gun weapon are compiled into the server `.so`; the Featureful entity hook and new weapon ID connect them at runtime. A successful APK build will prove that this first source slice compiles and packages; it will not prove that the gravity-gun gameplay loop works in-game.
+This is the first **gravity-gun-and-prop native compile gate**, not a complete gameplay port. The prop entity and gravity-gun weapon are compiled into the server `.so`; the Featureful entity hook and new weapon ID connect them at runtime. A successful APK build will prove that this first source slice compiles and packages, but it will not prove that the gravity-gun gameplay loop works in-game.
 
 ## ABI rollout
 
@@ -35,4 +54,4 @@ This is the first **gravity-gun-and-prop native compile gate**, not a complete g
 2. `armeabi-v7a`: add after the ARM64 game libraries and gameplay port are stable.
 3. `x86`: optional; not a release blocker.
 
-The APK uses Featureful's existing `useLegacyPackaging = true` setting, which is required for Xash3D game libraries distributed inside an APK.
+The APK uses Featureful's existing `useLegacyPackaging = true` setting, which preserves the game libraries in the expected APK layout.
