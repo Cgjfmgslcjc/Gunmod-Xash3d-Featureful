@@ -81,6 +81,7 @@ PY
 for path in \
   upstream/halflife-featureful/CMakeLists.txt \
   upstream/halflife-featureful/dlls/CMakeLists.txt \
+  upstream/halflife-featureful/game_shared/dmg_types.h \
   upstream/halflife-featureful/dlls/game.cpp \
   upstream/halflife-featureful/dlls/weapons.cpp \
   upstream/halflife-featureful/dlls/ammunition.cpp \
