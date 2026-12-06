@@ -34,19 +34,19 @@ featureful = Path("upstream/halflife-featureful/engine/eiface.h").read_text()
 xash = Path("upstream/xash3d-fwgs/engine/eiface.h").read_text()
 
 def interface_version(source):
-    match = re.search(r"^#define\\s+INTERFACE_VERSION\\s+([0-9]+)", source, re.M)
+    match = re.search(r"^#define\s+INTERFACE_VERSION\s+([0-9]+)", source, re.M)
     if not match:
         raise SystemExit("Could not read INTERFACE_VERSION")
     return match.group(1)
 
 def enginefunc_slots(source):
     match = re.search(
-        r"typedef\\s+struct\\s+enginefuncs_s\\s*\\{([\\s\\S]*?)\\}\\s*enginefuncs_t\\s*;",
+        r"typedef\s+struct\s+enginefuncs_s\s*\{([\s\S]*?)\}\s*enginefuncs_t\s*;",
         source,
     )
     if not match:
         raise SystemExit("Could not locate enginefuncs_t")
-    slots = re.findall(r"\\(\\s*\\*(\\w+)\\s*\\)", match.group(1))
+    slots = re.findall(r"\(\s*\*(\w+)\s*\)", match.group(1))
     return ["pfnCheckParm" if name == "CheckParm" else name for name in slots]
 
 if interface_version(featureful) != "140" or interface_version(xash) != "140":
