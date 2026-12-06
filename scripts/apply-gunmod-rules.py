@@ -25,7 +25,7 @@ def replace_once(text: str, old: str, new: str, label: str) -> str:
 def transform_cmake(text: str) -> str:
     anchor = "include_directories (. wpn_shared ../common ../engine ../pm_shared ../game_shared ../public)"
     insertion = """if(GUNMOD_PORT_ENABLE_GRAVGUN)
-\tlist(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp")
+\tlist(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp")
 endif()
 
 """
