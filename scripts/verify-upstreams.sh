@@ -96,6 +96,7 @@ for path in \
   upstream/halflife-featureful/cl_dll/CMakeLists.txt \
   upstream/halflife-featureful/android/app/build.gradle \
   upstream/gunmod/dlls/gravgun.cpp \
+  upstream/gunmod/dlls/ar2.cpp \
   upstream/gunmod/dlls/coop.cpp \
   upstream/gunmod/dlls/enttools.cpp \
   upstream/gunmod/android/pak
@@ -108,6 +109,14 @@ grep -q 'TakeDamageResult CProp::TakeDamage' port/gunmod/prop.cpp || fail "CProp
 grep -q 'KilledResult CProp::Killed' port/gunmod/prop.cpp || fail "CProp is missing the Featureful KilledResult adapter"
 grep -q 'WeaponId() const override { return WEAPON_GRAVGUN; }' port/gunmod/gravgun.cpp || fail "Gravity gun is missing its Featureful weapon ID"
 grep -q 'UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || fail "Gravity gun must remain server-authoritative"
+[[ -f port/gunmod/ar2ball.h && -f port/gunmod/ar2ball.cpp ]] || fail "AR2 energy sphere source is missing"
+grep -Fq 'LINK_ENTITY_TO_CLASS(ar2grenade, CAR2Ball)' port/gunmod/ar2ball.cpp || fail "AR2 energy sphere entity classname is not registered"
+grep -Fq 'float TouchGravGun(CBaseEntity* attacker, int stage) override;' port/gunmod/ar2ball.h || fail "AR2 energy sphere is missing Gravity Gun integration"
+grep -Fq 'DEFINE_FIELD(CAR2Ball, m_flFuseTime, FIELD_TIME)' port/gunmod/ar2ball.cpp || fail "AR2 energy sphere fuse is not save/restored"
+grep -Fq 'RadiusDamageInfo(DamageInfo(30.0f, DMG_SHOCK), 200.0f)' port/gunmod/ar2ball.cpp || fail "AR2 outer blast damage band is missing"
+grep -Fq 'RadiusDamageInfo(DamageInfo(200.0f, DMG_SHOCK), 30.0f)' port/gunmod/ar2ball.cpp || fail "AR2 inner blast damage band is missing"
+! grep -Fq 'CSoundEnt::InsertSound' port/gunmod/ar2ball.cpp || fail "AR2 ball must use Featureful's InsertAISound API"
+grep -Fq '"${GUNMOD_PORT_DIR}/ar2ball.cpp"' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 energy sphere is not included in the Featureful server target"
 grep -Fq 'm_flNextGravgunAttack = gpGlobals->time + 0.5;' port/gunmod/gravgun.cpp || fail "Gravity-gun attack cooldown assignment is missing"
 grep -Fq 'g_engfuncs.pfnAngleVectors(rgflVecIn, NULL, NULL, rgflVecOut);' port/gunmod/prop.cpp || fail "Prop up-vector calculation is incorrect"
 python3 - <<'PY'
