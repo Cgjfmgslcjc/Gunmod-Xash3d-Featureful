@@ -75,7 +75,7 @@ Gunmod's old NDK makefiles explicitly list legacy ABIs and compiler flags that d
 
 Gunmod's `android/pak` directory contains the original mod asset tree. Preserve its models, sounds, sprites and weapon metadata as mod data; do not bundle engine shared libraries or proprietary Half-Life base-game files into the mod package.
 
-## Immediate implementation order
+## API compatibility findings\n\nThe first source-level review found that Gunmod's legacy weapon base class, player extension state and prop damage API are incompatible with Featureful's current interfaces. See [PORTING_API_BREAKS.md](PORTING_API_BREAKS.md) for the concrete signatures and required adapters. This is why the legacy Android.mk source list cannot yet be appended directly to Featureful CMake.\n\n## Immediate implementation order
 
 1. Diff the Gunmod-only server files against Featureful headers and class APIs.
 2. Start with self-contained entities / weapons (prop, gravgun, AR2 variants, knife, shock rifle, displacer, grapple, bottle, flying crowbar).
