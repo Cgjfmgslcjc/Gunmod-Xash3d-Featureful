@@ -1,0 +1,61 @@
+name: Android ARM64 baseline build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'work/**'
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/android-baseline.yml'
+      - 'README.md'
+      - 'ANDROID_BUILD.md'
+      - 'upstream/**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 0
+
+      - name: Initialize pinned upstream sources
+        run: |
+          git submodule update --init --depth 1 upstream/xash3d-fwgs
+          git submodule update --init --depth 1 upstream/halflife-featureful
+          git submodule update --init --depth 1 upstream/gunmod
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android native toolchain
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Build Featureful Android ARM64 baseline
+        run: bash scripts/build-android-baseline.sh
+
+      - name: Upload baseline APK and ABI inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: gunmod-featureful-baseline-arm64
+          path: |
+            dist/gunmod-featureful-baseline-arm64-debug.apk
+            dist/apk-entries.txt
+          if-no-files-found: error
+          retention-days: 14

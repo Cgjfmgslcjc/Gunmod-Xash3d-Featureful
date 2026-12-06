@@ -12,7 +12,7 @@ The primary deliverable is an Android-compatible GoldSrc game mod package for Xa
 
 This is not intended to be a replacement Android launcher. The game DLLs and mod assets must be loadable by the installed Xash3D FWGS Android app.
 
-## Upstream source pins
+## Android native libraries\n\nAndroid builds must produce ELF shared objects, not Windows DLLs. The primary ABI is expected to package `libhl_android_arm64.so` (server game library) and `libclient_android_arm64.so` (client game library) under `lib/arm64-v8a/`. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the Android build gate and naming details.\n\n## Upstream source pins
 
 | Component | Repository | Ref |
 |---|---|---|
