@@ -144,6 +144,7 @@ for hook in 'diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp' 'diff --git a/dll
   grep -Fq "$hook" patches/featureful/0001-enable-gunmod-prop.patch || fail "Gravity-gun pickup hook patch is missing: $hook"
 done
 grep -Fq 'CVAR_REGISTER( &mp_gravgun_players );' patches/featureful/0001-enable-gunmod-prop.patch || fail "Optional player-grabbing cvar is not registered"
+grep -Fq 'cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};' patches/featureful/0001-enable-gunmod-prop.patch || fail "Player-grabbing cvar must remain server-only and disabled by default"
 grep -Fq 'CVAR_GET_FLOAT("mp_gravgun_players")' patches/featureful/0001-enable-gunmod-prop.patch || fail "Player-grabbing cvar is not used by the player hook"
 grep -Fq 'pev->owner != attacker->edict()' patches/featureful/0001-enable-gunmod-prop.patch || fail "Hornet damage scaling is not guarded against repeated grab stages"
 grep -Fq 'int m_iGravGunOwner{0};' patches/featureful/0001-enable-gunmod-prop.patch || fail "Transient grabbed-entity owner state is missing"
