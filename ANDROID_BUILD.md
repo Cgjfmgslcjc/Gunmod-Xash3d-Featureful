@@ -18,7 +18,7 @@ The pinned Featureful source snapshot is:
 bd4ef3abccb37023c775439ba73fdcf44c5c1e66
 ```
 
-Both the engine and Featureful snapshots are from 2026-12-05. Keep these pins explicit and review compatibility changes before advancing either one.
+Both the engine and Featureful snapshots are from 2026-12-05. Keep these pins explicit and review compatibility changes before advancing either one. See [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md) for the engine callback-table comparison and the remaining declaration-level ABI caveat.
 
 ## Native game libraries
 
