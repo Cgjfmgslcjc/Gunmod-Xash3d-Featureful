@@ -290,5 +290,13 @@ grep -Fq 'Grapple must disable client weapon prediction' scripts/apply-gunmod-ru
 grep -Fq 'bool UseDecrement() override { return false; }' port/gunmod/ar2.cpp || fail "AR2 prediction parity override is missing"
 grep -Fq 'bool UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || fail "Gravity Gun prediction parity override is missing"
 grep -Fq 'bool UseDecrement() override { return false; }' port/gunmod/big_cock.cpp || fail "Big Cock prediction parity override is missing"
+# Inventory literal model/sound/sprite/map references across the pinned Gunmod source.
+# References absent from android/pak are reported as unclassified, not treated as errors:
+# many are expected to come from the Half-Life base game or map content.
+[[ -f scripts/audit-gunmod-assets.py ]] || fail "Source-wide Gunmod asset audit script is missing"
+python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset reference audit failed"
+
+echo "OK: source-wide Gunmod asset reference audit completed"
+
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
