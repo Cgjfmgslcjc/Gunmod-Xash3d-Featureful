@@ -103,8 +103,10 @@ public:
 			return speed;
 		}
 		if( !m_owner2 && m_attacker && ( pev->velocity.Length() < 400) )
+		{
 			m_attacker = attacker;
 			return speed;
+		}
 		if( ( stage == 2 ) && ( m_attacker == attacker ) )
 		{
 			m_owner2 = attacker;
