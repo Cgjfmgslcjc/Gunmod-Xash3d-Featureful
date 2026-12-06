@@ -211,6 +211,40 @@ def transform_knife(text: str) -> str:
     return text
 
 
+def transform_weapon_respawn(text: str) -> str:
+    text = replace_once(
+        text,
+        '#include "weapons.h"\n',
+        '#include "weapons.h"\n#include "gunmod_rules.h"\n#include "prop.h"\n',
+        "weapons.cpp Gunmod toilet prop includes",
+    )
+    anchor = """\tif( time == 0 )
+\t{
+\t\tSetThink( &CBasePlayerWeapon::FallThink );
+"""
+    addition = """\tif( time == 0 )
+\t{
+\t\t// Original Gunmod's optional 1-in-201 toilet prop on weapon respawn.
+\t\tif (GunmodRules_TolchockEnabled() && RANDOM_LONG(0, 200) == 0)
+\t\t{
+\t\t\tVector vecSrc = g_pGameRules->VecWeaponRespawnSpot(this);
+\t\t\tvecSrc.z += 20;
+\t\t\tCProp* toilet = GetClassPtr((CProp*)NULL);
+\t\t\ttoilet->pev->spawnflags |= 96;
+\t\t\ttoilet->pev->model = MAKE_STRING("models/xash/toilet.mdl");
+\t\t\ttoilet->Spawn();
+\t\t\ttoilet->pev->rendermode = 1;
+\t\t\ttoilet->pev->renderamt = 255;
+\t\t\ttoilet->pev->rendercolor = Vector(20, 20, 20);
+\t\t\tUTIL_SetOrigin(toilet->pev, vecSrc);
+\t\t\ttoilet->pev->angles = pev->angles;
+\t\t\tDROP_TO_FLOOR(ENT(toilet->pev));
+\t\t}
+\t\tSetThink( &CBasePlayerWeapon::FallThink );
+"""
+    return replace_once(text, anchor, addition, "Gunmod toilet prop weapon respawn hook")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
@@ -224,6 +258,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "shockbeam.h", transform_shockbeam),
         (FEATUREFUL / "dlls" / "shockrifle.cpp", transform_shockrifle),
         (FEATUREFUL / "dlls" / "knife.cpp", transform_knife),
+        (FEATUREFUL / "dlls" / "weapons.cpp", transform_weapon_respawn),
     ]
     for path, transform in targets:
         if not path.is_file():
