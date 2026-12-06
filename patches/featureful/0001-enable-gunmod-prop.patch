@@ -345,11 +345,11 @@ diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 +	g_AmmoRegistry.Register("AR2", 120);
 +	g_AmmoRegistry.Register("AR2grenades", 3);
  	g_AmmoRegistry.Register("357", _357_MAX_CARRY);
-@@ -362,4 +364,6 @@ void W_Precache( CBaseEntity* pWorld )
+@@ -362,4 +364,7 @@ void W_Precache( CBaseEntity* pWorld )
  	UTIL_PrecacheOther( "ammo_rpgclip" );
  	UTIL_PrecacheOther( "ammo_crossbow" );
 +	UTIL_PrecacheOther( "ammo_ar2" );
 +	UTIL_PrecacheOther( "ammo_ar2_altfire" );
-	UTIL_PrecacheOther( "ar2grenade" );
++	UTIL_PrecacheOther( "ar2grenade" );
  
  	if (g_pGameRules->DeadPlayerWeapons(nullptr) != GR_PLR_DROP_GUN_NO)
