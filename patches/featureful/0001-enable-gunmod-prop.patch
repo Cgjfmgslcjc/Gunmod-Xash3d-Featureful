@@ -303,8 +303,11 @@ diff --git a/dlls/hornet.h b/dlls/hornet.h
  	void EXPORT DieTouch( CBaseEntity *pOther );
 +	float TouchGravGun(CBaseEntity* attacker, int) override
 +	{
-+		pev->owner = attacker->edict();
-+		pev->dmg *= 2;
++		if (pev->owner != attacker->edict())
++		{
++			pev->owner = attacker->edict();
++			pev->dmg *= 2;
++		}
 +		if (m_pfnThink == &CBaseEntity::SUB_Remove)
 +			pev->nextthink = gpGlobals->time + 1;
 +		return 1000;
