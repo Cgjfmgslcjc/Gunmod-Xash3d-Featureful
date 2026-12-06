@@ -23,6 +23,7 @@ A first static gameplay review found and corrected several inherited logic defec
 - The prop up-vector helper passed the right-vector output pointer instead of the up-vector output pointer.
 - Holstering now clears the grabbed entity's owner marker, preventing stale client-side non-solid treatment after switching weapons.
 - Hornet projectiles now transfer ownership and double damage only once per grab sequence, rather than multiplying damage on every grab stage.
+- Weapon, ammo and item pickup hooks now respect `FL_KILLME` after a successful touch, so a gravity-gun stage cannot overwrite Featureful's removal of a collected entity.
 
 These fixes are covered by source verification checks. The interaction-hook patch also adds `mp_gravgun_players` as a registered server cvar. These are source-level corrections; in-game behavior still requires a successful native build and runtime test.
 
