@@ -24,6 +24,9 @@ check_repo upstream/gunmod efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1 "Gunmod"
 if grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' upstream/halflife-featureful/dlls/CMakeLists.txt; then
   grep -Fq 'weapons[WEAPON_GRAVGUN] = true;' upstream/halflife-featureful/dlls/game.cpp || fail "Featureful integration patch is only partially applied"
   grep -Fq 'weapons[WEAPON_AR2] = true;' upstream/halflife-featureful/dlls/game.cpp || fail "Featureful AR2 registration is missing"
+  for weapon in GRAPPLE M249 DISPLACER SHOCKRIFLE KNIFE; do
+    grep -Fq "weapons[WEAPON_$weapon] = true;" upstream/halflife-featureful/dlls/game.cpp || fail "Featureful Gunmod-compatible weapon $weapon is not enabled"
+  done
   echo "OK: Featureful Gunmod/AR2 integration patch is already applied"
 else
   git -C upstream/halflife-featureful apply --check "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch" || fail "Featureful integration patch does not apply cleanly"
@@ -173,6 +176,9 @@ grep -Fq 'g_AmmoRegistry.Register("AR2grenades", 3);' patches/featureful/0001-en
 grep -Fq 'WEAPON_AR2' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 weapon ID is not reserved in Featureful"
 grep -Fq 'WeaponNameAndId("ar2", WEAPON_AR2)' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 weapon feature name is not registered"
 grep -Fq 'weapons[WEAPON_AR2] = true;' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 is not enabled by default"
+for weapon in GRAPPLE M249 DISPLACER SHOCKRIFLE KNIFE; do
+  grep -Fq "weapons[WEAPON_$weapon] = true;" patches/featureful/0001-enable-gunmod-prop.patch || fail "Featureful Gunmod-compatible weapon $weapon is not enabled by the integration patch"
+done
 grep -Fq '${GUNMOD_PORT_DIR}/ar2.cpp' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 weapon source is not included in the Featureful server target"
 grep -Fq 'LINK_ENTITY_TO_CLASS(ar2grenade, CAR2Ball)' port/gunmod/ar2ball.cpp || fail "AR2 energy sphere entity classname is not registered"
 grep -Fq 'float TouchGravGun(CBaseEntity* attacker, int stage) override;' port/gunmod/ar2ball.h || fail "AR2 energy sphere is missing Gravity Gun integration"
