@@ -18,7 +18,7 @@ Legend:
 | M249 | `m249.cpp` | Ported (partial; Featureful base adapted) | Adapter now matches Gunmod's 100-round starting reserve, four bullets per shot, 3 damage per bullet, fixed 6-degree spread, first two fire animations, three fire sounds, recoil/punch and ammo slot position; reload timing and runtime parity still need verification |
 | Knife | `knife.cpp` | Featureful implementation available; Gunmod parity audit pending | Featureful already compiles a knife class; compare Gunmod's three attack patterns, hit hull, damage, animations and sounds |
 | Shock Rifle | `shockrifle.cpp`, `shock.cpp` | Featureful implementation available; Gunmod parity audit pending | Featureful already compiles Shock Rifle and shock-beam entities; compare Gunmod recharge timing, damage, beam behavior, sounds and HUD |
-| Displacer | `displacer.cpp` | Featureful implementation available; Gunmod parity audit pending | Featureful already compiles Displacer and Displacer Ball; compare teleport/spawn selection, ammo costs, damage/effects and Gunmod's alternate fire; audit its explicit UseDecrement override |
+| Displacer | `displacer.cpp`, `displacerball.cpp` | Ported (partial; Featureful base adapted) | Restored Gunmod's Gravity Gun interaction with the Displacer Ball (stage-2 release invokes its touch behavior); still compare teleport/spawn selection, ammo costs, damage/effects, alternate fire and its explicit UseDecrement override |
 | Grapple | `grapple.cpp` | Featureful implementation available; Gunmod parity audit pending | Featureful already compiles Grapple and hook-tip entities; compare Gunmod's hook attachment, player pull, release and damage behavior; audit its explicit UseDecrement override |
 
 ## Other Gunmod-specific server/shared systems
