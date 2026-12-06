@@ -112,4 +112,8 @@ The AR2 weapon ID, weapon list/HUD metadata, ammo pickup classnames, and any cus
 
 ## Current status
 
-Not implemented yet. The existing Gravity Gun and Prop port does not include AR2 or AR2Ball. No AR2 compile or in-game test result is available.
+The first server-side AR2Ball implementation now exists in `port/gunmod/ar2ball.h/.cpp` and is added to the Featureful server CMake source list through the integration patch. It implements the standalone `ar2grenade` entity, bounce movement, direct-hit damage, timed and water detonation, the two blast-damage bands, shockwave cylinder effects, Gravity Gun ownership/fuse handling, and save/restore for persistent projectile state.
+
+The integration patch allocates `DMG_DISINTEGRATE` at bit 11. This intentionally avoids Featureful's existing `DMG_PARALYZE` bit 15; the original Gunmod value cannot be copied because it collides with Featureful's time-based damage flag. The special corpse-disintegration presentation and player inventory-drop suppression from Gunmod are not yet ported.
+
+The AR2 weapon class, primary-fire behavior, secondary-ammo registration/pickups, HUD metadata, client events, and complete asset validation remain outstanding. The source has not been compiled or tested in-game; no successful ARM64 library or APK is claimed.
