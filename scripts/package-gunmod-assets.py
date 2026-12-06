@@ -106,6 +106,58 @@ REQUIRED = (
     "sound/weapons/knife_hit_wall2.wav",
 )
 
+def verify_ar2_hud_metadata() -> None:
+    """Validate the stock GoldSrc weapon sprite manifest used by Featureful's HUD."""
+    metadata = SOURCE / "sprites" / "weapon_ar2.txt"
+    try:
+        lines = metadata.read_text(encoding="ascii").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise SystemExit(f"Cannot read original AR2 HUD metadata: {exc}") from exc
+
+    declared_count = None
+    records: list[tuple[str, int, str]] = []
+    for line in lines:
+        line = line.split("//", 1)[0].strip()
+        if not line:
+            continue
+        fields = line.split()
+        if declared_count is None:
+            try:
+                declared_count = int(fields[0])
+            except (ValueError, IndexError) as exc:
+                raise SystemExit("AR2 HUD metadata has no valid sprite-count header") from exc
+            continue
+        if len(fields) != 7:
+            raise SystemExit(f"Malformed AR2 HUD sprite entry: {line}")
+        try:
+            records.append((fields[0], int(fields[1]), fields[2]))
+        except ValueError as exc:
+            raise SystemExit(f"Invalid resolution in AR2 HUD sprite entry: {line}") from exc
+
+    if declared_count != len(records):
+        raise SystemExit(
+            f"AR2 HUD sprite-count mismatch: header declares {declared_count}, found {len(records)}"
+        )
+
+    expected = {
+        (name, resolution, sprite)
+        for resolution, sprite in ((320, "ar2"), (640, "ar2"))
+        for name in ("weapon", "weapon_s")
+    }
+    expected.update({
+        ("ammo", 320, "320hud2"),
+        ("ammo2", 320, "320hud2"),
+        ("crosshair", 320, "crosshairs"),
+        ("autoaim", 320, "crosshairs"),
+        ("ammo", 640, "640hud7"),
+        ("ammo2", 640, "640hud7"),
+        ("crosshair", 640, "crosshairs"),
+        ("autoaim", 640, "crosshairs"),
+    })
+    if set(records) != expected or len(records) != len(expected):
+        raise SystemExit("AR2 HUD metadata does not match the original 320/640 sprite layout")
+
+
 def collect_files() -> list[tuple[str, Path, int]]:
     if not SOURCE.is_dir():
         raise SystemExit(f"Original Gunmod asset directory is missing: {SOURCE}")
@@ -130,6 +182,7 @@ def collect_files() -> list[tuple[str, Path, int]]:
         raise SystemExit("Required Gunmod runtime assets are missing:\n  " + "\n  ".join(missing))
     if not entries:
         raise SystemExit("Gunmod asset directory contains no files")
+    verify_ar2_hud_metadata()
     return entries
 
 def build_pak(entries: list[tuple[str, Path, int]], destination: Path) -> tuple[int, str]:
