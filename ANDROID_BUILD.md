@@ -36,7 +36,7 @@ These are actual ELF shared objects. A Windows `.dll` is not renamed or loaded o
 
 ## Gravity-gun availability
 
-The Featureful integration patch registers the `gravgun` feature name and enables the new weapon ID by default. This avoids the situation where the entity and weapon class compile but Featureful's mod-feature gate silently rejects the weapon pickup. The server can disable the weapon with `-gravgun` in `features/featureful_weapons.cfg`.
+The Featureful integration patch registers the `gravgun` feature name and enables the new weapon ID by default. It also adapts the gravity-gun interaction hook for weapons, ammo, items, monsters and players. Player dragging remains opt-in through the server cvar `mp_gravgun_players` (default `0`); pushing players remains available. This avoids the situation where the entity and weapon class compile but Featureful's mod-feature gate silently rejects the weapon pickup. The server can disable the weapon with `-gravgun` in `features/featureful_weapons.cfg`.
 
 ## Gravity-gun and prop compile gate
 
