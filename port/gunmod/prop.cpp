@@ -718,7 +718,7 @@ void CProp::DeployThink( void )
 		if( player->m_pActiveItem )
 		{
 			player->m_pActiveItem->Deploy();
-			CBasePlayerWeapon *weapon = (CBasePlayerWeapon *) player->m_pActiveItem->GetWeaponPtr();
+			CBasePlayerWeapon *weapon = (CBasePlayerWeapon *) player->m_pActiveItem;
 			if( weapon )
 			{
 				weapon->m_flNextPrimaryAttack = 0;
