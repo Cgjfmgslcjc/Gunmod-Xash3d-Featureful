@@ -2,7 +2,9 @@ name: Android port source verification
 
 on:
   push:
-    branches: [ main, work/** ]
+    branches:
+      - main
+      - 'work/**'
   pull_request:
   workflow_dispatch:
 
@@ -13,10 +15,12 @@ jobs:
   verify-upstreams:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout pinned upstreams
+      - name: Checkout integration repository
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
           fetch-depth: 0
+      - name: Initialize pinned upstream repositories
+        run: git submodule update --init upstream/xash3d-fwgs upstream/halflife-featureful upstream/gunmod
       - name: Verify upstream pins and Android inputs
         run: bash scripts/verify-upstreams.sh
