@@ -32,11 +32,15 @@ elif new not in text:
 path.write_text(text)
 PY
 
-# Apply the integration-only CMake hook to the pinned Featureful worktree.
-# The submodule commit remains pinned; this patch exists only in the CI/build worktree.
-if ! grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' "$FEATUREFUL/dlls/CMakeLists.txt"; then
-  git -C "$FEATUREFUL" apply "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch"
-fi
+# Apply the ordered integration patches to the pinned Featureful worktree.
+# The submodule commit remains pinned; these patches exist only in the CI/build worktree.
+for patch in "$ROOT"/patches/featureful/*.patch; do
+  if git -C "$FEATUREFUL" apply --reverse --check "$patch" >/dev/null 2>&1; then
+    echo "Already applied: $(basename "$patch")"
+  else
+    git -C "$FEATUREFUL" apply "$patch"
+  fi
+done
 
 # Enable the staged gravity-gun, prop, AR2 weapon and energy-sphere sources in the server .so target.
 python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
