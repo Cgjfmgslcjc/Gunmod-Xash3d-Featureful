@@ -29,7 +29,7 @@ Legend:
 | Gunmod weapon/ammo rules (`gunmod.cpp`) | Ported (partial, non-Co-op) | `mp_gunmod`, `mp_tolchock` cvars, `mp_allow_weapon`, `mp_allow_ammo`, default weapon/ammo allow-lists, non-Co-op spawn loadout and optional toilet prop on weapon respawn are adapted; full ammo-cap parity for all ammo types remains open |
 | Co-op rules (`coop.cpp`) | Deferred to final phase | Implement only after core player, weapon, ammo, entity, client and multiplayer foundations are stable; then port spawn, inventory, revive/respawn, friendly-fire and co-op map behavior |
 | Entity tools (`enttools.cpp`) | Not ported | `ent_list`, `ent_info`, `ent_fire`, `ent_create`, ownership checks, blacklists and safety limits |
-| Unpredicted weapon base (`unpredictedweapon.cpp`) | Not ported | Port or replace with a Featureful-compatible authority/prediction design; audit weapons depending on it |
+| Unpredicted weapon base (`unpredictedweapon.cpp`) | Partially behaviorally replaced | The shared legacy base itself is not copied; current custom weapons preserve its server-authoritative behavior through explicit `UseDecrement() == false` overrides (Gravity Gun, AR2, Big Cock, M249, Knife, Shock Rifle, Displacer and Grapple). Gate of Babylon still depends on the same behavior and remains unported |
 | Flying crowbar (BMOD) | Not ported | Projectile entity, weapon drop/spawn behavior, collision and effects |
 | Bottle | Not ported | Bottle weapon/entity behavior, breakage and effects |
 | Custom shock support | Not ported | Shared shock projectile/effect helpers and damage semantics |
@@ -53,7 +53,7 @@ The pinned Gunmod Android client build includes the stock weapon client code and
 | Area | Current status | Missing work |
 |---|---|---|
 | Custom weapon client code | Needs audit | Original client build omits the custom weapon .cpp files; implement only the client-side viewmodel, HUD, event and local-effect behavior actually required by each server-authoritative weapon |
-| Weapon prediction | Needs audit | Most custom weapons use `CBasePlayerWeaponU`/server authority; verify exceptions such as Displacer and Grapple, and compare actual `CLIENT_WEAPONS`/weapon-state paths before implementing prediction |
+| Weapon prediction | Partially aligned | Explicitly disabled prediction for all currently implemented Gunmod custom weapons that derive from `CBasePlayerWeaponU`; continue checking client event/HUD state and any remaining weapon-specific prediction paths |
 | Weapon events | Not ported | Register and port Gunmod event scripts/handlers, muzzle flashes, shell ejection, sounds, tracers and impact effects |
 | HUD weapon selection | Not ported | Custom weapon IDs, slot/position, selection icons and weapon list |
 | Primary/secondary ammo HUD | Not ported | Custom ammo names, secondary ammo panel and pickup notifications |
