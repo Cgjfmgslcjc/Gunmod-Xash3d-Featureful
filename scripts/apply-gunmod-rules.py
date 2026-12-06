@@ -37,8 +37,8 @@ def transform_player_header(text: str) -> str:
 
 
 def transform_player_cpp(text: str) -> str:
-    text = replace_once(text, "\\tpev->classname = MAKE_STRING( \\\"player\\\" );\\n", "\\tpev->classname = MAKE_STRING( \\\"player\\\" );\\n\\tm_bSitted = false;\\n", "player.cpp reset bottle-sitting state")
-    return replace_once(text, "\\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don't need to restore\\n", "\\tDEFINE_FIELD( CBasePlayer, m_bSitted, FIELD_BOOLEAN ),\\n\\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don't need to restore\\n", "player.cpp save bottle-sitting state")
+    text = replace_once(text, '\tpev->classname = MAKE_STRING( "player" );\n', '\tpev->classname = MAKE_STRING( "player" );\n\tm_bSitted = false;\n', "player.cpp reset bottle-sitting state")
+    return replace_once(text, '\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', '\tDEFINE_FIELD( CBasePlayer, m_bSitted, FIELD_BOOLEAN ),\n\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', "player.cpp save bottle-sitting state")
 
 
 def transform_game(text: str) -> str:
