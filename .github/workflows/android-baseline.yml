@@ -62,7 +62,8 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --licenses
           set -o pipefail
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+          set -o pipefail
 
       - name: Build Gunmod gravity-gun/prop/AR2 Android ARM64 slice
         run: bash scripts/build-android-baseline.sh
