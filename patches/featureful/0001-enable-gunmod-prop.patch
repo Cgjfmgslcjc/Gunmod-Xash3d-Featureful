@@ -7,7 +7,7 @@ diff --git a/dlls/cbase.h b/dlls/cbase.h
 +	int m_fireState{0};
  
  	virtual bool	CalcPosition( CBaseEntity *pLocus, Vector* outResult )	{ *outResult = pev->origin; return true; }
-@@ -446,5 +448,7 @@ class CBaseEntity
+@@ -446,6 +448,8 @@ class CBaseEntity
  	}
  	virtual void Blocked( CBaseEntity *pOther ) { if( m_pfnBlocked ) ( this->*m_pfnBlocked )( pOther ); }
 +	// Opt-in hook for gravity-gun interactions; entities remain unaffected by default.
