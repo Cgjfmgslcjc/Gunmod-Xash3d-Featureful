@@ -91,6 +91,7 @@ public:
 	void Spawn() override;
 	void Precache() override;
 	int WeaponId() const override { return WEAPON_GATEOFBABYLON; }
+	int ObjectCaps() override { return FCAP_ACROSS_TRANSITION; }
 	bool UseDecrement() override { return false; }
 	bool GetItemInfo(ItemInfo* info) override;
 	WeaponParameters GetDefaultParameters() const override;
@@ -532,6 +533,7 @@ void CGateOfBabylon::Holster()
 
 void CGateOfBabylon::PrimaryAttack()
 {
+	m_pPlayer->m_iWeaponVolume = NORMAL_GUN_VOLUME;
 	if (m_iSpawnerCount <= 0)
 	{
 		PlayEmptySound(false);
@@ -539,7 +541,7 @@ void CGateOfBabylon::PrimaryAttack()
 	}
 
 	bool fired = false;
-	for (int attempt = 0; attempt < m_iSpawnerCount; ++attempt)
+	for (int attempt = 0; attempt <= m_iSpawnerCount; ++attempt)
 	{
 		const int index = RANDOM_LONG(0, m_iSpawnerCount - 1);
 		if (!m_hSpawners[index])
@@ -580,7 +582,6 @@ void CGateOfBabylon::SecondaryAttack()
 	}
 
 	m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 1.0f;
-	m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.1f;
 }
 
 void CGateOfBabylon::WeaponIdle()
