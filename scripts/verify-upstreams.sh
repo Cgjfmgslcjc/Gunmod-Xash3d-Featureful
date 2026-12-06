@@ -159,7 +159,7 @@ grep -Fq 'FireBulletsPlayer(' port/gunmod/ar2.cpp || fail "AR2 five-pellet prima
 grep -Fq 'static constexpr int AR2_BEAM_FLAG_SINE = 0x10;' port/gunmod/ar2.cpp || fail "AR2 sine beam render flag is not adapted to Featureful"
 ! grep -Fq 'BEAM_FSINE' port/gunmod/ar2.cpp || fail "AR2 uses an unavailable legacy beam flag"
 grep -Fq 'enum gravgun_anim_e' port/gunmod/gravgun.cpp || fail "Gravity-gun animation enum still conflicts with Featureful gauss_e"
-! grep -Eq '\\b(BOOL|TRUE|FALSE)\\b' port/gunmod/gravgun.cpp port/gunmod/prop.cpp port/gunmod/prop.h || fail "Legacy BOOL/TRUE/FALSE types remain in adapted physics sources"
+! grep -Eq '(^|[^A-Za-z_])(BOOL|TRUE|FALSE)([^A-Za-z_]|$)' port/gunmod/gravgun.cpp port/gunmod/prop.cpp port/gunmod/prop.h || fail "Legacy BOOL/TRUE/FALSE types remain in adapted physics sources"
 grep -Fq 'pOther->TraceAttack(pev, pevOwner, DamageInfo(dmg, DMG_CLUB)' port/gunmod/prop.cpp || fail "Prop melee trace attack does not use Featureful DamageInfo signature"
 grep -Fq 'CAR2Ball::Shoot(m_pPlayer, source, forward * 1600.0f, 5.0f)' port/gunmod/ar2.cpp || fail "AR2 secondary fire does not launch its energy sphere"
 grep -Fq 'LINK_ENTITY_TO_CLASS(ammo_ar2, CAR2Ammo)' port/gunmod/ar2.cpp || fail "AR2 primary ammo pickup is not registered"
