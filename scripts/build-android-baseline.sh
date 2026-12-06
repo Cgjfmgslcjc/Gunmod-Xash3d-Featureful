@@ -2,6 +2,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Refuse to build against drifting or mismatched upstream source snapshots.
+bash "$ROOT/scripts/verify-upstreams.sh"
+
 FEATUREFUL="$ROOT/upstream/halflife-featureful"
 ANDROID_DIR="$FEATUREFUL/android"
 APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
