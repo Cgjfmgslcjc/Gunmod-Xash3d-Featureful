@@ -25,9 +25,9 @@ git submodule update --init upstream/halflife-featureful
 bash scripts/build-android-baseline.sh
 ```
 
-The script narrows Featureful's Gradle ABI filter to `arm64-v8a` in the temporary submodule worktree, invokes its existing Gradle/CMake build, copies the debug APK into `dist/`, and checks that both expected game libraries are present in the APK.
+The script narrows Featureful's Gradle ABI filter to `arm64-v8a`, applies the integration-only CMake hook for the adapted `CProp` entity, enables that source in the server target, invokes the existing Gradle/CMake build, and checks that both expected game libraries are present in the APK.
 
-This baseline build intentionally does **not** claim that Gunmod gameplay has been ported. It validates the Android toolchain and Xash3D-compatible library packaging before Gunmod-specific code is enabled.
+This is the first **prop-included native compile gate**, not a complete gameplay port. The prop entity is compiled into the server `.so`, but the gravity gun is not yet registered or connected to it. A successful APK build will prove that this first source slice compiles and packages; it will not prove that the gravity-gun gameplay loop works in-game.
 
 ## ABI rollout
 

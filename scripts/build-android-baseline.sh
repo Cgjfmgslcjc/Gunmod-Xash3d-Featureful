@@ -62,10 +62,10 @@ chmod +x "$ANDROID_DIR/gradlew"
 }
 
 mkdir -p "$ROOT/dist"
-cp "$APK" "$ROOT/dist/gunmod-featureful-baseline-arm64-debug.apk"
+cp "$APK" "$ROOT/dist/gunmod-featureful-prop-arm64-debug.apk"
 
 # Verify that the APK contains the correctly named Xash3D game libraries.
-unzip -Z1 "$ROOT/dist/gunmod-featureful-baseline-arm64-debug.apk" > "$ROOT/dist/apk-entries.txt"
+unzip -Z1 "$ROOT/dist/gunmod-featureful-prop-arm64-debug.apk" > "$ROOT/dist/apk-entries.txt"
 grep -Fxq 'lib/arm64-v8a/libhl_android_arm64.so' "$ROOT/dist/apk-entries.txt" || {
   echo "Missing server library libhl_android_arm64.so in APK" >&2
   exit 4
