@@ -27,7 +27,7 @@ diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
 diff --git a/game_shared/dmg_types.h b/game_shared/dmg_types.h
 --- a/game_shared/dmg_types.h
 +++ b/game_shared/dmg_types.h
-@@ -12,6 +12,7 @@
+@@ -12,5 +12,6 @@
  #define DMG_CLUB			(1 << 7)	// crowbar, punch, headbutt
  #define DMG_SHOCK			(1 << 8)	// electric shock
  #define DMG_SONIC			(1 << 9)	// sound pulse shockwave
@@ -37,7 +37,7 @@ diff --git a/game_shared/dmg_types.h b/game_shared/dmg_types.h
 diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 --- a/dlls/CMakeLists.txt
 +++ b/dlls/CMakeLists.txt
-@@ -241,5 +241,18 @@
+@@ -241,5 +241,17 @@
  if(NOT MSVC)
  	set_source_files_properties(ropes.cpp PROPERTIES COMPILE_FLAGS -O0)
  endif()
