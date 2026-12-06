@@ -126,7 +126,11 @@ diff --git a/dlls/weapons.h b/dlls/weapons.h
  	virtual bool AddToPlayer( CBasePlayer *pPlayer );	// return true if the item you want the item added to the player inventory
  	void EXPORT DestroyItem();
  	void EXPORT DefaultTouch( CBaseEntity *pOther );	// default weapon touch
++#ifndef CLIENT_DLL
 +	float TouchGravGun(CBaseEntity* attacker, int stage) override;
++#else
++	float TouchGravGun(CBaseEntity*, int) override { return 0.0f; }
++#endif
  	void EXPORT FallThink ();// when an item is first spawned, this think is run to determine when the object has hit the ground.
  	void EXPORT Materialize();// make a weapon visible and tangible
  	void EXPORT AttemptToMaterialize();  // the weapon desires to become visible and tangible, if the game rules allow for it
