@@ -121,6 +121,23 @@ def transform_m249(text: str) -> str:
 \t};"""
     return replace_once(text, old_sound, new_sound, "M249 randomized three-sound fire set")
 
+def transform_displacerball(text: str) -> str:
+    anchor = "\tvoid EXPORT BallTouch(CBaseEntity *pOther);\n"
+    addition = """\tvoid EXPORT BallTouch(CBaseEntity *pOther);
+\t// Gunmod allows the Gravity Gun to trigger the displacer ball on release.
+\tfloat TouchGravGun(CBaseEntity* attacker, int stage) override
+\t{
+\t\tif (!attacker)
+\t\t\treturn 0.0f;
+\t\tpev->owner = attacker->edict();
+\t\tif (stage == 2)
+\t\t\tBallTouch(attacker);
+\t\treturn 300.0f;
+\t}
+"""
+    return replace_once(text, anchor, addition, "Displacer Ball Gravity Gun interaction hook")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
@@ -130,6 +147,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "game.cpp", transform_game),
         (FEATUREFUL / "dlls" / "multiplay_gamerules.cpp", transform_multiplay),
         (FEATUREFUL / "dlls" / "m249.cpp", transform_m249),
+        (FEATUREFUL / "dlls" / "displacerball.h", transform_displacerball),
     ]
     for path, transform in targets:
         if not path.is_file():
