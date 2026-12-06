@@ -27,7 +27,7 @@ diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
 diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 --- a/dlls/CMakeLists.txt
 +++ b/dlls/CMakeLists.txt
-@@ -241,5 +241,17 @@
+@@ -241,5 +241,18 @@
  if(NOT MSVC)
  	set_source_files_properties(ropes.cpp PROPERTIES COMPILE_FLAGS -O0)
  endif()
@@ -39,7 +39,8 @@ diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 +	set(GUNMOD_PORT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../port/gunmod")
 +	list(APPEND SVDLL_SOURCES
 +		"${GUNMOD_PORT_DIR}/prop.cpp"
-+		"${GUNMOD_PORT_DIR}/gravgun.cpp")
++		"${GUNMOD_PORT_DIR}/gravgun.cpp"
++		"${GUNMOD_PORT_DIR}/ar2ball.cpp")
 +	include_directories("${GUNMOD_PORT_DIR}")
 +endif()
 +
