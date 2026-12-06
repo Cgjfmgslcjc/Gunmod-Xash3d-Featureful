@@ -89,7 +89,7 @@ A direct source-path check found several weapons that already have maintained Fe
 | Grapple (`grapple.cpp`) | `grapple.cpp`, `CBasePlayerWeapon` | Reuse the existing Featureful weapon; port only missing Gunmod-specific behavior |
 | Knife (`knife.cpp`) | `knife.cpp`, `CConfigurableWeapon` | Reuse Featureful's configurable melee implementation; compare animations and attack behavior |
 | Shock Rifle (`shock.cpp`) | `shockrifle.cpp`, `CConfigurableWeapon` | Map Gunmod-specific differences onto the existing Shock Rifle instead of adding a duplicate weapon |
-| AR2 (`ar2.cpp`) | No same-path AR2 source; Featureful has generic `WEAPON_RIFLE` / `WEAPON_RIFLE2` IDs | Port the AR2 weapon and grenade projectile as a new implementation or a deliberate configurable-weapon extension |
+| AR2 (`ar2.cpp`) | No same-path AR2 source; Featureful has generic `WEAPON_RIFLE` / `WEAPON_RIFLE2` IDs | Dedicated `CAR2Ball` energy sphere is now implemented as a first server-side slice; the AR2 weapon, ammo, HUD and client behavior remain to be ported |
 | Big Cock, Gate of Babylon, Bottle, Flying Crowbar | No same-path implementation found | New server-side ports; classify client events and assets separately |
 
 The existing Featureful Displacer, Grapple, Knife and Shock Rifle are not assumed to be behavior-identical to Gunmod. Their source implementations must be compared before deciding which Gunmod-only mechanics to bring across.
