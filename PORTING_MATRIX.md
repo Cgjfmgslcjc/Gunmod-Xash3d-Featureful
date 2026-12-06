@@ -27,7 +27,7 @@ Legend:
 |---|---|---|
 | Physics props | Ported (partial) | Compare all prop keyvalues, shapes, material sounds, break/respawn/explosion behavior, save/restore and map compatibility |
 | Gunmod weapon/ammo rules (`gunmod.cpp`) | Not ported | `mp_gunmod`, `mp_tolchock`, weapon allow-list, ammo allow-list, spawn loadout and max-carry parity |
-| Co-op rules (`coop.cpp`) | Not ported / needs Featureful comparison | Player spawn, inventory, revive/respawn, friendly-fire and co-op map behavior |
+| Co-op rules (`coop.cpp`) | Deferred to final phase | Implement only after core player, weapon, ammo, entity, client and multiplayer foundations are stable; then port spawn, inventory, revive/respawn, friendly-fire and co-op map behavior |
 | Entity tools (`enttools.cpp`) | Not ported | `ent_list`, `ent_info`, `ent_fire`, `ent_create`, ownership checks, blacklists and safety limits |
 | Unpredicted weapon base (`unpredictedweapon.cpp`) | Not ported | Port or replace with a Featureful-compatible authority/prediction design; audit weapons depending on it |
 | Flying crowbar (BMOD) | Not ported | Projectile entity, weapon drop/spawn behavior, collision and effects |
@@ -37,6 +37,10 @@ Legend:
 | Player/gameplay changes | Needs audit | Inventory, weapon selection, ammo, damage, death packing, player movement, game rules and custom messages |
 | Monster/NPC changes | Needs audit | AI, damage responses, weapon drops, interaction hooks and custom entity behavior |
 | Map entities and keyvalues | Needs audit | All Gunmod map entity classnames, spawnflags, keyvalues and map compatibility |
+
+## Deferred final phase: Co-op system
+
+Co-op is intentionally scheduled for the final implementation phase. It is not considered abandoned or out of scope. Before starting it, the core Gunmod weapons, ammo/gameplay rules, player behavior, entity systems, client prediction/HUD/events and baseline multiplayer behavior should be ported and audited. Then compare `coop.cpp` against Featureful's game rules and implement the missing co-op behavior as a separate integration stage, including spawn flow, inventory persistence, death/respawn, friendly-fire and map compatibility.
 
 ## Client DLL, prediction and HUD
 
@@ -76,6 +80,7 @@ A feature is only marked complete when all applicable items are verified:
 3. HUD, ammo, weapon selection, input and viewmodel behavior are covered.
 4. Every required asset/config/map dependency is inventoried and has a reproducible delivery path.
 5. Save/restore, multiplayer/co-op, death/respawn and edge cases are checked where relevant.
-6. Source-level checks and native compilation pass; runtime testing is recorded separately.
+6. Co-op-specific checks are required only in the final Co-op phase; they are not a prerequisite for completing the preceding port stages.
+7. Source-level checks and native compilation pass; runtime testing is recorded separately.
 
 A successful native build alone is not a feature-completion signal.
