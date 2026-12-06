@@ -62,7 +62,7 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
 diff --git a/dlls/basemonster.h b/dlls/basemonster.h
 --- a/dlls/basemonster.h
 +++ b/dlls/basemonster.h
-@@ -70,6 +70,12 @@ class CBaseMonster : public CBaseToggle
+@@ -71,8 +71,15 @@ class CBaseMonster : public CBaseToggle
  {
  private:
  	int m_afConditions;
@@ -81,7 +81,7 @@ diff --git a/dlls/basemonster.h b/dlls/basemonster.h
 diff --git a/dlls/player.h b/dlls/player.h
 --- a/dlls/player.h
 +++ b/dlls/player.h
-@@ -125,6 +125,11 @@ class CBasePlayer : public CBaseMonster
+@@ -126,4 +126,9 @@ class CBasePlayer : public CBaseMonster
  {
  public:
 +	float TouchGravGun(CBaseEntity* attacker, int stage) override
@@ -94,7 +94,7 @@ diff --git a/dlls/player.h b/dlls/player.h
 diff --git a/dlls/weapons.h b/dlls/weapons.h
 --- a/dlls/weapons.h
 +++ b/dlls/weapons.h
-@@ -159,6 +159,7 @@ class CBasePlayerWeapon : public CBaseAnimating
+@@ -157,6 +157,7 @@ class CBasePlayerWeapon : public CBaseAnimating
  	virtual bool AddToPlayer( CBasePlayer *pPlayer );	// return true if the item you want the item added to the player inventory
  	void EXPORT DestroyItem();
  	void EXPORT DefaultTouch( CBaseEntity *pOther );	// default weapon touch
@@ -105,7 +105,7 @@ diff --git a/dlls/weapons.h b/dlls/weapons.h
 diff --git a/dlls/ammunition.h b/dlls/ammunition.h
 --- a/dlls/ammunition.h
 +++ b/dlls/ammunition.h
-@@ -13,6 +13,7 @@ class CBasePlayerAmmo : public CPickup
+@@ -11,5 +11,6 @@ class CBasePlayerAmmo : public CPickup
  	void KeyValue(KeyValueData* pkvd) override;
  	void Precache() override;
  	void EXPORT DefaultTouch( CBaseEntity *pOther ); // default weapon touch
@@ -115,7 +115,7 @@ diff --git a/dlls/ammunition.h b/dlls/ammunition.h
 diff --git a/dlls/items.h b/dlls/items.h
 --- a/dlls/items.h
 +++ b/dlls/items.h
-@@ -59,6 +59,7 @@ class CItem : public CPickup
+@@ -57,6 +57,7 @@ class CItem : public CPickup
  public:
  	void Spawn() override;
  	void EXPORT ItemTouch( CBaseEntity *pOther );
@@ -126,7 +126,7 @@ diff --git a/dlls/items.h b/dlls/items.h
 diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 --- a/dlls/weapons.cpp
 +++ b/dlls/weapons.cpp
-@@ -899,6 +899,45 @@ bool CBasePlayerWeapon::IsEnabledInMod()
+@@ -900,7 +900,35 @@ bool CBasePlayerWeapon::IsEnabledInMod()
  {
  	return g_modFeatures.IsWeaponEnabled(WeaponId());
  }
@@ -165,7 +165,7 @@ diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 diff --git a/dlls/ammunition.cpp b/dlls/ammunition.cpp
 --- a/dlls/ammunition.cpp
 +++ b/dlls/ammunition.cpp
-@@ -68,6 +68,40 @@ float CBasePlayerAmmo::MyRespawnTime()
+@@ -69,8 +69,36 @@ float CBasePlayerAmmo::MyRespawnTime()
  {
  	return g_pGameRules->FlAmmoRespawnTime( this );
  }
@@ -205,7 +205,7 @@ diff --git a/dlls/ammunition.cpp b/dlls/ammunition.cpp
 diff --git a/dlls/items.cpp b/dlls/items.cpp
 --- a/dlls/items.cpp
 +++ b/dlls/items.cpp
-@@ -587,6 +587,37 @@ float CItem::MyRespawnTime()
+@@ -588,8 +588,34 @@ float CItem::MyRespawnTime()
  {
  	return g_pGameRules->FlItemRespawnTime( this );
  }
@@ -243,13 +243,13 @@ diff --git a/dlls/items.cpp b/dlls/items.cpp
 diff --git a/dlls/game.cpp b/dlls/game.cpp
 --- a/dlls/game.cpp
 +++ b/dlls/game.cpp
-@@ -62,6 +62,7 @@ cvar_t doors_blocked_fade_corpses = {"doors_blocked_fade_corpses", "0"};
+@@ -62,4 +62,5 @@ cvar_t doors_blocked_fade_corpses = {"doors_blocked_fade_corpses", "0"};
  cvar_t handle_tiny_creatures = {"handle_tiny_creatures", "0"};
 +cvar_t mp_gravgun_players = {"mp_gravgun_players", "0"};
  
  ModFeatures::ModFeatures()
  {
-@@ -1650,6 +1651,7 @@ void GameDLLInit()
+@@ -1649,5 +1649,6 @@ void GameDLLInit()
  	CVAR_REGISTER( &displaysoundlist );
  	CVAR_REGISTER( &allow_spectators );
 +	CVAR_REGISTER( &mp_gravgun_players );
