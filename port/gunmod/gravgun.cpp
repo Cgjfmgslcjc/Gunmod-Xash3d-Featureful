@@ -188,7 +188,11 @@ void CGravGun::Holster()
 {
 	
 	SetThink(NULL);
-	if (m_hAimentEntity) { m_hAimentEntity->pev->velocity = Vector(0, 0, 0); }
+	if (m_hAimentEntity)
+	{
+		m_hAimentEntity->pev->velocity = Vector(0, 0, 0);
+		m_hAimentEntity->m_iGravGunOwner = 0;
+	}
 	m_hAimentEntity = NULL;
 	EndAttack();
 	m_iStage = 0;
