@@ -38,6 +38,12 @@ echo "OK: AR2 disintegration source adapter is compatible with the pinned Featur
 python3 scripts/apply-gunmod-rules.py --check || fail "Gunmod spawn-rule adapter cannot apply cleanly"
 echo "OK: Gunmod non-Co-op spawn-rule adapter is compatible with the pinned Featureful snapshot"
 
+python3 scripts/apply-gunmod-assets.py --check || fail "Gunmod Android launcher PAK integration cannot apply cleanly"
+echo "OK: Featureful Android launcher can mount the Gunmod extras.pak through Xash3D 0.21"
+
+python3 scripts/package-gunmod-assets.py --check || fail "Pinned Gunmod Android asset archive is incomplete"
+echo "OK: pinned Gunmod Android PAK source assets are complete"
+
 ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
 [[ -f "$ENGINE_GRADLE" ]] || fail "Xash3D Android Gradle configuration is missing"
 grep -Fq 'versionName = "0.21-" + getGitHash()' "$ENGINE_GRADLE" || fail "Pinned Xash3D source does not identify itself as the 0.21 engine line"
