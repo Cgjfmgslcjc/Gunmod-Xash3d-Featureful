@@ -1,16 +1,30 @@
-# Gunmod gravity gun and prop port
+# Gunmod server-side gameplay port
 
-The server-side first gameplay slice consists of:
-- `prop.cpp` / `prop.h`: physics prop, impact damage, breakable behavior and the opt-in gravity-gun target hook.
-- `gravgun.cpp`: gravity-gun weapon behavior adapted to Featureful's modern weapon registry.
+The current adapted server-side sources are:
 
-The integration patch extends Featureful's `CBaseEntity` with a default no-op `TouchGravGun` virtual hook and transient `m_fireState`. Only entities that override the hook (currently `CProp`) can be grabbed. This keeps the interaction opt-in and avoids unsafe casts or replacing the Featureful base entity class.
+- `prop.cpp` / `prop.h`: physics prop, impact damage, breakable behavior, and Gravity Gun interaction.
+- `gravgun.cpp`: Gravity Gun weapon adapted to Featureful's modern weapon registry and ownership tracking.
+- `ar2ball.cpp` / `ar2ball.h`: the standalone AR2 energy sphere entity (`ar2grenade`), including bounce movement, direct-hit damage, timed/water detonation, two-band blast damage, shockwave cylinders, and Gravity Gun interaction.
 
-The gravity gun:
-- derives directly from Featureful's `CBasePlayerWeapon`;
-- supplies `WeaponId()` and `GetDefaultParameters()`;
-- uses `LINK_WEAPON_TO_CLASS` for the modern weapon registry;
-- uses the modern `ItemInfo`, `bool` deployment and holster interfaces;
-- uses the newly allocated weapon ID `WEAPON_GRAVGUN = 31`.
+## Integration
 
-The Android build script enables `GUNMOD_PORT_ENABLE_GRAVGUN`, compiling both source files into the server game library. This source slice still requires an Android compiler run and in-game testing; it is not yet a verified working APK.
+The Featureful integration patch adds a default no-op `CBaseEntity::TouchGravGun` hook and transient `m_iGravGunOwner` state. Only entities that override the hook can be grabbed. The current overrides cover the prop and the AR2 energy sphere, in addition to selected native Featureful entity classes patched in the same integration.
+
+The Gravity Gun:
+- derives from Featureful's `CBasePlayerWeapon`;
+- uses `WeaponId()`, `GetDefaultParameters()`, and `LINK_WEAPON_TO_CLASS`;
+- uses weapon ID `WEAPON_GRAVGUN = 31`;
+- clears the grabbed entity's local-owner marker when holstered.
+
+The AR2 energy sphere:
+- is a dedicated entity, not a wrapper around Featureful's generic grenade;
+- stores its fuse and hit/sound debounce timestamps independently;
+- preserves the original outer 200-unit / 30-damage and inner 30-unit / 200-damage blast bands;
+- updates damage ownership when transferred to the Gravity Gun;
+- saves its fuse, debounce, sound state, and shockwave sprite index.
+
+The Android build script currently enables `GUNMOD_PORT_ENABLE_GRAVGUN`; that integration option now also compiles the AR2 energy-sphere support entity. The AR2 weapon itself, ammo pickups, HUD metadata, and client effects are not yet ported.
+
+## Verification status
+
+These sources have not yet passed an Android compiler run or in-game test. A source-integrity check is not a substitute for compiling the ARM64 server/client libraries or testing the mod in Xash3D.
