@@ -26,16 +26,16 @@ Created by Solexid
 #define GRAV_SOUND_STARTUP		"weapons/gauss2.wav"
 #define EGON_SWITCH_NARROW_TIME			0.75			// Time it takes to switch fire modes
 
-enum gauss_e {
-	GAUSS_IDLE = 0,
-	GAUSS_IDLE2,
-	GAUSS_FIDGET,
-	GAUSS_SPINUP,
-	GAUSS_SPIN,
-	GAUSS_FIRE,
-	GAUSS_FIRE2,
-	GAUSS_HOLSTER,
-	GAUSS_DRAW
+enum gravgun_anim_e {
+	GRAV_ANIM_IDLE = 0,
+	GRAV_ANIM_IDLE2,
+	GRAV_ANIM_FIDGET,
+	GRAV_ANIM_SPINUP,
+	GRAV_ANIM_SPIN,
+	GRAV_ANIM_FIRE,
+	GRAV_ANIM_FIRE2,
+	GRAV_ANIM_HOLSTER,
+	GRAV_ANIM_DRAW
 };
 
 
@@ -89,7 +89,7 @@ public:
 	void EXPORT PullThink( void );
 	float Fire(const Vector &vecOrigSrc, const Vector &vecDir);
 
-	BOOL HasAmmo(void);
+	bool HasAmmo(void);
 
 
 	enum GRAV_FIREMODE { FIRE_NARROW, FIRE_WIDE };
@@ -171,10 +171,10 @@ void CGravGun::Precache(void)
 bool CGravGun::Deploy(void)
 {
 	const WeaponParameters& params = MyParameters();
-	m_deployed = FALSE;
+	m_deployed = false;
 	m_fireState = FIRE_OFF;
 	SetThink(NULL);
-	return DefaultDeploy(ViewModelToDeploy(params.ViewModel()), params.PlayerModel(), GAUSS_DRAW, params.PlayerAnimExt());
+	return DefaultDeploy(ViewModelToDeploy(params.ViewModel()), params.PlayerModel(), GRAV_ANIM_DRAW, params.PlayerAnimExt());
 }
 
 bool CGravGun::AddToPlayer(CBasePlayer *pPlayer)
@@ -198,7 +198,7 @@ void CGravGun::Holster()
 	m_iStage = 0;
 	m_flNextGravgunAttack = gpGlobals->time + 0.5;
 	m_pPlayer->m_flNextAttack = gpGlobals->time + 0.5;
-	GravAnim(GAUSS_HOLSTER,0,0);
+	GravAnim(GRAV_ANIM_HOLSTER,0,0);
 	SetThink(NULL);
 }
 
@@ -209,10 +209,10 @@ bool CGravGun::GetItemInfo(ItemInfo *p)
 	return true;
 }
 
-BOOL CGravGun::HasAmmo(void)
+bool CGravGun::HasAmmo(void)
 {
 	
-	return TRUE;
+	return true;
 }
 
 
@@ -233,7 +233,7 @@ void CGravGun::Attack(void)
 		m_fireMode = FIRE_WIDE;
 
 
-		GravAnim(GAUSS_FIRE2, 1, 0);
+		GravAnim(GRAV_ANIM_FIRE2, 1, 0);
 		m_pPlayer->m_iWeaponVolume = 20;
 		m_flTimeWeaponIdle = gpGlobals->time + 0.04;
 		pev->fuser1 = gpGlobals->time + 0.1;
@@ -250,7 +250,7 @@ void CGravGun::Attack(void)
 
 		if (pev->fuser1 <= gpGlobals->time)
 		{
-			GravAnim(GAUSS_SPIN, 1, 0);
+			GravAnim(GRAV_ANIM_SPIN, 1, 0);
 			pev->fuser1 = 1000;
 			SetThink(NULL);
 		}
@@ -334,7 +334,7 @@ void CGravGun::Attack2(void)
 	{
 		case FIRE_OFF:
 		{
-			GravAnim(GAUSS_FIRE, 1, 0);
+			GravAnim(GRAV_ANIM_FIRE, 1, 0);
 			m_pPlayer->m_iWeaponVolume = 20;
 
 			m_fireState = FIRE_CHARGE;
@@ -380,7 +380,7 @@ void CGravGun::Attack2(void)
 				if(crossent->TouchGravGun(m_pPlayer, 0))
 				{
 					m_hAimentEntity = crossent;
-					GravAnim(GAUSS_SPIN, 0, 0);
+					GravAnim(GRAV_ANIM_SPIN, 0, 0);
 					SetThink( &CGravGun::PullThink );
 					pev->nextthink = gpGlobals->time + 0.001;
 				}
@@ -721,7 +721,7 @@ void CGravGun::CreateEffect(void)
 	//m_pNoise->pev->flags |= FL_SKIPLOCALHOST;
 	m_pNoise->pev->owner = m_pPlayer->edict();
 
-	/*m_pSprite = CSprite::SpriteCreate(GRAV_FLARE_SPRITE, m_pPlayer->GetGunPosition(), TRUE);
+	/*m_pSprite = CSprite::SpriteCreate(GRAV_FLARE_SPRITE, m_pPlayer->GetGunPosition(), true);
 	m_pSprite->pev->scale = 1.0;
 
 	m_pSprite->SetTransparency(kRenderGlow, 255, 140, 0, 255, kRenderFxPulseFast);
@@ -790,8 +790,8 @@ void CGravGun::WeaponIdle(void)
 	if (m_fireState != FIRE_OFF)
 		EndAttack();
 
-	GravAnim(GAUSS_IDLE, 0, 0);
-	m_deployed = TRUE;
+	GravAnim(GRAV_ANIM_IDLE, 0, 0);
+	m_deployed = true;
 }
 
 
