@@ -22,6 +22,7 @@ diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
  #define WEAPON_NAILGUN			29
  #define WEAPON_GRENADE_LAUNCHER	30
 +#define WEAPON_GRAVGUN			31
++#define WEAPON_AR2			32
  
  #define WEAPON_MELEE			48
 diff --git a/game_shared/dmg_types.h b/game_shared/dmg_types.h
@@ -50,7 +51,8 @@ diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 +	list(APPEND SVDLL_SOURCES
 +		"${GUNMOD_PORT_DIR}/prop.cpp"
 +		"${GUNMOD_PORT_DIR}/gravgun.cpp"
-+		"${GUNMOD_PORT_DIR}/ar2ball.cpp")
++		"${GUNMOD_PORT_DIR}/ar2ball.cpp"
++		"${GUNMOD_PORT_DIR}/ar2.cpp")
 +	include_directories("${GUNMOD_PORT_DIR}")
 +endif()
 +
@@ -68,6 +70,7 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
  		WeaponNameAndId("nailgun", WEAPON_NAILGUN),
  		WeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),
 +		WeaponNameAndId("gravgun", WEAPON_GRAVGUN),
++		WeaponNameAndId("ar2", WEAPON_AR2),
  		WeaponNameAndId("melee", WEAPON_MELEE),
  		WeaponNameAndId("pistol", WEAPON_PISTOL),
 @@ -344,4 +344,5 @@ void ModFeatures::EnableDefaultWeapons()
@@ -75,6 +78,7 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
  	weapons[WEAPON_TRIPMINE] = true;
  	weapons[WEAPON_SNARK] = true;
 +	weapons[WEAPON_GRAVGUN] = true;
++	weapons[WEAPON_AR2] = true;
  }
 @@ -1649,5 +1649,6 @@ void GameDLLInit()
  	CVAR_REGISTER( &displaysoundlist );
@@ -331,3 +335,17 @@ diff --git a/dlls/hornet.h b/dlls/hornet.h
 +	}
  
  	TakeDamageResult TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, const DamageInfo& damageInfo ) override;
+
+diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
+--- a/dlls/weapons.cpp
++++ b/dlls/weapons.cpp
+@@ -300,6 +300,8 @@ void RegisterAmmoTypes()
+ 	g_AmmoRegistry.Register("9mm", _9MM_MAX_CARRY);
+ 	g_AmmoRegistry.Register("ARgrenades", M203_GRENADE_MAX_CARRY);
++	g_AmmoRegistry.Register("AR2", 120);
++	g_AmmoRegistry.Register("AR2grenades", 3);
+ 	g_AmmoRegistry.Register("357", _357_MAX_CARRY);
+@@ -347,6 +349,8 @@ void W_Precache( CBaseEntity* pWorld )
+ 	UTIL_PrecacheOther( "ammo_crossbow" );
++	UTIL_PrecacheOther( "ammo_ar2" );
++	UTIL_PrecacheOther( "ammo_ar2_altfire" );
