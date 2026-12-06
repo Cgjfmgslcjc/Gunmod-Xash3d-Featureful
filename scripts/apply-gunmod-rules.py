@@ -25,7 +25,7 @@ def replace_once(text: str, old: str, new: str, label: str) -> str:
 def transform_cmake(text: str) -> str:
     anchor = "include_directories (. wpn_shared ../common ../engine ../pm_shared ../game_shared ../public)"
     insertion = """if(GUNMOD_PORT_ENABLE_GRAVGUN)
-\tlist(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp")
+\tlist(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp" "${GUNMOD_PORT_DIR}/gateofbabylon.cpp")
 endif()
 
 """
@@ -69,7 +69,7 @@ def transform_game(text: str) -> str:
 \t\tcase WEAPON_GRAVGUN:
 \t\tcase WEAPON_AR2:
 \t\tcase WEAPON_BIG_COCK:
-\t\tcase WEAPON_GRAPPLE:
+\t\tcase WEAPON_GATEOFBABYLON:\n\\t\\tcase WEAPON_GRAPPLE:
 \t\tcase WEAPON_M249:
 \t\tcase WEAPON_DISPLACER:
 \t\tcase WEAPON_SHOCKRIFLE:
