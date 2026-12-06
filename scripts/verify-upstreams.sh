@@ -14,9 +14,15 @@ check_repo() {
   echo "OK: $label @ $actual"
 }
 
-check_repo upstream/xash3d-fwgs 3372becffbaa5ed0cf004c153a3b8f3eca9f3f42 "Xash3D FWGS"
+# These are coordinated 2026-12-05 source snapshots. Xash3D's Android
+# Gradle versionName is the authoritative check for the 0.21 engine line.
+check_repo upstream/xash3d-fwgs 3372becffbaa5ed0cf004c153a3b8f3eca9f3f42 "Xash3D FWGS 0.21"
 check_repo upstream/halflife-featureful bd4ef3abccb37023c775439ba73fdcf44c5c1e66 "Featureful"
 check_repo upstream/gunmod efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1 "Gunmod"
+
+ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
+[[ -f "$ENGINE_GRADLE" ]] || fail "Xash3D Android Gradle configuration is missing"
+grep -Fq 'versionName = "0.21-" + getGitHash()' "$ENGINE_GRADLE" || fail "Pinned Xash3D source does not identify itself as the 0.21 engine line"
 
 for path in \
   upstream/halflife-featureful/CMakeLists.txt \
@@ -38,5 +44,5 @@ grep -q 'WeaponId() const override { return WEAPON_GRAVGUN; }' port/gunmod/gravg
 grep -q 'UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || fail "Gravity gun must remain server-authoritative"
 grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' patches/featureful/0001-enable-gunmod-prop.patch || fail "Android CMake integration patch is missing"
 
-echo "Upstream and staged port source verification passed."
+echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
