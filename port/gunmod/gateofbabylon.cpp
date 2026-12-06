@@ -7,6 +7,7 @@
 #include "sprite.h"
 #include "soundent.h"
 #include "skill.h"
+#include "com_model.h"
 
 namespace
 {
