@@ -216,7 +216,7 @@ BOOL CGravGun::HasAmmo(void)
 void CGravGun::Attack(void)
 {
 	pev->nextthink = gpGlobals->time + 1.1;
-	m_flNextGravgunAttack - gpGlobals->time + 0.5;
+	m_flNextGravgunAttack = gpGlobals->time + 0.5;
 
 	UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
 	Vector vecAiming = gpGlobals->v_forward;
