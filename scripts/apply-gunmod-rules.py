@@ -172,6 +172,7 @@ def transform_shockrifle(text: str) -> str:
         ("params.fire.projectileOffsetSide = 9.0f;", "params.fire.projectileOffsetSide = 12.0f;"),
         ("params.fire.projectileOffsetUp = -7.0f;", "params.fire.projectileOffsetUp = -12.0f;"),
         ("params.fire.projectileAdjustToCross = true;", "params.fire.projectileAdjustToCross = false;"),
+        ("params.fire.projectileRespectPunchangle = true;", "params.fire.projectileRespectPunchangle = false;"),
         ("params.fire.cycleTime = bIsMultiplayer() ? 0.1f : 0.2f;", "params.fire.cycleTime = 0.33f;"),
         ("params.fire.autoAimDegree = AUTOAIM_10DEGREES;", "params.fire.autoAimDegree = 0.0f;"),
         ("params.recharge.interval = bIsMultiplayer() ? 0.25f : 0.5f;", "params.recharge.interval = 0.6f;"),
