@@ -499,6 +499,9 @@ WeaponParameters CGateOfBabylon::GetDefaultParameters() const
 
 bool CGateOfBabylon::AddToPlayer(CBasePlayer* player)
 {
+	// A dropped/reacquired weapon must not inherit portals attached to its
+	// previous owner.
+	RemoveSpawners();
 	return AddToPlayerDefault(player);
 }
 
