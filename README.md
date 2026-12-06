@@ -69,4 +69,4 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Build the current adapted gravity-gun/prop/AR2 server slice and Featureful client as an Android arm64-v8a debug APK with the pinned NDK (source/build validation only; runtime not yet tested).
 - [ ] Package a test mod and validate it in Xash3D FWGS 0.21 on-device.
 
-The current partial-slice debug APK is available as a GitHub Actions artifact; it is not a complete Gunmod port and has not been runtime-tested. Full Gunmod feature parity remains in progress.
+The current partial-slice debug APK is available as a GitHub Actions artifact from [run 47614135397](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/47614135397); it is not a complete Gunmod port and has not been runtime-tested. Full Gunmod feature parity remains in progress.
