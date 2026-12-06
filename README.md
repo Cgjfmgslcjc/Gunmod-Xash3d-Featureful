@@ -45,6 +45,10 @@ The integration patch registers the gravity gun with Featureful's weapon-feature
 5. Keep Android packaging separate from engine binaries. The output should be a mod package installable into the Xash3D game-data directory.
 6. Every ported server-side feature must have its client-side counterpart where applicable.
 
+## Port coverage
+
+See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of Gunmod weapons, gameplay systems, client DLL/HUD, prediction, events and assets. The current implementation is a partial server-side port, not a complete Gunmod migration.
+
 ## Current status
 
 - [x] Target repository created.
@@ -52,9 +56,9 @@ The integration patch registers the gravity gun with Featureful's weapon-feature
 - [x] Verify the pinned Xash3D commit identifies itself as version 0.21 in its Android build configuration.
 - [x] Diff Gunmod against Featureful and classify server/client/shared changes.
 - [x] Adapt prop and gravity-gun server code plus common grab/push interaction hooks (native compile verification pending).
-- [ ] Port remaining server DLL and shared gameplay code.
-- [ ] Port client DLL, HUD, weapon prediction, and events.
-- [ ] Migrate Android asset packaging.
+- [ ] Port remaining custom weapons and Gunmod-specific server/shared gameplay systems (see [PORTING_MATRIX.md](PORTING_MATRIX.md)).
+- [ ] Port or behaviorally replace the Gunmod client DLL, weapon prediction, events, HUD and input/view effects.
+- [ ] Inventory all Gunmod assets/configuration/maps and implement a reproducible, rights-aware Android asset delivery path.
 - [ ] Build arm64-v8a game libraries with the current Android NDK.
 - [ ] Package a test mod and validate it in Xash3D FWGS 0.21 on-device.
 
