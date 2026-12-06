@@ -64,11 +64,11 @@ The pinned Gunmod Android client build includes the stock weapon client code and
 
 | Area | Current status | Missing work |
 |---|---|---|
-| Original Gunmod asset source | Present as pinned submodule | Keep source assets out of this public integration repository unless redistribution rights are established |
-| AR2 asset presence | Verified in source pak | Verify every referenced model, sprite, sound and HUD entry against runtime precache/use sites |
-| Other custom weapon assets | Not yet inventoried | Build a manifest for all custom models, sounds, sprites, event scripts and HUD metadata |
-| Map/config assets | Not yet inventoried | Check maps, cfg files, skill data, entity definitions and resource manifests |
-| Runtime asset delivery | Not ported | Define a lawful, reproducible install/packaging path for user-supplied or otherwise redistributable assets |
+| Original Gunmod asset source | Present as pinned submodule | Source is `upstream/gunmod/android/pak/` at the pinned Gunmod commit; keep binary assets out of the public integration repo |
+| Gunmod Android asset inventory | Initial inventory verified | The pinned source contains 103 files (about 9.89 MB): models, sounds, sprites and weapon HUD metadata; continue auditing code/map references for assets outside this Android PAK |
+| Runtime asset delivery | Packaging pipeline implemented; runtime pending | Build script creates the original-compatible `extras.pak` from the pinned submodule, places it in Featureful's Android APK assets, and launcher extracts it to private storage then passes `pakfile` to Xash3D 0.21 (`XASH3D_EXTRAS_PAK2`); verify on-device after the full port is ready |
+| Base-game assets | External dependency | Valve/Half-Life base-game assets are not part of Gunmod's Android PAK and must be supplied by the installed base game |
+| Map/config assets | Not yet inventoried | Check maps, cfg files, skill data, entity definitions and resource manifests; the Android PAK is not assumed to contain all map/config content |
 
 ## Source-list finding
 
@@ -87,4 +87,4 @@ A feature is only marked complete when all applicable items are verified:
 6. Co-op-specific checks are required only in the final Co-op phase; they are not a prerequisite for completing the preceding port stages.
 7. Source-level checks and native compilation pass; runtime testing is recorded separately.
 
-The current staged server-side slice—including prop/Gravity Gun, AR2, M249, Knife, Shock Rifle, Displacer/Beam Gravity Gun hooks, Gunmod rules, and initial Big Cock, Flying Crowbar and Bottle implementations—has passed Android arm64-v8a native compilation in earlier runs. This is only a compile result, not proof of runtime behavior or full Gunmod parity. The user's latest `engine.log` records many missing Gunmod models and sounds, a missing `featureful` game directory warning, and a SIGSEGV at address 0x0 during renderer setup; the log does not contain a native backtrace, so the exact crash site is not established. Runtime asset delivery and client/resource integration are clearly incomplete. **APK packaging is paused**: the Android workflow has been changed to manual-only and must not be run again until the porting matrix, asset delivery, and runtime checks are ready. A successful native build alone is not a feature-completion signal.
+The current staged server-side slice—including prop/Gravity Gun, AR2, M249, Knife, Shock Rifle, Displacer/Beam Gravity Gun hooks, Gunmod rules, and initial Big Cock, Flying Crowbar and Bottle implementations—has passed Android arm64-v8a native compilation in earlier runs. This is only a compile result, not proof of runtime behavior or full Gunmod parity. The user's latest `engine.log` records many missing Gunmod models and sounds, a missing `featureful` game directory warning, and a SIGSEGV at address 0x0 during renderer setup; the log does not contain a native backtrace, so the exact crash site is not established. The original pinned Gunmod Android PAK has now been inventoried and a build-time `extras.pak` packaging/extraction path has been implemented, but it has not yet been built into an APK or runtime-tested. **APK packaging is paused**: the Android workflow is manual-only and must not be run until the porting matrix and runtime checks are ready. A successful native build alone is not a feature-completion signal.
