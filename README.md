@@ -34,7 +34,7 @@ See [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md) for the pinned Featureful/Xash3D 
 
 ## Gravity-gun availability
 
-The integration patch registers the gravity gun with Featureful's weapon-feature system and enables it by default. Its grab/push interaction now covers weapons, ammo, items, monsters and props; player dragging is controlled separately by `mp_gravgun_players` and defaults to off. It can be disabled by adding `-gravgun` to `features/featureful_weapons.cfg` in the mod configuration.
+The integration patch registers the gravity gun with Featureful's weapon-feature system and enables it by default. Its grab/push interaction now covers weapons, ammo, items, monsters, props and pushable breakables; player dragging is controlled separately by `mp_gravgun_players` and defaults to off. It can be disabled by adding `-gravgun` to `features/featureful_weapons.cfg` in the mod configuration.
 
 ## Porting principles
 
