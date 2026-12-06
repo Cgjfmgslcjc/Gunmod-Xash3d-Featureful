@@ -5,6 +5,7 @@ The current adapted server-side sources are:
 - `prop.cpp` / `prop.h`: physics prop, impact damage, breakable behavior, and Gravity Gun interaction.
 - `gravgun.cpp`: Gravity Gun weapon adapted to Featureful's modern weapon registry and ownership tracking.
 - `ar2ball.cpp` / `ar2ball.h`: the standalone AR2 energy sphere entity (`ar2grenade`), including bounce movement, direct-hit damage, timed/water detonation, two-band blast damage, shockwave cylinders, and Gravity Gun interaction.
+- `ar2.cpp`: the Featureful-native `weapon_ar2` implementation, custom five-pellet primary fire, energy-sphere secondary fire, reload/idle behavior, and the `ammo_ar2` / `ammo_ar2_altfire` pickup entities.
 
 ## Integration
 
