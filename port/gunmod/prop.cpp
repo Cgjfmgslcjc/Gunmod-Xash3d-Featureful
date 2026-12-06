@@ -33,7 +33,7 @@
 #include "prop.h"
 #include "../game_shared/damageinfo.h"
 
-extern void respawn( entvars_t *pev, BOOL fCopyCorpse );
+extern void respawn( entvars_t *pev, bool fCopyCorpse );
 
 Vector UTIL_AngleVectorsF(const Vector &angles)
 {
@@ -557,7 +557,7 @@ void CProp::PropUse(CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useT
 
 			if ( player->m_pActiveItem )
 			{
-				CBasePlayerWeapon *weapon = (CBasePlayerWeapon *) player->m_pActiveItem->GetWeaponPtr();
+				CBasePlayerWeapon *weapon = (CBasePlayerWeapon *) player->m_pActiveItem;
 
 
 				//m_Holstered->m_pActiveItem->Holster(); // strange bug here. ValveWHY?
@@ -883,7 +883,7 @@ void CProp::TolchokTouch( CBaseEntity *pOther )
 	pPlayer->RemoveAllItems( TRUE );
 	respawn( pPlayer->pev, !( pPlayer->m_afPhysicsFlags & PFLAG_OBSERVER ) );
 	EMIT_SOUND( ENT( pPlayer->pev ), CHAN_VOICE, "misc/ear_ringing.wav", 1, ATTN_NORM );
-	Killed( NULL, NULL);
+	Killed( pev, NULL, GIB_NORMAL );
 }
 
 void CProp::BounceSound(void)
