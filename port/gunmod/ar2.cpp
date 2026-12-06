@@ -81,7 +81,7 @@ WeaponParameters CAR2::GetDefaultParameters() const
 		WeaponParameters::IdleAnim{AR2_IDLE1, 0.5f, 111.0f / 35.0f},
 	};
 
-	params.reload.animIndex = {WeaponParameters::ReloadAnim(AR2_RELOAD)};
+	params.reload.animIndex.main = WeaponParameters::ReloadAnimArray{WeaponParameters::ReloadAnim(AR2_RELOAD)};
 	params.reload.duration = 1.0f;
 
 	params.dropAmmo.classname = "ammo_ar2";
