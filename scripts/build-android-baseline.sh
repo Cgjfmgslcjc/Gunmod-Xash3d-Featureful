@@ -34,7 +34,7 @@ if ! grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' "$FEATUREFUL/dlls/CMakeLists.txt"; the
   git -C "$FEATUREFUL" apply "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch"
 fi
 
-# Enable the staged prop entity in the server .so target.
+# Enable the staged gravity-gun and prop sources in the server .so target.
 python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
 from pathlib import Path
 import sys

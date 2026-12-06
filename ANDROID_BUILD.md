@@ -16,7 +16,7 @@ On Android, Xash3D's library naming scheme requires the OS and architecture suff
 
 These are actual ELF shared objects. A Windows `.dll` is not renamed or loaded on Android.
 
-## Baseline toolchain gate
+## Gravity-gun and prop compile gate
 
 Run:
 

@@ -49,10 +49,10 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
 
-      - name: Build Featureful Android ARM64 baseline
+      - name: Build Gunmod gravity-gun/prop Android ARM64 slice
         run: bash scripts/build-android-baseline.sh
 
-      - name: Upload baseline APK and ABI inspection
+      - name: Upload gravity-gun/prop APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
           name: gunmod-featureful-gravgun-arm64
