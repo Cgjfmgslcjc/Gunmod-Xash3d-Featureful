@@ -70,6 +70,57 @@ def transform_multiplay(text: str) -> str:
     return replace_once(text, anchor, insertion + anchor, "multiplay_gamerules.cpp spawn loadout hook")
 
 
+def transform_m249(text: str) -> str:
+    pairs = [
+        ("p->iPosition = 3;", "p->iPosition = 4;"),
+        ("params.initialAmmoAmount = 50;", "params.initialAmmoAmount = 100;"),
+        ('params.fire.damageInfo.main.damage = ::GetSkillValueRange("plr_556_bullet");',
+         "params.fire.damageInfo.main.damage = 3.0f;"),
+        ("params.fire.anims = {M249_SHOOT1, M249_SHOOT2, M249_SHOOT3};",
+         "params.fire.anims = {M249_SHOOT1, M249_SHOOT2};"),
+        ("params.fire.idleDelay = 0.2f;", "params.fire.idleDelay = FloatRange(10.0f, 15.0f);"),
+        ("params.fire.clientPunchPitch = FloatRange(-2.0f, 2.0f);",
+         "params.fire.clientPunchPitch = FloatRange(-1.0f, 1.0f);"),
+        ("params.fire.clientPunchYaw = FloatRange(-1.0f, 1.0f);",
+         "params.fire.clientPunchYaw = FloatRange(-2.0f, 2.0f);"),
+        ("params.fire.pushbackForce = 35.0f;", "params.fire.pushbackForce = 53.0f;"),
+        ("params.fire.pushbackVertical = bIsMultiplayer();", "params.fire.pushbackVertical = true;"),
+        ('params.fire.shellModel = "models/saw_shell.mdl";', "params.fire.shellModel = nullptr;"),
+        ('params.fire.shellModelAlternating = "models/saw_link.mdl";',
+         "params.fire.shellModelAlternating = nullptr;"),
+        ("params.fire.gunSmokeAttachment = 1;", "params.fire.gunSmokeAttachment = 0;"),
+    ]
+    for index, (old, new) in enumerate(pairs):
+        text = replace_once(text, old, new, f"M249 parity parameter {index + 1}")
+
+    text = replace_once(
+        text,
+        "params.fire.fireType = WeaponParameters::Fire::BULLETS;\n",
+        "params.fire.fireType = WeaponParameters::Fire::BULLETS;\n\tparams.fire.bulletCount = 4;\n",
+        "M249 four-pellet fire count",
+    )
+    text = replace_once(
+        text,
+        "params.fire.spread.SetStaticSpread(false, {\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_3DEGREES, PlayerMovementConditions::Ducking()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_15DEGREES, PlayerMovementConditions::Moving()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_6DEGREES, PlayerMovementConditions())\n\t\t});\n\t}\n\telse\n\t{\n\t\tparams.fire.spread.SetStaticSpread(false, {\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_2DEGREES, PlayerMovementConditions::Ducking()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_10DEGREES, PlayerMovementConditions::Moving()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_4DEGREES, PlayerMovementConditions())\n\t\t});\n\t}",
+        "params.fire.spread.SetStaticSpread(false, VECTOR_CONE_6DEGREES);",
+        "M249 static 6-degree spread",
+    )
+    old_sound = """params.fire.sound = {
+\t\tCHAN_WEAPON,
+\t\t{"weapons/saw_fire1.wav"},
+\t\t1.0f,
+\t\tATTN_NORM,
+\t\tIntRange(94, 109)
+\t};"""
+    new_sound = """params.fire.sound = {
+\t\tCHAN_WEAPON,
+\t\t{"weapons/saw_fire1.wav", "weapons/saw_fire2.wav", "weapons/saw_fire3.wav"},
+\t\t1.0f,
+\t\tATTN_NORM,
+\t\tPITCH_NORM
+\t};"""
+    return replace_once(text, old_sound, new_sound, "M249 randomized three-sound fire set")
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
@@ -78,6 +129,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_cmake),
         (FEATUREFUL / "dlls" / "game.cpp", transform_game),
         (FEATUREFUL / "dlls" / "multiplay_gamerules.cpp", transform_multiplay),
+        (FEATUREFUL / "dlls" / "m249.cpp", transform_m249),
     ]
     for path, transform in targets:
         if not path.is_file():
