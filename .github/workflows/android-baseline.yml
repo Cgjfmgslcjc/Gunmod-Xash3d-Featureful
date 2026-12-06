@@ -61,7 +61,6 @@ jobs:
           # the producer "yes" can exit 141 after sdkmanager closes stdin.
           set +o pipefail
           yes | "$SDKMANAGER" --licenses
-          set -o pipefail
           yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
           set -o pipefail
 
