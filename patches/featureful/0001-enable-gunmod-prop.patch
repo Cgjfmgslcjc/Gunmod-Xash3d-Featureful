@@ -18,7 +18,7 @@ diff --git a/dlls/cbase.h b/dlls/cbase.h
 diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
 --- a/game_shared/weapon_ids.h
 +++ b/game_shared/weapon_ids.h
-@@ -36,4 +36,5 @@
+@@ -36,4 +36,6 @@
  #define WEAPON_NAILGUN			29
  #define WEAPON_GRENADE_LAUNCHER	30
 +#define WEAPON_GRAVGUN			31
@@ -38,7 +38,7 @@ diff --git a/game_shared/dmg_types.h b/game_shared/dmg_types.h
 diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 --- a/dlls/CMakeLists.txt
 +++ b/dlls/CMakeLists.txt
-@@ -241,5 +241,17 @@
+@@ -241,5 +241,18 @@
  if(NOT MSVC)
  	set_source_files_properties(ropes.cpp PROPERTIES COMPILE_FLAGS -O0)
  endif()
@@ -66,21 +66,21 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
  
  ModFeatures::ModFeatures()
  {
-@@ -297,4 +297,5 @@ bool ModFeatures::EnableWeapon(const char *name, bool enable)
+@@ -297,4 +298,6 @@ bool ModFeatures::EnableWeapon(const char *name, bool enable)
  		WeaponNameAndId("nailgun", WEAPON_NAILGUN),
  		WeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),
 +		WeaponNameAndId("gravgun", WEAPON_GRAVGUN),
 +		WeaponNameAndId("ar2", WEAPON_AR2),
  		WeaponNameAndId("melee", WEAPON_MELEE),
  		WeaponNameAndId("pistol", WEAPON_PISTOL),
-@@ -344,4 +344,5 @@ void ModFeatures::EnableDefaultWeapons()
+@@ -344,4 +347,6 @@ void ModFeatures::EnableDefaultWeapons()
  	weapons[WEAPON_SATCHEL] = true;
  	weapons[WEAPON_TRIPMINE] = true;
  	weapons[WEAPON_SNARK] = true;
 +	weapons[WEAPON_GRAVGUN] = true;
 +	weapons[WEAPON_AR2] = true;
  }
-@@ -1649,5 +1649,6 @@ void GameDLLInit()
+@@ -1649,5 +1653,6 @@ void GameDLLInit()
  	CVAR_REGISTER( &displaysoundlist );
  	CVAR_REGISTER( &allow_spectators );
 +	CVAR_REGISTER( &mp_gravgun_players );
@@ -339,13 +339,16 @@ diff --git a/dlls/hornet.h b/dlls/hornet.h
 diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 --- a/dlls/weapons.cpp
 +++ b/dlls/weapons.cpp
-@@ -300,6 +300,8 @@ void RegisterAmmoTypes()
+@@ -292,6 +292,8 @@ void RegisterAmmoTypes()
  	g_AmmoRegistry.Register("9mm", _9MM_MAX_CARRY);
  	g_AmmoRegistry.Register("ARgrenades", M203_GRENADE_MAX_CARRY);
 +	g_AmmoRegistry.Register("AR2", 120);
 +	g_AmmoRegistry.Register("AR2grenades", 3);
  	g_AmmoRegistry.Register("357", _357_MAX_CARRY);
-@@ -347,6 +349,8 @@ void W_Precache( CBaseEntity* pWorld )
+@@ -362,4 +364,6 @@ void W_Precache( CBaseEntity* pWorld )
+ 	UTIL_PrecacheOther( "ammo_rpgclip" );
  	UTIL_PrecacheOther( "ammo_crossbow" );
 +	UTIL_PrecacheOther( "ammo_ar2" );
 +	UTIL_PrecacheOther( "ammo_ar2_altfire" );
+ 
+ 	if (g_pGameRules->DeadPlayerWeapons(nullptr) != GR_PLR_DROP_GUN_NO)
