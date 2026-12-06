@@ -242,6 +242,14 @@ void CAR2::WeaponIdle()
 class CAR2Ammo : public CBasePlayerAmmo
 {
 public:
+	void Spawn() override
+	{
+		CBasePlayerAmmo::Spawn();
+		// Match the original Gunmod cartridge orientation and pickup hull.
+		pev->angles = Vector(-90, 0, 0);
+		UTIL_SetSize(pev, Vector(-16, -16, -3), Vector(16, 16, 13));
+	}
+
 	const char* DefaultModel() override { return "models/combine_rifle_cartridge01.mdl"; }
 	const char* AmmoName() override { return "AR2"; }
 	int DefaultAmount() override { return 30; }
