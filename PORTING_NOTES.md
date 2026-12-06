@@ -10,7 +10,7 @@ The source pins are coordinated snapshots from 2026-12-05:
 
 The Xash3D pin is on the 0.21 engine line: its Android Gradle configuration explicitly sets `versionName = "0.21-" + getGitHash()`. The pinned engine commit is the current upstream master head observed on 2026-12-06, not an older 0.20-era SDK. Featureful is the game-DLL SDK / Android mod-extension project and uses the Xash3D FWGS library ABI; the separately pinned engine is the runtime compatibility target. The integration build compiles Featureful's game libraries, not the Xash3D engine APK itself.
 
-Do not advance one upstream independently without reviewing the engine/SDK ABI relationship. `scripts/verify-upstreams.sh` checks the exact commits and the 0.21 identity before the Android build proceeds.
+Do not advance one upstream independently without reviewing the engine/SDK ABI relationship. `scripts/verify-upstreams.sh` checks the exact commits and the 0.21 identity, then compares the `enginefuncs_t` callback slot order and `INTERFACE_VERSION` in Featureful and Xash3D before the Android build proceeds. The current headers expose 161 engine callback slots in the same order (the legacy `CheckParm` field name is normalized); this is a structural compatibility check, not a substitute for compiling and testing against the runtime.
 
 ## Findings from the upstream source trees
 
