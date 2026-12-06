@@ -515,7 +515,7 @@ void CProp::Die( void )
 	if ( Explodable() && (m_attacker) )
 	{
 		ExplosionCreate( pev->origin, pev->angles, m_attacker->edict(), ExplosionMagnitude(), FALSE );
-		RadiusDamage ( pev->origin, pev, m_attacker->pev, ExplosionMagnitude(), ExplosionMagnitude() * 2.5 , CLASS_NONE, DMG_BLAST );
+		RadiusDamage(pev->origin, pev, m_attacker->pev, RadiusDamageInfo(DamageInfo(ExplosionMagnitude(), DMG_BLAST), ExplosionMagnitude() * 2.5f), CLASS_NONE);
 	}
 	UTIL_SetSize(pev, Vector( 0, 0, 0), Vector(0, 0, 0) );
 }
