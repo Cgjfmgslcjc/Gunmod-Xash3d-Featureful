@@ -274,5 +274,6 @@ grep -Fq 'params.fire.cycleTime = 0.33f;' scripts/apply-gunmod-rules.py || fail 
 grep -Fq 'params.recharge.interval = 0.6f;' scripts/apply-gunmod-rules.py || fail "Shock Rifle Gunmod recharge interval adaptation is missing"
 grep -Fq 'params.fire.damageInfo.main.damage = 15.0f;' scripts/apply-gunmod-rules.py || fail "Knife primary slash damage adaptation is missing"
 grep -Fq 'params.fire.damageInfo.Materialize(true).damage = 40.0f;' scripts/apply-gunmod-rules.py || fail "Knife secondary stab damage adaptation is missing"
+grep -Fq 'bool UseDecrement() override { return false; }' scripts/apply-gunmod-rules.py || fail "Displacer/Grapple server-authoritative weapon prediction adapters are missing"
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
