@@ -159,6 +159,7 @@ grep -q 'UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || f
 [[ -f port/gunmod/ar2ball.h && -f port/gunmod/ar2ball.cpp ]] || fail "AR2 energy sphere source is missing"
 [[ -f port/gunmod/ar2.cpp ]] || fail "AR2 weapon and ammo pickup source is missing"
 [[ -f port/gunmod/gunmod_rules.cpp && -f port/gunmod/gunmod_rules.h ]] || fail "Gunmod weapon/ammo spawn-rule adapter is missing"
+[[ -f port/gunmod/big_cock.cpp ]] || fail "Gunmod Big Cock weapon source is missing"
 grep -Fq 'LINK_WEAPON_TO_CLASS(weapon_ar2, CAR2)' port/gunmod/ar2.cpp || fail "AR2 weapon classname is not registered"
 grep -Fq 'WeaponId() const override { return WEAPON_AR2; }' port/gunmod/ar2.cpp || fail "AR2 weapon ID adapter is missing"
 grep -Fq 'params.ammoName = "AR2";' port/gunmod/ar2.cpp || fail "AR2 primary ammo name is missing"
@@ -181,6 +182,9 @@ grep -Fq 'g_AmmoRegistry.Register("AR2grenades", 3);' patches/featureful/0001-en
 grep -Fq 'WEAPON_AR2' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 weapon ID is not reserved in Featureful"
 grep -Fq 'WeaponNameAndId("ar2", WEAPON_AR2)' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 weapon feature name is not registered"
 grep -Fq 'weapons[WEAPON_AR2] = true;' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 is not enabled by default"
+grep -Fq '#define WEAPON_BIG_COCK' patches/featureful/0001-enable-gunmod-prop.patch || fail "Big Cock weapon ID is not reserved"
+grep -Fq 'WeaponNameAndId("big_cock", WEAPON_BIG_COCK)' patches/featureful/0001-enable-gunmod-prop.patch || fail "Big Cock is not registered in Featureful's weapon feature list"
+grep -Fq 'LINK_WEAPON_TO_CLASS(weapon_big_cock, CBigCock)' port/gunmod/big_cock.cpp || fail "Big Cock classname is not registered"
 for weapon in GRAPPLE M249 DISPLACER SHOCKRIFLE KNIFE; do
   grep -Fq "weapons[WEAPON_$weapon] = true;" patches/featureful/0001-enable-gunmod-prop.patch || fail "Featureful Gunmod-compatible weapon $weapon is not enabled by the integration patch"
 done
