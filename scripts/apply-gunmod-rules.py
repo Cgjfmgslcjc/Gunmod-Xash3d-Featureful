@@ -107,6 +107,7 @@ def transform_multiplay(text: str) -> str:
 
 
 def transform_m249(text: str) -> str:
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_M249; }", "int WeaponId() const override { return WEAPON_M249; }\\n\\tbool UseDecrement() override { return false; }", "M249 server-authoritative prediction")
     pairs = [
         ("p->iPosition = 3;", "p->iPosition = 4;"),
         ("params.initialAmmoAmount = 50;", "params.initialAmmoAmount = 100;"),
@@ -222,6 +223,7 @@ def transform_shockbeam(text: str) -> str:
 
 
 def transform_shockrifle(text: str) -> str:
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\\n\\tbool UseDecrement() override { return false; }", "Shock Rifle server-authoritative prediction")
     pairs = [
         ("params.fire.projectileOffsetSide = 9.0f;", "params.fire.projectileOffsetSide = 12.0f;"),
         ("params.fire.projectileOffsetUp = -7.0f;", "params.fire.projectileOffsetUp = -12.0f;"),
@@ -238,6 +240,7 @@ def transform_shockrifle(text: str) -> str:
 
 
 def transform_knife(text: str) -> str:
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_KNIFE; }", "int WeaponId() const override { return WEAPON_KNIFE; }\\n\\tbool UseDecrement() override { return false; }", "Knife server-authoritative prediction")
     pairs = [
         ("p->iPosition = 2;", "p->iPosition = 1;"),
         ('params.fire.damageInfo.main.damage = ::GetSkillValueRange("plr_knife");',
