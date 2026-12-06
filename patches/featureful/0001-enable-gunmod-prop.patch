@@ -259,7 +259,7 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
 diff --git a/dlls/client.cpp b/dlls/client.cpp
 --- a/dlls/client.cpp
 +++ b/dlls/client.cpp
-@@ -1702,4 +1702,17 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *host, int hostflags, int player, unsigned char *pSet )
+@@ -1700,6 +1700,21 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *host, int hostflags, int player, unsigned char *pSet )
  	if( !player )
  	{
  		state->playerclass  = ent->v.playerclass;
