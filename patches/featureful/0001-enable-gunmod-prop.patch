@@ -281,3 +281,19 @@ diff --git a/dlls/client.cpp b/dlls/client.cpp
  	}
  
  	// Special stuff for players only
+diff --git a/dlls/func_break.h b/dlls/func_break.h
+--- a/dlls/func_break.h
++++ b/dlls/func_break.h
+@@ -45,6 +45,14 @@ class CBreakable : public CBaseDelay
+ 	void EXPORT BreakableThink();
+ 	void EXPORT Die();
++	float TouchGravGun(CBaseEntity*, int) override
++	{
++		if (pev->movetype == MOVETYPE_PUSHSTEP)
++		{
++			pev->framerate = 1;
++			return 200;
++		}
++		return 0;
++	}
+ 	void DieToActivator(CBaseEntity* pActivator);
