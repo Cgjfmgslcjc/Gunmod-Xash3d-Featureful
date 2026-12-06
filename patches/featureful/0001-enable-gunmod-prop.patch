@@ -79,6 +79,14 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
  	weapons[WEAPON_SNARK] = true;
 +	weapons[WEAPON_GRAVGUN] = true;
 +	weapons[WEAPON_AR2] = true;
++	// Gunmod weapons already implemented by Featureful; enable them for
++	// world/map pickup. Gunmod's separate mp_allow_weapon list still controls
++	// which of these are included in the non-Co-op spawn loadout.
++	weapons[WEAPON_GRAPPLE] = true;
++	weapons[WEAPON_M249] = true;
++	weapons[WEAPON_DISPLACER] = true;
++	weapons[WEAPON_SHOCKRIFLE] = true;
++	weapons[WEAPON_KNIFE] = true;
  }
 @@ -1649,5 +1653,6 @@ void GameDLLInit()
  	CVAR_REGISTER( &displaysoundlist );
