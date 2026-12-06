@@ -28,7 +28,7 @@ Legend:
 | Physics props | Ported (partial) | Compare all prop keyvalues, shapes, material sounds, break/respawn/explosion behavior, save/restore and map compatibility |
 | Gunmod weapon/ammo rules (`gunmod.cpp`) | Ported (partial, non-Co-op) | `mp_gunmod`, `mp_tolchock` cvars, `mp_allow_weapon`, `mp_allow_ammo`, default weapon/ammo allow-lists, non-Co-op spawn loadout, optional toilet prop on weapon respawn, and the independent `mp_lightstyle <number> <pattern>` server command are adapted; full ammo-cap parity for all ammo types remains open |
 | Co-op rules (`coop.cpp`) | Deferred to final phase | Implement only after core player, weapon, ammo, entity, client and multiplayer foundations are stable; then port spawn, inventory, revive/respawn, friendly-fire and co-op map behavior |
-| Common entity garbage collection (`gravgunmod.cpp`) | Ported (partial) | Added `ent_rungc 0` for conservative cleanup of spark showers, fast-falling pickups/props and gibs; owner/pattern-based cleanup, out-of-world scans and enttools-owned entity cleanup remain deferred |\n| Entity tools (`enttools.cpp`) | Not ported | `ent_list`, `ent_info`, `ent_fire`, `ent_create`, ownership checks, blacklists and safety limits |
+| Common entity garbage collection (`gravgunmod.cpp`) | Ported (partial) | Added `ent_rungc 0` for conservative cleanup of spark showers, fast-falling pickups/props and gibs; owner/pattern-based cleanup, out-of-world scans and enttools-owned entity cleanup remain deferred |\n| Entity tools (`enttools.cpp`) | Base commands provided by Xash3D 0.21; Gunmod-specific extensions not ported | Reuse engine `ent_create`, `ent_fire`, `ent_info`, `ent_list` and `ent_getvars` (server-controlled by `sv_enttools_enable` / `sv_enttools_maxfire`); audit/port only Gunmod additions such as `ent_dump`, per-player create-rate limits, class blacklists, owner checks and owner-scoped cleanup |
 | Unpredicted weapon base (`unpredictedweapon.cpp`) | Partially behaviorally replaced | The shared legacy base itself is not copied; current custom weapons preserve its server-authoritative behavior through explicit `UseDecrement() == false` overrides (Gravity Gun, AR2, Big Cock, M249, Knife, Shock Rifle, Displacer and Grapple). Gate of Babylon still depends on the same behavior and remains unported |
 | Flying crowbar (BMOD) | Ported (partial; initial server entity) | Runtime collision/ownership/pickup behavior, weapon drop/spawn parity, client effects and required assets; runtime not tested |
 | Bottle | Ported (partial; initial server prop and player sit state) | Runtime physics, sit detection, breakage/effects and map behavior; runtime not tested |
@@ -42,6 +42,27 @@ Legend:
 
 The integration now adapts the original Gunmod weapon and ammo allow-lists into a Featureful server-side module. It registers `mp_gunmod` and `mp_tolchock`, adds `mp_allow_weapon` and `mp_allow_ammo`, and applies the default Gunmod non-Co-op spawn loadout (crowbar, Glock and 68 rounds of 9mm) through Featureful `GiveNamedItem`/`GiveAmmo`. In the original code, `mp_gunmod` controls custom-weapon precaching; the adapter gates Featureful's custom weapon availability on that cvar without using it as a spawn-loadout switch. The adapter intentionally does not modify Co-op spawn or inventory behavior. The original optional weapon entries are retained in the allow-list, but commands enabling a weapon will only work once that weapon classname is ported and registered. The `mp_tolchock` cvar now controls the original 1-in-201 toilet-prop spawn at weapon respawn; the behavior still needs in-game validation.
 
+## Entity Tools: engine functionality versus Gunmod extensions
+
+The pinned Xash3D FWGS 0.21 engine already implements the general-purpose entity commands documented in `upstream/xash3d-fwgs/Documentation/extensions/entity-tools.md`:
+
+- `ent_create`: create an entity and apply key/value pairs.
+- `ent_fire`: modify supported fields or invoke supported entity actions.
+- `ent_info`: inspect one entity by identifier.
+- `ent_list`: list entities filtered by classname/targetname pattern.
+- `ent_getvars`: expose selected entity fields through client cvars and a callback.
+
+These are engine commands, not missing Gunmod game-DLL features. The engine documentation specifies `sv_enttools_enable 1` to enable server-side entity tools and `sv_enttools_maxfire` to cap the number of entities affected by `ent_fire`. Client-side callback scripting additionally requires `cmd_scripting 1`.
+
+Gunmod's `dlls/enttools.cpp` adds game-specific policy and functionality around entity manipulation. The remaining port audit is limited to:
+- `ent_dump`, which serializes an entity's save fields for inspection and is not listed in the pinned engine Entity Tools command documentation.
+- Gunmod's per-player entity-creation rate accounting (`m_ggm.flEntScore` / `flEntTime`).
+- Classname-pattern blacklist entries with block/kick/ban behavior and optional cleanup.
+- Owner-aware restrictions for `ent_fire`, including map-entity locking and player-entity restrictions.
+- Gunmod entity ownership metadata and owner-scoped `GC_ENTTOOLS` cleanup.
+
+Do not register duplicate handlers for the engine-provided commands. First compare their exact semantics and security limits against Gunmod's wrappers; only add a DLL-side extension where a demonstrable behavior gap remains. Gunmod's original blacklist implementation also contains unsafe bounds/argument handling, so its implementation must not be copied verbatim.
+ 
 ## Deferred final phase: Co-op system
 
 Co-op is intentionally scheduled for the final implementation phase. It is not considered abandoned or out of scope. Before starting it, the core Gunmod weapons, ammo/gameplay rules, player behavior, entity systems, client prediction/HUD/events and baseline multiplayer behavior should be ported and audited. Then compare `coop.cpp` against Featureful's game rules and implement the missing co-op behavior as a separate integration stage, including spawn flow, inventory persistence, death/respawn, friendly-fire and map compatibility.
