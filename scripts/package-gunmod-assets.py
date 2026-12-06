@@ -55,6 +55,7 @@ REQUIRED = (
     "models/w_saw_clip.mdl",
     "sprites/tongue.spr",
     "sprites/disp_ring.spr",
+    "sprites/ar2.spr",
     "sprites/weapon_ar2.txt",
     "sprites/weapon_big_cock.txt",
     "sprites/weapon_displacer.txt",
