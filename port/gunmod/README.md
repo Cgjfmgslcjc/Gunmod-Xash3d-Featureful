@@ -32,7 +32,7 @@ The AR2 energy sphere:
 - updates damage ownership when transferred to the Gravity Gun;
 - saves its fuse, debounce, sound state, and shockwave sprite index.
 
-The Android build script currently enables `GUNMOD_PORT_ENABLE_GRAVGUN`; that integration option now also compiles the AR2 energy-sphere support entity. The AR2 weapon itself, ammo pickups, HUD metadata, and client effects are not yet ported.
+The Android build script enables `GUNMOD_PORT_ENABLE_GRAVGUN`; this integration option now compiles the prop, Gravity Gun, AR2 weapon, and AR2 energy-sphere server sources. The patch also registers the AR2 weapon ID and both ammo types, and precaches both ammo pickup classnames. AR2 client prediction/events, custom primary-fire attachment beam, HUD sprite metadata, and full asset validation remain outstanding.
 
 ## Verification status
 
