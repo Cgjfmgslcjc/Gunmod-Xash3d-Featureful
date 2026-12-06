@@ -183,6 +183,34 @@ def transform_shockrifle(text: str) -> str:
     return text
 
 
+def transform_knife(text: str) -> str:
+    pairs = [
+        ("p->iPosition = 2;", "p->iPosition = 1;"),
+        ('params.fire.damageInfo.main.damage = ::GetSkillValueRange("plr_knife");',
+         "params.fire.damageInfo.main.damage = 15.0f;"),
+        ("params.fire.anims = {KNIFE_ATTACK1MISS, KNIFE_ATTACK2, KNIFE_ATTACK3};",
+         "params.fire.anims = {KNIFE_ATTACK2, KNIFE_ATTACK3};"),
+        ('params.fire.damageInfo.Materialize(true).damage = ::GetSkillValueRange("plr_knife_stab_base");',
+         "params.fire.damageInfo.Materialize(true).damage = 40.0f;"),
+        ('params.fire.damageChargedFactor.alt = ::GetSkillValueRange("plr_knife_stab_factor");',
+         "params.fire.damageChargedFactor.alt = 0.0f;"),
+        ('params.fire.damageChargedMax.alt = ::GetSkillValueRange("plr_knife_stab_max");',
+         "params.fire.damageChargedMax.alt = 0.0f;"),
+        ("params.fire.chargeEachFire.alt = true;", "params.fire.chargeEachFire.alt = false;"),
+        ("params.fire.chargeDamage.alt = true;", "params.fire.chargeDamage.alt = false;"),
+        ("params.fire.anims.alt = {KNIFE_STAB};", "params.fire.anims.alt = {KNIFE_ATTACK3};"),
+        ("params.fire.chargeAnims.alt = {KNIFE_CHARGE};",
+         "params.fire.chargeAnims.alt = WeaponParameters::FireAnimArray{};"),
+        ("params.fire.chargeTime.alt = 0.8f;", "params.fire.chargeTime.alt = 0.0f;"),
+        ("params.fire.cycleTime.alt = 0.9f;", "params.fire.cycleTime.alt = 0.8f;"),
+        ("params.fire.smackDelay.alt = 0.13f;", "params.fire.smackDelay.alt = 0.1f;"),
+        ("params.fire.hitDecal.alt = false;", "params.fire.hitDecal.alt = true;"),
+    ]
+    for index, (old, new) in enumerate(pairs):
+        text = replace_once(text, old, new, f"Knife Gunmod parity parameter {index + 1}")
+    return text
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
@@ -195,6 +223,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "displacerball.h", transform_displacerball),
         (FEATUREFUL / "dlls" / "shockbeam.h", transform_shockbeam),
         (FEATUREFUL / "dlls" / "shockrifle.cpp", transform_shockrifle),
+        (FEATUREFUL / "dlls" / "knife.cpp", transform_knife),
     ]
     for path, transform in targets:
         if not path.is_file():
