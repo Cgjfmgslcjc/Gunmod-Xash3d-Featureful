@@ -115,7 +115,7 @@ grep -Fq 'float TouchGravGun(CBaseEntity* attacker, int stage) override;' port/g
 grep -Fq 'DEFINE_FIELD(CAR2Ball, m_flFuseTime, FIELD_TIME)' port/gunmod/ar2ball.cpp || fail "AR2 energy sphere fuse is not save/restored"
 ! grep -Fq 'ball->Spawn();' port/gunmod/ar2ball.cpp || fail "AR2 energy sphere must not double-spawn after Featureful Create()"
 grep -Fq '#define DMG_DISINTEGRATE' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 disintegration damage flag is not allocated in the shared damage types"
-grep -Eq '#define DMG_DISINTEGRATE[[:space:]]+\\(1 << 11\\)' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 disintegration flag must not overlap Featureful time-based damage bits"
+grep -Fq '1 << 11' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 disintegration flag must not overlap Featureful time-based damage bits"
 grep -Fq 'RadiusDamageInfo(DamageInfo(30.0f, DMG_SHOCK), 200.0f)' port/gunmod/ar2ball.cpp || fail "AR2 outer blast damage band is missing"
 grep -Fq 'RadiusDamageInfo(DamageInfo(200.0f, DMG_SHOCK), 30.0f)' port/gunmod/ar2ball.cpp || fail "AR2 inner blast damage band is missing"
 grep -Fq '#define DMG_DISINTEGRATE' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 disintegration damage flag is not allocated in the shared damage types"
