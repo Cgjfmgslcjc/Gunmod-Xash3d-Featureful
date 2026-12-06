@@ -12,6 +12,18 @@ The Xash3D pin is on the 0.21 engine line: its Android Gradle configuration expl
 
 Do not advance one upstream independently without reviewing the engine/SDK ABI relationship. `scripts/verify-upstreams.sh` checks the exact commits and the 0.21 identity, then compares the `enginefuncs_t` callback slot order and `INTERFACE_VERSION` in Featureful and Xash3D before the Android build proceeds. The current headers expose 161 engine callback slots in the same order (the legacy `CheckParm` field name is normalized). There are also declaration-level differences, including one `int` versus `long` parameter; see [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md). This structural check is not a substitute for compiling and testing against the runtime.
 
+## Gravity-gun integration details
+
+The staged gravity gun is registered through Featureful's `WeaponRegistrator`, not merely through an entity classname. The integration patch also adds `gravgun` to Featureful's weapon-feature name table and enables `WEAPON_GRAVGUN` in its default weapon set. This is required because Featureful rejects weapon pickups that are disabled in `ModFeatures`; without it, the weapon class could compile and register but still be unavailable to map pickups or give commands. Server configuration can disable it with `-gravgun` in `features/featureful_weapons.cfg`.
+
+A first static gameplay review found and corrected three inherited logic defects in the adapted slice:
+
+- The gravity-gun attack cooldown used subtraction instead of assignment, so the initial attack gate was not advanced.
+- The prop ownership-transfer branch had an unbraced `if`, making its `return speed` unconditional and bypassing the later stage-2 ownership check.
+- The prop up-vector helper passed the right-vector output pointer instead of the up-vector output pointer.
+
+These fixes are covered by source verification checks. They are source-level corrections; in-game behavior still requires a successful native build and runtime test.
+
 ## Findings from the upstream source trees
 
 ### Build-system mismatch
