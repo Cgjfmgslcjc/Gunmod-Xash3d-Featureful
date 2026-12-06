@@ -36,7 +36,7 @@ The upstreams are kept as separate sources so their licenses, history, and updat
 - [x] Target repository created.
 - [x] Android-first target and upstream source pins documented.
 - [x] Import and pin the three upstream source trees.
-- [ ] Diff Gunmod against Featureful and classify server/client/shared changes.
+- [x] Diff Gunmod against Featureful and classify server/client/shared changes.
 - [ ] Port server DLL and shared gameplay code.
 - [ ] Port client DLL, HUD, weapon prediction, and events.
 - [ ] Migrate Android asset packaging.
