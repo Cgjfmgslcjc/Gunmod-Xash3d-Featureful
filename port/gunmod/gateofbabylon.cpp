@@ -4,10 +4,8 @@
 #include "weapons.h"
 #include "player.h"
 #include "gamerules.h"
-#include "sprite.h"
 #include "soundent.h"
 #include "skill.h"
-#include "com_model.h"
 
 namespace
 {
@@ -102,7 +100,7 @@ public:
 	void SecondaryAttack() override;
 	void Reload() override {}
 	void WeaponIdle() override;
-	bool IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner) const;
+	bool IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner);
 
 #ifndef CLIENT_DLL
 	int Save(CSave& save) override;
@@ -234,14 +232,14 @@ void CGateOfBabylonBolt::BoltTouch(CBaseEntity* other)
 	if (other->pev->takedamage != DAMAGE_NO)
 	{
 		entvars_t* ownerVars = FNullEnt(pev->owner) ? pev : VARS(pev->owner);
-		const float damage = other->IsPlayer()
-			? gSkillData.plrDmgCrossbowClient / 3.5f
-			: gSkillData.plrDmgCrossbowMonster / 3.5f;
-		int damageBits = DMG_ALWAYSGIB;
-		if (!other->IsPlayer())
-			damageBits |= DMG_BULLET;
+		const float damage = (other->IsPlayer()
+			? GetSkillValue("plr_xbow_bolt_client")
+			: GetSkillValue("plr_xbow_bolt_monster")) / 3.5f;
+		const int damageBits = other->IsPlayer() ? DMG_GENERIC : DMG_BULLET;
+		DamageInfo damageInfo(damage, damageBits);
+		damageInfo.SetGibPolicy(GIB_ALWAYS);
 		other->ApplyTraceAttack(pev, ownerVars,
-			DamageInfo(damage, damageBits), pev->velocity.Normalize(), &trace);
+			damageInfo, pev->velocity.Normalize(), &trace);
 		pev->velocity = g_vecZero;
 		const char* hitSound = RANDOM_LONG(0, 1) == 0
 			? "weapons/xbow_hitbod1.wav" : "weapons/xbow_hitbod2.wav";
@@ -263,7 +261,7 @@ void CGateOfBabylonBolt::BoltTouch(CBaseEntity* other)
 	if (FClassnameIs(other->pev, "worldspawn"))
 	{
 		const Vector direction = pev->velocity.Normalize();
-		DecalGunshot(&trace, BULLET_PLAYER_CROWBAR);
+		DecalSmack(trace);
 		UTIL_SetOrigin(pev, pev->origin - direction * RANDOM_FLOAT(10.0f, 15.0f));
 		pev->angles = UTIL_VecToAngles(-direction);
 		pev->angles.z = roll;
@@ -284,11 +282,9 @@ void CGateOfBabylonBolt::BoltTouch(CBaseEntity* other)
 		pev->velocity = g_vecZero;
 		pev->avelocity.z = 0;
 		pev->nextthink = gpGlobals->time + 10.0f;
-		if (gPhysicsInterfaceInitialized)
-		{
-			pev->movetype = MOVETYPE_COMPOUND;
-			pev->aiment = ENT(other->pev);
-		}
+		// Featureful no longer exposes Gunmod's physics-interface-ready
+		// global. Keep the bolt fixed at the impact point; moving-brush
+		// attachment remains a parity item rather than guessing readiness.
 	}
 
 	if (UTIL_PointContents(pev->origin) != CONTENTS_WATER)
@@ -594,7 +590,7 @@ void CGateOfBabylon::WeaponIdle()
 	SendWeaponAnim(GOB_IDLE);
 }
 
-bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner) const
+bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner)
 {
 	for (int i = 0; i < m_iSpawnerCount; ++i)
 	{
@@ -608,3 +604,4 @@ bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner
 	return false;
 }
 
+} // namespace
