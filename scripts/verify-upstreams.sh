@@ -163,7 +163,7 @@ grep -Fq 'UTIL_PrecacheOther( "ar2grenade" );' patches/featureful/0001-enable-gu
 grep -Fq 'const bool disintegrate = FBitSet(m_bitsDamageType, DMG_DISINTEGRATE);' patches/featureful/0002-ar2-disintegration.patch || fail "AR2 disintegration flag is not propagated into corpse gib handling"
 grep -Fq 'pGib->pev->renderfx = kRenderFxGlowShell;' patches/featureful/0002-ar2-disintegration.patch || fail "AR2 disintegration gib glow/fade effect is missing"
 grep -Fq '!(m_bitsDamageType & DMG_DISINTEGRATE)' patches/featureful/0002-ar2-disintegration.patch || fail "AR2 disintegration death handling is missing from player item packing"
-grep -Fq 'g_AmmoRegistry.Register("AR2", 120);' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 primary ammo is not registered in Featureful"
+grep -Fq 'g_AmmoRegistry.Register("AR2", 180);' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 primary ammo carry limit must match Gunmod's 180 rounds"
 grep -Fq 'g_AmmoRegistry.Register("AR2grenades", 3);' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 secondary ammo is not registered in Featureful"
 grep -Fq 'WEAPON_AR2' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 weapon ID is not reserved in Featureful"
 grep -Fq 'WeaponNameAndId("ar2", WEAPON_AR2)' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 weapon feature name is not registered"
