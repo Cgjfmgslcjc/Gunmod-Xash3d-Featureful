@@ -189,7 +189,7 @@ grep -Fq 'pev->owner != attacker->edict()' patches/featureful/0001-enable-gunmod
 grep -Fq 'FBitSet(pev->flags, FL_KILLME)' patches/featureful/0001-enable-gunmod-prop.patch || fail "Pickup hooks must not override an entity removal triggered by collection"
 grep -Fq 'int m_iGravGunOwner{0};' patches/featureful/0001-enable-gunmod-prop.patch || fail "Transient grabbed-entity owner state is missing"
 grep -Fq 'g_engfuncs.pfnGetPlayerStats(host, &ping, &loss);' patches/featureful/0001-enable-gunmod-prop.patch || fail "Grabbed-entity client prediction compensation is missing"
-grep -Fq 'ent->m_iGravGunOwner = ENTINDEX(m_pPlayer->edict());' port/gunmod/gravgun.cpp || fail "Gravity gun does not mark the locally grabbed entity"
+grep -Fq 'ent->m_iGravGunOwner = ENTINDEX( m_pPlayer->edict() );' port/gunmod/gravgun.cpp || fail "Gravity gun does not mark the locally grabbed entity"
 
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
