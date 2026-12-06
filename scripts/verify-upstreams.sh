@@ -112,6 +112,8 @@ do
   [[ -e "$path" ]] || fail "Required upstream input is missing: $path"
 done
 
+[[ -f "upstream/halflife-featureful/freevgui/CMakeLists.txt" ]] || fail "Featureful nested freevgui submodule is missing; initialize Featureful recursively"
+
 # Check the AR2's original mod-owned assets without copying or publishing them
 # into this integration repository. Engine/base-game assets remain external.
 for asset in \
