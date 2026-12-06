@@ -72,6 +72,7 @@ PY
 for path in \
   upstream/halflife-featureful/CMakeLists.txt \
   upstream/halflife-featureful/dlls/CMakeLists.txt \
+  upstream/halflife-featureful/dlls/game.cpp \
   upstream/halflife-featureful/cl_dll/CMakeLists.txt \
   upstream/halflife-featureful/android/app/build.gradle \
   upstream/gunmod/dlls/gravgun.cpp \
@@ -110,6 +111,7 @@ PY
 grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' patches/featureful/0001-enable-gunmod-prop.patch || fail "Android CMake integration patch is missing"
 grep -Fq 'WeaponNameAndId("gravgun", WEAPON_GRAVGUN)' patches/featureful/0001-enable-gunmod-prop.patch || fail "Gravity gun is missing from Featureful weapon feature names"
 grep -Fq 'weapons[WEAPON_GRAVGUN] = true;' patches/featureful/0001-enable-gunmod-prop.patch || fail "Gravity gun is not enabled by default in the Featureful mod integration"
+grep -Fq 'upstream/halflife-featureful/dlls/game.cpp' scripts/verify-upstreams.sh || fail "Featureful game feature registry is not included in the upstream verification set"
 
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
