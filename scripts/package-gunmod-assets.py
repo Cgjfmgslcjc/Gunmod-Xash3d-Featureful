@@ -26,6 +26,7 @@ REQUIRED = (
     "models/w_gravcannon.mdl",
     "models/v_displacer.mdl",
     "models/v_shock.mdl",
+    "models/w_shock.mdl",
     "models/v_knife.mdl",
     "models/v_saw.mdl",
     "models/v_bgrap.mdl",
