@@ -51,9 +51,19 @@ This path is source-checked but **not yet APK-built or runtime-tested**. The mis
 
 ## Gravity-gun and AR2 availability
 
-The Featureful integration patch registers the `gravgun` feature name (ID 31) and the `ar2` feature name (ID 32), and enables both new weapon IDs by default. It also adapts the gravity-gun interaction hook for weapons, ammo, items, monsters, players, pushable breakables and hornet projectiles. Player dragging remains opt-in through the server cvar `mp_gravgun_players` (default `0`); pushing players remains available. The server networking path also restores Gunmod's owner-specific `AddToFullPack` latency compensation so the local client does not collide with its own grabbed entity while the server applies the pull velocity. The AR2 server slice uses weapon ID 32, a five-pellet primary attack, a dedicated `ar2grenade` secondary projectile, and separate `AR2` / `AR2grenades` ammo types (120 / 3 max carry). The second integration patch also restores the disintegration glow/fade on gibs and Gunmod's special player death-packing branch. These are server-side gameplay changes. The original short-lived primary attachment beam is now recreated with a server-replicated CBeam; client events and HUD metadata remain pending.
+The Featureful integration patches register the `gravgun` feature name (ID 31), the `ar2` feature name (ID 32), `big_cock` (ID 33), and `gateofbabylon` (ID 34), and enable these staged weapon IDs by default. It also adapts the gravity-gun interaction hook for weapons, ammo, items, monsters, players, pushable breakables and hornet projectiles. Player dragging remains opt-in through the server cvar `mp_gravgun_players` (default `0`); pushing players remains available. The server networking path also restores Gunmod's owner-specific `AddToFullPack` latency compensation so the local client does not collide with its own grabbed entity while the server applies the pull velocity. The AR2 server slice uses weapon ID 32, a five-pellet primary attack, a dedicated `ar2grenade` secondary projectile, and separate `AR2` / `AR2grenades` ammo types (120 / 3 max carry). The second integration patch also restores the disintegration glow/fade on gibs and Gunmod's special player death-packing branch. These are server-side gameplay changes. The original short-lived primary attachment beam is now recreated with a server-replicated CBeam; client events and HUD metadata remain pending.
 
-## Android build workflow (currently paused)
+## Android native compile workflow
+
+A separate GitHub Actions workflow, `.github/workflows/android-native-compile.yml`, compiles the ARM64 server and client native libraries when port sources or integration patches change. It runs:
+
+```sh
+bash scripts/build-android-baseline.sh --native-only
+```
+
+This mode applies the ordered Featureful patches and source adapters, enables the Gunmod server source target, and invokes Gradle's `:app:externalNativeBuildDebug` task. It deliberately skips the launcher asset patch, `extras.pak` generation, APK assembly, and APK inspection. Its success is evidence of native compilation only, not a playable APK or runtime parity.
+
+## Android build workflow (APK packaging currently paused)
 
 Initialize the exact pinned sources and run the source/asset checks:
 
@@ -65,7 +75,7 @@ bash scripts/verify-upstreams.sh
 
 The verification step checks the pinned engine/Featureful/Gunmod snapshots, native interface compatibility, source adapters, and the required Gunmod Android PAK files. It does **not** build an APK.
 
-The Android workflow is intentionally manual-only, and the APK build script must not be run until the porting matrix, client integration, asset/config/map coverage and runtime-readiness checks are complete. When that gate is reopened, the build script will apply the Featureful source adapters, generate `extras.pak` from the pinned Gunmod assets, add the archive to the launcher APK, compile the ARM64 libraries, and verify that the APK contains the server library, client library and resource archive.
+The APK packaging workflow is intentionally manual-only, and its APK mode must not be run until the porting matrix, client integration, asset/config/map coverage and runtime-readiness checks are complete. The native-only compile workflow is separate and does not create an APK. When that gate is reopened, the build script will apply the Featureful source adapters, generate `extras.pak` from the pinned Gunmod assets, add the archive to the launcher APK, compile the ARM64 libraries, and verify that the APK contains the server library, client library and resource archive.
 
 Earlier ARM64 builds only proved that a partial native code slice compiled and packaged. They did not prove runtime correctness or full Gunmod parity.
 
