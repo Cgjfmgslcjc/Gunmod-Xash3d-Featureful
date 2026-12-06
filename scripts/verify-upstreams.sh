@@ -30,12 +30,8 @@ else
   echo "OK: Featureful Gunmod/AR2 integration patch applies cleanly"
 fi
 
-if grep -Fq 'const bool disintegrate = FBitSet(m_bitsDamageType, DMG_DISINTEGRATE);' upstream/halflife-featureful/dlls/combat.cpp; then
-  echo "OK: AR2 disintegration effects are already applied"
-else
-  git -C upstream/halflife-featureful apply --check "$ROOT/patches/featureful/0002-ar2-disintegration.patch" || fail "AR2 disintegration patch does not apply cleanly"
-  echo "OK: AR2 disintegration patch applies cleanly"
-fi
+python3 scripts/apply-ar2-disintegration.py --check || fail "AR2 disintegration source adapter cannot apply cleanly"
+echo "OK: AR2 disintegration source adapter is compatible with the pinned Featureful snapshot"
 
 ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
 [[ -f "$ENGINE_GRADLE" ]] || fail "Xash3D Android Gradle configuration is missing"
