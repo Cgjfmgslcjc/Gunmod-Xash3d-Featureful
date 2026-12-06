@@ -43,7 +43,8 @@ The Featureful integration patch registers the `gravgun` feature name (ID 31) an
 Initialize the exact pinned sources and run the ARM64 build:
 
 ```sh
-git submodule update --init upstream/xash3d-fwgs upstream/halflife-featureful upstream/gunmod
+git submodule update --init upstream/xash3d-fwgs upstream/gunmod
+git submodule update --init --recursive upstream/halflife-featureful
 bash scripts/verify-upstreams.sh
 bash scripts/build-android-baseline.sh
 ```
