@@ -85,7 +85,7 @@ CAR2Ball* CAR2Ball::Shoot(CBaseEntity* owner, const Vector& origin, const Vector
 	ball->pev->velocity = velocity;
 	ball->pev->angles = UTIL_VecToAngles(velocity);
 	ball->pev->owner = owner->edict();
-	ball->m_flFuseTime = gpGlobals->time + (fuseTime > 0.0f ? fuseTime : 0.1f);
+	ball->m_flFuseTime = gpGlobals->time + fuseTime;
 
 	if (fuseTime < 0.1f)
 	{
