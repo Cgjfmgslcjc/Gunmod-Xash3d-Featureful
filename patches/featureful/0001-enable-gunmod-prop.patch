@@ -284,7 +284,7 @@ diff --git a/dlls/client.cpp b/dlls/client.cpp
 diff --git a/dlls/func_break.h b/dlls/func_break.h
 --- a/dlls/func_break.h
 +++ b/dlls/func_break.h
-@@ -45,6 +45,14 @@ class CBreakable : public CBaseDelay
+@@ -98,3 +98,12 @@ class CBreakable : public CBaseDelay
  	void EXPORT BreakableThink();
  	void EXPORT Die();
 +	float TouchGravGun(CBaseEntity*, int) override
