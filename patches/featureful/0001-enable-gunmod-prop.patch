@@ -358,7 +358,7 @@ diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 @@ -295,3 +295,5 @@ void RegisterAmmoTypes()
  	g_AmmoRegistry.Register("9mm", _9MM_MAX_CARRY);
  	g_AmmoRegistry.Register("ARgrenades", M203_GRENADE_MAX_CARRY);
-+	g_AmmoRegistry.Register("AR2", 180);
++	g_AmmoRegistry.Register("AR2", 120);
 +	g_AmmoRegistry.Register("AR2grenades", 3);
  	g_AmmoRegistry.Register("357", _357_MAX_CARRY);
 @@ -362,4 +364,7 @@ void W_Precache( CBaseEntity* pWorld )
