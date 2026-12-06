@@ -52,8 +52,10 @@ Vector UTIL_AngleVectorsR(const Vector &angles)
 }
 Vector UTIL_AngleVectorsU(const Vector &angles)
 {
-        float rgflVecOut[3];                                                                      float rgflVecIn[3];
-        angles.CopyToArray(rgflVecIn);                                                            g_engfuncs.pfnAngleVectors(rgflVecIn, NULL, rgflVecOut, NULL);
+        float rgflVecOut[3];
+        float rgflVecIn[3];
+        angles.CopyToArray(rgflVecIn);
+        g_engfuncs.pfnAngleVectors(rgflVecIn, NULL, NULL, rgflVecOut);
         return Vector(rgflVecOut);
 }
 
