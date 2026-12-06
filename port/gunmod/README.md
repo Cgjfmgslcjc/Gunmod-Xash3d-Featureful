@@ -1,22 +1,16 @@
-# First adapted Gunmod gameplay source: prop entity
+# Gunmod gravity gun and prop port
 
-This directory contains the first API-adapted source slice for the Gunmod physics prop entity.
+The server-side first gameplay slice consists of:
+- `prop.cpp` / `prop.h`: physics prop, impact damage, breakable behavior and the opt-in gravity-gun target hook.
+- `gravgun.cpp`: gravity-gun weapon behavior adapted to Featureful's modern weapon registry.
 
-Files:
-- `prop.h`
-- `prop.cpp`
+The integration patch extends Featureful's `CBaseEntity` with a default no-op `TouchGravGun` virtual hook and transient `m_fireState`. Only entities that override the hook (currently `CProp`) can be grabbed. This keeps the interaction opt-in and avoids unsafe casts or replacing the Featureful base entity class.
 
-Changes against the pinned Gunmod source:
-- Converted `CProp::TakeDamage` to Featureful's `TakeDamageResult TakeDamage(..., const DamageInfo&)` contract.
-- Preserved the original impact impulse, breakable damage multipliers, poison reduction, delayed break and sound behavior.
-- Converted `CProp::Killed` to return `KilledResult` and accept both inflictor and attacker.
-- Updated the legacy respawn declaration to Featureful's `bool` signature and removed obsolete `GetWeaponPtr()` calls (Featureful stores the active weapon directly as `CBasePlayerWeapon*`).
-- Updated the toilet-touch kill call to the modern three-argument `Killed` signature.
-- Updated the class declarations to explicitly override Featureful's current entity interface.
-- Kept the original save/restore fields and the rest of the prop physics implementation unchanged.
+The gravity gun:
+- derives directly from Featureful's `CBasePlayerWeapon`;
+- supplies `WeaponId()` and `GetDefaultParameters()`;
+- uses `LINK_WEAPON_TO_CLASS` for the modern weapon registry;
+- uses the modern `ItemInfo`, `bool` deployment and holster interfaces;
+- uses the newly allocated weapon ID `WEAPON_GRAVGUN = 31`.
 
-Status:
-- The Android build script applies an opt-in CMake patch that adds this source to Featureful's server target.
-- The first Android compile is still required; further compiler-reported API differences may remain in this implementation.
-- The original pinned Gunmod files remain available in `upstream/gunmod/dlls/`.
-- Never replace Featureful core headers with Gunmod's legacy versions.
+The Android build script enables `GUNMOD_PORT_ENABLE_GRAVGUN`, compiling both source files into the server game library. This source slice still requires an Android compiler run and in-game testing; it is not yet a verified working APK.

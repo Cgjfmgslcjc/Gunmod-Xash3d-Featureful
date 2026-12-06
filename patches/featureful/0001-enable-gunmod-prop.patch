@@ -1,20 +1,39 @@
+diff --git a/dlls/cbase.h b/dlls/cbase.h
+--- a/dlls/cbase.h
++++ b/dlls/cbase.h
+@@
+ 	byte m_EFlags;
++	// Gunmod interaction state; transient and intentionally not save/restored.
++	int m_fireState{0};
+@@
+ 	virtual void Blocked( CBaseEntity *pOther ) { if( m_pfnBlocked ) ( this->*m_pfnBlocked )( pOther ); }
++	// Opt-in hook for physics-style gravity-gun interactions. Non-prop entities
++	// remain unaffected unless they explicitly override this method.
++	virtual float TouchGravGun(CBaseEntity* attacker, int stage) { return 0.0f; }
+ 	virtual bool ShouldCollide(CBaseEntity* pOther) {
+diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
+--- a/game_shared/weapon_ids.h
++++ b/game_shared/weapon_ids.h
+@@
+ #define WEAPON_GRENADE_LAUNCHER	30
++#define WEAPON_GRAVGUN			31
 diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
-index 0000000..0000000 100644
 --- a/dlls/CMakeLists.txt
 +++ b/dlls/CMakeLists.txt
-@@ -176,6 +176,15 @@ if(NOT MSVC)
+@@
+ if(NOT MSVC)
  	set_source_files_properties(ropes.cpp PROPERTIES COMPILE_FLAGS -O0)
  endif()
  
-+# Integration-repository opt-in: compile the API-adapted Gunmod prop entity
-+# into the Featureful server library without copying or replacing core SDK files.
-+option(GUNMOD_PORT_ENABLE_PROP "Build the Gunmod prop entity port" OFF)
-+if(GUNMOD_PORT_ENABLE_PROP)
++# Integration-repository opt-in: compile the adapted Gunmod physics entity
++# and gravity gun into the Featureful server library.
++option(GUNMOD_PORT_ENABLE_GRAVGUN "Build the Gunmod gravity gun and prop port" OFF)
++if(GUNMOD_PORT_ENABLE_GRAVGUN)
 +	set(GUNMOD_PORT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../port/gunmod")
-+	list(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/prop.cpp")
++	list(APPEND SVDLL_SOURCES
++		"${GUNMOD_PORT_DIR}/prop.cpp"
++		"${GUNMOD_PORT_DIR}/gravgun.cpp")
 +	include_directories("${GUNMOD_PORT_DIR}")
 +endif()
 +
  include_directories (. wpn_shared ../common ../engine ../pm_shared ../game_shared ../public)
- 
- if(MSVC)

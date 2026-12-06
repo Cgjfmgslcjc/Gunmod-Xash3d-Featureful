@@ -66,7 +66,7 @@ public:
 	int Save(CSave &save) override;
 	int Restore(CRestore &restore) override;
 
-	virtual float TouchGravGun( CBaseEntity *attacker, int stage )
+	float TouchGravGun(CBaseEntity *attacker, int stage) override
 	{
 		float speed = 2500;
 		if( pev->deadflag || (pev->spawnflags & SF_PROP_FIXED))
