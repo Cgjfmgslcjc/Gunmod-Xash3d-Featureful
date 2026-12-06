@@ -39,11 +39,38 @@ def transform_game(text: str) -> str:
         '#include "weapon_ids.h"\n#include "gunmod_rules.h"\n',
         "game.cpp Gunmod rules include",
     )
-    return replace_once(
+    text = replace_once(
         text,
         '\tCVAR_REGISTER( &allow_spectators );\n',
         '\tCVAR_REGISTER( &allow_spectators );\n\tGunmodRules_RegisterCVars();\n',
         "game.cpp Gunmod rules initialization",
+    )
+    return replace_once(
+        text,
+        """bool ModFeatures::IsWeaponEnabled(int weaponId) const
+{
+\treturn weapons[weaponId];
+}""",
+        """bool ModFeatures::IsWeaponEnabled(int weaponId) const
+{
+\tif (!GunmodRules_CustomWeaponsEnabled())
+\t{
+\t\tswitch (weaponId)
+\t\t{
+\t\tcase WEAPON_GRAVGUN:
+\t\tcase WEAPON_AR2:
+\t\tcase WEAPON_BIG_COCK:
+\t\tcase WEAPON_GRAPPLE:
+\t\tcase WEAPON_M249:
+\t\tcase WEAPON_DISPLACER:
+\t\tcase WEAPON_SHOCKRIFLE:
+\t\tcase WEAPON_KNIFE:
+\t\t\treturn false;
+\t\t}
+\t}
+\treturn weapons[weaponId];
+}""",
+        "game.cpp mp_gunmod custom weapon precache/availability gate",
     )
 
 
