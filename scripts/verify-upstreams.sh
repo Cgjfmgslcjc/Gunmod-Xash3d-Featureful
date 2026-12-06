@@ -49,8 +49,12 @@ def enginefunc_slots(source):
     slots = re.findall(r"\(\s*\*(\w+)\s*\)", match.group(1))
     return ["pfnCheckParm" if name == "CheckParm" else name for name in slots]
 
-if interface_version(featureful) != "140" or interface_version(xash) != "140":
-    raise SystemExit("Featureful/Xash3D INTERFACE_VERSION mismatch (expected 140)")
+featureful_versions = interface_versions(featureful)
+xash_versions = interface_versions(xash)
+if featureful_versions != xash_versions or "140" not in featureful_versions:
+    raise SystemExit(
+        f"Featureful/Xash3D INTERFACE_VERSION mismatch: Featureful={featureful_versions}, Xash3D={xash_versions}"
+    )
 featureful_slots = enginefunc_slots(featureful)
 xash_slots = enginefunc_slots(xash)
 if featureful_slots != xash_slots:
