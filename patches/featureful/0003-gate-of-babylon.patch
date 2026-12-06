@@ -1,0 +1,24 @@
+diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
+--- a/game_shared/weapon_ids.h
++++ b/game_shared/weapon_ids.h
+@@ -38,6 +38,7 @@
+ #define WEAPON_GRAVGUN			31
+ #define WEAPON_AR2				32
+ #define WEAPON_BIG_COCK		33
++#define WEAPON_GATEOFBABYLON	34
+ 
+ #define WEAPON_MELEE			48
+diff --git a/dlls/game.cpp b/dlls/game.cpp
+--- a/dlls/game.cpp
++++ b/dlls/game.cpp
+@@ -301,6 +301,7 @@
+ 		WeaponNameAndId("nailgun", WEAPON_NAILGUN),
+ 		WeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),
++		WeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON),
+ 		WeaponNameAndId("melee", WEAPON_MELEE),
+@@ -353,6 +354,7 @@
+ 	weapons[WEAPON_GRAVGUN] = true;
+ 	weapons[WEAPON_AR2] = true;
+ 	weapons[WEAPON_BIG_COCK] = true;
++	weapons[WEAPON_GATEOFBABYLON] = true;
+ 	// Gunmod weapons already implemented by Featureful; enable them for
