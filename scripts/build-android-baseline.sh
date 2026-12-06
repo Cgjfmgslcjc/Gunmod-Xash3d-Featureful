@@ -49,6 +49,11 @@ done
 
 python3 "$ROOT/scripts/apply-ar2-disintegration.py"
 python3 "$ROOT/scripts/apply-gunmod-rules.py"
+python3 "$ROOT/scripts/apply-gunmod-assets.py"
+
+# Build the exact original Gunmod Android extras.pak from the pinned submodule.
+# The generated binary stays in the Featureful build worktree and is not committed.
+python3 "$ROOT/scripts/package-gunmod-assets.py"
 
 # Enable the currently staged Gunmod server-side port sources in the server .so target.
 python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
