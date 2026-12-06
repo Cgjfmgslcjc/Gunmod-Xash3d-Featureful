@@ -32,6 +32,10 @@ The pinned Xash3D commit is from 2026-12-05. Its Android Gradle configuration se
 
 See [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md) for the pinned Featureful/Xash3D 0.21 engine callback-table comparison and remaining ABI caveats.
 
+## Gravity-gun availability
+
+The integration patch registers the gravity gun with Featureful's weapon-feature system and enables it by default. It can be disabled by adding `-gravgun` to `features/featureful_weapons.cfg` in the mod configuration.
+
 ## Porting principles
 
 1. Keep the Gunmod gameplay and assets intact unless a change is required for Android compatibility.
