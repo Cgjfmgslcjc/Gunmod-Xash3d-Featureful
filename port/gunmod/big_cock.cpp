@@ -26,6 +26,12 @@ enum big_cock_anim_e
 class CBigCock : public CConfigurableWeapon
 {
 public:
+    void Spawn() override
+    {
+        pev->classname = MAKE_STRING("weapon_big_cock");
+        CConfigurableWeapon::Spawn();
+    }
+
     void PrecacheDefaultModelSounds() override
     {
         PRECACHE_SOUND("items/9mmclip1.wav");
