@@ -277,6 +277,8 @@ grep -Fq 'params.fire.damageInfo.main.damage = 3.0f;' scripts/apply-gunmod-rules
 grep -Fq 'BallTouch(attacker);' scripts/apply-gunmod-rules.py || fail "Displacer Ball Gravity Gun interaction hook is missing"
 grep -Fq 'return 2000.0f;' scripts/apply-gunmod-rules.py || fail "Shock Beam Gravity Gun redirect hook is missing"
 grep -Fq 'params.fire.cycleTime = 0.33f;' scripts/apply-gunmod-rules.py || fail "Shock Rifle Gunmod fire interval adaptation is missing"
+grep -Fq 'params.worldModel = "models/w_shock.mdl";' scripts/apply-gunmod-rules.py || fail "Shock Rifle must use the original Gunmod world model asset"
+! grep -Fq 'params.worldModel = "models/w_shock_rifle.mdl";' scripts/apply-gunmod-rules.py || fail "Featureful-only Shock Rifle model path must not remain"
 grep -Fq 'params.recharge.interval = 0.6f;' scripts/apply-gunmod-rules.py || fail "Shock Rifle Gunmod recharge interval adaptation is missing"
 grep -Fq 'params.fire.damageInfo.main.damage = 15.0f;' scripts/apply-gunmod-rules.py || fail "Knife primary slash damage adaptation is missing"
 grep -Fq 'params.fire.damageInfo.Materialize(true).damage = 40.0f;' scripts/apply-gunmod-rules.py || fail "Knife secondary stab damage adaptation is missing"
