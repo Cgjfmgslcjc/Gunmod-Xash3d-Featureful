@@ -34,24 +34,40 @@ On Android, Xash3D's library naming scheme requires the OS and architecture suff
 
 These are actual ELF shared objects. A Windows `.dll` is not renamed or loaded on Android.
 
+## Gunmod Android asset archive
+
+The pinned Gunmod revision contains its Android mod-owned resources under `upstream/gunmod/android/pak/`. The source snapshot has 103 files (about 9.89 MB), covering custom weapon models, weapon sounds, sprites and weapon HUD metadata.
+
+The new packaging scripts reproduce the original Gunmod Android packaging design without committing binary assets to this repository:
+
+- `scripts/package-gunmod-assets.py --check` validates the pinned source asset set and required weapon files.
+- `scripts/package-gunmod-assets.py` writes a GoldSrc `PACK` archive named `extras.pak` into Featureful's build-only `android/app/src/main/assets/` directory.
+- `scripts/apply-gunmod-assets.py` adapts Featureful's launcher to extract `assets/extras.pak` into its private files directory and pass the absolute path as the `pakfile` launch extra.
+- Xash3D FWGS 0.21's existing Android activity maps that extra to `XASH3D_EXTRAS_PAK2`, and the pinned engine mounts that archive in its virtual filesystem.
+
+The PAK is generated from the exact pinned Gunmod submodule at build time. It is not stored in the public integration repository. The archive contains only the mod-owned files under Gunmod's Android PAK; base Half-Life/Valve assets remain external dependencies supplied by the installed base game. Maps, configs and any resources outside the Android PAK still require a separate inventory.
+
+This path is source-checked but **not yet APK-built or runtime-tested**. The missing-resource errors in the supplied engine log are consistent with the earlier build not having this archive installed.
+
 ## Gravity-gun and AR2 availability
 
 The Featureful integration patch registers the `gravgun` feature name (ID 31) and the `ar2` feature name (ID 32), and enables both new weapon IDs by default. It also adapts the gravity-gun interaction hook for weapons, ammo, items, monsters, players, pushable breakables and hornet projectiles. Player dragging remains opt-in through the server cvar `mp_gravgun_players` (default `0`); pushing players remains available. The server networking path also restores Gunmod's owner-specific `AddToFullPack` latency compensation so the local client does not collide with its own grabbed entity while the server applies the pull velocity. The AR2 server slice uses weapon ID 32, a five-pellet primary attack, a dedicated `ar2grenade` secondary projectile, and separate `AR2` / `AR2grenades` ammo types (120 / 3 max carry). The second integration patch also restores the disintegration glow/fade on gibs and Gunmod's special player death-packing branch. These are server-side gameplay changes. The original short-lived primary attachment beam is now recreated with a server-replicated CBeam; client events and HUD metadata remain pending.
 
-## Gravity-gun, prop and AR2 compile gate
+## Android build workflow (currently paused)
 
-Initialize the exact pinned sources and run the ARM64 build:
+Initialize the exact pinned sources and run the source/asset checks:
 
 ```sh
 git submodule update --init upstream/xash3d-fwgs upstream/gunmod
 git submodule update --init --recursive upstream/halflife-featureful
 bash scripts/verify-upstreams.sh
-bash scripts/build-android-baseline.sh
 ```
 
-The script narrows Featureful's Gradle ABI filter to `arm64-v8a`, applies the ordered integration patches for the adapted `CProp` entity, gravity-gun weapon, AR2 weapon, dedicated AR2 energy sphere and disintegration behavior, enables these sources in the server target, invokes the existing Featureful Gradle/CMake build, and checks that both expected game libraries are present in the generated APK.
+The verification step checks the pinned engine/Featureful/Gunmod snapshots, native interface compatibility, source adapters, and the required Gunmod Android PAK files. It does **not** build an APK.
 
-This is the first **gravity-gun / prop / AR2 native compile gate**, not a complete gameplay port. The server `.so` includes the adapted prop, gravity gun, AR2 weapon, ammo pickups and energy sphere; Featureful's entity and weapon registries connect them at runtime. A successful APK build will prove that this source slice compiles and packages, but it will not prove that the gameplay loops, client effects or HUD work in-game.
+The Android workflow is intentionally manual-only, and the APK build script must not be run until the porting matrix, client integration, asset/config/map coverage and runtime-readiness checks are complete. When that gate is reopened, the build script will apply the Featureful source adapters, generate `extras.pak` from the pinned Gunmod assets, add the archive to the launcher APK, compile the ARM64 libraries, and verify that the APK contains the server library, client library and resource archive.
+
+Earlier ARM64 builds only proved that a partial native code slice compiled and packaged. They did not prove runtime correctness or full Gunmod parity.
 
 ## ABI rollout
 
