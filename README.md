@@ -65,11 +65,11 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Connect `mp_gunmod` to Featureful's custom-weapon availability/precache gate and implement `mp_tolchock`'s optional toilet prop on weapon respawn.
 - [x] Add an initial BMOD flying crowbar entity port, including Gravity Gun interaction and return-to-weapon behavior.
 - [x] Add the Gunmod bottle prop and persistent player sitting state.
-- [x] Adapt prop and gravity-gun server code plus common grab/push interaction hooks (native compile verification pending).
+- [x] Adapt prop and gravity-gun server code plus common grab/push interaction hooks (ARM64 native compile passed).
 - [ ] Port remaining custom weapons and Gunmod-specific server/shared gameplay systems (see [PORTING_MATRIX.md](PORTING_MATRIX.md)).
 - [ ] Port or behaviorally replace the Gunmod client DLL, weapon prediction, events, HUD and input/view effects.
 - [ ] Inventory all Gunmod assets/configuration/maps and implement a reproducible, rights-aware Android asset delivery path.
-- [x] Build the current adapted gravity-gun/prop/AR2 server slice and Featureful client as an Android arm64-v8a debug APK with the pinned NDK (source/build validation only; runtime not yet tested).
+- [x] Build the current partial Gunmod server-side port slice and Featureful client as an Android arm64-v8a debug APK with the pinned NDK (source/build validation only; runtime not yet tested).
 - [ ] Package a test mod and validate it in Xash3D FWGS 0.21 on-device.
 
 The current partial-slice debug APK is available as a GitHub Actions artifact from [run 47623945460](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/47623945460); it is not a complete Gunmod port and has not been runtime-tested. Full Gunmod feature parity remains in progress.
