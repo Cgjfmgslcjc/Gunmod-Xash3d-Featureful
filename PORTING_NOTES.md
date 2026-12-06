@@ -21,6 +21,8 @@ A first static gameplay review found and corrected three inherited logic defects
 - The gravity-gun attack cooldown used subtraction instead of assignment, so the initial attack gate was not advanced.
 - The prop ownership-transfer branch had an unbraced `if`, making its `return speed` unconditional and bypassing the later stage-2 ownership check.
 - The prop up-vector helper passed the right-vector output pointer instead of the up-vector output pointer.
+- Holstering now clears the grabbed entity's owner marker, preventing stale client-side non-solid treatment after switching weapons.
+- Hornet projectiles now transfer ownership and double damage only once per grab sequence, rather than multiplying damage on every grab stage.
 
 These fixes are covered by source verification checks. The interaction-hook patch also adds `mp_gravgun_players` as a registered server cvar. These are source-level corrections; in-game behavior still requires a successful native build and runtime test.
 
