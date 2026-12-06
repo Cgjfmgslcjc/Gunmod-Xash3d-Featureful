@@ -46,9 +46,12 @@ public:
 	WeaponParameters GetDefaultParameters() const override
 	{
 		WeaponParameters params;
+		params.maxClip = WEAPON_NOCLIP;
 		params.viewModel = "models/v_gravcannon.mdl";
 		params.playerModel = "models/p_gravcannon.mdl";
 		params.worldModel = "models/w_gravcannon.mdl";
+		params.playerAnimExt = "gauss";
+		params.priority = 20;
 		return params;
 	}
 
@@ -108,9 +111,9 @@ void CGravGun::Spawn()
 {
 	pev->classname = MAKE_STRING("weapon_gravgun");
 	Precache();
-	SET_MODEL(ENT(pev), "models/w_gravcannon.mdl");
-	m_iClip = -1;
-	m_iDefaultAmmo = -1;
+	SetMyModel();
+	SetInitialAmmoAmount();
+	InitMaxClip();
 
 	FallInit();// get ready to fall down.
 }
@@ -166,22 +169,16 @@ void CGravGun::Precache(void)
 
 bool CGravGun::Deploy(void)
 {
+	const WeaponParameters& params = MyParameters();
 	m_deployed = FALSE;
 	m_fireState = FIRE_OFF;
-	SetThink( NULL );
-	return DefaultDeploy("models/v_gravcannon.mdl", "models/p_gravcannon.mdl", GAUSS_DRAW, "gauss");
+	SetThink(NULL);
+	return DefaultDeploy(ViewModelToDeploy(params.ViewModel()), params.PlayerModel(), GAUSS_DRAW, params.PlayerAnimExt());
 }
 
 bool CGravGun::AddToPlayer(CBasePlayer *pPlayer)
 {
-	if (CBasePlayerWeapon::AddToPlayer(pPlayer))
-	{
-		MESSAGE_BEGIN(MSG_ONE, gmsgWeapPickup, NULL, pPlayer->pev);
-		WRITE_BYTE(WeaponId());
-		MESSAGE_END();
-		return TRUE;
-	}
-	return FALSE;
+	return AddToPlayerDefault(pPlayer);
 }
 
 
@@ -202,14 +199,8 @@ void CGravGun::Holster()
 
 bool CGravGun::GetItemInfo(ItemInfo *p)
 {
-	p->pszName = STRING(pev->classname);
-	p->pszAmmo1 = NULL;
-	p->pszAmmo2 = NULL;
 	p->iSlot = 0;
 	p->iPosition = 3;
-	p->iId = WeaponId();
-	p->iFlags = 0;
-
 	return true;
 }
 
