@@ -1,0 +1,81 @@
+# Gunmod porting coverage matrix
+
+This document tracks **feature/source coverage**, not APK packaging. The reference is the pinned Gunmod snapshot `nillerusr/gunmod@efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1`. The inventory below is cross-checked against its Android server/client source lists, custom weapon IDs, and Gunmod's weapon/ammo allow-list.
+
+Legend:
+- **Ported (partial)**: an adapted implementation exists, but parity or client integration is not yet proven.
+- **Not ported**: no corresponding integration implementation has been identified in this repository.
+- **Needs audit**: Featureful may already provide an equivalent; it still needs a behavior-by-behavior comparison against Gunmod rather than assuming equivalence.
+
+## Custom weapons
+
+| Gunmod weapon | Source / class | Current status | Missing work |
+|---|---|---|---|
+| Gravity Gun | `gravgun.cpp`, `gravgunmod.cpp` | Ported (partial) | Compare all grab/push stages, ownership, prediction compensation, cooldowns, map props, multiplayer edge cases and effects against original |
+| AR2 | `ar2.cpp`, `ar2ball.cpp` | Ported (partial, server-side) | Client prediction/events, HUD icons/ammo display, weapon animation parity, beam/impact visuals, ammo pickup behavior, projectile replication/save-restore and in-game parity |
+| Big Cock | `big_cock.cpp` | Not ported | Weapon, alternate aliases, firing/reload, custom events, ammo and HUD |
+| Gate of Babylon | `gateofbabylon.cpp` | Not ported | Spawner, weapon, bolt projectile, effects, ammo and HUD |
+| M249 | `m249.cpp` | Not ported | Weapon behavior, ammo, models, sounds, events and HUD |
+| Knife | `knife.cpp` | Not ported | Melee traces/damage, animations, sounds, prediction and HUD |
+| Shock Rifle | `shockrifle.cpp`, `shock.cpp` | Not ported | Weapon/projectile behavior, shock effects, damage, events, prediction and HUD |
+| Displacer | `displacer.cpp` | Not ported | Primary/secondary behavior, teleport logic, effects, sounds, ammo and HUD |
+| Grapple | `grapple.cpp` | Not ported | Hook entity, rope/tether behavior, player movement, release logic, prediction and HUD |
+
+## Other Gunmod-specific server/shared systems
+
+| System / source | Current status | Missing work |
+|---|---|---|
+| Physics props | Ported (partial) | Compare all prop keyvalues, shapes, material sounds, break/respawn/explosion behavior, save/restore and map compatibility |
+| Gunmod weapon/ammo rules (`gunmod.cpp`) | Not ported | `mp_gunmod`, `mp_tolchock`, weapon allow-list, ammo allow-list, spawn loadout and max-carry parity |
+| Co-op rules (`coop.cpp`) | Not ported / needs Featureful comparison | Player spawn, inventory, revive/respawn, friendly-fire and co-op map behavior |
+| Entity tools (`enttools.cpp`) | Not ported | `ent_list`, `ent_info`, `ent_fire`, `ent_create`, ownership checks, blacklists and safety limits |
+| Unpredicted weapon base (`unpredictedweapon.cpp`) | Not ported | Port or replace with a Featureful-compatible authority/prediction design; audit weapons depending on it |
+| Flying crowbar (BMOD) | Not ported | Projectile entity, weapon drop/spawn behavior, collision and effects |
+| Bottle | Not ported | Bottle weapon/entity behavior, breakage and effects |
+| Custom shock support | Not ported | Shared shock projectile/effect helpers and damage semantics |
+| Grenade changes | Needs audit | Gunmod's timed grenade subclass, gravity-gun interaction, fuse and bounce behavior versus Featureful |
+| Player/gameplay changes | Needs audit | Inventory, weapon selection, ammo, damage, death packing, player movement, game rules and custom messages |
+| Monster/NPC changes | Needs audit | AI, damage responses, weapon drops, interaction hooks and custom entity behavior |
+| Map entities and keyvalues | Needs audit | All Gunmod map entity classnames, spawnflags, keyvalues and map compatibility |
+
+## Client DLL, prediction and HUD
+
+The original Gunmod Android client build includes the stock weapon client code and a complete HUD/input/rendering stack. This integration repository currently has no dedicated Gunmod client-port source directory or client patch set identified in the staged implementation.
+
+| Area | Current status | Missing work |
+|---|---|---|
+| Custom weapon client code | Not ported | Viewmodel animation, local effects, weapon-specific event handlers and prediction hooks |
+| Weapon prediction | Not ported / needs audit | Compare `CLIENT_WEAPONS`, `GetWeaponData`, `CmdStart/CmdEnd`, client weapon state and server reconciliation |
+| Weapon events | Not ported | Register and port Gunmod event scripts/handlers, muzzle flashes, shell ejection, sounds, tracers and impact effects |
+| HUD weapon selection | Not ported | Custom weapon IDs, slot/position, selection icons and weapon list |
+| Primary/secondary ammo HUD | Not ported | Custom ammo names, secondary ammo panel and pickup notifications |
+| Custom HUD assets/metadata | Not ported | All custom `sprites/weapon_*.txt`, sprite sheets, icons, crosshair and status indicators |
+| Input and view effects | Needs audit | Grapple, displacer, gravgun and custom weapon camera/viewmodel effects |
+
+## Asset and packaging coverage
+
+| Area | Current status | Missing work |
+|---|---|---|
+| Original Gunmod asset source | Present as pinned submodule | Keep source assets out of this public integration repository unless redistribution rights are established |
+| AR2 asset presence | Verified in source pak | Verify every referenced model, sprite, sound and HUD entry against runtime precache/use sites |
+| Other custom weapon assets | Not yet inventoried | Build a manifest for all custom models, sounds, sprites, event scripts and HUD metadata |
+| Map/config assets | Not yet inventoried | Check maps, cfg files, skill data, entity definitions and resource manifests |
+| Runtime asset delivery | Not ported | Define a lawful, reproducible install/packaging path for user-supplied or otherwise redistributable assets |
+
+## Source-list finding
+
+The pinned Gunmod Android server build explicitly includes additional sources beyond the stock Half-Life/Featureful baseline, including `gravgun.cpp`, `ar2.cpp`, `big_cock.cpp`, `gateofbabylon.cpp`, `shock.cpp`, `shockrifle.cpp`, `displacer.cpp`, `m249.cpp`, `knife.cpp`, `gunmod.cpp`, `BMOD_flyingcrowbar.cpp`, `bottle.cpp`, `grapple.cpp`, `unpredictedweapon.cpp`, `coop.cpp`, `gravgunmod.cpp`, `enttools.cpp` and `prop.cpp`. The current integration CMake patch adds only the adapted prop, gravity gun, AR2 weapon and AR2 energy-ball files to the Featureful **server** target. Therefore the current port is demonstrably incomplete even before runtime testing.
+
+The original Gunmod Android client build also contains its own client DLL/HUD implementation; simply reusing Featureful's client library does not establish client parity.
+
+## Completion criteria
+
+A feature is only marked complete when all applicable items are verified:
+1. Server gameplay and entity registration match the pinned Gunmod behavior.
+2. Client weapon state, prediction, events and visual effects are implemented or deliberately replaced with a tested Featureful equivalent.
+3. HUD, ammo, weapon selection, input and viewmodel behavior are covered.
+4. Every required asset/config/map dependency is inventoried and has a reproducible delivery path.
+5. Save/restore, multiplayer/co-op, death/respawn and edge cases are checked where relevant.
+6. Source-level checks and native compilation pass; runtime testing is recorded separately.
+
+A successful native build alone is not a feature-completion signal.
