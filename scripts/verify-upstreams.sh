@@ -87,6 +87,26 @@ grep -q 'TakeDamageResult CProp::TakeDamage' port/gunmod/prop.cpp || fail "CProp
 grep -q 'KilledResult CProp::Killed' port/gunmod/prop.cpp || fail "CProp is missing the Featureful KilledResult adapter"
 grep -q 'WeaponId() const override { return WEAPON_GRAVGUN; }' port/gunmod/gravgun.cpp || fail "Gravity gun is missing its Featureful weapon ID"
 grep -q 'UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || fail "Gravity gun must remain server-authoritative"
+grep -Fq 'm_flNextGravgunAttack = gpGlobals->time + 0.5;' port/gunmod/gravgun.cpp || fail "Gravity-gun attack cooldown assignment is missing"
+grep -Fq 'g_engfuncs.pfnAngleVectors(rgflVecIn, NULL, NULL, rgflVecOut);' port/gunmod/prop.cpp || fail "Prop up-vector calculation is incorrect"
+python3 - <<'PY'
+from pathlib import Path
+
+source = Path("port/gunmod/prop.h").read_text()
+start = source.index("float TouchGravGun(")
+end = source.index("\n\tvoid CheckRotate", start)
+hook = source[start:end]
+expected = """if( !m_owner2 && m_attacker && ( pev->velocity.Length() < 400) )
+\t\t{
+\t\t\tm_attacker = attacker;
+\t\t\treturn speed;
+\t\t}"""
+if expected not in hook:
+    raise SystemExit("CProp gravity-gun ownership transfer must be conditional")
+if hook.index("if( ( stage == 2 ) && ( m_attacker == attacker ) )") < hook.index(expected):
+    raise SystemExit("CProp stage-2 ownership path is not reachable after the transfer check")
+print("OK: gravity-gun cooldown, prop up-vector, and prop ownership regression checks")
+PY
 grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' patches/featureful/0001-enable-gunmod-prop.patch || fail "Android CMake integration patch is missing"
 
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
