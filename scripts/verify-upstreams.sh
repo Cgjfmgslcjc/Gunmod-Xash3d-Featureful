@@ -292,6 +292,8 @@ grep -Fq 'bool UseDecrement() override { return false; }' port/gunmod/gravgun.cp
 grep -Fq 'bool UseDecrement() override { return false; }' port/gunmod/big_cock.cpp || fail "Big Cock prediction parity override is missing"
 grep -Fq 'pfnAddServerCommand("mp_lightstyle", GM_LightStyle)' port/gunmod/gunmod_rules.cpp || fail "Gunmod mp_lightstyle server command is missing"
 grep -Fq 'LIGHT_STYLE(style, CMD_ARGV(2))' port/gunmod/gunmod_rules.cpp || fail "Gunmod mp_lightstyle handler is incomplete"
+grep -Fq 'pfnAddServerCommand("ent_rungc", GM_RunGarbageCollector_f)' port/gunmod/gunmod_rules.cpp || fail "Gunmod common entity GC command is missing"
+grep -Fq 'strcmp(classname, "spark_shower") == 0' port/gunmod/gunmod_rules.cpp || fail "Gunmod common entity GC cleanup rules are incomplete"
 # Inventory literal model/sound/sprite/map references across the pinned Gunmod source.
 # References absent from android/pak are reported as unclassified, not treated as errors:
 # many are expected to come from the Half-Life base game or map content.
