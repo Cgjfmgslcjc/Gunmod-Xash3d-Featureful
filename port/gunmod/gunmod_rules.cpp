@@ -122,6 +122,76 @@ static void GM_LightStyle()
     LIGHT_STYLE(style, CMD_ARGV(2));
 }
 
+enum
+{
+    GM_GC_COMMON = 1 << 0
+};
+
+// A conservative subset of Gunmod's common cleanup. Enttools-owned entities
+// and owner/pattern-based deletion remain deferred until their metadata and
+// permission checks have been ported.
+static void GM_RunGarbageCollector(int flags)
+{
+    int total = 0;
+    int removed = 0;
+
+    for (int index = gpGlobals->maxClients + 5; index < gpGlobals->maxEntities; ++index)
+    {
+        edict_t* ent = g_engfuncs.pfnPEntityOfEntIndex(index);
+        if (!ent || ent->free || !ent->v.classname)
+            continue;
+
+        const char* classname = STRING(ent->v.classname);
+        if (!classname || !classname[0])
+            continue;
+
+        ++total;
+        if (ent->v.flags & FL_KILLME)
+            continue;
+
+        bool shouldRemove = strcmp(classname, "spark_shower") == 0;
+
+        const bool isPickup =
+            strncmp(classname, "weapon_", 7) == 0 ||
+            strncmp(classname, "ammo_", 5) == 0 ||
+            strncmp(classname, "item_", 5) == 0 ||
+            strcmp(classname, "prop") == 0;
+        if (isPickup && ent->v.velocity.z < -1600.0f)
+            shouldRemove = true;
+
+        if ((flags & GM_GC_COMMON) != 0)
+        {
+            if (strcmp(classname, "gib") == 0 ||
+                strcmp(classname, "gateofbabylon_bolt") == 0)
+                shouldRemove = true;
+
+            CBaseEntity* entity = CBaseEntity::Instance(ent);
+            if (!entity || !entity->IsInWorld())
+                shouldRemove = true;
+        }
+
+        if (shouldRemove)
+        {
+            ent->v.flags |= FL_KILLME;
+            ++removed;
+        }
+    }
+
+    ALERT(at_notice, "Gunmod GC: total %d entities, %d marked for removal\\n", total, removed);
+}
+
+static void GM_RunGarbageCollector_f()
+{
+    const int mode = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0;
+    if (mode != 0)
+    {
+        ALERT(at_console, "Usage: ent_rungc [0]\\n");
+        return;
+    }
+
+    GM_RunGarbageCollector(GM_GC_COMMON);
+}
+
 void GunmodRules_RegisterCVars()
 {
     CVAR_REGISTER(&mp_gunmod);
@@ -131,6 +201,7 @@ void GunmodRules_RegisterCVars()
     g_engfuncs.pfnAddServerCommand("mp_allow_weapon", GM_AllowWeapon);
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
     g_engfuncs.pfnAddServerCommand("mp_lightstyle", GM_LightStyle);
+    g_engfuncs.pfnAddServerCommand("ent_rungc", GM_RunGarbageCollector_f);
 }
 
 bool GunmodRules_CustomWeaponsEnabled()
