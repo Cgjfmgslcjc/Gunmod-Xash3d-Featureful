@@ -1,20 +1,9 @@
-name: Android ARM64 baseline build
+name: Android ARM64 packaging (manual only while port is incomplete)
 
+# Deliberately manual-only: this package is not a playable/full Gunmod build.
+# Do not run until the porting matrix is complete and runtime checks are ready.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-      - 'work/**'
-    paths:
-      - 'scripts/**'
-      - '.github/workflows/android-baseline.yml'
-      - 'README.md'
-      - 'ANDROID_BUILD.md'
-      - 'port/**'
-      - 'patches/**'
-      - 'upstream/**'
-  pull_request:
 
 permissions:
   contents: read
