@@ -26,7 +26,7 @@ Legend:
 | System / source | Current status | Missing work |
 |---|---|---|
 | Physics props | Ported (partial) | Compare all prop keyvalues, shapes, material sounds, break/respawn/explosion behavior, save/restore and map compatibility |
-| Gunmod weapon/ammo rules (`gunmod.cpp`) | Ported (partial, non-Co-op) | `mp_gunmod`, `mp_tolchock` cvars, `mp_allow_weapon`, `mp_allow_ammo`, default weapon/ammo allow-lists, non-Co-op spawn loadout and optional toilet prop on weapon respawn are adapted; full ammo-cap parity for all ammo types remains open |
+| Gunmod weapon/ammo rules (`gunmod.cpp`) | Ported (partial, non-Co-op) | `mp_gunmod`, `mp_tolchock` cvars, `mp_allow_weapon`, `mp_allow_ammo`, default weapon/ammo allow-lists, non-Co-op spawn loadout, optional toilet prop on weapon respawn, and the independent `mp_lightstyle <number> <pattern>` server command are adapted; full ammo-cap parity for all ammo types remains open |
 | Co-op rules (`coop.cpp`) | Deferred to final phase | Implement only after core player, weapon, ammo, entity, client and multiplayer foundations are stable; then port spawn, inventory, revive/respawn, friendly-fire and co-op map behavior |
 | Entity tools (`enttools.cpp`) | Not ported | `ent_list`, `ent_info`, `ent_fire`, `ent_create`, ownership checks, blacklists and safety limits |
 | Unpredicted weapon base (`unpredictedweapon.cpp`) | Partially behaviorally replaced | The shared legacy base itself is not copied; current custom weapons preserve its server-authoritative behavior through explicit `UseDecrement() == false` overrides (Gravity Gun, AR2, Big Cock, M249, Knife, Shock Rifle, Displacer and Grapple). Gate of Babylon still depends on the same behavior and remains unported |
