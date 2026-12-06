@@ -21,6 +21,6 @@ jobs:
           submodules: false
           fetch-depth: 0
       - name: Initialize pinned upstream repositories
-        run: git submodule update --init upstream/xash3d-fwgs upstream/halflife-featureful upstream/gunmod
+        run: git submodule update --init upstream/xash3d-fwgs upstream/gunmod && git submodule update --init --recursive upstream/halflife-featureful
       - name: Verify upstream pins and Android inputs
         run: bash scripts/verify-upstreams.sh
