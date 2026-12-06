@@ -110,15 +110,19 @@ void CAR2::PrimaryAttack()
 
 	const Vector source = m_pPlayer->GetGunPosition();
 	const Vector aiming = m_pPlayer->GetAutoaimVector(AUTOAIM_10DEGREES);
+	DamageInfoPatch bulletDamage;
+	bulletDamage.damage = 3.0f;
+	bulletDamage.type = DMG_BULLET;
+	bulletDamage.typePolicy = DamageInfoPatch::REPLACE_DAMAGE_TYPE;
 	m_pPlayer->FireBulletsPlayer(
 		5,
 		source,
 		aiming,
 		VECTOR_CONE_3DEGREES,
-		8192,
-		BULLET_PLAYER_MP5,
+		8192.0f,
+		bulletDamage,
+		1.0f,
 		0,
-		3,
 		m_pPlayer->pev,
 		m_pPlayer->random_seed
 	);
