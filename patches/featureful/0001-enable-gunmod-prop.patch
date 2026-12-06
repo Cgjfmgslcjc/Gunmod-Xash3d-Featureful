@@ -45,7 +45,7 @@ diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
  
 +# Integration-repository opt-in: compile the adapted Gunmod physics entity
 +# and gravity-gun support entities into the Featureful server library.
-+option(GUNMOD_PORT_ENABLE_GRAVGUN "Build the Gunmod gravity gun, prop, and AR2 energy sphere port" OFF)
++option(GUNMOD_PORT_ENABLE_GRAVGUN "Build the Gunmod gravity gun, prop, AR2 weapon, and energy sphere port" OFF)
 +if(GUNMOD_PORT_ENABLE_GRAVGUN)
 +	set(GUNMOD_PORT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../port/gunmod")
 +	list(APPEND SVDLL_SOURCES
