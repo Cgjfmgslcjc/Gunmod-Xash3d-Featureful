@@ -6,6 +6,7 @@
 #include "gamerules.h"
 #include "sprite.h"
 #include "soundent.h"
+#include "skill.h"
 
 namespace
 {
@@ -472,6 +473,7 @@ void CGateOfBabylon::Precache()
 	PRECACHE_MODEL("models/p_crowbar.mdl");
 	PRECACHE_SOUND("weapons/xbow_fire1.wav");
 	PRECACHE_SOUND("weapons/xbow_reload1.wav");
+	PRECACHE_GENERIC("sprites/weapon_gateofbabylon.txt");
 	UTIL_PrecacheOther("gateofbabylon_bolt");
 	UTIL_PrecacheOther("gateofbabylon_spawner");
 }
@@ -602,11 +604,3 @@ bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner
 	return false;
 }
 
-#ifndef CLIENT_DLL
-int CGateOfBabylonBolt::Save(CSave& save) { return CBaseEntity::Save(save); }
-int CGateOfBabylonBolt::Restore(CRestore& restore) { return CBaseEntity::Restore(restore); }
-int CGateOfBabylonSpawner::Save(CSave& save) { return CBaseEntity::Save(save); }
-int CGateOfBabylonSpawner::Restore(CRestore& restore) { return CBaseEntity::Restore(restore); }
-int CGateOfBabylon::Save(CSave& save) { return CBasePlayerWeapon::Save(save); }
-int CGateOfBabylon::Restore(CRestore& restore) { return CBasePlayerWeapon::Restore(restore); }
-#endif
