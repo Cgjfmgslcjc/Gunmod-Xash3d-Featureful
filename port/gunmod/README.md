@@ -16,7 +16,7 @@ Changes against the pinned Gunmod source:
 - Kept the original save/restore fields and the rest of the prop physics implementation unchanged.
 
 Status:
-- This is an API adaptation checkpoint, not a verified compile.
-- The source is intentionally staged outside Featureful's active CMake source list until the remaining 1,294-line implementation has been checked for additional API differences.
+- The Android build script applies an opt-in CMake patch that adds this source to Featureful's server target.
+- The first Android compile is still required; further compiler-reported API differences may remain in this implementation.
 - The original pinned Gunmod files remain available in `upstream/gunmod/dlls/`.
 - Never replace Featureful core headers with Gunmod's legacy versions.

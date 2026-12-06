@@ -31,7 +31,6 @@
 #include "gamerules.h"
 #include "shake.h"
 #include "prop.h"
-#include "../game_shared/damageinfo.h"
 
 extern void respawn( entvars_t *pev, bool fCopyCorpse );
 

@@ -28,6 +28,28 @@ elif new not in text:
 path.write_text(text)
 PY
 
+# Apply the integration-only CMake hook to the pinned Featureful worktree.
+# The submodule commit remains pinned; this patch exists only in the CI/build worktree.
+if ! grep -q 'GUNMOD_PORT_ENABLE_PROP' "$FEATUREFUL/dlls/CMakeLists.txt"; then
+  git -C "$FEATUREFUL" apply "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch"
+fi
+
+# Enable the staged prop entity in the server .so target.
+python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+old = "arguments '-DPOLLY=ON'"
+new = "arguments '-DPOLLY=ON', '-DGUNMOD_PORT_ENABLE_PROP=ON'"
+if old in text:
+    text = text.replace(old, new, 1)
+elif new not in text:
+    raise SystemExit("Could not locate the expected CMake arguments in Featureful app/build.gradle")
+path.write_text(text)
+PY
+
 chmod +x "$ANDROID_DIR/gradlew"
 (
   cd "$ANDROID_DIR"
