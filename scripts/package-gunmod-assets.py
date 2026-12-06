@@ -103,6 +103,35 @@ def build_pak(entries: list[tuple[str, Path, int]], destination: Path) -> tuple[
     digest = hashlib.sha256(destination.read_bytes()).hexdigest()
     return len(entries), digest
 
+def verify_pak(path: Path, expected: list[tuple[str, Path, int]]) -> None:
+    data = path.read_bytes()
+    if len(data) < 12:
+        raise SystemExit("Generated PAK is shorter than its 12-byte header")
+    magic, directory_offset, directory_size = struct.unpack_from("<4sii", data, 0)
+    if magic != b"PACK":
+        raise SystemExit("Generated archive does not have a GoldSrc PACK header")
+    if directory_size != len(expected) * 64:
+        raise SystemExit(f"PAK directory size mismatch: expected {len(expected) * 64}, got {directory_size}")
+    if directory_offset < 12 or directory_offset + directory_size != len(data):
+        raise SystemExit("PAK directory offsets do not cover the end of the archive")
+    found: dict[str, tuple[int, int]] = {}
+    for index in range(len(expected)):
+        base = directory_offset + index * 64
+        raw_name, file_offset, length = struct.unpack_from("<56sii", data, base)
+        name = raw_name.split(b"\\0", 1)[0].decode("ascii")
+        if name in found:
+            raise SystemExit(f"Duplicate path in generated PAK: {name}")
+        if file_offset < 12 or length < 0 or file_offset + length > directory_offset:
+            raise SystemExit(f"Invalid PAK data range for {name}")
+        found[name] = (file_offset, length)
+
+    if set(found) != {name for name, _, _ in expected}:
+        raise SystemExit("Generated PAK file list does not match the pinned source asset list")
+    for name, source, source_size in expected:
+        file_offset, length = found[name]
+        if length != source_size or data[file_offset:file_offset + length] != source.read_bytes():
+            raise SystemExit(f"Generated PAK payload does not match source asset: {name}")
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="validate source assets without writing a PAK")
@@ -110,7 +139,12 @@ def main() -> int:
     entries = collect_files()
     total_bytes = sum(size for _, _, size in entries)
     if args.check:
-        print(f"OK: {len(entries)} Gunmod asset files found ({total_bytes} bytes); required weapon assets are present")
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="gunmod-pak-check-") as temp_dir:
+            test_pak = Path(temp_dir) / "extras.pak"
+            build_pak(entries, test_pak)
+            verify_pak(test_pak, entries)
+        print(f"OK: {len(entries)} Gunmod asset files found ({total_bytes} bytes); PACK header, directory and every payload verified")
         return 0
     count, digest = build_pak(entries, DEST)
     print(f"Created build-worktree asset archive: {DEST}")
