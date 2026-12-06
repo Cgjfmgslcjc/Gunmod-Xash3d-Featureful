@@ -50,7 +50,7 @@ done
 python3 "$ROOT/scripts/apply-ar2-disintegration.py"
 python3 "$ROOT/scripts/apply-gunmod-rules.py"
 
-# Enable the staged gravity-gun, prop, AR2 weapon and energy-sphere sources in the server .so target.
+# Enable the currently staged Gunmod server-side port sources in the server .so target.
 python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
 from pathlib import Path
 import sys
@@ -78,10 +78,10 @@ chmod +x "$ANDROID_DIR/gradlew"
 }
 
 mkdir -p "$ROOT/dist"
-cp "$APK" "$ROOT/dist/gunmod-featureful-gravgun-ar2-arm64-debug.apk"
+cp "$APK" "$ROOT/dist/gunmod-featureful-partial-arm64-debug.apk"
 
 # Verify that the APK contains the correctly named Xash3D game libraries.
-unzip -Z1 "$ROOT/dist/gunmod-featureful-gravgun-ar2-arm64-debug.apk" > "$ROOT/dist/apk-entries.txt"
+unzip -Z1 "$ROOT/dist/gunmod-featureful-partial-arm64-debug.apk" > "$ROOT/dist/apk-entries.txt"
 grep -Fxq 'lib/arm64-v8a/libhl_android_arm64.so' "$ROOT/dist/apk-entries.txt" || {
   echo "Missing server library libhl_android_arm64.so in APK" >&2
   exit 4
@@ -91,4 +91,4 @@ grep -Fxq 'lib/arm64-v8a/libclient_android_arm64.so' "$ROOT/dist/apk-entries.txt
   exit 5
 }
 
-echo "Android ARM64 baseline APK built and both game .so libraries verified."
+echo "Partial Gunmod Android ARM64 APK built and both game .so libraries verified."
