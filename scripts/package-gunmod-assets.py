@@ -118,7 +118,7 @@ def verify_pak(path: Path, expected: list[tuple[str, Path, int]]) -> None:
     for index in range(len(expected)):
         base = directory_offset + index * 64
         raw_name, file_offset, length = struct.unpack_from("<56sii", data, base)
-        name = raw_name.split(b"\\0", 1)[0].decode("ascii")
+        name = raw_name.split(b"\0", 1)[0].decode("ascii")
         if name in found:
             raise SystemExit(f"Duplicate path in generated PAK: {name}")
         if file_offset < 12 or length < 0 or file_offset + length > directory_offset:
