@@ -102,7 +102,7 @@ private:
 	float				m_shootTime;
 	GRAV_FIREMODE		m_fireMode;
 	float				m_shakeTime;
-	BOOL				m_deployed;
+	bool				m_deployed;
 	float				m_fPushSpeed;
 };
 
