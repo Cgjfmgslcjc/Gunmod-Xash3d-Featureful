@@ -12,7 +12,11 @@ The primary deliverable is an Android-compatible GoldSrc game mod package for Xa
 
 This is not intended to be a replacement Android launcher. The game DLLs and mod assets must be loadable by the installed Xash3D FWGS Android app.
 
-## Android native libraries\n\nAndroid builds must produce ELF shared objects, not Windows DLLs. The primary ABI is expected to package `libhl_android_arm64.so` (server game library) and `libclient_android_arm64.so` (client game library) under `lib/arm64-v8a/`. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the Android build gate and naming details.\n\n## Upstream source pins
+## Android native libraries
+
+Android builds must produce ELF shared objects, not Windows DLLs. The primary ABI is expected to package `libhl_android_arm64.so` (server game library) and `libclient_android_arm64.so` (client game library) under `lib/arm64-v8a/`. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the Android build gate and naming details.
+
+## Upstream source pins
 
 | Component | Repository | Ref |
 |---|---|---|
@@ -37,7 +41,8 @@ The upstreams are kept as separate sources so their licenses, history, and updat
 - [x] Android-first target and upstream source pins documented.
 - [x] Import and pin the three upstream source trees.
 - [x] Diff Gunmod against Featureful and classify server/client/shared changes.
-- [ ] Port server DLL and shared gameplay code.
+- [x] Port initial prop + gravity-gun server source to Featureful interfaces (compile verification pending).
+- [ ] Port remaining server DLL and shared gameplay code.
 - [ ] Port client DLL, HUD, weapon prediction, and events.
 - [ ] Migrate Android asset packaging.
 - [ ] Build arm64-v8a game libraries with the current Android NDK.

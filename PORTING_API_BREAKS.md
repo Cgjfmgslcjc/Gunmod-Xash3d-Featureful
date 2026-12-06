@@ -21,7 +21,7 @@ Featureful's current weapon interface has a different contract:
 - `Holster()` has no legacy `skiplocal` parameter.
 - The modern base weapon also owns configurable weapon parameters, ammo registration and weapon-state synchronization.
 
-Therefore the old `CBasePlayerWeaponU` shim cannot simply be dropped into Featureful. The gravity gun needs a native Featureful weapon adapter, including a stable new weapon ID, item metadata, default parameters, save/restore state and client prediction policy.
+The staged `port/gunmod/gravgun.cpp` now removes the legacy `CBasePlayerWeaponU` shim and derives directly from Featureful's `CBasePlayerWeapon`. It implements `WeaponId()`, `GetDefaultParameters()`, the modern `bool` method signatures, `LINK_WEAPON_TO_CLASS`, and `WEAPON_GRAVGUN = 31`. `UseDecrement()` is explicitly false because the original Android source builds the gravity gun only into the server library. The source still needs compiler and runtime verification.
 
 The legacy Gunmod custom IDs (17 through 25) must not be copied blindly into Featureful's `weapon_ids.h`; first inspect the complete modern ID table and reserve non-conflicting IDs.
 
@@ -49,7 +49,7 @@ int TakeDamage(entvars_t*, entvars_t*, float, int)
 
 Featureful's entity API now uses `TakeDamage(entvars_t*, entvars_t*, const DamageInfo&)` and returns `TakeDamageResult`. Death handling also uses `KilledResult` rather than the old integer convention.
 
-The prop implementation must be adapted to the new damage contract, save/restore descriptors, entity ownership helpers and collision APIs. The legacy `CProp` declaration must not replace Featureful's base entity headers.
+The staged `port/gunmod/prop.cpp` and `prop.h` adapt `TakeDamage` to `DamageInfo` / `TakeDamageResult`, `Killed` to `KilledResult`, and update the radius-damage and player weapon-pointer calls. The Featureful integration patch also adds an opt-in `TouchGravGun` base hook and transient `m_fireState`, with `CProp` overriding the hook. Further compiler-driven review is still required; the adapted source has not yet been built.
 
 ## 4. Shared/client weapon behavior
 
@@ -76,11 +76,10 @@ The integration must:
 
 ## First implementation slice
 
-The first gameplay slice should be the prop entity and gravity gun, because they form a coherent dependency chain:
+The first gameplay source slice is now staged as the prop entity and gravity gun. The remaining steps are:
 
-1. Port the prop entity to Featureful's damage/save-restore API.
-2. Port the gravity gun's weapon class to the modern weapon interface.
-3. Port only the required player state and cvars used by gravity-gun behavior.
-4. Add the server-side CMake sources and compile.
-5. Add client event/prediction behavior and compile the client library.
-6. Test pickup, grab, hold, throw, damage, death, save/load and multiplayer ownership before adding the remaining Gunmod systems.
+1. Compile the staged server-side sources with the Android ARM64 NDK and resolve remaining API mismatches.
+2. Port the required player state and cvars from `gravgunmod.cpp` without replacing Featureful's `player.h` or `player.cpp`.
+3. Test pickup, grab, hold, throw, damage, death, save/load and multiplayer ownership.
+4. Add any client-side events or prediction only where the weapon design requires them; the current gravity gun slice deliberately disables client prediction.
+5. Continue with the remaining weapons and then the cooperative / EntTools systems.

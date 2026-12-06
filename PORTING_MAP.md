@@ -75,10 +75,24 @@ Gunmod's old NDK makefiles explicitly list legacy ABIs and compiler flags that d
 
 Gunmod's `android/pak` directory contains the original mod asset tree. Preserve its models, sounds, sprites and weapon metadata as mod data; do not bundle engine shared libraries or proprietary Half-Life base-game files into the mod package.
 
-## API compatibility findings\n\nThe first source-level review found that Gunmod's legacy weapon base class, player extension state and prop damage API are incompatible with Featureful's current interfaces. See [PORTING_API_BREAKS.md](PORTING_API_BREAKS.md) for the concrete signatures and required adapters. This is why the legacy Android.mk source list cannot yet be appended directly to Featureful CMake.\n\n## Immediate implementation order
+## API compatibility findings
 
-1. Diff the Gunmod-only server files against Featureful headers and class APIs.
-2. Start with self-contained entities / weapons (prop, gravgun, AR2 variants, knife, shock rifle, displacer, grapple, bottle, flying crowbar).
-3. Port cooperative rules and EntTools after entity/save-restore compatibility is established.
-4. Port client events, weapon prediction, HUD and sprite handling in parallel with each weapon.
-5. Add source lists to Featureful CMake and make Android arm64-v8a compile/link cleanly.
+The first source-level review found that Gunmod's legacy weapon base class, player extension state and prop damage API are incompatible with Featureful's current interfaces. See [PORTING_API_BREAKS.md](PORTING_API_BREAKS.md) for the concrete signatures and required adapters. This is why the legacy Android.mk source list cannot yet be appended directly to Featureful CMake.
+
+## Current port slice
+
+- `prop.cpp` / `prop.h`: first adaptation of the prop entity's damage, death, radius-damage and active-weapon APIs.
+- `gravgun.cpp`: adapted to `CBasePlayerWeapon`, Featureful weapon registration, weapon ID 31, and disabled client prediction (the original Gunmod Android build treated it as server-side only).
+- Featureful `CBaseEntity`: integration patch adds a default no-op `TouchGravGun` hook and transient `m_fireState`; `CProp` opts into the hook.
+- Android CMake hook: both files are added to the server target when `GUNMOD_PORT_ENABLE_GRAVGUN=ON`.
+
+The source changes have not yet passed an Android compiler or in-game test. GitHub Actions jobs are currently failing before runner allocation, so no source-level compile result is available.
+
+## Immediate implementation order
+
+1. Resolve the Android CI runner issue or run the documented ARM64 build in an Android NDK environment.
+2. Fix any compiler errors in the prop/gravity-gun slice without removing physics behavior.
+3. Test pickup, grab, hold, throw, collision, damage, death, save/load and multiplayer ownership.
+4. Port the remaining weapons (AR2 variants, Big Cock, Gate of Babylon, Shock Rifle, displacer, knife, grapple, bottle and flying crowbar).
+5. Port cooperative rules, player state and EntTools after the entity/save-restore compatibility layer is stable.
+6. Port client events, prediction, HUD and sprite handling where each feature requires client-side support.

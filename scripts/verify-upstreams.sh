@@ -31,5 +31,12 @@ do
   [[ -e "$path" ]] || fail "Required upstream input is missing: $path"
 done
 
-echo "Upstream source verification passed."
+# Guard the adapted source interfaces and Android CMake integration.
+grep -q 'TakeDamageResult CProp::TakeDamage' port/gunmod/prop.cpp || fail "CProp is missing the Featureful DamageInfo adapter"
+grep -q 'KilledResult CProp::Killed' port/gunmod/prop.cpp || fail "CProp is missing the Featureful KilledResult adapter"
+grep -q 'WeaponId() const override { return WEAPON_GRAVGUN; }' port/gunmod/gravgun.cpp || fail "Gravity gun is missing its Featureful weapon ID"
+grep -q 'UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || fail "Gravity gun must remain server-authoritative"
+grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' patches/featureful/0001-enable-gunmod-prop.patch || fail "Android CMake integration patch is missing"
+
+echo "Upstream and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
