@@ -108,6 +108,8 @@ if hook.index("if( ( stage == 2 ) && ( m_attacker == attacker ) )") < hook.index
 print("OK: gravity-gun cooldown, prop up-vector, and prop ownership regression checks")
 PY
 grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' patches/featureful/0001-enable-gunmod-prop.patch || fail "Android CMake integration patch is missing"
+grep -Fq 'WeaponNameAndId("gravgun", WEAPON_GRAVGUN)' patches/featureful/0001-enable-gunmod-prop.patch || fail "Gravity gun is missing from Featureful weapon feature names"
+grep -Fq 'weapons[WEAPON_GRAVGUN] = true;' patches/featureful/0001-enable-gunmod-prop.patch || fail "Gravity gun is not enabled by default in the Featureful mod integration"
 
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
