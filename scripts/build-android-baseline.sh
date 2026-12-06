@@ -41,7 +41,7 @@ for name in sys.argv[1:]:
     text = path.read_text()
     for mirror in mirrors:
         if mirror not in text:
-            text = text.replace("mavenCentral()", mirror + "\\n\\t\\t" + "mavenCentral()")
+            text = text.replace("mavenCentral()", mirror + "\n\t\t" + "mavenCentral()")
     path.write_text(text)
 PY
 
