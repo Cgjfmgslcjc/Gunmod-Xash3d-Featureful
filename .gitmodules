@@ -1,0 +1,9 @@
+[submodule "upstream/xash3d-fwgs"]
+	path = upstream/xash3d-fwgs
+	url = https://github.com/FWGS/xash3d-fwgs.git
+[ submodule "upstream/halflife-featureful" ]
+	path = upstream/halflife-featureful
+	url = https://github.com/FreeSlave/halflife-featureful.git
+[ submodule "upstream/gunmod" ]
+	path = upstream/gunmod
+	url = https://github.com/nillerusr/gunmod.git

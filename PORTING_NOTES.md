@@ -1,0 +1,52 @@
+# Porting notes (Android-first)
+
+## Findings from the upstream source trees
+
+### Build-system mismatch
+
+- Featureful has a maintained CMake build for both `server` and `client` DLLs, plus an Android Gradle project that invokes CMake.
+- Its Android project currently declares NDK `26.1.10909125`, CMake `3.22.1`, minSdk 21, and ABI filters `arm64-v8a`, `armeabi-v7a`, and `x86`.
+- Gunmod still carries an older standalone CMake project (minimum CMake 2.6) and an NDK-build configuration. Its `Application.mk` lists obsolete ABI targets including `armeabi` and `armeabi-v7a-hard`, and hard-codes old ARM/x86 tuning flags.
+- Therefore the Gunmod Android makefiles must not be used as-is. The port should express the added source files and definitions through Featureful's current CMake targets.
+
+### Gunmod code areas identified
+
+The Gunmod server tree contains distinct gameplay systems including:
+
+- `gravgun.cpp`, `gravgunmod.cpp`, `gravgunmod.h`
+- `ar2.cpp`, `big_cock.cpp`, `displacer.cpp`
+- `gateofbabylon.cpp`
+- `coop.cpp`, `coop_util.h`
+- `enttools.cpp`, `enttools.h`
+- `gunmod.cpp`, `gunmod.h`
+
+The Gunmod client tree has its own HUD, events, weapon prediction and input code. It must be ported together with the corresponding server/shared logic; compiling only the server DLL would leave weapons and feedback incomplete.
+
+### Packaging
+
+Gunmod already has an Android asset tree under `android/pak` with models, sounds, sprites and weapon sprite metadata. These are game assets, not engine binaries. They should be packaged into a mod data directory / PAK for Xash3D FWGS, while the client and server shared libraries are built for the selected Android ABIs.
+
+## Intended Android build matrix
+
+1. Primary: `arm64-v8a`.
+2. Secondary: `armeabi-v7a`, after removing legacy ABI assumptions and verifying all native dependencies.
+3. x86 is optional and not a release blocker.
+
+## Porting order
+
+1. Compare Gunmod's server/client/shared source against Featureful at the pinned revisions.
+2. Port common headers, entity declarations, save/restore fields and shared weapon definitions.
+3. Port server gameplay and entity implementations.
+4. Port client weapon prediction, events, HUD and sprites.
+5. Add the resulting source lists to Featureful's CMake targets, preserving Xash3D library naming.
+6. Build with the Featureful Android Gradle/NDK configuration.
+7. Assemble Gunmod's assets into a clean mod package and test on Xash3D FWGS Android.
+
+## Validation gates
+
+- CMake config succeeds for arm64-v8a.
+- Both client and server shared libraries link.
+- No unresolved engine exports / missing game-DLL entry points.
+- Mod assets resolve from the expected game directory.
+- Launch, map load, weapon pickup, firing, reload, effects, save/restore and multiplayer/co-op paths are tested.
+- A successful CI build is not considered proof of in-game correctness; on-device runtime testing remains required.
