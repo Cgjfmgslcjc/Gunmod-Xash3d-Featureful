@@ -67,7 +67,7 @@ diff --git a/dlls/combat.cpp b/dlls/combat.cpp
 +		}
  	}
  }
-@@ -273,7 +273,7 @@ void CGib::SpawnGibsByDisposition(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibDisposition &gibDisposition)
+@@ -273,7 +283,7 @@ void CGib::SpawnGibsByDisposition(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibDisposition &gibDisposition)
 -void CGib::SpawnGibsByDisposition(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibDisposition &gibDisposition)
 +void CGib::SpawnGibsByDisposition(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibDisposition &gibDisposition, bool disintegrate)
  {
