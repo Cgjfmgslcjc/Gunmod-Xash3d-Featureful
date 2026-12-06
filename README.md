@@ -2,50 +2,52 @@
 
 Gunmod port targeting **Android first**, using:
 
-- Xash3D FWGS as the runtime engine.
-- Half-Life Featureful as the modern game-DLL / Android build-system base.
+- Xash3D FWGS 0.21 as the runtime engine.
+- Half-Life Featureful as the modern game-DLL SDK and Android mod-launcher/build-system base.
 - nillerusr/gunmod as the feature source.
 
 ## Android-first target
 
-The primary deliverable is an Android-compatible GoldSrc game mod package for Xash3D FWGS, with ARM64 (arm64-v8a) as the first ABI and ARMv7 (armeabi-v7a) as a secondary compatibility target where upstream dependencies permit it.
+The primary deliverable is an Android-compatible GoldSrc game mod package for the Xash3D FWGS 0.21 Android runtime, with ARM64 (arm64-v8a) as the first ABI and ARMv7 (armeabi-v7a) as a secondary compatibility target where upstream dependencies permit it.
 
-This is not intended to be a replacement Android launcher. The game DLLs and mod assets must be loadable by the installed Xash3D FWGS Android app.
+The Featureful Android project builds the Featureful mod extension and its game libraries; it is not a replacement for the Xash3D engine APK. The target device must have a compatible Xash3D FWGS 0.21 runtime installed.
 
 ## Android native libraries
 
-Android builds must produce ELF shared objects, not Windows DLLs. The primary ABI is expected to package `libhl_android_arm64.so` (server game library) and `libclient_android_arm64.so` (client game library) under `lib/arm64-v8a/`. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the Android build gate and naming details.
+Android builds must produce ELF shared objects, not Windows DLLs. The primary ABI is expected to package `libhl_android_arm64.so` (server game library) and `libclient_android_arm64.so` (client game library) under `lib/arm64-v8a/`. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the build gate and runtime relationship.
 
 ## Upstream source pins
 
-| Component | Repository | Ref |
-|---|---|---|
-| Engine | https://github.com/FWGS/xash3d-fwgs | master |
-| Featureful SDK | https://github.com/FreeSlave/halflife-featureful | featureful |
-| Gunmod | https://github.com/nillerusr/gunmod | gravgun |
+These are exact, reproducible commits, not floating branch names:
 
-The upstreams are kept as separate sources so their licenses, history, and update paths remain traceable. Do not copy proprietary Half-Life game data into this repository.
+| Component | Repository | Branch | Pinned commit |
+|---|---|---|---|
+| Engine runtime reference | https://github.com/FWGS/xash3d-fwgs | `master` | `3372becffbaa5ed0cf004c153a3b8f3eca9f3f42` |
+| Featureful SDK | https://github.com/FreeSlave/halflife-featureful | `featureful` | `bd4ef3abccb37023c775439ba73fdcf44c5c1e66` |
+| Gunmod | https://github.com/nillerusr/gunmod | `gravgun` | `efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1` |
+
+The pinned Xash3D commit is from 2026-12-05. Its Android Gradle configuration sets `versionName = "0.21-" + getGitHash()`, confirming that this is the 0.21 engine line. The pinned Featureful commit is also from 2026-12-05. The two upstreams are deliberately pinned separately so their source history and compatibility can be reviewed. Do not replace these pins with unreviewed floating branch heads.
 
 ## Porting principles
 
 1. Keep the Gunmod gameplay and assets intact unless a change is required for Android compatibility.
-2. Use Featureful's current CMake targets and SDK interfaces as the integration baseline; do not transplant the old Gunmod build system wholesale.
-3. Preserve Xash3D FWGS library naming and ABI expectations.
+2. Use Featureful's current CMake targets and SDK interfaces as the game-DLL integration baseline; do not transplant the old Gunmod build system wholesale.
+3. Target the Xash3D FWGS 0.21 engine ABI and library naming scheme.
 4. Prefer arm64-v8a first. Do not carry forward obsolete NDK ABI names such as `armeabi` or `armeabi-v7a-hard`.
-5. Keep Android packaging separate from engine binaries. The output should be a mod directory / archive that can be installed into the Xash3D game-data directory.
+5. Keep Android packaging separate from engine binaries. The output should be a mod package installable into the Xash3D game-data directory.
 6. Every ported server-side feature must have its client-side counterpart where applicable.
 
 ## Current status
 
 - [x] Target repository created.
-- [x] Android-first target and upstream source pins documented.
-- [x] Import and pin the three upstream source trees.
+- [x] Pin Xash3D FWGS 0.21, Featureful SDK and Gunmod source snapshots.
+- [x] Verify the pinned Xash3D commit identifies itself as version 0.21 in its Android build configuration.
 - [x] Diff Gunmod against Featureful and classify server/client/shared changes.
 - [x] Port initial prop + gravity-gun server source to Featureful interfaces (compile verification pending).
 - [ ] Port remaining server DLL and shared gameplay code.
 - [ ] Port client DLL, HUD, weapon prediction, and events.
 - [ ] Migrate Android asset packaging.
 - [ ] Build arm64-v8a game libraries with the current Android NDK.
-- [ ] Package a test mod and validate it in Xash3D FWGS on-device.
+- [ ] Package a test mod and validate it in Xash3D FWGS 0.21 on-device.
 
 No working APK or game DLL is claimed until the Android build and runtime checks pass.
