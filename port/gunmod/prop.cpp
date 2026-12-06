@@ -515,7 +515,7 @@ void CProp::Die( void )
 
 	if ( Explodable() && (m_attacker) )
 	{
-		ExplosionCreate( pev->origin, pev->angles, m_attacker->edict(), ExplosionMagnitude(), FALSE );
+		ExplosionCreate( pev->origin, pev->angles, m_attacker->edict(), ExplosionMagnitude(), false );
 		RadiusDamage(pev->origin, pev, m_attacker->pev, RadiusDamageInfo(DamageInfo(ExplosionMagnitude(), DMG_BLAST), ExplosionMagnitude() * 2.5f), CLASS_NONE);
 	}
 	UTIL_SetSize(pev, Vector( 0, 0, 0), Vector(0, 0, 0) );
@@ -785,7 +785,7 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 			}
 			TraceResult tr = UTIL_GetGlobalTrace();
 			ClearMultiDamage();
-			pOther->TraceAttack(pevOwner, dmg, gpGlobals->v_forward, &tr, DMG_CLUB);
+			pOther->TraceAttack(pev, pevOwner, DamageInfo(dmg, DMG_CLUB), gpGlobals->v_forward, &tr);
 			ApplyMultiDamage(pev, pevOwner);
 		}
 		m_flNextAttack = gpGlobals->time + 1.0; // debounce
@@ -881,7 +881,7 @@ void CProp::TolchokTouch( CBaseEntity *pOther )
 	pPlayer->GibMonster();   // This clears pev->model
         pPlayer->pev->effects |= EF_NODRAW;
 	pPlayer->pev->deadflag = DEAD_DYING;
-	pPlayer->RemoveAllItems( TRUE );
+	pPlayer->RemoveAllItems( true );
 	respawn( pPlayer->pev, !( pPlayer->m_afPhysicsFlags & PFLAG_OBSERVER ) );
 	EMIT_SOUND( ENT( pPlayer->pev ), CHAN_VOICE, "misc/ear_ringing.wav", 1, ATTN_NORM );
 	Killed( pev, NULL, GIB_NORMAL );
@@ -1148,7 +1148,7 @@ void CProp::KeyValue( KeyValueData* pkvd )
 		else
 			m_Explosion = expRandom;
 
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "material"))
 	{
@@ -1161,7 +1161,7 @@ void CProp::KeyValue( KeyValueData* pkvd )
 		else
 			m_Material = (Materials)i;
 
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "shape"))
 	{
@@ -1172,52 +1172,52 @@ void CProp::KeyValue( KeyValueData* pkvd )
 		else
 			m_shape = (PropShape)i;
 
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "gibmodel") )
 	{
 		m_iszGibModel = ALLOC_STRING(pkvd->szValue);
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "explodemagnitude") )
 	{
 		ExplosionSetMagnitude( atoi( pkvd->szValue ) );
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "respawntime") )
 	{
 		m_flRespawnTime = atof( pkvd->szValue );
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "customanglesx"))
 	{
 		UTIL_StringToIntArray( m_iaCustomAnglesX, ARRAYSIZE( m_iaCustomAnglesX ), pkvd->szValue );
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "customanglesz"))
 	{
 		UTIL_StringToIntArray( m_iaCustomAnglesZ, ARRAYSIZE( m_iaCustomAnglesZ ), pkvd->szValue );
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "hmin"))
 	{
 		UTIL_StringToVector( minsH, pkvd->szValue );
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "hmax"))
 	{
 		UTIL_StringToVector( maxsH, pkvd->szValue );
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "vmin"))
 	{
 		UTIL_StringToVector( minsV, pkvd->szValue );
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else if (FStrEq(pkvd->szKeyName, "vmax"))
 	{
 		UTIL_StringToVector( maxsV, pkvd->szValue );
-		pkvd->fHandled = TRUE;
+		pkvd->fHandled = true;
 	}
 	else
 		CBaseEntity::KeyValue( pkvd );
