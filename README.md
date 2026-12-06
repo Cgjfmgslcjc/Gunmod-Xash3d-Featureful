@@ -82,7 +82,7 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [ ] Port remaining custom weapons and Gunmod-specific server/shared gameplay systems (see [PORTING_MATRIX.md](PORTING_MATRIX.md)).
 - [ ] Port or behaviorally replace the Gunmod client DLL, weapon prediction, events, HUD and input/view effects.
 - [x] Inventory the pinned Gunmod Android PAK and implement deterministic build-time extras.pak packaging plus launcher extraction (runtime verification pending).
-- [x] Previously compile the partial server-side slice with the pinned Android toolchain (historical compile result only; not a playable build).
+- [x] Previously compiled the partial server-side slice with the pinned Android toolchain (historical compile result only; not a playable build).
 - [ ] Complete server/client/resource/map integration, then package and validate the complete mod in Xash3D FWGS 0.21 on-device.
 
 Older partial-slice APK artifacts are historical only and are not suitable for gameplay testing. APK packaging is currently paused (workflow is manual-only) until the port and runtime checks are ready. Full Gunmod feature parity remains in progress.
