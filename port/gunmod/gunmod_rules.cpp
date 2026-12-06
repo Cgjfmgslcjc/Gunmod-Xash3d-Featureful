@@ -42,7 +42,8 @@ GunmodWeaponRule g_weapons[] =
     {"weapon_tripmine", "weapon_tripmine", false},
     {"weapon_snark", "weapon_snark", false},
     {"weapon_shockrifle", "weapon_shockrifle", false},
-    {"weapon_big_cock", "weapon_big_cock", false}
+    {"weapon_big_cock", "weapon_big_cock", false},
+    {"weapon_gateofbabylon", "weapon_gateofbabylon", false}
 };
 
 GunmodAmmoRule g_ammo[] =
