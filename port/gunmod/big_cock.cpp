@@ -44,6 +44,7 @@ public:
     }
 
     int WeaponId() const override { return WEAPON_BIG_COCK; }
+    bool UseDecrement() override { return false; }
 
     bool GetItemInfo(ItemInfo* p) override
     {
