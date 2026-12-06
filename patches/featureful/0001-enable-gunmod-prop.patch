@@ -339,7 +339,7 @@ diff --git a/dlls/hornet.h b/dlls/hornet.h
 diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 --- a/dlls/weapons.cpp
 +++ b/dlls/weapons.cpp
-@@ -292,6 +292,8 @@ void RegisterAmmoTypes()
+@@ -295,3 +295,5 @@ void RegisterAmmoTypes()
  	g_AmmoRegistry.Register("9mm", _9MM_MAX_CARRY);
  	g_AmmoRegistry.Register("ARgrenades", M203_GRENADE_MAX_CARRY);
 +	g_AmmoRegistry.Register("AR2", 120);
