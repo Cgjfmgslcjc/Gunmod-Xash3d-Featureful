@@ -114,3 +114,10 @@ The source changes have not yet passed an Android compiler or in-game test. GitH
 4. Port the remaining weapons (AR2 variants, Big Cock, Gate of Babylon, Shock Rifle, displacer, knife, grapple, bottle and flying crowbar).
 5. Port cooperative rules, player state and EntTools after the entity/save-restore compatibility layer is stable.
 6. Port client events, prediction, HUD and sprite handling where each feature requires client-side support.
+
+
+## AR2 / energy sphere porting status
+
+A dedicated source audit and implementation design is now recorded in [AR2_PORTING_DESIGN.md](AR2_PORTING_DESIGN.md). Gunmod's `CAR2Ball` is a physics-driven, bouncing energy projectile with a timed/water detonation path, high-damage direct contact, two distinct blast-damage bands, custom shockwave effects, and a native Gravity Gun interaction hook. It must remain a dedicated entity; neither Featureful's `CShock` nor `CDisplacerBall` is a behavior-equivalent replacement.
+
+The implementation should port and validate the energy sphere before completing the weapon's secondary-fire path. The audit also identified legacy hazards around the overloaded `pev->dmgtime`, transient primary-fire beam cleanup, damage API conversion, ammo registration, and client/server HUD consistency. AR2 and AR2Ball are not implemented yet, and no compile or runtime result is claimed.
