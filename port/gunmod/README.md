@@ -6,6 +6,7 @@ The current adapted server-side sources are:
 - `gravgun.cpp`: Gravity Gun weapon adapted to Featureful's modern weapon registry and ownership tracking.
 - `ar2ball.cpp` / `ar2ball.h`: the standalone AR2 energy sphere entity (`ar2grenade`), including bounce movement, direct-hit damage, timed/water detonation, two-band blast damage, shockwave cylinders, and Gravity Gun interaction.
 - `ar2.cpp`: the Featureful-native `weapon_ar2` implementation, custom five-pellet primary fire, energy-sphere secondary fire, reload/idle behavior, and the `ammo_ar2` / `ammo_ar2_altfire` pickup entities.
+- `gateofbabylon.cpp`: initial server-side Gate of Babylon weapon, seven following portal entities, bolt projectile, impact handling, Gravity Gun release hook, and save/restore fields.
 
 ## Integration
 
@@ -32,7 +33,7 @@ The AR2 energy sphere:
 - updates damage ownership when transferred to the Gravity Gun;
 - saves its fuse, debounce, sound state, and shockwave sprite index.
 
-The Android build script applies the ordered Featureful integration patches and enables `GUNMOD_PORT_ENABLE_GRAVGUN`; this option compiles the prop, Gravity Gun, AR2 weapon, and AR2 energy-sphere server sources. The patches also register the AR2 weapon ID and both ammo types, precache both ammo pickups and the sphere, and preserve AR2's disintegration gib effect and player death-packing branch. AR2 client prediction/events, custom primary-fire attachment beam, HUD sprite metadata, and full asset validation remain outstanding.
+The Android build script applies the ordered Featureful integration patches and enables `GUNMOD_PORT_ENABLE_GRAVGUN`; this option compiles the prop, Gravity Gun, AR2 weapon, AR2 energy-sphere, Big Cock, Flying Crowbar, Bottle, and Gate of Babylon server sources. Gate of Babylon reserves weapon ID 34, registers its classname in Featureful's weapon registry/allow-list, and preserves server-authoritative behavior with `UseDecrement() == false`. The patches also register the AR2 weapon ID and both ammo types, precache both ammo pickups and the sphere, and preserve AR2's disintegration gib effect and player death-packing branch. AR2 client prediction/events, custom primary-fire attachment beam, HUD sprite metadata, and full asset validation remain outstanding. Gate of Babylon still needs Android compilation, runtime checks, full Gravity Gun stage parity, HUD/animation verification, and save/restore testing.
 
 ## Verification status
 
