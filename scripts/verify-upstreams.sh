@@ -167,6 +167,7 @@ grep -Fq 'bool m_bSitted;' scripts/apply-gunmod-rules.py || fail "Bottle sitting
 grep -Fq 'DEFINE_FIELD( CBasePlayer, m_bSitted, FIELD_BOOLEAN )' scripts/apply-gunmod-rules.py || fail "Bottle sitting state is not saved/restored"
 grep -Fq 'LINK_ENTITY_TO_CLASS(flying_crowbar, CFlyingCrowbar)' port/gunmod/flying_crowbar.cpp || fail "Flying crowbar classname is not registered"
 grep -Fq 'TouchGravGun(CBaseEntity* attacker, int stage) override' port/gunmod/flying_crowbar.cpp || fail "Flying crowbar Gravity Gun interaction is missing"
+grep -Fq 'DamageInfo(pev->dmg, DMG_GIB_CORPSE)' port/gunmod/flying_crowbar.cpp || fail "Flying crowbar does not use Featureful-compatible gib damage flags"
 grep -Fq 'LINK_WEAPON_TO_CLASS(weapon_ar2, CAR2)' port/gunmod/ar2.cpp || fail "AR2 weapon classname is not registered"
 grep -Fq 'WeaponId() const override { return WEAPON_AR2; }' port/gunmod/ar2.cpp || fail "AR2 weapon ID adapter is missing"
 grep -Fq 'params.ammoName = "AR2";' port/gunmod/ar2.cpp || fail "AR2 primary ammo name is missing"
