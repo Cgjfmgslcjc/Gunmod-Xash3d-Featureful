@@ -28,6 +28,10 @@ These are exact, reproducible commits, not floating branch names:
 
 The pinned Xash3D commit is from 2026-12-05. Its Android Gradle configuration sets `versionName = "0.21-" + getGitHash()`, confirming that this is the 0.21 engine line. The pinned Featureful commit is also from 2026-12-05. The two upstreams are deliberately pinned separately so their source history and compatibility can be reviewed. Do not replace these pins with unreviewed floating branch heads.
 
+## Engine interface audit
+
+See [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md) for the pinned Featureful/Xash3D 0.21 engine callback-table comparison and remaining ABI caveats.
+
 ## Porting principles
 
 1. Keep the Gunmod gameplay and assets intact unless a change is required for Android compatibility.
