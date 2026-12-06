@@ -67,12 +67,12 @@ static void GM_AllowWeapon()
     if (CMD_ARGC() < 3)
     {
         ALERT(at_console, "Usage: mp_allow_weapon <weapon_classname> <0|1>\n");
-        for (size_t i = 0; i < ARRAYSIZE(g_weapons); ++i)
+        for (size_t i = 0; i < (sizeof(g_weapons) / sizeof(g_weapons[0])); ++i)
             ALERT(at_console, "%s = %d\n", g_weapons[i].classname, g_weapons[i].enabled ? 1 : 0);
         return;
     }
 
-    for (size_t i = 0; i < ARRAYSIZE(g_weapons); ++i)
+    for (size_t i = 0; i < (sizeof(g_weapons) / sizeof(g_weapons[0])); ++i)
     {
         if (strcmp(g_weapons[i].classname, CMD_ARGV(1)) == 0)
         {
@@ -88,12 +88,12 @@ static void GM_AllowAmmo()
     if (CMD_ARGC() < 3)
     {
         ALERT(at_console, "Usage: mp_allow_ammo <ammo_name> <amount>\n");
-        for (size_t i = 0; i < ARRAYSIZE(g_ammo); ++i)
+        for (size_t i = 0; i < (sizeof(g_ammo) / sizeof(g_ammo[0])); ++i)
             ALERT(at_console, "%s = %d\n", g_ammo[i].name, g_ammo[i].amount);
         return;
     }
 
-    for (size_t i = 0; i < ARRAYSIZE(g_ammo); ++i)
+    for (size_t i = 0; i < (sizeof(g_ammo) / sizeof(g_ammo[0])); ++i)
     {
         if (strcmp(g_ammo[i].name, CMD_ARGV(1)) == 0)
         {
@@ -127,13 +127,13 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
     if (!player)
         return;
 
-    for (size_t i = 0; i < ARRAYSIZE(g_weapons); ++i)
+    for (size_t i = 0; i < (sizeof(g_weapons) / sizeof(g_weapons[0])); ++i)
     {
         if (g_weapons[i].enabled)
             player->GiveNamedItem(g_weapons[i].featurefulClassname);
     }
 
-    for (size_t i = 0; i < ARRAYSIZE(g_ammo); ++i)
+    for (size_t i = 0; i < (sizeof(g_ammo) / sizeof(g_ammo[0])); ++i)
     {
         if (g_ammo[i].amount > 0)
             player->GiveAmmo(g_ammo[i].amount, g_ammo[i].name);
