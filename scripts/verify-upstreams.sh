@@ -73,6 +73,14 @@ for path in \
   upstream/halflife-featureful/CMakeLists.txt \
   upstream/halflife-featureful/dlls/CMakeLists.txt \
   upstream/halflife-featureful/dlls/game.cpp \
+  upstream/halflife-featureful/dlls/weapons.cpp \
+  upstream/halflife-featureful/dlls/ammunition.cpp \
+  upstream/halflife-featureful/dlls/items.cpp \
+  upstream/halflife-featureful/dlls/basemonster.h \
+  upstream/halflife-featureful/dlls/player.h \
+  upstream/halflife-featureful/dlls/weapons.h \
+  upstream/halflife-featureful/dlls/ammunition.h \
+  upstream/halflife-featureful/dlls/items.h \
   upstream/halflife-featureful/cl_dll/CMakeLists.txt \
   upstream/halflife-featureful/android/app/build.gradle \
   upstream/gunmod/dlls/gravgun.cpp \
@@ -112,6 +120,11 @@ grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' patches/featureful/0001-enable-gunmod-prop.
 grep -Fq 'WeaponNameAndId("gravgun", WEAPON_GRAVGUN)' patches/featureful/0001-enable-gunmod-prop.patch || fail "Gravity gun is missing from Featureful weapon feature names"
 grep -Fq 'weapons[WEAPON_GRAVGUN] = true;' patches/featureful/0001-enable-gunmod-prop.patch || fail "Gravity gun is not enabled by default in the Featureful mod integration"
 grep -Fq 'diff --git a/dlls/game.cpp b/dlls/game.cpp' patches/featureful/0001-enable-gunmod-prop.patch || fail "Featureful game feature registry patch is missing"
+for hook in 'diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp' 'diff --git a/dlls/ammunition.cpp b/dlls/ammunition.cpp' 'diff --git a/dlls/items.cpp b/dlls/items.cpp' 'diff --git a/dlls/basemonster.h b/dlls/basemonster.h' 'diff --git a/dlls/player.h b/dlls/player.h'; do
+  grep -Fq "$hook" patches/featureful/0001-enable-gunmod-prop.patch || fail "Gravity-gun pickup hook patch is missing: $hook"
+done
+grep -Fq 'CVAR_REGISTER( &mp_gravgun_players );' patches/featureful/0001-enable-gunmod-prop.patch || fail "Optional player-grabbing cvar is not registered"
+grep -Fq 'CVAR_GET_FLOAT("mp_gravgun_players")' patches/featureful/0001-enable-gunmod-prop.patch || fail "Player-grabbing cvar is not used by the player hook"
 
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
