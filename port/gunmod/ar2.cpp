@@ -148,7 +148,7 @@ void CAR2::SecondaryAttack()
 		m_iSecondaryAmmoType <= 0 ||
 		m_pPlayer->m_rgAmmo[m_iSecondaryAmmoType] <= 0)
 	{
-		PlayEmptySound();
+		PlayEmptySound(true);
 		m_flNextPrimaryAttack = gpGlobals->time + 0.15f;
 		m_flNextSecondaryAttack = gpGlobals->time + 0.15f;
 		return;
@@ -188,7 +188,7 @@ void CAR2::SecondaryAttack()
 	m_flTimeWeaponIdle = gpGlobals->time + 5.0f;
 
 	if (m_pPlayer->m_rgAmmo[m_iSecondaryAmmoType] == 0)
-		m_pPlayer->SetSuitUpdate("!HEV_AMO0", FALSE, 0);
+		m_pPlayer->SetSuitUpdate("!HEV_AMO0", 0.0f);
 }
 
 void CAR2::Reload()
