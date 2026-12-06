@@ -137,6 +137,7 @@ for hook in 'diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp' 'diff --git a/dll
 done
 grep -Fq 'CVAR_REGISTER( &mp_gravgun_players );' patches/featureful/0001-enable-gunmod-prop.patch || fail "Optional player-grabbing cvar is not registered"
 grep -Fq 'CVAR_GET_FLOAT("mp_gravgun_players")' patches/featureful/0001-enable-gunmod-prop.patch || fail "Player-grabbing cvar is not used by the player hook"
+grep -Fq 'pev->owner != attacker->edict()' patches/featureful/0001-enable-gunmod-prop.patch || fail "Hornet damage scaling is not guarded against repeated grab stages"
 grep -Fq 'int m_iGravGunOwner{0};' patches/featureful/0001-enable-gunmod-prop.patch || fail "Transient grabbed-entity owner state is missing"
 grep -Fq 'g_engfuncs.pfnGetPlayerStats(host, &ping, &loss);' patches/featureful/0001-enable-gunmod-prop.patch || fail "Grabbed-entity client prediction compensation is missing"
 grep -Fq 'ent->m_iGravGunOwner = ENTINDEX(m_pPlayer->edict());' port/gunmod/gravgun.cpp || fail "Gravity gun does not mark the locally grabbed entity"
