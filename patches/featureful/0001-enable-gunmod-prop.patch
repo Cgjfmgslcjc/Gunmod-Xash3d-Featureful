@@ -139,7 +139,7 @@ diff --git a/dlls/items.h b/dlls/items.h
 diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 --- a/dlls/weapons.cpp
 +++ b/dlls/weapons.cpp
-@@ -900,7 +900,35 @@ bool CBasePlayerWeapon::IsEnabledInMod()
+@@ -900,7 +900,37 @@ bool CBasePlayerWeapon::IsEnabledInMod()
  {
  	return g_modFeatures.IsWeaponEnabled(WeaponId());
  }
@@ -153,6 +153,8 @@ diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 +	}
 +	if (stage == 2 && (attacker->pev->origin - pev->origin).Length() < 90)
 +		Touch(attacker);
++	if (FBitSet(pev->flags, FL_KILLME))
++		return 0;
 +	if (pev->movetype == MOVETYPE_FOLLOW || pev->movetype == MOVETYPE_NONE || FBitSet(pev->effects, EF_NODRAW))
 +		return 0;
 +	if (stage == 2)
@@ -178,7 +180,7 @@ diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 diff --git a/dlls/ammunition.cpp b/dlls/ammunition.cpp
 --- a/dlls/ammunition.cpp
 +++ b/dlls/ammunition.cpp
-@@ -69,8 +69,36 @@ float CBasePlayerAmmo::MyRespawnTime()
+@@ -69,8 +69,38 @@ float CBasePlayerAmmo::MyRespawnTime()
  {
  	return g_pGameRules->FlAmmoRespawnTime( this );
  }
@@ -192,6 +194,8 @@ diff --git a/dlls/ammunition.cpp b/dlls/ammunition.cpp
 +	}
 +	if (stage == 2 && (attacker->pev->origin - pev->origin).Length() < 90)
 +		Touch(attacker);
++	if (FBitSet(pev->flags, FL_KILLME))
++		return 0;
 +	if (pev->movetype == MOVETYPE_FOLLOW || pev->movetype == MOVETYPE_NONE || FBitSet(pev->effects, EF_NODRAW))
 +		return 0;
 +	if (stage == 2)
@@ -218,7 +222,7 @@ diff --git a/dlls/ammunition.cpp b/dlls/ammunition.cpp
 diff --git a/dlls/items.cpp b/dlls/items.cpp
 --- a/dlls/items.cpp
 +++ b/dlls/items.cpp
-@@ -588,8 +588,34 @@ float CItem::MyRespawnTime()
+@@ -588,8 +588,36 @@ float CItem::MyRespawnTime()
  {
  	return g_pGameRules->FlItemRespawnTime( this );
  }
@@ -227,6 +231,8 @@ diff --git a/dlls/items.cpp b/dlls/items.cpp
 +{
 +	if (stage == 2 && (attacker->pev->origin - pev->origin).Length() < 90)
 +		Touch(attacker);
++	if (FBitSet(pev->flags, FL_KILLME))
++		return 0;
 +	if (pev->movetype == MOVETYPE_FOLLOW || pev->movetype == MOVETYPE_NONE || FBitSet(pev->effects, EF_NODRAW))
 +		return 0;
 +	if (stage == 2)
