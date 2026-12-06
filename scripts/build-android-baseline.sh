@@ -38,7 +38,7 @@ if ! grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' "$FEATUREFUL/dlls/CMakeLists.txt"; the
   git -C "$FEATUREFUL" apply "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch"
 fi
 
-# Enable the staged gravity-gun and prop sources in the server .so target.
+# Enable the staged gravity-gun, prop, AR2 weapon and energy-sphere sources in the server .so target.
 python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
 from pathlib import Path
 import sys
@@ -66,7 +66,7 @@ chmod +x "$ANDROID_DIR/gradlew"
 }
 
 mkdir -p "$ROOT/dist"
-cp "$APK" "$ROOT/dist/gunmod-featureful-gravgun-arm64-debug.apk"
+cp "$APK" "$ROOT/dist/gunmod-featureful-gravgun-ar2-arm64-debug.apk"
 
 # Verify that the APK contains the correctly named Xash3D game libraries.
 unzip -Z1 "$ROOT/dist/gunmod-featureful-gravgun-arm64-debug.apk" > "$ROOT/dist/apk-entries.txt"
