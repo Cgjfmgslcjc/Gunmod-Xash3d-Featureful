@@ -14,7 +14,7 @@ Do not advance one upstream independently without reviewing the engine/SDK ABI r
 
 ## Gravity-gun integration details
 
-The staged gravity gun is registered through Featureful's `WeaponRegistrator`, not merely through an entity classname. The integration patch also adds `gravgun` to Featureful's weapon-feature name table and enables `WEAPON_GRAVGUN` in its default weapon set. This is required because Featureful rejects weapon pickups that are disabled in `ModFeatures`; without it, the weapon class could compile and register but still be unavailable to map pickups or give commands. Server configuration can disable it with `-gravgun` in `features/featureful_weapons.cfg`.
+The staged gravity gun is registered through Featureful's `WeaponRegistrator`, not merely through an entity classname. Its entity interaction hooks now cover Featureful's player weapons, ammo pickups, item pickups, monsters and players, in addition to Gunmod's `CProp` entity. The player hook preserves Gunmod's default behavior: pushing players is allowed, while grabbing/dragging players requires `mp_gravgun_players 1` (default `0`). The integration patch also adds `gravgun` to Featureful's weapon-feature name table and enables `WEAPON_GRAVGUN` in its default weapon set. This is required because Featureful rejects weapon pickups that are disabled in `ModFeatures`; without it, the weapon class could compile and register but still be unavailable to map pickups or give commands. Server configuration can disable it with `-gravgun` in `features/featureful_weapons.cfg`.
 
 A first static gameplay review found and corrected three inherited logic defects in the adapted slice:
 
@@ -22,7 +22,7 @@ A first static gameplay review found and corrected three inherited logic defects
 - The prop ownership-transfer branch had an unbraced `if`, making its `return speed` unconditional and bypassing the later stage-2 ownership check.
 - The prop up-vector helper passed the right-vector output pointer instead of the up-vector output pointer.
 
-These fixes are covered by source verification checks. They are source-level corrections; in-game behavior still requires a successful native build and runtime test.
+These fixes are covered by source verification checks. The interaction-hook patch also adds `mp_gravgun_players` as a registered server cvar. These are source-level corrections; in-game behavior still requires a successful native build and runtime test.
 
 ## Findings from the upstream source trees
 
