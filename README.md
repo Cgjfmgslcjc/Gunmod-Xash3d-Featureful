@@ -16,6 +16,18 @@ The Featureful Android project builds the Featureful mod extension and its game 
 
 Android builds must produce ELF shared objects, not Windows DLLs. The primary ABI is expected to package `libhl_android_arm64.so` (server game library) and `libclient_android_arm64.so` (client game library) under `lib/arm64-v8a/`. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the build gate and runtime relationship.
 
+## Gunmod Android assets
+
+The pinned Gunmod source already contains its Android-specific resource set in `upstream/gunmod/android/pak/`. At the pinned revision it contains 103 files (about 9.89 MB), including custom weapon models, sounds, sprites and HUD metadata. The integration does not copy these binary files into this public repository.
+
+The Android packaging pipeline now:
+1. Validates the required weapon assets in the pinned Gunmod submodule.
+2. Builds a deterministic GoldSrc `PACK` archive named `extras.pak` in the Featureful Android build worktree.
+3. Includes that archive as `assets/extras.pak` in the mod launcher APK.
+4. Copies it to the launcher's private files directory and passes its path to Xash3D 0.21 using the existing `pakfile` intent extra, which maps to `XASH3D_EXTRAS_PAK2`.
+
+This covers the mod-owned assets in Gunmod's Android PAK. Base Half-Life assets remain external and must come from the installed base game. The packaging path has been implemented but has not yet been exercised in an APK or on-device. See [PORTING_MATRIX.md](PORTING_MATRIX.md).
+
 ## Upstream source pins
 
 These are exact, reproducible commits, not floating branch names:
@@ -69,8 +81,8 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Adapt prop and gravity-gun server code plus common grab/push interaction hooks (ARM64 native compile passed).
 - [ ] Port remaining custom weapons and Gunmod-specific server/shared gameplay systems (see [PORTING_MATRIX.md](PORTING_MATRIX.md)).
 - [ ] Port or behaviorally replace the Gunmod client DLL, weapon prediction, events, HUD and input/view effects.
-- [ ] Inventory all Gunmod assets/configuration/maps and implement a reproducible, rights-aware Android asset delivery path.
-- [x] Build the current partial Gunmod server-side port slice and Featureful client as an Android arm64-v8a debug APK with the pinned NDK (source/build validation only; runtime not yet tested).
-- [ ] Package a test mod and validate it in Xash3D FWGS 0.21 on-device.
+- [x] Inventory the pinned Gunmod Android PAK and implement deterministic build-time extras.pak packaging plus launcher extraction (runtime verification pending).
+- [x] Previously compile the partial server-side slice with the pinned Android toolchain (historical compile result only; not a playable build).
+- [ ] Complete server/client/resource/map integration, then package and validate the complete mod in Xash3D FWGS 0.21 on-device.
 
-The current partial-slice debug APK is available as a GitHub Actions artifact from [run 47623945460](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/47623945460); it is not a complete Gunmod port and has not been runtime-tested. Full Gunmod feature parity remains in progress.
+Older partial-slice APK artifacts are historical only and are not suitable for gameplay testing. APK packaging is currently paused (workflow is manual-only) until the port and runtime checks are ready. Full Gunmod feature parity remains in progress.
