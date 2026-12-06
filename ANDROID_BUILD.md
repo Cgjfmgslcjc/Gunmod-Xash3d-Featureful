@@ -34,11 +34,11 @@ On Android, Xash3D's library naming scheme requires the OS and architecture suff
 
 These are actual ELF shared objects. A Windows `.dll` is not renamed or loaded on Android.
 
-## Gravity-gun availability
+## Gravity-gun and AR2 availability
 
-The Featureful integration patch registers the `gravgun` feature name and enables the new weapon ID by default. It also adapts the gravity-gun interaction hook for weapons, ammo, items, monsters, players, pushable breakables and hornet projectiles. Player dragging remains opt-in through the server cvar `mp_gravgun_players` (default `0`); pushing players remains available. The server networking path also restores Gunmod's owner-specific `AddToFullPack` latency compensation so the local client does not collide with its own grabbed entity while the server applies the pull velocity. This avoids the situation where the entity and weapon class compile but Featureful's mod-feature gate silently rejects the weapon pickup. The server can disable the weapon with `-gravgun` in `features/featureful_weapons.cfg`.
+The Featureful integration patch registers the `gravgun` feature name (ID 31) and the `ar2` feature name (ID 32), and enables both new weapon IDs by default. It also adapts the gravity-gun interaction hook for weapons, ammo, items, monsters, players, pushable breakables and hornet projectiles. Player dragging remains opt-in through the server cvar `mp_gravgun_players` (default `0`); pushing players remains available. The server networking path also restores Gunmod's owner-specific `AddToFullPack` latency compensation so the local client does not collide with its own grabbed entity while the server applies the pull velocity. This avoids the situation where the entity and weapon class compile but Featureful's mod-feature gate silently rejects the weapon pickup. The server can disable the weapon with `-gravgun` in `features/featureful_weapons.cfg`.
 
-## Gravity-gun and prop compile gate
+## Gravity-gun, prop and AR2 compile gate
 
 Initialize the exact pinned sources and run the ARM64 build:
 
@@ -48,9 +48,9 @@ bash scripts/verify-upstreams.sh
 bash scripts/build-android-baseline.sh
 ```
 
-The script narrows Featureful's Gradle ABI filter to `arm64-v8a`, applies the integration-only CMake hook for the adapted `CProp` entity and gravity-gun weapon, enables both sources in the server target, invokes the existing Featureful Gradle/CMake build, and checks that both expected game libraries are present in the generated APK.
+The script narrows Featureful's Gradle ABI filter to `arm64-v8a`, applies the integration-only CMake hook for the adapted `CProp` entity, gravity-gun weapon, AR2 weapon and dedicated AR2 energy sphere, enables these sources in the server target, invokes the existing Featureful Gradle/CMake build, and checks that both expected game libraries are present in the generated APK.
 
-This is the first **gravity-gun-and-prop native compile gate**, not a complete gameplay port. The prop entity and gravity-gun weapon are compiled into the server `.so`; the Featureful entity hook and new weapon ID connect them at runtime. A successful APK build will prove that this first source slice compiles and packages, but it will not prove that the gravity-gun gameplay loop works in-game.
+This is the first **gravity-gun / prop / AR2 native compile gate**, not a complete gameplay port. The server `.so` includes the adapted prop, gravity gun, AR2 weapon, ammo pickups and energy sphere; Featureful's entity and weapon registries connect them at runtime. A successful APK build will prove that this source slice compiles and packages, but it will not prove that the gameplay loops, client effects or HUD work in-game.
 
 ## ABI rollout
 
