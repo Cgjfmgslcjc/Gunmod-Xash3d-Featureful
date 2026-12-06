@@ -122,7 +122,7 @@ diff --git a/dlls/player.h b/dlls/player.h
 diff --git a/dlls/weapons.h b/dlls/weapons.h
 --- a/dlls/weapons.h
 +++ b/dlls/weapons.h
-@@ -157,6 +157,7 @@ class CBasePlayerWeapon : public CBaseAnimating
+@@ -157,6 +157,11 @@ class CBasePlayerWeapon : public CBaseAnimating
  	virtual bool AddToPlayer( CBasePlayer *pPlayer );	// return true if the item you want the item added to the player inventory
  	void EXPORT DestroyItem();
  	void EXPORT DefaultTouch( CBaseEntity *pOther );	// default weapon touch
