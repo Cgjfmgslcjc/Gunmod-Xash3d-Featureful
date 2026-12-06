@@ -5,6 +5,7 @@
 #include "player.h"
 #include "ammunition.h"
 #include "mod_features.h"
+#include "game.h"
 
 namespace
 {
@@ -76,7 +77,7 @@ public:
         params.fire.fireType = WeaponParameters::Fire::BULLETS;
         params.fire.fireType.alt = WeaponParameters::Fire::BULLETS;
         params.fire.damageInfo.main.damage = 40.0f;
-        params.fire.damageInfo.alt.damage = 25.0f;
+        params.fire.damageInfo.Materialize(true).damage = 25.0f;
         params.fire.anims.main = {BIGCOCK_SHOOT};
         params.fire.anims.mainEmptied = {BIGCOCK_SHOOT_EMPTY};
         params.fire.anims.alt = {BIGCOCK_SHOOT};
