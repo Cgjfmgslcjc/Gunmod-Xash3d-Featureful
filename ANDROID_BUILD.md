@@ -34,6 +34,10 @@ On Android, Xash3D's library naming scheme requires the OS and architecture suff
 
 These are actual ELF shared objects. A Windows `.dll` is not renamed or loaded on Android.
 
+## Gravity-gun availability
+
+The Featureful integration patch registers the `gravgun` feature name and enables the new weapon ID by default. This avoids the situation where the entity and weapon class compile but Featureful's mod-feature gate silently rejects the weapon pickup. The server can disable the weapon with `-gravgun` in `features/featureful_weapons.cfg`.
+
 ## Gravity-gun and prop compile gate
 
 Initialize the exact pinned sources and run the ARM64 build:
