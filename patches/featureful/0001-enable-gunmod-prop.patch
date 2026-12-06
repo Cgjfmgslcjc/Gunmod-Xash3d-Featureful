@@ -1,26 +1,33 @@
 diff --git a/dlls/cbase.h b/dlls/cbase.h
 --- a/dlls/cbase.h
 +++ b/dlls/cbase.h
-@@
+@@ -349,5 +349,7 @@ class CBaseEntity
  	byte m_EFlags;
-+	// Gunmod interaction state; transient and intentionally not save/restored.
++	// Transient Gunmod physics interaction state; not serialized.
 +	int m_fireState{0};
-@@
+ 
+ 	virtual bool	CalcPosition( CBaseEntity *pLocus, Vector* outResult )	{ *outResult = pev->origin; return true; }
+@@ -447,6 +449,9 @@ class CBaseEntity
+ 	}
  	virtual void Blocked( CBaseEntity *pOther ) { if( m_pfnBlocked ) ( this->*m_pfnBlocked )( pOther ); }
-+	// Opt-in hook for physics-style gravity-gun interactions. Non-prop entities
-+	// remain unaffected unless they explicitly override this method.
++	// Opt-in hook for gravity-gun interactions; entities remain unaffected by default.
 +	virtual float TouchGravGun(CBaseEntity* attacker, int stage) { return 0.0f; }
  	virtual bool ShouldCollide(CBaseEntity* pOther) {
+ 		if (IsTinyCreature())
+ 			return pOther->ShouldCollideWithTinyCreatures();
 diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
 --- a/game_shared/weapon_ids.h
 +++ b/game_shared/weapon_ids.h
-@@
+@@ -37,6 +37,7 @@
+ #define WEAPON_NAILGUN			29
  #define WEAPON_GRENADE_LAUNCHER	30
 +#define WEAPON_GRAVGUN			31
+ 
+ #define WEAPON_MELEE			48
 diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 --- a/dlls/CMakeLists.txt
 +++ b/dlls/CMakeLists.txt
-@@
+@@ -241,7 +241,17 @@
  if(NOT MSVC)
  	set_source_files_properties(ropes.cpp PROPERTIES COMPILE_FLAGS -O0)
  endif()

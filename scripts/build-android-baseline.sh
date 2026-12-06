@@ -42,7 +42,7 @@ import sys
 path = Path(sys.argv[1])
 text = path.read_text()
 old = "arguments '-DPOLLY=ON'"
-new = "arguments '-DPOLLY=ON', '-DGUNMOD_PORT_ENABLE_PROP=ON'"
+new = "arguments '-DPOLLY=ON', '-DGUNMOD_PORT_ENABLE_GRAVGUN=ON'"
 if old in text:
     text = text.replace(old, new, 1)
 elif new not in text:
