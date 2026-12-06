@@ -27,7 +27,7 @@ diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
 diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 --- a/dlls/CMakeLists.txt
 +++ b/dlls/CMakeLists.txt
-@@ -241,5 +241,17 @@
+@@ -241,5 +241,16 @@
  if(NOT MSVC)
  	set_source_files_properties(ropes.cpp PROPERTIES COMPILE_FLAGS -O0)
  endif()
