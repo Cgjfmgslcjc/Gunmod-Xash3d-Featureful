@@ -4,7 +4,7 @@ diff --git a/dlls/cbase.h b/dlls/cbase.h
 @@ -349,3 +349,5 @@ class CBaseEntity
  	byte m_EFlags;
 +	// Transient Gunmod physics interaction state; not serialized.
-+	int m_fireState{0};
++	int m_iGravGunOwner{0};
  
  	virtual bool	CalcPosition( CBaseEntity *pLocus, Vector* outResult )	{ *outResult = pev->origin; return true; }
 @@ -446,5 +448,7 @@ class CBaseEntity
@@ -264,7 +264,7 @@ diff --git a/dlls/client.cpp b/dlls/client.cpp
  	{
  		state->playerclass  = ent->v.playerclass;
 +		// Keep the locally grabbed entity non-solid and compensate for host prediction latency.
-+		if (pEntity && pEntity->m_fireState == ENTINDEX(host))
++		if (pEntity && pEntity->m_iGravGunOwner == ENTINDEX(host))
 +		{
 +			static float times[32];
 +			float tdiff = gpGlobals->time - times[ENTINDEX(host) - 1];
