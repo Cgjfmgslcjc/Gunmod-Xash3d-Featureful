@@ -189,6 +189,8 @@ grep -Fq 'LINK_WEAPON_TO_CLASS(weapon_big_cock, CBigCock)' port/gunmod/big_cock.
 grep -Fq 'params.fire.damageInfo.Materialize(true).damage = 25.0f;' port/gunmod/big_cock.cpp || fail "Big Cock alternate-fire damage is not adapted to Featureful optional damage storage"
 grep -Fq 'g_modFeatures.SetMaxAmmo("9mm", 1250);' port/gunmod/gunmod_rules.cpp || fail "Big Cock five-times 9mm carry capacity is missing"
 grep -Fq 'GunmodRules_TolchockEnabled()' port/gunmod/gunmod_rules.cpp || fail "mp_tolchock state accessor is missing"
+grep -Fq 'GunmodRules_CustomWeaponsEnabled()' port/gunmod/gunmod_rules.cpp || fail "mp_gunmod state accessor is missing"
+grep -Fq 'case WEAPON_BIG_COCK:' scripts/apply-gunmod-rules.py || fail "mp_gunmod custom weapon availability gate is missing"
 grep -Fq 'GunmodRules_TolchockEnabled()' scripts/apply-gunmod-rules.py || fail "mp_tolchock toilet respawn hook is missing"
 grep -Fq '#include "game.h"' port/gunmod/big_cock.cpp || fail "Big Cock ammo pickup lacks Featureful mod feature declarations"
 for weapon in GRAPPLE M249 DISPLACER SHOCKRIFLE KNIFE; do
