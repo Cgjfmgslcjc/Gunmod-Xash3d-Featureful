@@ -157,6 +157,24 @@ def transform_m249(text: str) -> str:
 \t};"""
     return replace_once(text, old_sound, new_sound, "M249 randomized three-sound fire set")
 
+def transform_displacer(text: str) -> str:
+    return replace_once(
+        text,
+        "int WeaponId() const override { return WEAPON_DISPLACER; }",
+        "int WeaponId() const override { return WEAPON_DISPLACER; }\n\tbool UseDecrement() override { return false; }",
+        "Displacer must remain server-authoritative like Gunmod CBasePlayerWeaponU",
+    )
+
+
+def transform_grapple(text: str) -> str:
+    return replace_once(
+        text,
+        "int WeaponId() const override { return WEAPON_GRAPPLE; }",
+        "int WeaponId() const override { return WEAPON_GRAPPLE; }\n\tbool UseDecrement() override { return false; }",
+        "Grapple must disable client weapon prediction like Gunmod",
+    )
+
+
 def transform_displacerball(text: str) -> str:
     anchor = "\tvoid EXPORT BallTouch(CBaseEntity *pOther);\n"
     addition = """\tvoid EXPORT BallTouch(CBaseEntity *pOther);
@@ -292,6 +310,8 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "game.cpp", transform_game),
         (FEATUREFUL / "dlls" / "multiplay_gamerules.cpp", transform_multiplay),
         (FEATUREFUL / "dlls" / "m249.cpp", transform_m249),
+        (FEATUREFUL / "dlls" / "displacer.cpp", transform_displacer),
+        (FEATUREFUL / "dlls" / "grapple.cpp", transform_grapple),
         (FEATUREFUL / "dlls" / "displacerball.h", transform_displacerball),
         (FEATUREFUL / "dlls" / "shockbeam.h", transform_shockbeam),
         (FEATUREFUL / "dlls" / "shockrifle.cpp", transform_shockrifle),
