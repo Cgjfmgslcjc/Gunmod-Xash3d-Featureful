@@ -97,6 +97,7 @@ for path in \
   upstream/halflife-featureful/dlls/monsters.h \
   upstream/halflife-featureful/dlls/weapons.cpp \
   upstream/halflife-featureful/dlls/m249.cpp \
+  upstream/halflife-featureful/dlls/displacerball.h \
   upstream/halflife-featureful/dlls/ammunition.cpp \
   upstream/halflife-featureful/dlls/items.cpp \
   upstream/halflife-featureful/dlls/client.cpp \
@@ -245,5 +246,6 @@ grep -Fq 'GunmodRules_GiveSpawnLoadout(pPlayer);' scripts/apply-gunmod-rules.py 
 grep -Fq 'params.initialAmmoAmount = 100;' scripts/apply-gunmod-rules.py || fail "M249 Gunmod starting ammo adaptation is missing"
 grep -Fq 'params.fire.bulletCount = 4;' scripts/apply-gunmod-rules.py || fail "M249 four-pellet firing adaptation is missing"
 grep -Fq 'params.fire.damageInfo.main.damage = 3.0f;' scripts/apply-gunmod-rules.py || fail "M249 per-bullet damage adaptation is missing"
+grep -Fq 'BallTouch(attacker);' scripts/apply-gunmod-rules.py || fail "Displacer Ball Gravity Gun interaction hook is missing"
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
