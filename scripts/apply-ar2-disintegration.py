@@ -53,13 +53,16 @@ def transform_combat(text: str) -> str:
          "void CGib::SpawnGibsByGibInfo(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibInfo &gibInfo, bool disintegrate)"),
         ("void CGib::SpawnGibsByDisposition(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibDisposition &gibDisposition)",
          "void CGib::SpawnGibsByDisposition(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibDisposition &gibDisposition, bool disintegrate)"),
-        ("SpawnGibsByGibInfo(pevVictim, mainGibVisual, gibInfo);",
-         "SpawnGibsByGibInfo(pevVictim, mainGibVisual, gibInfo, disintegrate);"),
+        ("SpawnGibsByGibInfo(pevVictim, gibVisual, gibInfo);",
+         "SpawnGibsByGibInfo(pevVictim, gibVisual, gibInfo, disintegrate);"),
         ("SpawnGibsByGibInfo(pevVictim, mainGibVisual, gibInfo);",
          "SpawnGibsByGibInfo(pevVictim, mainGibVisual, gibInfo, disintegrate);"),
     ]
     for i, (old, new) in enumerate(pairs):
-        text = replace_once(text, old, new, f"combat.cpp helper {i+1}")
+        if old in text:
+            text = text.replace(old, new)
+        elif new not in text:
+            raise SystemExit(f"combat.cpp helper {i+1}: source anchor missing")
 
     gib_loop_anchor = """\t\t//pGib->pev->solid = SOLID_BBOX;
 \t\t//UTIL_SetSize( pGib->pev, Vector( 0, 0, 0 ), Vector( 0, 0, 0 ) );
