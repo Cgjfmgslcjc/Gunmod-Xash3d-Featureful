@@ -49,15 +49,15 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
 
-      - name: Build Gunmod gravity-gun/prop Android ARM64 slice
+      - name: Build Gunmod gravity-gun/prop/AR2 Android ARM64 slice
         run: bash scripts/build-android-baseline.sh
 
-      - name: Upload gravity-gun/prop APK and ABI inspection
+      - name: Upload gravity-gun/prop/AR2 APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-featureful-gravgun-arm64
+          name: gunmod-featureful-gravgun-ar2-arm64
           path: |
-            dist/gunmod-featureful-gravgun-arm64-debug.apk
+            dist/gunmod-featureful-gravgun-ar2-arm64-debug.apk
             dist/apk-entries.txt
           if-no-files-found: error
           retention-days: 14
