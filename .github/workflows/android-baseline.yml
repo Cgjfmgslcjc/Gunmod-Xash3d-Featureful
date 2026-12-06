@@ -11,6 +11,8 @@ on:
       - '.github/workflows/android-baseline.yml'
       - 'README.md'
       - 'ANDROID_BUILD.md'
+      - 'port/**'
+      - 'patches/**'
       - 'upstream/**'
   pull_request:
 
