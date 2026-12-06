@@ -15,11 +15,11 @@ Legend:
 | AR2 | `ar2.cpp`, `ar2ball.cpp` | Ported (partial, server-side) | HUD icons/ammo display, weapon animation parity, beam/impact visuals, ammo pickup behavior, projectile replication/save-restore and in-game parity; AR2 derives from Gunmod's unpredicted weapon base, so do not assume it needs client-side prediction |
 | Big Cock | `big_cock.cpp` | Not ported | Weapon, alternate aliases, firing/reload, custom events, ammo and HUD |
 | Gate of Babylon | `gateofbabylon.cpp` | Not ported | Spawner, weapon, bolt projectile, effects, ammo and HUD |
-| M249 | `m249.cpp` | Not ported | Weapon behavior, ammo, models, sounds, events and HUD |
-| Knife | `knife.cpp` | Not ported | Melee traces/damage, animations, sounds, HUD and authority/prediction behavior audit |
-| Shock Rifle | `shockrifle.cpp`, `shock.cpp` | Not ported | Weapon/projectile behavior, shock effects, damage, events, prediction and HUD |
-| Displacer | `displacer.cpp` | Not ported | Primary/secondary behavior, teleport logic, effects, sounds, ammo and HUD; audit its explicit UseDecrement override |
-| Grapple | `grapple.cpp` | Not ported | Hook entity, rope/tether behavior, player movement, release logic, HUD and explicit UseDecrement override |
+| M249 | `m249.cpp` | Featureful implementation available; Gunmod parity audit pending | Featureful already compiles an M249 class; compare Gunmod's 100-round default ammo, reload/animation behavior, sounds and HUD before marking complete |
+| Knife | `knife.cpp` | Featureful implementation available; Gunmod parity audit pending | Featureful already compiles a knife class; compare Gunmod's three attack patterns, hit hull, damage, animations and sounds |
+| Shock Rifle | `shockrifle.cpp`, `shock.cpp` | Featureful implementation available; Gunmod parity audit pending | Featureful already compiles Shock Rifle and shock-beam entities; compare Gunmod recharge timing, damage, beam behavior, sounds and HUD |
+| Displacer | `displacer.cpp` | Featureful implementation available; Gunmod parity audit pending | Featureful already compiles Displacer and Displacer Ball; compare teleport/spawn selection, ammo costs, damage/effects and Gunmod's alternate fire; audit its explicit UseDecrement override |
+| Grapple | `grapple.cpp` | Featureful implementation available; Gunmod parity audit pending | Featureful already compiles Grapple and hook-tip entities; compare Gunmod's hook attachment, player pull, release and damage behavior; audit its explicit UseDecrement override |
 
 ## Other Gunmod-specific server/shared systems
 
@@ -72,7 +72,7 @@ The pinned Gunmod Android client build includes the stock weapon client code and
 
 ## Source-list finding
 
-The pinned Gunmod Android server build explicitly includes additional sources beyond the stock Half-Life/Featureful baseline, including `gravgun.cpp`, `ar2.cpp`, `big_cock.cpp`, `gateofbabylon.cpp`, `shock.cpp`, `shockrifle.cpp`, `displacer.cpp`, `m249.cpp`, `knife.cpp`, `gunmod.cpp`, `BMOD_flyingcrowbar.cpp`, `bottle.cpp`, `grapple.cpp`, `unpredictedweapon.cpp`, `coop.cpp`, `gravgunmod.cpp`, `enttools.cpp` and `prop.cpp`. The current integration CMake patch adds only the adapted prop, gravity gun, AR2 weapon and AR2 energy-ball files to the Featureful **server** target. Therefore the current port is demonstrably incomplete even before runtime testing.
+The pinned Gunmod Android server build explicitly includes additional sources beyond the stock Half-Life/Featureful baseline, including `gravgun.cpp`, `ar2.cpp`, `big_cock.cpp`, `gateofbabylon.cpp`, `shock.cpp`, `shockrifle.cpp`, `displacer.cpp`, `m249.cpp`, `knife.cpp`, `gunmod.cpp`, `BMOD_flyingcrowbar.cpp`, `bottle.cpp`, `grapple.cpp`, `unpredictedweapon.cpp`, `coop.cpp`, `gravgunmod.cpp`, `enttools.cpp` and `prop.cpp`. Featureful already contains server implementations for several Gunmod-compatible weapons (M249, Knife, Shock Rifle, Displacer and Grapple). The integration patch enables these existing implementations in the mod feature registry; their Gunmod-specific behavior still requires source-by-source parity checks. The current integration CMake patch adds only the adapted prop, gravity gun, AR2 weapon and AR2 energy-ball files to the Featureful **server** target. Therefore the current port is demonstrably incomplete even before runtime testing.
 
 The original Gunmod Android client build also contains its own client DLL/HUD implementation; simply reusing Featureful's client library does not establish HUD or visual parity. However, the custom weapon source files are not in the original client Android source list, so their server-authoritative design must be preserved rather than inventing client-side prediction for all weapons.
 
