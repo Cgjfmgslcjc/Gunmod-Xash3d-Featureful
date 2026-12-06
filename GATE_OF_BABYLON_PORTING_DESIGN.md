@@ -2,11 +2,11 @@
 
 Reference: `nillerusr/gunmod@efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1`, `dlls/gateofbabylon.cpp`.
 
-This is a behavior inventory for the port, not a claim that the weapon is implemented.
+This document records the upstream behavior and the current staged adaptation. The first server-side implementation now exists, but it has not yet been compiled or runtime-tested.
 
 ## Original gameplay contract
 
-- Weapon classname: `weapon_gateofbabylon`; weapon ID: `WEAPON_GATEOFBABYLON`; no primary or secondary ammo; slot 0, position 3, high selection weight.
+- Weapon classname: `weapon_gateofbabylon`; integration weapon ID: `WEAPON_GATEOFBABYLON = 34` (IDs 31–33 are already used by Gravity Gun, AR2 and Big Cock); no primary or secondary ammo; slot 0, position 3, high selection weight.
 - It uses the crowbar view/player/world models and crowbar animation sequence. The weapon is derived from Gunmod's `CBasePlayerWeaponU`, so its client weapon prediction is disabled and weapon time is based on server game time.
 - Secondary fire creates one portal/spawner at a time, up to seven. When the seventh is already present, the next secondary action removes all portals and resets the count.
 - Portal offsets are randomized around the player (horizontal offset roughly 10–50 units to either side, vertical offset 10–60 units). The source retries placement to reduce portal overlap, with a bounded retry count.
@@ -30,11 +30,19 @@ This is a behavior inventory for the port, not a claim that the weapon is implem
 ## Resource dependencies observed in the source
 
 - Models: `models/w_crowbar.mdl`, `models/v_crowbar.mdl`, `models/p_crowbar.mdl`.
-- Sprites: `sprites/tele1.spr`, `sprites/lgtning.spr`, plus the generic weapon metadata `sprites/weapon_gateofbabylon.txt`.
+- Sprites: `sprites/tele1.spr` and `sprites/lgtning.spr`. The upstream source also calls `PRECACHE_GENERIC` for `sprites/weapon_gateofbabylon.txt`, but that file is absent from the pinned Gunmod repository tree; it is not blindly precached by the staged port.
 - Sounds: `weapons/xbow_fire1.wav`, `weapons/xbow_reload1.wav`, `weapons/xbow_hitbod1.wav`, `weapons/xbow_hitbod2.wav`, `weapons/xbow_fly1.wav`, `weapons/xbow_hit1.wav`, `weapons/xbow_hit2.wav`, and `fvox/beep.wav`.
 
 These paths must be classified against the actual Android PAK and the installed `valve` base-game content; absence from the Gunmod PAK alone does not establish a missing resource.
 
 ## Current implementation status
 
-Not ported. This design records the upstream behavior and compatibility work required before adding the weapon source. No Gate of Babylon gameplay, portal or bolt implementation is claimed by this document.
+Initial server-side implementation is staged in `port/gunmod/gateofbabylon.cpp`:
+
+- Registers `weapon_gateofbabylon`, `gateofbabylon_spawner`, and `gateofbabylon_bolt`.
+- Adds weapon ID 34 and the Featureful weapon allow-list entry through `0003-gate-of-babylon.patch`.
+- Adds the server source to the opt-in Gunmod CMake target and gates availability with `mp_gunmod`.
+- Implements the seven-slot portal cycle, player-following/hidden portal behavior, randomized portal offsets, per-portal cooldown, aim trace, bolt spawn speeds/spread, trail/bubble effects, impact sticking/fade, target damage, and the Gravity Gun release hook.
+- Adds typed save/restore fields for the weapon's portal handles/count, portal owner/offset/timing, and bolt trail sprite index.
+
+This is **not yet a verified port**. Android native compilation and in-game behavior have not been tested. Remaining work includes exact Gravity Gun stage/ownership parity, multiplayer and map-transition edge cases, animation/HUD metadata, effect and damage parity, save/restore round-trip validation, and runtime resource checks. The original source's generic Gate HUD metadata path is absent from the pinned source tree and needs a deliberate client/HUD solution rather than an invented asset.
