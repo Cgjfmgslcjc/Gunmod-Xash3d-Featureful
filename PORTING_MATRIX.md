@@ -65,7 +65,7 @@ The pinned Gunmod Android client build includes the stock weapon client code and
 | Area | Current status | Missing work |
 |---|---|---|
 | Original Gunmod asset source | Present as pinned submodule | Source is `upstream/gunmod/android/pak/` at the pinned Gunmod commit; keep binary assets out of the public integration repo |
-| Gunmod Android asset inventory | Initial inventory verified | The pinned source contains 103 files (about 9.89 MB): models, sounds, sprites and weapon HUD metadata; continue auditing code/map references for assets outside this Android PAK |
+| Gunmod Android asset inventory | Initial inventory verified; source-reference audit added | The pinned source contains 103 files (about 9.89 MB). `scripts/audit-gunmod-assets.py` now scans literal model/sound/sprite/map-style references across Gunmod source and classifies which are present in the Android PAK; references outside the PAK remain explicitly unclassified because they may be supplied by the Half-Life base game, maps or runtime content |
 | Runtime asset delivery | Packaging pipeline implemented; runtime pending | Build script creates the original-compatible `extras.pak` from the pinned submodule, places it in Featureful's Android APK assets, and launcher extracts it to private storage then passes `pakfile` to Xash3D 0.21 (`XASH3D_EXTRAS_PAK2`); verify on-device after the full port is ready |
 | Base-game assets | External dependency | Valve/Half-Life base-game assets are not part of Gunmod's Android PAK and must be supplied by the installed base game |
 | Map/config assets | Not yet inventoried | Check maps, cfg files, skill data, entity definitions and resource manifests; the Android PAK is not assumed to contain all map/config content |
