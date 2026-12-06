@@ -59,3 +59,200 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
  	weapons[WEAPON_SNARK] = true;
 +	weapons[WEAPON_GRAVGUN] = true;
  }
+diff --git a/dlls/basemonster.h b/dlls/basemonster.h
+--- a/dlls/basemonster.h
++++ b/dlls/basemonster.h
+@@ -70,6 +70,12 @@ class CBaseMonster : public CBaseToggle
+ {
+ private:
+ 	int m_afConditions;
+ 
+ public:
++	float TouchGravGun(CBaseEntity* attacker, int stage) override
++	{
++		if ((pev->maxs - pev->mins).Length() > 200)
++			return 0;
++		return 700;
++	}
++
+ 	typedef enum
+ 	{
+ 		SCRIPT_PLAYING = 0,		// Playing the sequence
+diff --git a/dlls/player.h b/dlls/player.h
+--- a/dlls/player.h
++++ b/dlls/player.h
+@@ -125,6 +125,11 @@ class CBasePlayer : public CBaseMonster
+ {
+ public:
++	float TouchGravGun(CBaseEntity* attacker, int stage) override
++	{
++		return (stage == 3 || CVAR_GET_FLOAT("mp_gravgun_players") != 0) ? 200.0f : 0.0f;
++	}
++
+ 	// Spectator camera
+ 	void	Observer_FindNextPlayer( bool bReverse );
+diff --git a/dlls/weapons.h b/dlls/weapons.h
+--- a/dlls/weapons.h
++++ b/dlls/weapons.h
+@@ -159,6 +159,7 @@ class CBasePlayerWeapon : public CBaseAnimating
+ 	virtual bool AddToPlayer( CBasePlayer *pPlayer );	// return true if the item you want the item added to the player inventory
+ 	void EXPORT DestroyItem();
+ 	void EXPORT DefaultTouch( CBaseEntity *pOther );	// default weapon touch
++	float TouchGravGun(CBaseEntity* attacker, int stage) override;
+ 	void EXPORT FallThink ();// when an item is first spawned, this think is run to determine when the object has hit the ground.
+ 	void EXPORT Materialize();// make a weapon visible and tangible
+ 	void EXPORT AttemptToMaterialize();  // the weapon desires to become visible and tangible, if the game rules allow for it
+diff --git a/dlls/ammunition.h b/dlls/ammunition.h
+--- a/dlls/ammunition.h
++++ b/dlls/ammunition.h
+@@ -13,6 +13,7 @@ class CBasePlayerAmmo : public CPickup
+ 	void KeyValue(KeyValueData* pkvd) override;
+ 	void Precache() override;
+ 	void EXPORT DefaultTouch( CBaseEntity *pOther ); // default weapon touch
++	float TouchGravGun(CBaseEntity* attacker, int stage) override;
+ 	virtual bool AddAmmo( CBaseEntity *pOther );
+ 	void EXPORT DefaultUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
+diff --git a/dlls/items.h b/dlls/items.h
+--- a/dlls/items.h
++++ b/dlls/items.h
+@@ -59,6 +59,7 @@ class CItem : public CPickup
+ public:
+ 	void Spawn() override;
+ 	void EXPORT ItemTouch( CBaseEntity *pOther );
++	float TouchGravGun(CBaseEntity* attacker, int stage) override;
+ 	virtual bool MyTouch( CBasePlayer *pPlayer )
+ 	{
+ 		return false;
+diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
+--- a/dlls/weapons.cpp
++++ b/dlls/weapons.cpp
+@@ -899,6 +899,45 @@ bool CBasePlayerWeapon::IsEnabledInMod()
+ {
+ 	return g_modFeatures.IsWeaponEnabled(WeaponId());
+ }
+ 
++float CBasePlayerWeapon::TouchGravGun(CBaseEntity* attacker, int stage)
++{
++	if ((pev->movetype == MOVETYPE_TOSS) && (stage > 1) && (m_pfnTouch == &CBasePlayerWeapon::DefaultTouch))
++	{
++		pev->movetype = MOVETYPE_BOUNCE;
++		pev->velocity = g_vecZero;
++	}
++	if (stage == 2 && (attacker->pev->origin - pev->origin).Length() < 90)
++		Touch(attacker);
++	if (pev->movetype == MOVETYPE_FOLLOW || pev->movetype == MOVETYPE_NONE || FBitSet(pev->effects, EF_NODRAW))
++		return 0;
++	if (stage == 2)
++	{
++		float atarget = attacker->pev->v_angle.y;
++		pev->angles.y = UTIL_AngleMod(pev->angles.y);
++		atarget = UTIL_AngleMod(atarget);
++		pev->avelocity.y = UTIL_AngleDiff(atarget, pev->angles.y) * 10;
++	}
++	if (stage == 3)
++		pev->avelocity.y = pev->avelocity.y * 1.5f + RANDOM_FLOAT(100, -100);
++	if (m_pfnThink == NULL || m_pfnThink == &CBasePlayerWeapon::AttemptToMaterialize)
++	{
++		SetThink(&CBasePlayerWeapon::AttemptToMaterialize);
++		pev->nextthink = g_pGameRules->FlWeaponRespawnTime(this);
++	}
++	return 400;
++}
++
+ bool CBasePlayerWeapon::AddToPlayer( CBasePlayer *pPlayer )
+ {
+ 	int primaryAmmoIndex = pPlayer->GetAmmoIndex(pszAmmo1());
+diff --git a/dlls/ammunition.cpp b/dlls/ammunition.cpp
+--- a/dlls/ammunition.cpp
++++ b/dlls/ammunition.cpp
+@@ -68,6 +68,40 @@ float CBasePlayerAmmo::MyRespawnTime()
+ {
+ 	return g_pGameRules->FlAmmoRespawnTime( this );
+ }
+ 
++float CBasePlayerAmmo::TouchGravGun(CBaseEntity* attacker, int stage)
++{
++	if ((pev->movetype == MOVETYPE_TOSS) && (stage > 1) && (m_pfnTouch == &CBasePlayerAmmo::DefaultTouch))
++	{
++		pev->movetype = MOVETYPE_BOUNCE;
++		pev->velocity = g_vecZero;
++	}
++	if (stage == 2 && (attacker->pev->origin - pev->origin).Length() < 90)
++		Touch(attacker);
++	if (pev->movetype == MOVETYPE_FOLLOW || pev->movetype == MOVETYPE_NONE || FBitSet(pev->effects, EF_NODRAW))
++		return 0;
++	if (stage == 2)
++	{
++		float atarget = attacker->pev->v_angle.y;
++		pev->angles.y = UTIL_AngleMod(pev->angles.y);
++		atarget = UTIL_AngleMod(atarget);
++		pev->avelocity.y = UTIL_AngleDiff(atarget, pev->angles.y) * 10;
++	}
++	if (stage == 3)
++		pev->avelocity.y = pev->avelocity.y * 1.5f + RANDOM_FLOAT(100, -100);
++	if (m_pfnThink == NULL || m_pfnThink == &CPickup::Materialize)
++	{
++		SetThink(&CPickup::Materialize);
++		pev->nextthink = MyRespawnTime();
++	}
++	return 500;
++}
++
+ void CBasePlayerAmmo::OnMaterialize()
+ {
+ 	SetTouchAndUse();
+ 	SetThink( NULL );
+diff --git a/dlls/items.cpp b/dlls/items.cpp
+--- a/dlls/items.cpp
++++ b/dlls/items.cpp
+@@ -587,6 +587,37 @@ float CItem::MyRespawnTime()
+ {
+ 	return g_pGameRules->FlItemRespawnTime( this );
+ }
+ 
++float CItem::TouchGravGun(CBaseEntity* attacker, int stage)
++{
++	if (stage == 2 && (attacker->pev->origin - pev->origin).Length() < 90)
++		Touch(attacker);
++	if (pev->movetype == MOVETYPE_FOLLOW || pev->movetype == MOVETYPE_NONE || FBitSet(pev->effects, EF_NODRAW))
++		return 0;
++	if (stage == 2)
++	{
++		UTIL_MakeVectors(attacker->pev->v_angle + attacker->pev->punchangle);
++		float atarget = UTIL_VecToAngles(gpGlobals->v_forward).y;
++		pev->angles.y = UTIL_AngleMod(pev->angles.y);
++		atarget = UTIL_AngleMod(atarget);
++		pev->avelocity.y = UTIL_AngleDiff(atarget, pev->angles.y) * 10;
++	}
++	if (stage == 3)
++		pev->avelocity.y = pev->avelocity.y * 1.5f + RANDOM_FLOAT(100, -100);
++	SetThink(&CPickup::Materialize);
++	pev->nextthink = MyRespawnTime();
++	if (pev->movetype == MOVETYPE_TOSS && stage > 1)
++	{
++		pev->movetype = MOVETYPE_BOUNCE;
++		pev->velocity = g_vecZero;
++	}
++	return 400;
++}
++
+ void CItem::OnMaterialize()
+ {
+ 	SetTouch( &CItem::ItemTouch );
+ 	SetThink( NULL );
+diff --git a/dlls/game.cpp b/dlls/game.cpp
+--- a/dlls/game.cpp
++++ b/dlls/game.cpp
+@@ -62,6 +62,7 @@ cvar_t doors_blocked_fade_corpses = {"doors_blocked_fade_corpses", "0"};
+ cvar_t handle_tiny_creatures = {"handle_tiny_creatures", "0"};
++cvar_t mp_gravgun_players = {"mp_gravgun_players", "0"};
+ 
+ ModFeatures::ModFeatures()
+ {
+@@ -1650,6 +1651,7 @@ void GameDLLInit()
+ 	CVAR_REGISTER( &displaysoundlist );
+ 	CVAR_REGISTER( &allow_spectators );
++	CVAR_REGISTER( &mp_gravgun_players );
+ #if FEATURE_USE_THROUGH_WALLS_CVAR
+ 	CVAR_REGISTER( &use_through_walls );
+ #endif
