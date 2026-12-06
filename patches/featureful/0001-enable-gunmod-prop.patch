@@ -47,6 +47,12 @@ diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 diff --git a/dlls/game.cpp b/dlls/game.cpp
 --- a/dlls/game.cpp
 +++ b/dlls/game.cpp
+@@ -62,4 +62,5 @@ cvar_t doors_blocked_fade_corpses = {"doors_blocked_fade_corpses", "0"};
+ cvar_t handle_tiny_creatures = {"handle_tiny_creatures", "0"};
++cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
+ 
+ ModFeatures::ModFeatures()
+ {
 @@ -297,4 +297,5 @@ bool ModFeatures::EnableWeapon(const char *name, bool enable)
  		WeaponNameAndId("nailgun", WEAPON_NAILGUN),
  		WeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),
@@ -59,6 +65,13 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
  	weapons[WEAPON_SNARK] = true;
 +	weapons[WEAPON_GRAVGUN] = true;
  }
+@@ -1649,5 +1649,6 @@ void GameDLLInit()
+ 	CVAR_REGISTER( &displaysoundlist );
+ 	CVAR_REGISTER( &allow_spectators );
++	CVAR_REGISTER( &mp_gravgun_players );
+ #if FEATURE_USE_THROUGH_WALLS_CVAR
+ 	CVAR_REGISTER( &use_through_walls );
+ #endif
 diff --git a/dlls/basemonster.h b/dlls/basemonster.h
 --- a/dlls/basemonster.h
 +++ b/dlls/basemonster.h
@@ -240,22 +253,6 @@ diff --git a/dlls/items.cpp b/dlls/items.cpp
  {
  	SetTouch( &CItem::ItemTouch );
  	SetThink( NULL );
-diff --git a/dlls/game.cpp b/dlls/game.cpp
---- a/dlls/game.cpp
-+++ b/dlls/game.cpp
-@@ -62,4 +62,5 @@ cvar_t doors_blocked_fade_corpses = {"doors_blocked_fade_corpses", "0"};
- cvar_t handle_tiny_creatures = {"handle_tiny_creatures", "0"};
-+cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
- 
- ModFeatures::ModFeatures()
- {
-@@ -1649,5 +1649,6 @@ void GameDLLInit()
- 	CVAR_REGISTER( &displaysoundlist );
- 	CVAR_REGISTER( &allow_spectators );
-+	CVAR_REGISTER( &mp_gravgun_players );
- #if FEATURE_USE_THROUGH_WALLS_CVAR
- 	CVAR_REGISTER( &use_through_walls );
- #endif
 diff --git a/dlls/client.cpp b/dlls/client.cpp
 --- a/dlls/client.cpp
 +++ b/dlls/client.cpp
