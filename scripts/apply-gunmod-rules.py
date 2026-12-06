@@ -101,7 +101,7 @@ def transform_m249(text: str) -> str:
     )
     text = replace_once(
         text,
-        "params.fire.spread.SetStaticSpread(false, {\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_3DEGREES, PlayerMovementConditions::Ducking()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_15DEGREES, PlayerMovementConditions::Moving()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_6DEGREES, PlayerMovementConditions())\n\t\t});\n\t}\n\telse\n\t{\n\t\tparams.fire.spread.SetStaticSpread(false, {\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_2DEGREES, PlayerMovementConditions::Ducking()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_10DEGREES, PlayerMovementConditions::Moving()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_4DEGREES, PlayerMovementConditions())\n\t\t});\n\t}",
+        "if (bIsMultiplayer())\n\t{\n\t\tparams.fire.spread.SetStaticSpread(false, {\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_3DEGREES, PlayerMovementConditions::Ducking()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_15DEGREES, PlayerMovementConditions::Moving()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_6DEGREES, PlayerMovementConditions())\n\t\t});\n\t}\n\telse\n\t{\n\t\tparams.fire.spread.SetStaticSpread(false, {\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_2DEGREES, PlayerMovementConditions::Ducking()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_10DEGREES, PlayerMovementConditions::Moving()),\n\t\t\tWeaponSpreadRule::Static(VECTOR_CONE_4DEGREES, PlayerMovementConditions())\n\t\t});\n\t}",
         "params.fire.spread.SetStaticSpread(false, VECTOR_CONE_6DEGREES);",
         "M249 static 6-degree spread",
     )
