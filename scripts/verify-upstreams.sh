@@ -120,6 +120,7 @@ grep -Fq 'FireBulletsPlayer(' port/gunmod/ar2.cpp || fail "AR2 five-pellet prima
 grep -Fq 'CAR2Ball::Shoot(m_pPlayer, source, forward * 1600.0f, 5.0f)' port/gunmod/ar2.cpp || fail "AR2 secondary fire does not launch its energy sphere"
 grep -Fq 'LINK_ENTITY_TO_CLASS(ammo_ar2, CAR2Ammo)' port/gunmod/ar2.cpp || fail "AR2 primary ammo pickup is not registered"
 grep -Fq 'LINK_ENTITY_TO_CLASS(ammo_ar2_altfire, CAR2AltAmmo)' port/gunmod/ar2.cpp || fail "AR2 energy-ball ammo pickup is not registered"
+grep -Fq 'UTIL_PrecacheOther( "ar2grenade" );' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 energy sphere is not precached during world initialization"
 grep -Fq 'g_AmmoRegistry.Register("AR2", 120);' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 primary ammo is not registered in Featureful"
 grep -Fq 'g_AmmoRegistry.Register("AR2grenades", 3);' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 secondary ammo is not registered in Featureful"
 grep -Fq 'WEAPON_AR2' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 weapon ID is not reserved in Featureful"
