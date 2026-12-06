@@ -74,9 +74,9 @@ public:
 	void EndAttack(void);
 	void Attack(void);
 	void Attack2(void);
-	void PrimaryAttack(void);
-	void SecondaryAttack(void);
-	void WeaponIdle(void);
+	void PrimaryAttack(void) override;
+	void SecondaryAttack(void) override;
+	void WeaponIdle(void) override;
 	void Pull(CBaseEntity* ent);
 	void GravAnim(int iAnim, int skiplocal, int body);
 	Vector PredictTarget( float length );
