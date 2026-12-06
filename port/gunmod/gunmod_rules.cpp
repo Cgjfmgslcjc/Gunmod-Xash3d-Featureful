@@ -117,6 +117,11 @@ void GunmodRules_RegisterCVars()
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
 }
 
+bool GunmodRules_CustomWeaponsEnabled()
+{
+    return mp_gunmod.value != 0;
+}
+
 bool GunmodRules_TolchockEnabled()
 {
     return mp_tolchock.value != 0;
