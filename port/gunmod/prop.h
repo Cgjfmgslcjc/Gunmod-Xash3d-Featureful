@@ -131,7 +131,7 @@ public:
 	static const char *pSoundsConcrete[];
 	static const char *pSpawnObjects[];
 
-	inline BOOL		Explodable( void ) { return ExplosionMagnitude() > 0; }
+	inline bool		Explodable( void ) { return ExplosionMagnitude() > 0; }
 	inline int		ExplosionMagnitude( void ) { return pev->impulse; }
 	inline void		ExplosionSetMagnitude( int magnitude ) { pev->impulse = magnitude; }
 
