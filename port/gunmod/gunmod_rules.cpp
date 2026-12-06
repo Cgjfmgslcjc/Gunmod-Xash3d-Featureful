@@ -9,6 +9,7 @@ namespace
 struct GunmodWeaponRule
 {
     const char* classname;
+    const char* featurefulClassname;
     bool enabled;
 };
 
@@ -20,27 +21,27 @@ struct GunmodAmmoRule
 
 GunmodWeaponRule g_weapons[] =
 {
-    {"weapon_crowbar", true},
-    {"weapon_knife", false},
-    {"weapon_gravgun", false},
-    {"weapon_glock", true},
-    {"weapon_python", false},
-    {"weapon_mp5", false},
-    {"weapon_shotgun", false},
-    {"weapon_crossbow", false},
-    {"weapon_ar2", false},
-    {"weapon_m249", false},
-    {"weapon_rpg", false},
-    {"weapon_gauss", false},
-    {"weapon_egon", false},
-    {"weapon_hornetgun", false},
-    {"weapon_displacer", false},
-    {"weapon_handgrenade", false},
-    {"weapon_satchel", false},
-    {"weapon_tripmine", false},
-    {"weapon_snark", false},
-    {"weapon_shockrifle", false},
-    {"weapon_big_cock", false}
+    {"weapon_crowbar", "weapon_crowbar", true},
+    {"weapon_knife", "weapon_knife", false},
+    {"weapon_gravgun", "weapon_gravgun", false},
+    {"weapon_glock", "weapon_9mmhandgun", true},
+    {"weapon_python", "weapon_357", false},
+    {"weapon_mp5", "weapon_9mmAR", false},
+    {"weapon_shotgun", "weapon_shotgun", false},
+    {"weapon_crossbow", "weapon_crossbow", false},
+    {"weapon_ar2", "weapon_ar2", false},
+    {"weapon_m249", "weapon_m249", false},
+    {"weapon_rpg", "weapon_rpg", false},
+    {"weapon_gauss", "weapon_gauss", false},
+    {"weapon_egon", "weapon_egon", false},
+    {"weapon_hornetgun", "weapon_hornetgun", false},
+    {"weapon_displacer", "weapon_displacer", false},
+    {"weapon_handgrenade", "weapon_handgrenade", false},
+    {"weapon_satchel", "weapon_satchel", false},
+    {"weapon_tripmine", "weapon_tripmine", false},
+    {"weapon_snark", "weapon_snark", false},
+    {"weapon_shockrifle", "weapon_shockrifle", false},
+    {"weapon_big_cock", "weapon_big_cock", false}
 };
 
 GunmodAmmoRule g_ammo[] =
@@ -126,7 +127,7 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
     for (size_t i = 0; i < ARRAYSIZE(g_weapons); ++i)
     {
         if (g_weapons[i].enabled)
-            player->GiveNamedItem(g_weapons[i].classname);
+            player->GiveNamedItem(g_weapons[i].featurefulClassname);
     }
 
     for (size_t i = 0; i < ARRAYSIZE(g_ammo); ++i)
