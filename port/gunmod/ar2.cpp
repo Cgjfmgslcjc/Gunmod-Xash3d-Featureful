@@ -32,6 +32,7 @@ public:
 	void Spawn() override;
 	void PrecacheDefaultModelSounds() override;
 	int WeaponId() const override { return WEAPON_AR2; }
+	bool UseDecrement() override { return false; }
 	bool GetItemInfo(ItemInfo* info) override;
 	WeaponParameters GetDefaultParameters() const override;
 	void PrimaryAttack() override;
