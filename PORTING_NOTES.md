@@ -1,5 +1,17 @@
 # Porting notes (Android-first)
 
+## Coordinated upstream baseline
+
+The source pins are coordinated snapshots from 2026-12-05:
+
+- Xash3D FWGS: `3372becffbaa5ed0cf004c153a3b8f3eca9f3f42`
+- Featureful: `bd4ef3abccb37023c775439ba73fdcf44c5c1e66`
+- Gunmod: `efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1`
+
+The Xash3D pin is on the 0.21 engine line: its Android Gradle configuration explicitly sets `versionName = "0.21-" + getGitHash()`. The pinned engine commit is the current upstream master head observed on 2026-12-06, not an older 0.20-era SDK. Featureful is the game-DLL SDK / Android mod-extension project and uses the Xash3D FWGS library ABI; the separately pinned engine is the runtime compatibility target. The integration build compiles Featureful's game libraries, not the Xash3D engine APK itself.
+
+Do not advance one upstream independently without reviewing the engine/SDK ABI relationship. `scripts/verify-upstreams.sh` checks the exact commits and the 0.21 identity before the Android build proceeds.
+
 ## Findings from the upstream source trees
 
 ### Build-system mismatch
