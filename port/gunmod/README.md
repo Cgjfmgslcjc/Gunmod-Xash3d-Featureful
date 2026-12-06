@@ -17,6 +17,13 @@ The Gravity Gun:
 - uses weapon ID `WEAPON_GRAVGUN = 31`;
 - clears the grabbed entity's local-owner marker when holstered.
 
+The AR2 weapon:
+- derives from Featureful's `CConfigurableWeapon` for its lifecycle, model setup, ammo binding, and weapon registry integration;
+- uses weapon ID `WEAPON_AR2 = 32`, with the feature name `ar2` enabled by default;
+- fires five MP5-type bullets in a 3-degree cone, each dealing 3 damage, at 0.1-second intervals;
+- launches the dedicated `ar2grenade` sphere at speed 1600, with a five-second fuse and two-second secondary cooldown;
+- uses separate `AR2` (120 max carry) and `AR2grenades` (3 max carry) ammo types and matching pickup entities.
+
 The AR2 energy sphere:
 - is a dedicated entity, not a wrapper around Featureful's generic grenade;
 - stores its fuse and hit/sound debounce timestamps independently;
