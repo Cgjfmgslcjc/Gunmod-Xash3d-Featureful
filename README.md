@@ -55,6 +55,7 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Pin Xash3D FWGS 0.21, Featureful SDK and Gunmod source snapshots.
 - [x] Verify the pinned Xash3D commit identifies itself as version 0.21 in its Android build configuration.
 - [x] Diff Gunmod against Featureful and classify server/client/shared changes.
+- [x] Add the first partial Gunmod weapon/ammo rules adapter for non-Co-op spawn loadouts and allow-list server commands.
 - [x] Adapt prop and gravity-gun server code plus common grab/push interaction hooks (native compile verification pending).
 - [ ] Port remaining custom weapons and Gunmod-specific server/shared gameplay systems (see [PORTING_MATRIX.md](PORTING_MATRIX.md)).
 - [ ] Port or behaviorally replace the Gunmod client DLL, weapon prediction, events, HUD and input/view effects.
