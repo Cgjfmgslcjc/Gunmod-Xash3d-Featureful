@@ -87,4 +87,4 @@ A feature is only marked complete when all applicable items are verified:
 6. Co-op-specific checks are required only in the final Co-op phase; they are not a prerequisite for completing the preceding port stages.
 7. Source-level checks and native compilation pass; runtime testing is recorded separately.
 
-A successful native build alone is not a feature-completion signal.
+The current staged prop/gravity-gun/AR2 slice has passed one Android arm64-v8a native build and APK packaging check (GitHub Actions run 47611542175). This proves that this partial slice compiles and packages with the pinned Xash3D 0.21/Featureful toolchain; it does not prove runtime behavior or full Gunmod parity. A successful native build alone is not a feature-completion signal.
