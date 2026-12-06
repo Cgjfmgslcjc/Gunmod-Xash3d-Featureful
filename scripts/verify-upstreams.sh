@@ -23,10 +23,18 @@ check_repo upstream/gunmod efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1 "Gunmod"
 # Validate every integration hunk against the exact pinned Featureful source.
 if grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' upstream/halflife-featureful/dlls/CMakeLists.txt; then
   grep -Fq 'weapons[WEAPON_GRAVGUN] = true;' upstream/halflife-featureful/dlls/game.cpp || fail "Featureful integration patch is only partially applied"
-  echo "OK: Featureful Gunmod integration patch is already applied"
+  grep -Fq 'weapons[WEAPON_AR2] = true;' upstream/halflife-featureful/dlls/game.cpp || fail "Featureful AR2 registration is missing"
+  echo "OK: Featureful Gunmod/AR2 integration patch is already applied"
 else
   git -C upstream/halflife-featureful apply --check "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch" || fail "Featureful integration patch does not apply cleanly"
-  echo "OK: Featureful Gunmod integration patch applies cleanly"
+  echo "OK: Featureful Gunmod/AR2 integration patch applies cleanly"
+fi
+
+if grep -Fq 'const bool disintegrate = FBitSet(m_bitsDamageType, DMG_DISINTEGRATE);' upstream/halflife-featureful/dlls/combat.cpp; then
+  echo "OK: AR2 disintegration effects are already applied"
+else
+  git -C upstream/halflife-featureful apply --check "$ROOT/patches/featureful/0002-ar2-disintegration.patch" || fail "AR2 disintegration patch does not apply cleanly"
+  echo "OK: AR2 disintegration patch applies cleanly"
 fi
 
 ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
@@ -83,6 +91,9 @@ for path in \
   upstream/halflife-featureful/dlls/CMakeLists.txt \
   upstream/halflife-featureful/game_shared/dmg_types.h \
   upstream/halflife-featureful/dlls/game.cpp \
+  upstream/halflife-featureful/dlls/combat.cpp \
+  upstream/halflife-featureful/dlls/player.cpp \
+  upstream/halflife-featureful/dlls/monsters.h \
   upstream/halflife-featureful/dlls/weapons.cpp \
   upstream/halflife-featureful/dlls/ammunition.cpp \
   upstream/halflife-featureful/dlls/items.cpp \
@@ -121,6 +132,9 @@ grep -Fq 'CAR2Ball::Shoot(m_pPlayer, source, forward * 1600.0f, 5.0f)' port/gunm
 grep -Fq 'LINK_ENTITY_TO_CLASS(ammo_ar2, CAR2Ammo)' port/gunmod/ar2.cpp || fail "AR2 primary ammo pickup is not registered"
 grep -Fq 'LINK_ENTITY_TO_CLASS(ammo_ar2_altfire, CAR2AltAmmo)' port/gunmod/ar2.cpp || fail "AR2 energy-ball ammo pickup is not registered"
 grep -Fq 'UTIL_PrecacheOther( "ar2grenade" );' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 energy sphere is not precached during world initialization"
+grep -Fq 'const bool disintegrate = FBitSet(m_bitsDamageType, DMG_DISINTEGRATE);' patches/featureful/0002-ar2-disintegration.patch || fail "AR2 disintegration flag is not propagated into corpse gib handling"
+grep -Fq 'pGib->pev->renderfx = kRenderFxGlowShell;' patches/featureful/0002-ar2-disintegration.patch || fail "AR2 disintegration gib glow/fade effect is missing"
+grep -Fq '!(m_bitsDamageType & DMG_DISINTEGRATE)' patches/featureful/0002-ar2-disintegration.patch || fail "AR2 disintegration death handling is missing from player item packing"
 grep -Fq 'g_AmmoRegistry.Register("AR2", 120);' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 primary ammo is not registered in Featureful"
 grep -Fq 'g_AmmoRegistry.Register("AR2grenades", 3);' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 secondary ammo is not registered in Featureful"
 grep -Fq 'WEAPON_AR2' patches/featureful/0001-enable-gunmod-prop.patch || fail "AR2 weapon ID is not reserved in Featureful"
