@@ -20,6 +20,15 @@ check_repo upstream/xash3d-fwgs 3372becffbaa5ed0cf004c153a3b8f3eca9f3f42 "Xash3D
 check_repo upstream/halflife-featureful bd4ef3abccb37023c775439ba73fdcf44c5c1e66 "Featureful"
 check_repo upstream/gunmod efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1 "Gunmod"
 
+# Validate every integration hunk against the exact pinned Featureful source.
+if grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' upstream/halflife-featureful/dlls/CMakeLists.txt; then
+  grep -Fq 'weapons[WEAPON_GRAVGUN] = true;' upstream/halflife-featureful/dlls/game.cpp || fail "Featureful integration patch is only partially applied"
+  echo "OK: Featureful Gunmod integration patch is already applied"
+else
+  git -C upstream/halflife-featureful apply --check "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch" || fail "Featureful integration patch does not apply cleanly"
+  echo "OK: Featureful Gunmod integration patch applies cleanly"
+fi
+
 ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
 [[ -f "$ENGINE_GRADLE" ]] || fail "Xash3D Android Gradle configuration is missing"
 grep -Fq 'versionName = "0.21-" + getGitHash()' "$ENGINE_GRADLE" || fail "Pinned Xash3D source does not identify itself as the 0.21 engine line"
