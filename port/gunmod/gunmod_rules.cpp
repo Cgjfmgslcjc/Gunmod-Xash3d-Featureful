@@ -165,9 +165,9 @@ static void GM_RunGarbageCollector(int flags)
                 strcmp(classname, "gateofbabylon_bolt") == 0)
                 shouldRemove = true;
 
-            CBaseEntity* entity = CBaseEntity::Instance(ent);
-            if (!entity || !entity->IsInWorld())
-                shouldRemove = true;
+            // Upstream's default ent_rungc 0 path stops before the
+            // owner/pattern cleanup stage; do not broaden it to arbitrary
+            // out-of-world map entities.
         }
 
         if (shouldRemove)
