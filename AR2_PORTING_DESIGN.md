@@ -116,4 +116,6 @@ The first server-side AR2Ball implementation now exists in `port/gunmod/ar2ball.
 
 The integration patch allocates `DMG_DISINTEGRATE` at bit 11. This intentionally avoids Featureful's existing `DMG_PARALYZE` bit 15; the original Gunmod value cannot be copied because it collides with Featureful's time-based damage flag. The special corpse-disintegration presentation and player inventory-drop suppression from Gunmod are not yet ported.
 
-The AR2 weapon class, primary-fire behavior, secondary-ammo registration/pickups, HUD metadata, client events, and complete asset validation remain outstanding. The source has not been compiled or tested in-game; no successful ARM64 library or APK is claimed.
+The first server-side AR2 weapon slice now exists in `port/gunmod/ar2.cpp`. It registers `weapon_ar2` as weapon ID 32, implements the five-pellet primary attack and dedicated energy-sphere secondary attack, adds reload/idle behavior, and registers `ammo_ar2` and `ammo_ar2_altfire`. Featureful's ammo registry receives `AR2` (120) and `AR2grenades` (3), and world precaching includes both pickup entities.
+
+Client prediction/events, the original short-lived primary-fire attachment beam, HUD sprite metadata, and complete asset validation remain outstanding. The source has not been compiled or tested in-game; no successful ARM64 library or APK is claimed.
