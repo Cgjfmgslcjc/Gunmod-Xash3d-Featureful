@@ -19,6 +19,7 @@ The Gravity Gun:
 The AR2 energy sphere:
 - is a dedicated entity, not a wrapper around Featureful's generic grenade;
 - stores its fuse and hit/sound debounce timestamps independently;
+- uses a newly allocated shared `DMG_DISINTEGRATE` bit 11, avoiding Featureful's `DMG_PARALYZE` bit 15; the matching corpse-disintegration presentation is still pending;
 - preserves the original outer 200-unit / 30-damage and inner 30-unit / 200-damage blast bands;
 - updates damage ownership when transferred to the Gravity Gun;
 - saves its fuse, debounce, sound state, and shockwave sprite index.
