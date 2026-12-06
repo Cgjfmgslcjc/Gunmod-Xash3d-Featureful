@@ -167,6 +167,21 @@ def transform_shockbeam(text: str) -> str:
     return replace_once(text, anchor, addition, "Shock Beam Gravity Gun redirect hook")
 
 
+def transform_shockrifle(text: str) -> str:
+    pairs = [
+        ("params.fire.projectileOffsetSide = 9.0f;", "params.fire.projectileOffsetSide = 12.0f;"),
+        ("params.fire.projectileOffsetUp = -7.0f;", "params.fire.projectileOffsetUp = -12.0f;"),
+        ("params.fire.projectileAdjustToCross = true;", "params.fire.projectileAdjustToCross = false;"),
+        ("params.fire.cycleTime = bIsMultiplayer() ? 0.1f : 0.2f;", "params.fire.cycleTime = 0.33f;"),
+        ("params.fire.autoAimDegree = AUTOAIM_10DEGREES;", "params.fire.autoAimDegree = 0.0f;"),
+        ("params.recharge.interval = bIsMultiplayer() ? 0.25f : 0.5f;", "params.recharge.interval = 0.6f;"),
+        ("params.recharge.delayAfterFire = 1.0f;", "params.recharge.delayAfterFire = 0.0f;"),
+    ]
+    for index, (old, new) in enumerate(pairs):
+        text = replace_once(text, old, new, f"Shock Rifle Gunmod parity parameter {index + 1}")
+    return text
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
@@ -178,6 +193,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "m249.cpp", transform_m249),
         (FEATUREFUL / "dlls" / "displacerball.h", transform_displacerball),
         (FEATUREFUL / "dlls" / "shockbeam.h", transform_shockbeam),
+        (FEATUREFUL / "dlls" / "shockrifle.cpp", transform_shockrifle),
     ]
     for path, transform in targets:
         if not path.is_file():
