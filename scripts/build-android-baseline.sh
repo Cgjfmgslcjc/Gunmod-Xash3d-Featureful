@@ -30,7 +30,7 @@ PY
 
 # Apply the integration-only CMake hook to the pinned Featureful worktree.
 # The submodule commit remains pinned; this patch exists only in the CI/build worktree.
-if ! grep -q 'GUNMOD_PORT_ENABLE_PROP' "$FEATUREFUL/dlls/CMakeLists.txt"; then
+if ! grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' "$FEATUREFUL/dlls/CMakeLists.txt"; then
   git -C "$FEATUREFUL" apply "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch"
 fi
 
@@ -62,10 +62,10 @@ chmod +x "$ANDROID_DIR/gradlew"
 }
 
 mkdir -p "$ROOT/dist"
-cp "$APK" "$ROOT/dist/gunmod-featureful-prop-arm64-debug.apk"
+cp "$APK" "$ROOT/dist/gunmod-featureful-gravgun-arm64-debug.apk"
 
 # Verify that the APK contains the correctly named Xash3D game libraries.
-unzip -Z1 "$ROOT/dist/gunmod-featureful-prop-arm64-debug.apk" > "$ROOT/dist/apk-entries.txt"
+unzip -Z1 "$ROOT/dist/gunmod-featureful-gravgun-arm64-debug.apk" > "$ROOT/dist/apk-entries.txt"
 grep -Fxq 'lib/arm64-v8a/libhl_android_arm64.so' "$ROOT/dist/apk-entries.txt" || {
   echo "Missing server library libhl_android_arm64.so in APK" >&2
   exit 4

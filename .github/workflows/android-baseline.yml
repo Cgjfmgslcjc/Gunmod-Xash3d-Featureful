@@ -53,9 +53,9 @@ jobs:
       - name: Upload baseline APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-featureful-prop-arm64
+          name: gunmod-featureful-gravgun-arm64
           path: |
-            dist/gunmod-featureful-prop-arm64-debug.apk
+            dist/gunmod-featureful-gravgun-arm64-debug.apk
             dist/apk-entries.txt
           if-no-files-found: error
           retention-days: 14

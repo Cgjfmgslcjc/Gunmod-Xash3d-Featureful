@@ -27,7 +27,7 @@ bash scripts/build-android-baseline.sh
 
 The script narrows Featureful's Gradle ABI filter to `arm64-v8a`, applies the integration-only CMake hook for the adapted `CProp` entity and gravity-gun weapon, enables both sources in the server target, invokes the existing Gradle/CMake build, and checks that both expected game libraries are present in the APK.
 
-This is the first **prop-included native compile gate**, not a complete gameplay port. The prop entity and gravity-gun weapon are compiled into the server `.so`; the Featureful entity hook and new weapon ID connect them at runtime. A successful APK build will prove that this first source slice compiles and packages; it will not prove that the gravity-gun gameplay loop works in-game.
+This is the first **gravity-gun-and-prop native compile gate**, not a complete gameplay port. The prop entity and gravity-gun weapon are compiled into the server `.so`; the Featureful entity hook and new weapon ID connect them at runtime. A successful APK build will prove that this first source slice compiles and packages; it will not prove that the gravity-gun gameplay loop works in-game.
 
 ## ABI rollout
 
