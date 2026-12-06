@@ -112,6 +112,32 @@ do
   [[ -e "$path" ]] || fail "Required upstream input is missing: $path"
 done
 
+# Check the AR2's original mod-owned assets without copying or publishing them
+# into this integration repository. Engine/base-game assets remain external.
+for asset in \
+  models/v_ar2.mdl \
+  models/p_ar2.mdl \
+  models/w_ar2.mdl \
+  models/ar2grenade.mdl \
+  models/combine_rifle_cartridge01.mdl \
+  models/combine_rifle_ammo01.mdl \
+  sprites/ar2.spr \
+  sprites/weapon_ar2.txt \
+  sound/ar2launch.wav \
+  sound/ar2s1.wav \
+  sound/ar2/ar2launch1.wav \
+  sound/ar2/ar2launch2.wav \
+  sound/ar2/ar2bounce1.wav \
+  sound/ar2/ar2bounce2.wav \
+  sound/ar2/ar2strike1.wav \
+  sound/ar2/ar2strike2.wav \
+  sound/ar2/ar2explosion.wav \
+  sound/ar2/ar2gravgun.wav
+do
+  [[ -f "upstream/gunmod/android/pak/$asset" ]] || fail "Required original AR2 mod asset is missing: $asset"
+done
+echo "OK: original AR2 models, HUD metadata, sprite and sound assets are present"
+
 # Guard the adapted source interfaces and Android CMake integration.
 grep -q 'TakeDamageResult CProp::TakeDamage' port/gunmod/prop.cpp || fail "CProp is missing the Featureful DamageInfo adapter"
 grep -q 'KilledResult CProp::Killed' port/gunmod/prop.cpp || fail "CProp is missing the Featureful KilledResult adapter"
