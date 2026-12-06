@@ -48,6 +48,7 @@ for patch in "$ROOT"/patches/featureful/*.patch; do
 done
 
 python3 "$ROOT/scripts/apply-ar2-disintegration.py"
+python3 "$ROOT/scripts/apply-gunmod-rules.py"
 
 # Enable the staged gravity-gun, prop, AR2 weapon and energy-sphere sources in the server .so target.
 python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
