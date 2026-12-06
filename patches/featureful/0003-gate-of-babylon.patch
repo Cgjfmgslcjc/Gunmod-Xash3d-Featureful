@@ -3,7 +3,7 @@ diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
 +++ b/game_shared/weapon_ids.h
 @@ -38,5 +38,6 @@
  #define WEAPON_GRAVGUN			31
- #define WEAPON_AR2				32
+ #define WEAPON_AR2			32
  #define WEAPON_BIG_COCK		33
 +#define WEAPON_GATEOFBABYLON	34
  
@@ -11,9 +11,12 @@ diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
 diff --git a/dlls/game.cpp b/dlls/game.cpp
 --- a/dlls/game.cpp
 +++ b/dlls/game.cpp
-@@ -301,3 +301,4 @@
+@@ -297,6 +297,7 @@
  		WeaponNameAndId("nailgun", WEAPON_NAILGUN),
  		WeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),
+ 		WeaponNameAndId("gravgun", WEAPON_GRAVGUN),
+ 		WeaponNameAndId("ar2", WEAPON_AR2),
+ 		WeaponNameAndId("big_cock", WEAPON_BIG_COCK),
 +		WeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON),
  		WeaponNameAndId("melee", WEAPON_MELEE),
 @@ -353,4 +353,5 @@
