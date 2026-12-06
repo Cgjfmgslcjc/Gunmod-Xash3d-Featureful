@@ -25,6 +25,26 @@ APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
   exit 2
 }
 
+# Maven Central was rate-limiting the GitHub runner (HTTP 429). Put Google's
+# Maven Central mirror and repo1 ahead of the Apache endpoint for this build
+# worktree only; the pinned upstream Gradle files remain unchanged.
+python3 - "$ANDROID_DIR/build.gradle" "$ANDROID_DIR/app/build.gradle" <<'PY'
+from pathlib import Path
+import sys
+
+mirrors = (
+    "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }",
+    "maven { url 'https://repo1.maven.org/maven2/' }",
+)
+for name in sys.argv[1:]:
+    path = Path(name)
+    text = path.read_text()
+    for mirror in mirrors:
+        if mirror not in text:
+            text = text.replace("mavenCentral()", mirror + "\\n\\t\\t" + "mavenCentral()")
+    path.write_text(text)
+PY
+
 # Build only the primary Android ABI for the first toolchain gate.
 # This edits only the checked-out submodule worktree, never its pinned commit.
 python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
