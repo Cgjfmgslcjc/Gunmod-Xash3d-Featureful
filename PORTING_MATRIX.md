@@ -26,7 +26,7 @@ Legend:
 | System / source | Current status | Missing work |
 |---|---|---|
 | Physics props | Ported (partial) | Compare all prop keyvalues, shapes, material sounds, break/respawn/explosion behavior, save/restore and map compatibility |
-| Gunmod weapon/ammo rules (`gunmod.cpp`) | Not ported | `mp_gunmod`, `mp_tolchock`, weapon allow-list, ammo allow-list, spawn loadout and max-carry parity |
+| Gunmod weapon/ammo rules (`gunmod.cpp`) | Ported (partial, non-Co-op) | `mp_gunmod`, `mp_tolchock` cvars, `mp_allow_weapon`, `mp_allow_ammo`, default weapon/ammo allow-lists and non-Co-op spawn loadout are adapted; custom weapons remain unavailable until their own ports land; `mp_tolchock` gameplay and ammo-cap parity remain open |
 | Co-op rules (`coop.cpp`) | Deferred to final phase | Implement only after core player, weapon, ammo, entity, client and multiplayer foundations are stable; then port spawn, inventory, revive/respawn, friendly-fire and co-op map behavior |
 | Entity tools (`enttools.cpp`) | Not ported | `ent_list`, `ent_info`, `ent_fire`, `ent_create`, ownership checks, blacklists and safety limits |
 | Unpredicted weapon base (`unpredictedweapon.cpp`) | Not ported | Port or replace with a Featureful-compatible authority/prediction design; audit weapons depending on it |
@@ -37,6 +37,10 @@ Legend:
 | Player/gameplay changes | Needs audit | Inventory, weapon selection, ammo, damage, death packing, player movement, game rules and custom messages |
 | Monster/NPC changes | Needs audit | AI, damage responses, weapon drops, interaction hooks and custom entity behavior |
 | Map entities and keyvalues | Needs audit | All Gunmod map entity classnames, spawnflags, keyvalues and map compatibility |
+
+## Gunmod weapon/ammo rules: current implementation
+
+The integration now adapts the original Gunmod weapon and ammo allow-lists into a Featureful server-side module. It registers `mp_gunmod` and `mp_tolchock`, adds `mp_allow_weapon` and `mp_allow_ammo`, and applies the default Gunmod non-Co-op spawn loadout (crowbar, Glock and 68 rounds of 9mm) through Featureful `GiveNamedItem`/`GiveAmmo`. The adapter intentionally does not modify Co-op spawn or inventory behavior. The original optional weapon entries are retained in the allow-list, but commands enabling a weapon will only work once that weapon classname is ported and registered. The `mp_tolchock` cvar is registered for compatibility; the toilet-respawn behavior still needs a separate implementation and validation.
 
 ## Deferred final phase: Co-op system
 
