@@ -8,6 +8,8 @@
 #include "ar2ball.h"
 
 #define AR2_BEAM_SPRITE "sprites/xbeam1.spr"
+// GoldSrc beam render-mode flag: sine wave (CBeam::SetFlags stores flags in 0xF0).
+static constexpr int AR2_BEAM_FLAG_SINE = 0x10;
 
 namespace
 {
@@ -139,7 +141,7 @@ void CAR2::PrimaryAttack()
 	if (beam)
 	{
 		beam->PointEntInit(pev->origin, m_pPlayer->entindex());
-		beam->SetFlags(BEAM_FSINE);
+		beam->SetFlags(AR2_BEAM_FLAG_SINE);
 		beam->pev->spawnflags |= SF_BEAM_TEMPORARY;
 		beam->pev->owner = m_pPlayer->edict();
 		beam->SetEndAttachment(1);
