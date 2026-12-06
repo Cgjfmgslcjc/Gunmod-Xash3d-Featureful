@@ -60,7 +60,7 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [ ] Port remaining custom weapons and Gunmod-specific server/shared gameplay systems (see [PORTING_MATRIX.md](PORTING_MATRIX.md)).
 - [ ] Port or behaviorally replace the Gunmod client DLL, weapon prediction, events, HUD and input/view effects.
 - [ ] Inventory all Gunmod assets/configuration/maps and implement a reproducible, rights-aware Android asset delivery path.
-- [ ] Build arm64-v8a game libraries with the current Android NDK.
+- [x] Build the current adapted gravity-gun/prop/AR2 server slice and Featureful client as an Android arm64-v8a debug APK with the pinned NDK (source/build validation only; runtime not yet tested).
 - [ ] Package a test mod and validate it in Xash3D FWGS 0.21 on-device.
 
-No working APK or game DLL is claimed until the Android build and runtime checks pass.
+The current partial-slice debug APK is available as a GitHub Actions artifact; it is not a complete Gunmod port and has not been runtime-tested. Full Gunmod feature parity remains in progress.
