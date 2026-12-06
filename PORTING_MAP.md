@@ -89,7 +89,7 @@ A direct source-path check found several weapons that already have maintained Fe
 | Grapple (`grapple.cpp`) | `grapple.cpp`, `CBasePlayerWeapon` | Reuse the existing Featureful weapon; port only missing Gunmod-specific behavior |
 | Knife (`knife.cpp`) | `knife.cpp`, `CConfigurableWeapon` | Reuse Featureful's configurable melee implementation; compare animations and attack behavior |
 | Shock Rifle (`shock.cpp`) | `shockrifle.cpp`, `CConfigurableWeapon` | Map Gunmod-specific differences onto the existing Shock Rifle instead of adding a duplicate weapon |
-| AR2 (`ar2.cpp`) | No same-path AR2 source; Featureful has generic `WEAPON_RIFLE` / `WEAPON_RIFLE2` IDs | Dedicated `CAR2Ball` energy sphere is now implemented as a first server-side slice; the AR2 weapon, ammo, HUD and client behavior remain to be ported |
+| AR2 (`ar2.cpp`) | No same-path AR2 source; Featureful has generic `WEAPON_RIFLE` / `WEAPON_RIFLE2` IDs | Dedicated `CAR2Ball` sphere and a first native `CAR2` weapon slice are implemented; client prediction, HUD, primary beam and full asset validation remain |
 | Big Cock, Gate of Babylon, Bottle, Flying Crowbar | No same-path implementation found | New server-side ports; classify client events and assets separately |
 
 The existing Featureful Displacer, Grapple, Knife and Shock Rifle are not assumed to be behavior-identical to Gunmod. Their source implementations must be compared before deciding which Gunmod-only mechanics to bring across.
@@ -101,8 +101,10 @@ The existing Featureful Displacer, Grapple, Knife and Shock Rifle are not assume
 - Featureful `CBaseEntity`: integration patch adds a default no-op `TouchGravGun` hook and transient `m_iGravGunOwner`; `CProp` opts into the hook.
 - Featureful interaction hooks: weapons, ammo pickups, item pickups, monsters, players, pushable breakables and hornet projectiles now implement the Gunmod grab/push stages. Player dragging remains opt-in through `mp_gravgun_players` (default `0`); pushing players is allowed.
 - Featureful `AddToFullPack`: restores Gunmod's owner-specific non-solid state and ping/velocity compensation for the locally grabbed entity, using `pfnGetPlayerStats`.
-- Featureful weapon registry: adds the `gravgun` feature name and enables weapon ID 31 by default so map pickups and give commands are not rejected by the Featureful feature gate.
-- Android CMake hook: the adapted gravity-gun and prop sources are added to the server target when `GUNMOD_PORT_ENABLE_GRAVGUN=ON`; the integration patch also adapts existing Featureful server files.
+- Featureful weapon registry: adds the `gravgun` feature name (ID 31) and `ar2` (ID 32), enabling both by default so map pickups and give commands pass the Featureful feature gate.
+- AR2 weapon: `port/gunmod/ar2.cpp` derives from `CConfigurableWeapon`, binds the `AR2` / `AR2grenades` ammo types, implements the five-pellet primary attack and dedicated energy-sphere secondary attack, and provides the two ammo pickup entities.
+- Featureful ammo integration: registers `AR2` with 120 max carry and `AR2grenades` with 3; world precaching includes `ammo_ar2` and `ammo_ar2_altfire`.
+- Android CMake hook: the adapted gravity-gun, prop, AR2 weapon and AR2 sphere sources are added to the server target when `GUNMOD_PORT_ENABLE_GRAVGUN=ON`; the integration patch also adapts existing Featureful server files.
 
 The source changes have not yet passed an Android compiler or in-game test. GitHub Actions jobs are still failing before any job steps execute, so no source-level compile result is available.
 
@@ -122,4 +124,4 @@ A dedicated source audit and implementation design is now recorded in [AR2_PORTI
 
 The first server-side AR2Ball implementation is now present in `port/gunmod/ar2ball.h/.cpp` and is included in the Featureful server CMake target by the integration patch. It preserves bounce movement, direct-hit damage, timed/water detonation, two-band blast damage, shockwave cylinders, Gravity Gun ownership/fuse handling, and save/restore. The patch allocates `DMG_DISINTEGRATE` at bit 11 to avoid colliding with Featureful's `DMG_PARALYZE` bit 15. The special corpse-disintegration presentation is still pending.
 
-The AR2 weapon class, ammo registration/pickups, primary fire, HUD/client events, and asset validation remain outstanding. The source has not been compiled or tested in-game; no ARM64 library or APK build is claimed.
+The initial AR2 weapon and ammo server-side slice is now present in `port/gunmod/ar2.cpp` and registered through the Featureful integration patch. Client prediction/events, HUD metadata, the short-lived primary-fire attachment beam, and full asset validation remain outstanding. The source has not been compiled or tested in-game; no ARM64 library or APK build is claimed.
