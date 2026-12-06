@@ -14,6 +14,7 @@ TYPEDESCRIPTION CAR2Ball::m_SaveData[] =
 	DEFINE_FIELD(CAR2Ball, m_flLastSound, FIELD_TIME),
 	DEFINE_FIELD(CAR2Ball, m_fRegisteredSound, FIELD_BOOLEAN),
 	DEFINE_FIELD(CAR2Ball, m_fGravGunSound, FIELD_BOOLEAN),
+	DEFINE_FIELD(CAR2Ball, m_iShockWaveTexture, FIELD_INTEGER),
 };
 
 IMPLEMENT_SAVERESTORE(CAR2Ball, CBaseEntity)
@@ -41,6 +42,7 @@ void CAR2Ball::Spawn()
 	pev->movetype = MOVETYPE_BOUNCE;
 	pev->solid = SOLID_BBOX;
 	pev->takedamage = DAMAGE_YES;
+	pev->dmg = 60.0f;
 	pev->gravity = 0.0005f;
 	pev->friction = 0.0f;
 	pev->sequence = RANDOM_LONG(3, 6);
@@ -169,11 +171,9 @@ void CAR2Ball::AR2Touch(CBaseEntity* other)
 		entvars_t* ownerVars = FNullEnt(pev->owner) ? pev : VARS(pev->owner);
 		TraceResult trace = UTIL_GetGlobalTrace();
 
-		ClearMultiDamage();
 		other->ApplyTraceAttack(pev, ownerVars,
 			DamageInfo(2500.0f, DMG_CLUB | DMG_DISINTEGRATE),
 			gpGlobals->v_forward, &trace);
-		ApplyMultiDamage(pev, ownerVars);
 
 		if (other->IsPlayer() || other->IsMoving())
 		{
@@ -198,7 +198,7 @@ void CAR2Ball::AR2Touch(CBaseEntity* other)
 
 	if (!m_fRegisteredSound && pev->velocity.Length() <= 60.0f)
 	{
-		CSoundEnt::InsertSound(bits_SOUND_DANGER, pev->origin, pev->dmg / 0.4f, 0.3f);
+		InsertAISound(bits_SOUND_DANGER, pev->origin, pev->dmg / 0.4f, 0.3f);
 		m_fRegisteredSound = true;
 	}
 
@@ -239,7 +239,7 @@ void CAR2Ball::AR2Think()
 
 	if (m_flFuseTime - 1.0f < gpGlobals->time)
 	{
-		CSoundEnt::InsertSound(bits_SOUND_DANGER,
+		InsertAISound(bits_SOUND_DANGER,
 			pev->origin + pev->velocity * (m_flFuseTime - gpGlobals->time), 400, 0.1f);
 	}
 
@@ -314,7 +314,7 @@ void CAR2Ball::Explode(const TraceResult* trace)
 		WRITE_BYTE(0);
 	MESSAGE_END();
 
-	CSoundEnt::InsertSound(bits_SOUND_COMBAT, pev->origin, NORMAL_EXPLOSION_VOLUME, 3.0f);
+	InsertAISound(bits_SOUND_COMBAT, pev->origin, NORMAL_EXPLOSION_VOLUME, 3.0f);
 
 	entvars_t* ownerVars = FNullEnt(pev->owner) ? nullptr : VARS(pev->owner);
 	pev->owner = nullptr;
