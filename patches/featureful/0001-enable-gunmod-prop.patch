@@ -294,3 +294,20 @@ diff --git a/dlls/func_break.h b/dlls/func_break.h
 +		return 0;
 +	}
  	void DieToActivator(CBaseEntity* pActivator);
+diff --git a/dlls/hornet.h b/dlls/hornet.h
+--- a/dlls/hornet.h
++++ b/dlls/hornet.h
+@@ -42,6 +42,13 @@ class CHornet : public CBaseMonster
+ 	void EXPORT TrackTouch( CBaseEntity *pOther );
+ 	void EXPORT DartTouch( CBaseEntity *pOther );
+ 	void EXPORT DieTouch( CBaseEntity *pOther );
++	float TouchGravGun(CBaseEntity* attacker, int) override
++	{
++		pev->owner = attacker->edict();
++		pev->dmg *= 2;
++		if (m_pfnThink == &CBaseEntity::SUB_Remove)
++			pev->nextthink = gpGlobals->time + 1;
++		return 1000;
++	}
+ 
+ 	TakeDamageResult TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, const DamageInfo& damageInfo ) override;
