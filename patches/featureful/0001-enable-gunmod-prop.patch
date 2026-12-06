@@ -256,3 +256,28 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
  #if FEATURE_USE_THROUGH_WALLS_CVAR
  	CVAR_REGISTER( &use_through_walls );
  #endif
+diff --git a/dlls/client.cpp b/dlls/client.cpp
+--- a/dlls/client.cpp
++++ b/dlls/client.cpp
+@@ -1702,4 +1702,17 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *host, int hostflags, int player, unsigned char *pSet )
+ 	if( !player )
+ 	{
+ 		state->playerclass  = ent->v.playerclass;
++		// Keep the locally grabbed entity non-solid and compensate for host prediction latency.
++		if (pEntity && pEntity->m_fireState == ENTINDEX(host))
++		{
++			static float times[32];
++			float tdiff = gpGlobals->time - times[ENTINDEX(host) - 1];
++			if (tdiff > 1)
++				tdiff = 0;
++			int ping, loss;
++			state->solid = SOLID_NOT;
++			g_engfuncs.pfnGetPlayerStats(host, &ping, &loss);
++			if (ping > 300)
++				ping = 300;
++			state->origin = state->origin + host->v.velocity * tdiff + host->v.velocity * 0.001f * ping;
++			times[ENTINDEX(host) - 1] = gpGlobals->time;
++		}
+ 	}
+ 
+ 	// Special stuff for players only
