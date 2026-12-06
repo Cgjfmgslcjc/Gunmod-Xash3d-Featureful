@@ -80,7 +80,6 @@ CAR2Ball* CAR2Ball::Shoot(CBaseEntity* owner, const Vector& origin, const Vector
 	if (!ball)
 		return nullptr;
 
-	ball->Spawn();
 	UTIL_SetOrigin(ball->pev, origin);
 	ball->pev->velocity = velocity;
 	ball->pev->angles = UTIL_VecToAngles(velocity);
