@@ -69,7 +69,8 @@ def transform_game(text: str) -> str:
 \t\tcase WEAPON_GRAVGUN:
 \t\tcase WEAPON_AR2:
 \t\tcase WEAPON_BIG_COCK:
-\t\tcase WEAPON_GATEOFBABYLON:\n\\t\\tcase WEAPON_GRAPPLE:
+\t\tcase WEAPON_GATEOFBABYLON:
+\t\tcase WEAPON_GRAPPLE:
 \t\tcase WEAPON_M249:
 \t\tcase WEAPON_DISPLACER:
 \t\tcase WEAPON_SHOCKRIFLE:
