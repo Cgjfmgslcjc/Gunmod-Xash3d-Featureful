@@ -50,8 +50,8 @@ def transform_game(text: str) -> str:
 def transform_multiplay(text: str) -> str:
     text = replace_once(
         text,
-        '#include "trains.h"\n',
-        '#include "trains.h"\n#include "gunmod_rules.h"\n',
+        '#include\t"trains.h"\n',
+        '#include\t"trains.h"\n#include\t"gunmod_rules.h"\n',
         "multiplay_gamerules.cpp Gunmod rules include",
     )
     anchor = """\tif( addDefault )
