@@ -84,7 +84,7 @@ The first source-level review found that Gunmod's legacy weapon base class, play
 - `prop.cpp` / `prop.h`: first adaptation of the prop entity's damage, death, radius-damage and active-weapon APIs; fixed the ownership-transfer branch and up-vector helper.
 - `gravgun.cpp`: adapted to `CBasePlayerWeapon`, Featureful weapon registration, weapon ID 31, server-authoritative operation, and a corrected attack cooldown.
 - Featureful `CBaseEntity`: integration patch adds a default no-op `TouchGravGun` hook and transient `m_iGravGunOwner`; `CProp` opts into the hook.
-- Featureful interaction hooks: weapons, ammo pickups, item pickups, monsters and players now implement the Gunmod grab/push stages. Player dragging remains opt-in through `mp_gravgun_players` (default `0`); pushing players is allowed.
+- Featureful interaction hooks: weapons, ammo pickups, item pickups, monsters, players and pushable breakables now implement the Gunmod grab/push stages. Player dragging remains opt-in through `mp_gravgun_players` (default `0`); pushing players is allowed.
 - Featureful `AddToFullPack`: restores Gunmod's owner-specific non-solid state and ping/velocity compensation for the locally grabbed entity, using `pfnGetPlayerStats`.
 - Featureful weapon registry: adds the `gravgun` feature name and enables weapon ID 31 by default so map pickups and give commands are not rejected by the Featureful feature gate.
 - Android CMake hook: the adapted gravity-gun and prop sources are added to the server target when `GUNMOD_PORT_ENABLE_GRAVGUN=ON`; the integration patch also adapts existing Featureful server files.
