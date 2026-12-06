@@ -2,6 +2,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
+#include "game.h"
 #include "gunmod_rules.h"
 
 namespace
@@ -110,6 +111,8 @@ void GunmodRules_RegisterCVars()
 {
     CVAR_REGISTER(&mp_gunmod);
     CVAR_REGISTER(&mp_tolchock);
+    // Big Cock uses the shared 9mm ammo pool with the original five-times carry cap.
+    g_modFeatures.SetMaxAmmo("9mm", 1250);
     g_engfuncs.pfnAddServerCommand("mp_allow_weapon", GM_AllowWeapon);
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
 }
