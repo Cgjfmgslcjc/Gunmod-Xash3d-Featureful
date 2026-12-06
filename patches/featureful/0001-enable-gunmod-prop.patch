@@ -297,7 +297,7 @@ diff --git a/dlls/func_break.h b/dlls/func_break.h
 diff --git a/dlls/hornet.h b/dlls/hornet.h
 --- a/dlls/hornet.h
 +++ b/dlls/hornet.h
-@@ -69,5 +69,13 @@ class CHornet : public CBaseMonster
+@@ -69,5 +69,16 @@ class CHornet : public CBaseMonster
  	void EXPORT TrackTouch( CBaseEntity *pOther );
  	void EXPORT DartTouch( CBaseEntity *pOther );
  	void EXPORT DieTouch( CBaseEntity *pOther );
