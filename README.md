@@ -56,7 +56,11 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Verify the pinned Xash3D commit identifies itself as version 0.21 in its Android build configuration.
 - [x] Diff Gunmod against Featureful and classify server/client/shared changes.
 - [x] Add the first partial Gunmod weapon/ammo rules adapter for non-Co-op spawn loadouts and allow-list server commands.
-- [x] Adapt Featureful's existing M249 implementation toward Gunmod firing, ammo, recoil, animation and sound behavior.
+- [x] Enable Featureful's existing Gunmod-compatible M249, Knife, Shock Rifle, Displacer and Grapple implementations for the mod.
+- [x] Adapt Featureful's M249 firing, ammo, recoil, animation and sound parameters toward Gunmod.
+- [x] Restore Gunmod Gravity Gun interactions with Featureful's Displacer Ball and Shock Beam projectiles.
+- [x] Adapt Featureful Knife slash/stab damage and secondary-attack timing toward Gunmod.
+- [x] Adapt Featureful Shock Rifle fire/recharge timing and projectile spawn offsets toward Gunmod.
 - [x] Adapt prop and gravity-gun server code plus common grab/push interaction hooks (native compile verification pending).
 - [ ] Port remaining custom weapons and Gunmod-specific server/shared gameplay systems (see [PORTING_MATRIX.md](PORTING_MATRIX.md)).
 - [ ] Port or behaviorally replace the Gunmod client DLL, weapon prediction, events, HUD and input/view effects.
