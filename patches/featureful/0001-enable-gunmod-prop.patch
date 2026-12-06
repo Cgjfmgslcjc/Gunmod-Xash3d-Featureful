@@ -24,6 +24,16 @@ diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
 +#define WEAPON_GRAVGUN			31
  
  #define WEAPON_MELEE			48
+diff --git a/game_shared/dmg_types.h b/game_shared/dmg_types.h
+--- a/game_shared/dmg_types.h
++++ b/game_shared/dmg_types.h
+@@ -12,6 +12,7 @@
+ #define DMG_CLUB			(1 << 7)	// crowbar, punch, headbutt
+ #define DMG_SHOCK			(1 << 8)	// electric shock
+ #define DMG_SONIC			(1 << 9)	// sound pulse shockwave
+ #define DMG_ENERGYBEAM		(1 << 10)	// laser or other high energy beam
++#define DMG_DISINTEGRATE	(1 << 11)	// Gunmod AR2 energy sphere
+ #define DMG_DROWN			(1 << 14)	// Drowning
 diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 --- a/dlls/CMakeLists.txt
 +++ b/dlls/CMakeLists.txt
