@@ -68,7 +68,7 @@ diff --git a/dlls/basemonster.h b/dlls/basemonster.h
  	int m_afConditions;
  
  public:
-+	float TouchGravGun(CBaseEntity* attacker, int stage) override
++	float TouchGravGun(CBaseEntity*, int) override
 +	{
 +		if ((pev->maxs - pev->mins).Length() > 200)
 +			return 0;
@@ -84,7 +84,7 @@ diff --git a/dlls/player.h b/dlls/player.h
 @@ -126,4 +126,9 @@ class CBasePlayer : public CBaseMonster
  {
  public:
-+	float TouchGravGun(CBaseEntity* attacker, int stage) override
++	float TouchGravGun(CBaseEntity*, int stage) override
 +	{
 +		return (stage == 3 || CVAR_GET_FLOAT("mp_gravgun_players") != 0) ? 200.0f : 0.0f;
 +	}
