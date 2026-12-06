@@ -245,7 +245,7 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
 +++ b/dlls/game.cpp
 @@ -62,4 +62,5 @@ cvar_t doors_blocked_fade_corpses = {"doors_blocked_fade_corpses", "0"};
  cvar_t handle_tiny_creatures = {"handle_tiny_creatures", "0"};
-+cvar_t mp_gravgun_players = {"mp_gravgun_players", "0"};
++cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
  
  ModFeatures::ModFeatures()
  {
