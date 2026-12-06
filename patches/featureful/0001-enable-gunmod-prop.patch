@@ -18,11 +18,12 @@ diff --git a/dlls/cbase.h b/dlls/cbase.h
 diff --git a/game_shared/weapon_ids.h b/game_shared/weapon_ids.h
 --- a/game_shared/weapon_ids.h
 +++ b/game_shared/weapon_ids.h
-@@ -36,4 +36,6 @@
+@@ -36,4 +36,7 @@
  #define WEAPON_NAILGUN			29
  #define WEAPON_GRENADE_LAUNCHER	30
 +#define WEAPON_GRAVGUN			31
 +#define WEAPON_AR2			32
++#define WEAPON_BIG_COCK		33
  
  #define WEAPON_MELEE			48
 diff --git a/game_shared/dmg_types.h b/game_shared/dmg_types.h
@@ -38,7 +39,7 @@ diff --git a/game_shared/dmg_types.h b/game_shared/dmg_types.h
 diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 --- a/dlls/CMakeLists.txt
 +++ b/dlls/CMakeLists.txt
-@@ -241,5 +241,18 @@
+@@ -241,5 +241,19 @@
  if(NOT MSVC)
  	set_source_files_properties(ropes.cpp PROPERTIES COMPILE_FLAGS -O0)
  endif()
@@ -52,7 +53,8 @@ diff --git a/dlls/CMakeLists.txt b/dlls/CMakeLists.txt
 +		"${GUNMOD_PORT_DIR}/prop.cpp"
 +		"${GUNMOD_PORT_DIR}/gravgun.cpp"
 +		"${GUNMOD_PORT_DIR}/ar2ball.cpp"
-+		"${GUNMOD_PORT_DIR}/ar2.cpp")
++		"${GUNMOD_PORT_DIR}/ar2.cpp"
++		"${GUNMOD_PORT_DIR}/big_cock.cpp")
 +	include_directories("${GUNMOD_PORT_DIR}")
 +endif()
 +
@@ -66,19 +68,21 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
  
  ModFeatures::ModFeatures()
  {
-@@ -297,4 +298,6 @@ bool ModFeatures::EnableWeapon(const char *name, bool enable)
+@@ -297,4 +298,7 @@ bool ModFeatures::EnableWeapon(const char *name, bool enable)
  		WeaponNameAndId("nailgun", WEAPON_NAILGUN),
  		WeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),
 +		WeaponNameAndId("gravgun", WEAPON_GRAVGUN),
 +		WeaponNameAndId("ar2", WEAPON_AR2),
++		WeaponNameAndId("big_cock", WEAPON_BIG_COCK),
  		WeaponNameAndId("melee", WEAPON_MELEE),
  		WeaponNameAndId("pistol", WEAPON_PISTOL),
-@@ -344,4 +347,14 @@ void ModFeatures::EnableDefaultWeapons()
+@@ -344,4 +347,15 @@ void ModFeatures::EnableDefaultWeapons()
  	weapons[WEAPON_SATCHEL] = true;
  	weapons[WEAPON_TRIPMINE] = true;
  	weapons[WEAPON_SNARK] = true;
 +	weapons[WEAPON_GRAVGUN] = true;
 +	weapons[WEAPON_AR2] = true;
++	weapons[WEAPON_BIG_COCK] = true;
 +	// Gunmod weapons already implemented by Featureful; enable them for
 +	// world/map pickup. Gunmod's separate mp_allow_weapon list still controls
 +	// which of these are included in the non-Co-op spawn loadout.
@@ -88,7 +92,7 @@ diff --git a/dlls/game.cpp b/dlls/game.cpp
 +	weapons[WEAPON_SHOCKRIFLE] = true;
 +	weapons[WEAPON_KNIFE] = true;
  }
-@@ -1649,5 +1661,6 @@ void GameDLLInit()
+@@ -1649,5 +1663,6 @@ void GameDLLInit()
  	CVAR_REGISTER( &displaysoundlist );
  	CVAR_REGISTER( &allow_spectators );
 +	CVAR_REGISTER( &mp_gravgun_players );
