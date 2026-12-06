@@ -127,7 +127,7 @@ void CAR2::PrimaryAttack()
 	EMIT_SOUND(ENT(pev), CHAN_WEAPON, "ar2s1.wav", 1.0f, ATTN_NORM);
 
 	if (m_iClip == 0 && m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] <= 0)
-		m_pPlayer->SetSuitUpdate("!HEV_AMO0", FALSE, 0);
+		m_pPlayer->SetSuitUpdate("!HEV_AMO0", 0.0f);
 
 	m_flNextPrimaryAttack = gpGlobals->time + 0.1f;
 	m_flNextSecondaryAttack = gpGlobals->time + 0.1f;
