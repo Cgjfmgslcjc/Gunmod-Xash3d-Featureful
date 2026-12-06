@@ -473,7 +473,6 @@ void CGateOfBabylon::Precache()
 	PRECACHE_MODEL("models/p_crowbar.mdl");
 	PRECACHE_SOUND("weapons/xbow_fire1.wav");
 	PRECACHE_SOUND("weapons/xbow_reload1.wav");
-	PRECACHE_GENERIC("sprites/weapon_gateofbabylon.txt");
 	UTIL_PrecacheOther("gateofbabylon_bolt");
 	UTIL_PrecacheOther("gateofbabylon_spawner");
 }
