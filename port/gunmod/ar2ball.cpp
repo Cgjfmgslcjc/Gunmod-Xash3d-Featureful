@@ -130,10 +130,9 @@ float CAR2Ball::TouchGravGun(CBaseEntity* attacker, int stage)
 	{
 		m_flFuseTime = gpGlobals->time + 20.0f;
 	}
-	else if (stage == 2)
+	else if (stage == 2 && gpGlobals->time - m_flFuseTime < 15.0f)
 	{
-		// While held, keep a full fuse window. This is deliberately separate
-		// from the actual fuse timestamp; the legacy source overloaded dmgtime.
+		// Match Gunmod's fuse refresh window while the sphere is held.
 		m_flFuseTime = gpGlobals->time + 20.0f;
 		if (!m_fGravGunSound)
 		{
@@ -242,11 +241,13 @@ void CAR2Ball::AR2Think()
 			pev->origin + pev->velocity * (m_flFuseTime - gpGlobals->time), 400, 0.1f);
 	}
 
-	if (m_flFuseTime <= gpGlobals->time || pev->waterlevel != 0)
+	if (m_flFuseTime <= gpGlobals->time)
 	{
 		pev->renderfx = kRenderFxExplode;
 		SetThink(&CAR2Ball::Detonate);
 	}
+	if (pev->waterlevel != 0)
+		SetThink(&CAR2Ball::Detonate);
 
 	pev->effects &= ~EF_BRIGHTLIGHT;
 }
