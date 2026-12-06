@@ -24,6 +24,47 @@ ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
 [[ -f "$ENGINE_GRADLE" ]] || fail "Xash3D Android Gradle configuration is missing"
 grep -Fq 'versionName = "0.21-" + getGitHash()' "$ENGINE_GRADLE" || fail "Pinned Xash3D source does not identify itself as the 0.21 engine line"
 
+# Verify the engine/game-DLL enginefuncs table keeps the same slot order.
+# The only naming difference is Featureful's legacy CheckParm alias.
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+featureful = Path("upstream/halflife-featureful/engine/eiface.h").read_text()
+xash = Path("upstream/xash3d-fwgs/engine/eiface.h").read_text()
+
+def interface_version(source):
+    match = re.search(r"^#define\\s+INTERFACE_VERSION\\s+([0-9]+)", source, re.M)
+    if not match:
+        raise SystemExit("Could not read INTERFACE_VERSION")
+    return match.group(1)
+
+def enginefunc_slots(source):
+    match = re.search(
+        r"typedef\\s+struct\\s+enginefuncs_s\\s*\\{([\\s\\S]*?)\\}\\s*enginefuncs_t\\s*;",
+        source,
+    )
+    if not match:
+        raise SystemExit("Could not locate enginefuncs_t")
+    slots = re.findall(r"\\(\\s*\\*(\\w+)\\s*\\)", match.group(1))
+    return ["pfnCheckParm" if name == "CheckParm" else name for name in slots]
+
+if interface_version(featureful) != "140" or interface_version(xash) != "140":
+    raise SystemExit("Featureful/Xash3D INTERFACE_VERSION mismatch (expected 140)")
+featureful_slots = enginefunc_slots(featureful)
+xash_slots = enginefunc_slots(xash)
+if featureful_slots != xash_slots:
+    for index, (left, right) in enumerate(zip(featureful_slots, xash_slots)):
+        if left != right:
+            raise SystemExit(
+                f"enginefuncs_t slot mismatch at {index}: Featureful={left}, Xash3D={right}"
+            )
+    raise SystemExit(
+        f"enginefuncs_t slot count mismatch: Featureful={len(featureful_slots)}, Xash3D={len(xash_slots)}"
+    )
+print(f"OK: enginefuncs_t has {len(featureful_slots)} matching slots in the same order (INTERFACE_VERSION 140)")
+PY
+
 for path in \
   upstream/halflife-featureful/CMakeLists.txt \
   upstream/halflife-featureful/dlls/CMakeLists.txt \
