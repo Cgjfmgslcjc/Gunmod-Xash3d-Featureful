@@ -387,7 +387,7 @@ void CGateOfBabylonSpawner::FollowPlayerThink()
 	}
 
 	CBasePlayer* player = weapon->m_pPlayer;
-	if (!player->m_pActiveItem || player->m_pActiveItem->m_iId != WEAPON_GATEOFBABYLON)
+	if (!player->m_pActiveItem || player->m_pActiveItem->WeaponId() != WEAPON_GATEOFBABYLON)
 	{
 		pev->effects |= EF_NODRAW;
 		return;
