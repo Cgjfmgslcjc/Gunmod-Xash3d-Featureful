@@ -107,6 +107,21 @@ static void GM_AllowAmmo()
     ALERT(at_error, "Gunmod: unknown ammo name '%s'\n", CMD_ARGV(1));
 }
 
+static void GM_LightStyle()
+{
+    if (CMD_ARGC() != 3)
+    {
+        ALERT(at_error, "Usage: mp_lightstyle <number> <pattern>\\n");
+        return;
+    }
+
+    const int style = atoi(CMD_ARGV(1));
+    if (style < 0 || style > 256)
+        return;
+
+    LIGHT_STYLE(style, CMD_ARGV(2));
+}
+
 void GunmodRules_RegisterCVars()
 {
     CVAR_REGISTER(&mp_gunmod);
@@ -115,6 +130,7 @@ void GunmodRules_RegisterCVars()
     g_modFeatures.SetMaxAmmo("9mm", 1250);
     g_engfuncs.pfnAddServerCommand("mp_allow_weapon", GM_AllowWeapon);
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
+    g_engfuncs.pfnAddServerCommand("mp_lightstyle", GM_LightStyle);
 }
 
 bool GunmodRules_CustomWeaponsEnabled()
