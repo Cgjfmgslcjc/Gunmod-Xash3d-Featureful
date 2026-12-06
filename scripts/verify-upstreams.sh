@@ -290,6 +290,8 @@ grep -Fq 'Grapple must disable client weapon prediction' scripts/apply-gunmod-ru
 grep -Fq 'bool UseDecrement() override { return false; }' port/gunmod/ar2.cpp || fail "AR2 prediction parity override is missing"
 grep -Fq 'bool UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || fail "Gravity Gun prediction parity override is missing"
 grep -Fq 'bool UseDecrement() override { return false; }' port/gunmod/big_cock.cpp || fail "Big Cock prediction parity override is missing"
+grep -Fq 'pfnAddServerCommand("mp_lightstyle", GM_LightStyle)' port/gunmod/gunmod_rules.cpp || fail "Gunmod mp_lightstyle server command is missing"
+grep -Fq 'LIGHT_STYLE(style, CMD_ARGV(2))' port/gunmod/gunmod_rules.cpp || fail "Gunmod mp_lightstyle handler is incomplete"
 # Inventory literal model/sound/sprite/map references across the pinned Gunmod source.
 # References absent from android/pak are reported as unclassified, not treated as errors:
 # many are expected to come from the Half-Life base game or map content.
