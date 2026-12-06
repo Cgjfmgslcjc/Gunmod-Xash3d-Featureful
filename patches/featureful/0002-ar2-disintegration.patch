@@ -90,7 +90,7 @@ diff --git a/dlls/combat.cpp b/dlls/combat.cpp
 -						CGib::SpawnHumanGibs(pev, 4, gibVisual);
 +						CGib::SpawnHumanGibs(pev, 4, gibVisual, disintegrate);
 @@ -587,1 +598,1 @@ void CBaseMonster::GibMonster()
--					CGib::SpawnRandomGibs( pev, GibCount(), gibVisual );
+-						CGib::SpawnRandomGibs( pev, GibCount(), gibVisual );
 +						CGib::SpawnRandomGibs( pev, GibCount(), gibVisual, disintegrate );
 @@ -592,1 +603,1 @@ void CBaseMonster::GibMonster()
 -					CGib::SpawnGibsByDisposition(pev, gibVisual, gibDisposition);
@@ -102,10 +102,10 @@ diff --git a/dlls/combat.cpp b/dlls/combat.cpp
 -					CGib::SpawnGibsByDisposition(pev, gibVisual, gibDisposition);
 +					CGib::SpawnGibsByDisposition(pev, gibVisual, gibDisposition, disintegrate);
 @@ -616,1 +627,1 @@ void CBaseMonster::GibMonster()
--					CGib::SpawnRandomGibs( pev, GibCount(), gibVisual );
+-				CGib::SpawnRandomGibs( pev, GibCount(), gibVisual );
 +					CGib::SpawnRandomGibs( pev, GibCount(), gibVisual, disintegrate );
 @@ -620,1 +631,1 @@ void CBaseMonster::GibMonster()
--					CGib::SpawnGibsByDisposition(pev, gibVisual, gibDisposition);
+-				CGib::SpawnGibsByDisposition(pev, gibVisual, gibDisposition);
 +					CGib::SpawnGibsByDisposition(pev, gibVisual, gibDisposition, disintegrate);
 diff --git a/dlls/player.cpp b/dlls/player.cpp
 --- a/dlls/player.cpp
