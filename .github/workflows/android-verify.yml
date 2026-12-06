@@ -1,0 +1,22 @@
+name: Android port source verification
+
+on:
+  push:
+    branches: [ main, work/** ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-upstreams:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned upstreams
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Verify upstream pins and Android inputs
+        run: bash scripts/verify-upstreams.sh
