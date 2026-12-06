@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+NATIVE_ONLY=false
+case "${1:-}" in
+  --native-only) NATIVE_ONLY=true ;;
+  ""|--apk) ;;
+  *)
+    echo "Usage: $0 [--native-only|--apk]" >&2
+    exit 2
+    ;;
+esac
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Refuse to build against drifting or mismatched upstream source snapshots.
@@ -49,11 +59,15 @@ done
 
 python3 "$ROOT/scripts/apply-ar2-disintegration.py"
 python3 "$ROOT/scripts/apply-gunmod-rules.py"
-python3 "$ROOT/scripts/apply-gunmod-assets.py"
+if [[ "$NATIVE_ONLY" == false ]]; then
+  python3 "$ROOT/scripts/apply-gunmod-assets.py"
 
-# Build the exact original Gunmod Android extras.pak from the pinned submodule.
-# The generated binary stays in the Featureful build worktree and is not committed.
-python3 "$ROOT/scripts/package-gunmod-assets.py"
+  # Build the exact original Gunmod Android extras.pak from the pinned submodule.
+  # The generated binary stays in the Featureful build worktree and is not committed.
+  python3 "$ROOT/scripts/package-gunmod-assets.py"
+else
+  echo "Native-only mode: skip launcher asset patching and APK extras.pak packaging."
+fi
 
 # Enable the currently staged Gunmod server-side port sources in the server .so target.
 python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
@@ -72,6 +86,16 @@ path.write_text(text)
 PY
 
 chmod +x "$ANDROID_DIR/gradlew"
+
+if [[ "$NATIVE_ONLY" == true ]]; then
+  (
+    cd "$ANDROID_DIR"
+    ./gradlew --no-daemon --stacktrace :app:externalNativeBuildDebug
+  )
+  echo "Gunmod ARM64 native libraries compiled; APK packaging was intentionally skipped."
+  exit 0
+fi
+
 (
   cd "$ANDROID_DIR"
   ./gradlew --no-daemon --stacktrace :app:assembleDebug
