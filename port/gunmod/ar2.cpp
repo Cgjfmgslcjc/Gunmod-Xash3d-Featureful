@@ -7,6 +7,8 @@
 #include "soundent_bits.h"
 #include "ar2ball.h"
 
+#define AR2_BEAM_SPRITE "sprites/xbeam1.spr"
+
 namespace
 {
 enum AR2Animation
@@ -45,6 +47,7 @@ void CAR2::Spawn()
 
 void CAR2::PrecacheDefaultModelSounds()
 {
+	PRECACHE_MODEL(AR2_BEAM_SPRITE);
 	PRECACHE_SOUND("items/9mmclip1.wav");
 	PRECACHE_SOUND("items/clipinsert1.wav");
 	PRECACHE_SOUND("items/cliprelease1.wav");
@@ -128,6 +131,22 @@ void CAR2::PrimaryAttack()
 	);
 
 	SendWeaponAnim(RANDOM_LONG(AR2_FIRE1, AR2_FIRE3));
+
+	// Recreate Gunmod's short-lived attachment beam. CBeam is server-created
+	// and replicated, so all clients see the same impact-to-muzzle effect.
+	CBeam* beam = CBeam::BeamCreate(AR2_BEAM_SPRITE, 40);
+	if (beam)
+	{
+		beam->PointEntInit(pev->origin, m_pPlayer->entindex());
+		beam->SetFlags(BEAM_FSINE);
+		beam->pev->spawnflags |= SF_BEAM_TEMPORARY;
+		beam->pev->owner = m_pPlayer->edict();
+		beam->SetEndAttachment(1);
+		beam->SetStartPos(gpGlobals->trace_endpos);
+		beam->SetWidth(15);
+		beam->SetBrightness(255);
+		beam->LiveForTime(0.05f);
+	}
 	EMIT_SOUND(ENT(pev), CHAN_WEAPON, "ar2s1.wav", 1.0f, ATTN_NORM);
 
 	if (m_iClip == 0 && m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] <= 0)
