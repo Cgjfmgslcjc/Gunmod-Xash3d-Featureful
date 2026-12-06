@@ -95,5 +95,9 @@ grep -Fxq 'lib/arm64-v8a/libclient_android_arm64.so' "$ROOT/dist/apk-entries.txt
   echo "Missing client library libclient_android_arm64.so in APK" >&2
   exit 5
 }
+grep -Fxq 'assets/extras.pak' "$ROOT/dist/apk-entries.txt" || {
+  echo "Missing Gunmod extras.pak asset archive in APK" >&2
+  exit 6
+}
 
-echo "Partial Gunmod Android ARM64 APK built and both game .so libraries verified."
+echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries and Gunmod extras.pak verified."
