@@ -43,7 +43,7 @@ public:
         {
             TraceResult tr = UTIL_GetGlobalTrace();
             ClearMultiDamage();
-            other->TraceAttack(pev, pev, DamageInfo(pev->dmg, DMG_ALWAYSGIB),
+            other->TraceAttack(pev, pev, DamageInfo(pev->dmg, DMG_GIB_CORPSE),
                                pev->velocity.Normalize(), &tr);
             CBaseEntity* owner = m_hOwner;
             ApplyMultiDamage(pev, owner ? owner->pev : pev);
