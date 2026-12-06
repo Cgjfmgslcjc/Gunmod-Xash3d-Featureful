@@ -62,6 +62,7 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Adapt Featureful Knife slash/stab damage and secondary-attack timing toward Gunmod.
 - [x] Adapt Featureful Shock Rifle fire/recharge timing and projectile spawn offsets toward Gunmod.
 - [x] Add an initial server-authoritative Big Cock weapon implementation, legacy classname/ammo aliases, and the expanded 9mm carry cap.
+- [x] Connect `mp_gunmod` to Featureful's custom-weapon availability/precache gate and implement `mp_tolchock`'s optional toilet prop on weapon respawn.
 - [x] Adapt prop and gravity-gun server code plus common grab/push interaction hooks (native compile verification pending).
 - [ ] Port remaining custom weapons and Gunmod-specific server/shared gameplay systems (see [PORTING_MATRIX.md](PORTING_MATRIX.md)).
 - [ ] Port or behaviorally replace the Gunmod client DLL, weapon prediction, events, HUD and input/view effects.
