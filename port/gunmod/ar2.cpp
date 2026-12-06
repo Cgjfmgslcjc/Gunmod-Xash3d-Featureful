@@ -97,7 +97,7 @@ void CAR2::PrimaryAttack()
 
 	if (m_pPlayer->pev->waterlevel == 3 || m_iClip <= 0)
 	{
-		PlayEmptySound();
+		PlayEmptySound(false);
 		m_flNextPrimaryAttack = gpGlobals->time + 0.15f;
 		return;
 	}
