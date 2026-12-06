@@ -53,8 +53,8 @@ def transform_combat(text: str) -> str:
          "void CGib::SpawnGibsByGibInfo(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibInfo &gibInfo, bool disintegrate)"),
         ("void CGib::SpawnGibsByDisposition(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibDisposition &gibDisposition)",
          "void CGib::SpawnGibsByDisposition(entvars_t *pevVictim, const Visual& mainGibVisual, const EntTemplate::GibDisposition &gibDisposition, bool disintegrate)"),
-        ("SpawnGibsByGibInfo(pevVictim, gibVisual, gibInfo);",
-         "SpawnGibsByGibInfo(pevVictim, gibVisual, gibInfo, disintegrate);"),
+        ("SpawnGibsByGibInfo(pevVictim, mainGibVisual, gibInfo);",
+         "SpawnGibsByGibInfo(pevVictim, mainGibVisual, gibInfo, disintegrate);"),
         ("SpawnGibsByGibInfo(pevVictim, mainGibVisual, gibInfo);",
          "SpawnGibsByGibInfo(pevVictim, mainGibVisual, gibInfo, disintegrate);"),
     ]
