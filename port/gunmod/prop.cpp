@@ -169,6 +169,7 @@ const char **CProp::MaterialSoundList( Materials precacheMaterial, int &soundCou
 		break;
 
 	case matNone:
+	case matLastMaterial:
 	default:
 		soundCount = 0;
 		break;
@@ -186,7 +187,7 @@ void CProp::MaterialSoundPrecache( Materials precacheMaterial )
 
 	for( i = 0; i < soundCount; i++ )
 	{
-		PRECACHE_SOUND( (char*)pSoundList[i] );
+		PRECACHE_SOUND( pSoundList[i] );
 	}
 }
 
@@ -277,7 +278,7 @@ void CProp::DamageSound( void )
 {
 	int pitch;
 	float fvol;
-	char *rgpsz[6];
+	const char *rgpsz[6];
 	int i = 0;
 	int material = m_Material;
 
@@ -374,6 +375,7 @@ void CProp::Die( void )
 
 	switch (m_Material)
 	{
+	case matUnbreakableGlass:
 	case matGlass:
 		switch ( RANDOM_LONG(0,1) )
 		{
@@ -433,6 +435,11 @@ void CProp::Die( void )
 
 	case matCeilingTile:
 		EMIT_SOUND_DYN(ENT(pev), CHAN_VOICE, "debris/bustceiling.wav", fvol, ATTN_NORM, 0, pitch);
+		break;
+
+	case matNone:
+	case matLastMaterial:
+	default:
 		break;
 	}
 
