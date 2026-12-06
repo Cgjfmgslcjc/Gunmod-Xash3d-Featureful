@@ -32,6 +32,8 @@ fi
 
 python3 scripts/apply-ar2-disintegration.py --check || fail "AR2 disintegration source adapter cannot apply cleanly"
 echo "OK: AR2 disintegration source adapter is compatible with the pinned Featureful snapshot"
+python3 scripts/apply-gunmod-rules.py --check || fail "Gunmod spawn-rule adapter cannot apply cleanly"
+echo "OK: Gunmod non-Co-op spawn-rule adapter is compatible with the pinned Featureful snapshot"
 
 ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
 [[ -f "$ENGINE_GRADLE" ]] || fail "Xash3D Android Gradle configuration is missing"
@@ -103,6 +105,7 @@ for path in \
   upstream/halflife-featureful/dlls/hornet.h \
   upstream/halflife-featureful/cl_dll/CMakeLists.txt \
   upstream/halflife-featureful/android/app/build.gradle \
+  upstream/gunmod/dlls/gunmod.cpp \
   upstream/gunmod/dlls/gravgun.cpp \
   upstream/gunmod/dlls/ar2.cpp \
   upstream/gunmod/dlls/coop.cpp \
@@ -147,6 +150,7 @@ grep -q 'WeaponId() const override { return WEAPON_GRAVGUN; }' port/gunmod/gravg
 grep -q 'UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || fail "Gravity gun must remain server-authoritative"
 [[ -f port/gunmod/ar2ball.h && -f port/gunmod/ar2ball.cpp ]] || fail "AR2 energy sphere source is missing"
 [[ -f port/gunmod/ar2.cpp ]] || fail "AR2 weapon and ammo pickup source is missing"
+[[ -f port/gunmod/gunmod_rules.cpp && -f port/gunmod/gunmod_rules.h ]] || fail "Gunmod weapon/ammo spawn-rule adapter is missing"
 grep -Fq 'LINK_WEAPON_TO_CLASS(weapon_ar2, CAR2)' port/gunmod/ar2.cpp || fail "AR2 weapon classname is not registered"
 grep -Fq 'WeaponId() const override { return WEAPON_AR2; }' port/gunmod/ar2.cpp || fail "AR2 weapon ID adapter is missing"
 grep -Fq 'params.ammoName = "AR2";' port/gunmod/ar2.cpp || fail "AR2 primary ammo name is missing"
@@ -219,5 +223,9 @@ grep -Fq 'int m_iGravGunOwner{0};' patches/featureful/0001-enable-gunmod-prop.pa
 grep -Fq 'g_engfuncs.pfnGetPlayerStats(host, &ping, &loss);' patches/featureful/0001-enable-gunmod-prop.patch || fail "Grabbed-entity client prediction compensation is missing"
 grep -Fq 'ent->m_iGravGunOwner = ENTINDEX( m_pPlayer->edict() );' port/gunmod/gravgun.cpp || fail "Gravity gun does not mark the locally grabbed entity"
 
+grep -Fq 'GunmodRules_RegisterCVars();' scripts/apply-gunmod-rules.py || fail "Gunmod spawn rules are not registered during GameDLLInit"
+grep -Fq 'mp_allow_weapon' port/gunmod/gunmod_rules.cpp || fail "Gunmod weapon allow-list command is missing"
+grep -Fq 'mp_allow_ammo' port/gunmod/gunmod_rules.cpp || fail "Gunmod ammo allow-list command is missing"
+grep -Fq 'GunmodRules_GiveSpawnLoadout(pPlayer);' scripts/apply-gunmod-rules.py || fail "Gunmod non-Co-op spawn loadout hook is missing"
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
