@@ -138,6 +138,35 @@ def transform_displacerball(text: str) -> str:
     return replace_once(text, anchor, addition, "Displacer Ball Gravity Gun interaction hook")
 
 
+def transform_shockbeam(text: str) -> str:
+    anchor = "\tvoid Touch(CBaseEntity *pOther) override;\n"
+    addition = """\tvoid Touch(CBaseEntity *pOther) override;
+\t// Gunmod lets the Gravity Gun redirect and throw the shock projectile.
+\tfloat TouchGravGun(CBaseEntity* attacker, int stage) override
+\t{
+\t\tif (!attacker)
+\t\t\treturn 0.0f;
+\t\tpev->owner = attacker->edict();
+\t\tif (stage == 2)
+\t\t{
+\t\t\tUTIL_MakeVectors(attacker->pev->v_angle + attacker->pev->punchangle);
+\t\t\tVector target = UTIL_VecToAngles(gpGlobals->v_forward);
+\t\t\tpev->angles.x = UTIL_AngleMod(pev->angles.x);
+\t\t\tpev->angles.y = UTIL_AngleMod(pev->angles.y);
+\t\t\tpev->angles.z = UTIL_AngleMod(pev->angles.z);
+\t\t\ttarget.x = UTIL_AngleMod(target.x);
+\t\t\ttarget.y = UTIL_AngleMod(target.y);
+\t\t\ttarget.z = UTIL_AngleMod(target.z);
+\t\t\tpev->avelocity.x = UTIL_AngleDiff(target.x, pev->angles.x) * 10;
+\t\t\tpev->avelocity.y = UTIL_AngleDiff(target.y, pev->angles.y) * 10;
+\t\t\tpev->avelocity.z = UTIL_AngleDiff(target.z, pev->angles.z) * 10;
+\t\t}
+\t\treturn 2000.0f;
+\t}
+"""
+    return replace_once(text, anchor, addition, "Shock Beam Gravity Gun redirect hook")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
@@ -148,6 +177,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "multiplay_gamerules.cpp", transform_multiplay),
         (FEATUREFUL / "dlls" / "m249.cpp", transform_m249),
         (FEATUREFUL / "dlls" / "displacerball.h", transform_displacerball),
+        (FEATUREFUL / "dlls" / "shockbeam.h", transform_shockbeam),
     ]
     for path, transform in targets:
         if not path.is_file():
