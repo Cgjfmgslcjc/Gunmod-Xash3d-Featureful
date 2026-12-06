@@ -187,6 +187,7 @@ grep -Fq '#define WEAPON_BIG_COCK' patches/featureful/0001-enable-gunmod-prop.pa
 grep -Fq 'WeaponNameAndId("big_cock", WEAPON_BIG_COCK)' patches/featureful/0001-enable-gunmod-prop.patch || fail "Big Cock is not registered in Featureful's weapon feature list"
 grep -Fq 'LINK_WEAPON_TO_CLASS(weapon_big_cock, CBigCock)' port/gunmod/big_cock.cpp || fail "Big Cock classname is not registered"
 grep -Fq 'params.fire.damageInfo.Materialize(true).damage = 25.0f;' port/gunmod/big_cock.cpp || fail "Big Cock alternate-fire damage is not adapted to Featureful optional damage storage"
+grep -Fq 'g_modFeatures.SetMaxAmmo("9mm", 1250);' port/gunmod/gunmod_rules.cpp || fail "Big Cock five-times 9mm carry capacity is missing"
 grep -Fq '#include "game.h"' port/gunmod/big_cock.cpp || fail "Big Cock ammo pickup lacks Featureful mod feature declarations"
 for weapon in GRAPPLE M249 DISPLACER SHOCKRIFLE KNIFE; do
   grep -Fq "weapons[WEAPON_$weapon] = true;" patches/featureful/0001-enable-gunmod-prop.patch || fail "Featureful Gunmod-compatible weapon $weapon is not enabled by the integration patch"
