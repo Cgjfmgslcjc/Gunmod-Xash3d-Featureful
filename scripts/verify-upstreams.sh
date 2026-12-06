@@ -127,6 +127,14 @@ if expected not in hook:
 if hook.index("if( ( stage == 2 ) && ( m_attacker == attacker ) )") < hook.index(expected):
     raise SystemExit("CProp stage-2 ownership path is not reachable after the transfer check")
 print("OK: gravity-gun cooldown, prop up-vector, and prop ownership regression checks")
+
+gravgun = Path("port/gunmod/gravgun.cpp").read_text()
+holster_start = gravgun.index("void CGravGun::Holster()")
+holster_end = gravgun.index("bool CGravGun::GetItemInfo", holster_start)
+holster = gravgun[holster_start:holster_end]
+if "m_hAimentEntity->m_iGravGunOwner = 0;" not in holster:
+    raise SystemExit("Holster must clear the grabbed entity's owner marker")
+print("OK: holster clears grabbed-entity ownership")
 PY
 grep -q 'GUNMOD_PORT_ENABLE_GRAVGUN' patches/featureful/0001-enable-gunmod-prop.patch || fail "Android CMake integration patch is missing"
 grep -Fq 'WeaponNameAndId("gravgun", WEAPON_GRAVGUN)' patches/featureful/0001-enable-gunmod-prop.patch || fail "Gravity gun is missing from Featureful weapon feature names"
