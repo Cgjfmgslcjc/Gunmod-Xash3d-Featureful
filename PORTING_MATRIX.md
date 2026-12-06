@@ -40,7 +40,7 @@ Legend:
 
 ## Gunmod weapon/ammo rules: current implementation
 
-The integration now adapts the original Gunmod weapon and ammo allow-lists into a Featureful server-side module. It registers `mp_gunmod` and `mp_tolchock`, adds `mp_allow_weapon` and `mp_allow_ammo`, and applies the default Gunmod non-Co-op spawn loadout (crowbar, Glock and 68 rounds of 9mm) through Featureful `GiveNamedItem`/`GiveAmmo`. The adapter intentionally does not modify Co-op spawn or inventory behavior. The original optional weapon entries are retained in the allow-list, but commands enabling a weapon will only work once that weapon classname is ported and registered. The `mp_tolchock` cvar is registered for compatibility; the toilet-respawn behavior still needs a separate implementation and validation.
+The integration now adapts the original Gunmod weapon and ammo allow-lists into a Featureful server-side module. It registers `mp_gunmod` and `mp_tolchock`, adds `mp_allow_weapon` and `mp_allow_ammo`, and applies the default Gunmod non-Co-op spawn loadout (crowbar, Glock and 68 rounds of 9mm) through Featureful `GiveNamedItem`/`GiveAmmo`. In the original code, `mp_gunmod` controls custom-weapon precaching; it does not disable the spawn allow-list, so the adapter deliberately does not use it as a spawn-loadout switch. The adapter intentionally does not modify Co-op spawn or inventory behavior. The original optional weapon entries are retained in the allow-list, but commands enabling a weapon will only work once that weapon classname is ported and registered. The `mp_tolchock` cvar is registered for compatibility; the toilet-respawn behavior still needs a separate implementation and validation.
 
 ## Deferred final phase: Co-op system
 
