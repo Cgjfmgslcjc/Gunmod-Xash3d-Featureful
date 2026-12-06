@@ -47,6 +47,7 @@ void CAR2::Spawn()
 
 void CAR2::PrecacheDefaultModelSounds()
 {
+	PRECACHE_GENERIC("sprites/weapon_ar2.txt");
 	PRECACHE_MODEL(AR2_BEAM_SPRITE);
 	PRECACHE_SOUND("items/9mmclip1.wav");
 	PRECACHE_SOUND("items/clipinsert1.wav");
