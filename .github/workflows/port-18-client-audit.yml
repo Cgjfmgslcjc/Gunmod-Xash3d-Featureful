@@ -13,6 +13,10 @@ on:
   pull_request:
     paths:
       - "scripts/audit-gunmod-client.py"
+      - "scripts/audit-gunmod-hud.py"
+      - "scripts/audit-gunmod-assets.py"
+      - "scripts/package-gunmod-assets.py"
+      - "port/gunmod/assets/**"
       - ".github/workflows/port-18-client-audit.yml"
       - "upstream/**"
 
