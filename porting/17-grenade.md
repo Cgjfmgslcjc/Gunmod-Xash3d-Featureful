@@ -26,6 +26,10 @@ Retain Featureful entity lifecycle and save/restore conventions. Port the actual
 
 Important: this source slice is committed, but it is not yet compile-verified or runtime-verified. Exact throw-velocity parity and cooked-fuse timing still require in-game testing.
 
+## Latest native compile result
+
+The ARM64 build compiled `port/gunmod/gm_grenade.cpp` successfully after correcting its Featureful base-class references. The overall native build still fails in the unrelated existing `port/gunmod/gateofbabylon.cpp:450` EHANDLE cast (`const EHANDLE` cannot be cast directly to `const CBaseEntity*`). No grenade-source compiler errors remain in that run. The Gate of Babylon compile blocker is recorded as an external integration dependency, not silently attributed to the grenade adapter.
+
 ## Status
 - [x] Dedicated branch created from `main`.
 - [ ] Confirm exact Gunmod grenade source and behavior delta.
