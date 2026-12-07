@@ -265,8 +265,8 @@ def transform_shockbeam(text: str) -> str:
 def transform_shockbeam_cpp(text: str) -> str:
     text = replace_once(
         text,
-        '#include "shockbeam.h"\n',
-        '#include "shockbeam.h"\n#include "shake.h"\n',
+        '#include\t"shockbeam.h"\n',
+        '#include\t"shockbeam.h"\n#include "shake.h"\n',
         "Shock Beam screen fade include",
     )
     text = replace_once(
