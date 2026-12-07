@@ -317,6 +317,7 @@ grep -Fq 'params.endReload.animIndex = -1;' scripts/apply-gunmod-rules.py || fai
 grep -Fq 'BallTouch(attacker);' scripts/apply-gunmod-rules.py || fail "Displacer Ball Gravity Gun interaction hook is missing"
 grep -Fq 'return 2000.0f;' scripts/apply-gunmod-rules.py || fail "Shock Beam Gravity Gun redirect hook is missing"
 grep -Fq 'params.fire.cycleTime = 0.33f;' scripts/apply-gunmod-rules.py || fail "Shock Rifle Gunmod fire interval adaptation is missing"
+grep -Fq '"Shock Rifle Gunmod inventory slot"' scripts/apply-gunmod-rules.py || fail "Shock Rifle inventory slot does not match Gunmod's slot 4"
 grep -Fq 'void SecondaryAttack() override;' scripts/apply-gunmod-rules.py || fail "Shock Rifle Gunmod secondary idle action declaration is missing"
 grep -Fq 'params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;' scripts/apply-gunmod-rules.py || fail "Shock Rifle secondary input must be routed to the Gunmod idle action"
 grep -Fq 'm_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 3.3f;' scripts/apply-gunmod-rules.py || fail "Shock Rifle secondary idle cooldown must match Gunmod"
