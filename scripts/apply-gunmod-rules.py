@@ -37,8 +37,10 @@ endif()
 def transform_client_cmake(text: str) -> str:
     # Big Cock is a CConfigurableWeapon and must be linked into the client DLL
     # so EV_FireConfigurableWeapon can resolve WEAPON_BIG_COCK parameters.
-    anchor = "\t../dlls/glock.cpp\n"
-    insertion = "\t../dlls/glock.cpp\n\t\"${GUNMOD_PORT_DIR}/big_cock.cpp\"\n"
+    anchor = "add_library (${CLDLL_LIBRARY} SHARED ${CLDLL_SOURCES})"
+    insertion = """set(GUNMOD_PORT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../port/gunmod")
+list(APPEND CLDLL_SOURCES "${GUNMOD_PORT_DIR}/big_cock.cpp")
+add_library (${CLDLL_LIBRARY} SHARED ${CLDLL_SOURCES})"""
     return replace_once(text, anchor, insertion, "cl_dll/CMakeLists.txt Big Cock client registration")
 
 def transform_player_header(text: str) -> str:
