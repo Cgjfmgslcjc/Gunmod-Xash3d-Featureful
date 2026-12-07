@@ -17,7 +17,6 @@ public:
     RadiusDamageInfo GetDefaultProjectileRadiusDamageInfo() override;
     TakeDamageResult TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, const DamageInfo& damageInfo) override;
 
-    float TouchGravGun(CBaseEntity* attacker, int stage) override;
 
     void BounceTouch(CBaseEntity* pOther);
     void TumbleThink();
