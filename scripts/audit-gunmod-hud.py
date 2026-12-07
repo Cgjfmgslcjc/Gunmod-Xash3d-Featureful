@@ -40,7 +40,6 @@ BASE_GAME_SHEETS = {
     "640hud4",
     "640hud7",
     "crosshairs",
-    "crowbar",
 }
 
 
