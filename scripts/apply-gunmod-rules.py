@@ -70,13 +70,13 @@ def transform_game(text: str) -> str:
     text = replace_once(
         text,
         '#include "weapon_ids.h"\n',
-        '#include "weapon_ids.h"\n#include "gunmod_rules.h"\n',
+        '#include "weapon_ids.h"\n#include "gunmod_rules.h"\n#include "enttools_dump.h"\n',
         "game.cpp Gunmod rules include",
     )
     text = replace_once(
         text,
         '\tCVAR_REGISTER( &allow_spectators );\n',
-        '\tCVAR_REGISTER( &allow_spectators );\n\tGunmodRules_RegisterCVars();\n',
+        '\tCVAR_REGISTER( &allow_spectators );\n\tGunmodRules_RegisterCVars();\n\tGunmodEntTools_RegisterCVars();\n',
         "game.cpp Gunmod rules initialization",
     )
     return replace_once(
