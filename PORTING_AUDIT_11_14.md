@@ -23,6 +23,9 @@ Do not add every custom weapon to the client prediction table. Preserve server-a
 - Verify custom viewmodel/worldmodel selection and server-sent weapon animation state.
 - Check whether any weapon relies on a client-only event handler or prediction-only effect; add only those handlers that have a concrete call site.
 
+### Reproducible audit evidence
+At the pinned Gunmod revision, the Android.mk client source list contains the stock Half-Life client weapon files (`glock.cpp`, `crowbar.cpp`, `mp5.cpp`, `gauss.cpp`, etc.) and the shared HUD/input stack. It does not list the custom weapon source files. In `cl_dll/hl/hl_weapons.cpp`, the client placeholder objects and `HUD_WeaponsPostThink` switch cover only the stock Half-Life weapon IDs. This confirms that adding all Gunmod custom weapons to client prediction would change the original architecture rather than preserve it.
+
 Status: source audit started; no client source changes made.
 
 ## 12 — HUD, ammo panels and weapon selection
@@ -70,6 +73,15 @@ The original Gunmod `dlls/enttools.cpp` includes ownership checks, map-entity lo
 - Do not reimplement engine-provided Entity Tools commands.
 - Preserve existing player/death-packing changes and do not overwrite the AR2 disintegration adapter or concurrent weapon patches.
 - Treat unclassified resources outside Gunmod's Android PAK as possible base-game/map/runtime dependencies until proven missing.
+
+### Reproducible Entity Tools audit evidence
+The original `dlls/enttools.cpp` registers these commands: `ent_list`, `ent_info`, `ent_fire`, `ent_create`, `ent_getvars`, and `ent_dump`. Xash3D 0.21 already provides the first five as engine Entity Tools commands, so the only command-level addition identified here is `ent_dump`; the remaining port is policy and metadata:
+- `mp_enttools_players`, `mp_enttools_lockmapentities`, `mp_enttools_checkowner`, `mp_enttools_enable`, `mp_enttools_maxfire`, and model validation.
+- Per-player create-rate state (`flEntScore`, `flEntTime`) and blacklist behavior.
+- Owner metadata and `ent_import` / `ent_chown` workflows.
+- Owner-scoped garbage collection (`GC_ENTTOOLS`) and cleanup.
+
+The upstream blacklist parser checks for too few arguments but does not return, then reads argument 4; it also writes `pattern[32]` in a 32-byte array after copying 31 bytes. The port must correct both defects rather than reproduce them.
 
 Status: audit started; no Entity Tools/player/NPC/map implementation changes made.
 
