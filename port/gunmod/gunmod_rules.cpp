@@ -117,7 +117,7 @@ static void GM_LightStyle()
     }
 
     const int style = atoi(CMD_ARGV(1));
-    if (style < 0 || style > 256)
+    if (style < 0 || style > 255)
         return;
 
     LIGHT_STYLE(style, CMD_ARGV(2));
