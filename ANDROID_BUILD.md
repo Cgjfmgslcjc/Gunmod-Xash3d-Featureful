@@ -61,7 +61,7 @@ A separate GitHub Actions workflow, `.github/workflows/android-native-compile.ym
 bash scripts/build-android-baseline.sh --native-only
 ```
 
-This mode applies the ordered Featureful patches and source adapters, enables the Gunmod server source target, and invokes Gradle's `:app:externalNativeBuildDebug` task. It deliberately skips the launcher asset patch, `extras.pak` generation, APK assembly, and APK inspection. Its success is evidence of native compilation only, not a playable APK or runtime parity.
+This mode applies the ordered Featureful patches and source adapters, enables the Gunmod server source target, adds the Big Cock configurable weapon parameters to the Featureful client target, and invokes Gradle's `:app:externalNativeBuildDebug` task. It deliberately skips the launcher asset patch, `extras.pak` generation, APK assembly, and APK inspection. The workflow then collects `libhl_android_arm64.so` and `libclient_android_arm64.so`, checks their ELF machine type is AArch64, and uploads them as a 14-day GitHub Actions artifact named `gunmod-native-arm64-<commit>`. The artifact is only two native libraries, not a playable APK or complete mod package. The artifact-upload path must be validated by a successful run of the updated workflow.
 
 ## Android build workflow (APK packaging currently paused)
 
