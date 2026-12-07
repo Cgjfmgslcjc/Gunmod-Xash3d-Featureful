@@ -104,7 +104,6 @@ void CGMGrenade::BounceTouch(CBaseEntity* pOther)
     else if (pev->framerate < 0.5f)
     {
         pev->framerate = 0.0f;
-        pev->frame = 0.0f;
     }
 }
 
