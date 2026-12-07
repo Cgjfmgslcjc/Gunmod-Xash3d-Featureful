@@ -201,3 +201,14 @@ Additional inspection of the pinned `enttools.cpp` and `gravgunmod.cpp` clarifie
 This trace means the port cannot faithfully implement ownership with only a boolean “created by tools” marker or a single entity owner pointer. It needs the two-state lifecycle, the auth-ID-to-registered-UID import transition, and the exact GC filtering rules. The original `ent_chown` handler also prints usage on an incorrect argument count but fails to return before reading arguments; the port should validate all six arguments and return before parsing when invalid.
 
 Status: policy semantics source-audited; no ownership, blacklist, import, chown or GC_ENTTOOLS implementation was added in this step.
+
+## 21 — `ent_dump` compatibility blocker in Featureful save API
+
+The upstream Gunmod implementation defines a `CDumper : CSave` and hides `WriteFields` / `WriteEntVars` to print reflected save data to the requesting client. That design does not transparently carry over to the pinned Featureful SDK:
+- In Featureful `dlls/saverestore.h`, `CSave::WriteFields` and `CSave::WriteEntVars` are non-virtual member functions.
+- `CBaseEntity::Save(CSave&)` in Featureful calls those methods through a `CSave&`; a derived `CDumper` method with the same name would not be dynamically dispatched.
+- Therefore copying the original subclass and calling `entity->Save(dumper)` would not reproduce Gunmod's field-printing behavior. It would invoke the base save serializer instead.
+
+A faithful port needs an intentional SDK-side extension (make the two writer hooks virtual and add a matching patch, with all server code rebuilt against the same class definition), or a separate reflection walker that obtains the entity's save descriptors without relying on virtual dispatch. Any SDK patch must be applied consistently to the server build and verified against the pinned source. The command also needs strict argument/entity-index validation rather than copying the original unchecked `CMD_ARGV(2/3)` reads.
+
+Status: blocker identified from pinned Featureful declarations and implementation; `ent_dump` has not been implemented and no SDK ABI/source files were changed.
