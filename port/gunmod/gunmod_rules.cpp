@@ -112,7 +112,7 @@ static void GM_LightStyle()
 {
     if (CMD_ARGC() != 3)
     {
-        ALERT(at_error, "Usage: mp_lightstyle <number> <pattern>\\n");
+        ALERT(at_error, "Usage: mp_lightstyle <number> <pattern>\n");
         return;
     }
 
@@ -178,7 +178,7 @@ static void GM_RunGarbageCollector(int flags)
         }
     }
 
-    ALERT(at_notice, "Gunmod GC: total %d entities, %d marked for removal\\n", total, removed);
+    ALERT(at_notice, "Gunmod GC: total %d entities, %d marked for removal\n", total, removed);
 }
 
 static void GM_RunGarbageCollector_f()
@@ -186,7 +186,7 @@ static void GM_RunGarbageCollector_f()
     const int mode = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0;
     if (mode != 0)
     {
-        ALERT(at_console, "Usage: ent_rungc [0]\\n");
+        ALERT(at_console, "Usage: ent_rungc [0]\n");
         return;
     }
 
