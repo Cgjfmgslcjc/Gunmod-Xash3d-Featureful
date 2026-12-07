@@ -66,6 +66,9 @@ public:
 	int Save(CSave &save) override;
 	int Restore(CRestore &restore) override;
 
+	// Gunmod's Grapple explicitly accepts the custom physics prop as a small target.
+	int SizeForGrapple() override { return GRAPPLE_SMALL; }
+
 	float TouchGravGun(CBaseEntity *attacker, int stage) override
 	{
 		float speed = 2500;
