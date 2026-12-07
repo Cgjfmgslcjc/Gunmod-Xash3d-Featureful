@@ -224,7 +224,7 @@ def transform_shockbeam(text: str) -> str:
 
 
 def transform_shockrifle(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\\n\\tbool UseDecrement() override { return false; }\\n\\tvoid Holster() override;", "Shock Rifle server-authoritative prediction and holster ammo safeguard")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tvoid Holster() override;", "Shock Rifle server-authoritative prediction and holster ammo safeguard")
     text = replace_once(
         text,
         "bool CShockrifle::HandleAttackSubstitution(bool altMode)",
@@ -256,8 +256,8 @@ bool CShockrifle::HandleAttackSubstitution(bool altMode)""",
         ("beamVisual.SetFramerate(10);", "beamVisual.SetFramerate(12);"),
         ("beamVisual.SetAlpha(190);", "beamVisual.SetAlpha(225);"),
         ("beamVisual.SetColor(Color3(0, 253, 253));", "beamVisual.SetColor(Color3(55, 255, 255));"),
-        ("viewmodelBeam2.startAttachment = 1;", "viewmodelBeam2.visual = beamVisual;\\n\\tviewmodelBeam2.startAttachment = 1;"),
-        ("viewmodelBeam3.startAttachment = 1;", "viewmodelBeam3.visual = beamVisual;\\n\\tviewmodelBeam3.startAttachment = 1;"),
+        ("viewmodelBeam2.startAttachment = 1;", "viewmodelBeam2.visual = beamVisual;\n\tviewmodelBeam2.startAttachment = 1;"),
+        ("viewmodelBeam3.startAttachment = 1;", "viewmodelBeam3.visual = beamVisual;\n\tviewmodelBeam3.startAttachment = 1;"),
     ]
     for index, (old, new) in enumerate(pairs):
         text = replace_once(text, old, new, f"Shock Rifle Gunmod parity parameter {index + 1}")
