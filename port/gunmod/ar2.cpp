@@ -38,6 +38,7 @@ public:
 	void PrimaryAttack() override;
 	void SecondaryAttack() override;
 	void Reload() override;
+	void Holster() override;
 	void WeaponIdle() override;
 };
 
@@ -221,6 +222,14 @@ void CAR2::Reload()
 		return;
 
 	DefaultReload(30, AR2_RELOAD, 1.0f);
+}
+
+void CAR2::Holster()
+{
+	// Match Gunmod's holster sequence: retire the configurable weapon state,
+	// then send the AR2 deploy sequence used by the original weapon.
+	CConfigurableWeapon::Holster();
+	SendWeaponAnim(AR2_DEPLOY);
 }
 
 void CAR2::WeaponIdle()
