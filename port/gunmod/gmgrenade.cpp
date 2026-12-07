@@ -61,14 +61,6 @@ TakeDamageResult CGMGrenade::TakeDamage(entvars_t* pevInflictor, entvars_t* pevA
     return CBaseMonster::TakeDamage(pevInflictor, pevAttacker, damageInfo);
 }
 
-float CGMGrenade::TouchGravGun(CBaseEntity* attacker, int stage)
-{
-    if (!attacker)
-        return 0.0f;
-    pev->owner = attacker->edict();
-    return 1000.0f;
-}
-
 void CGMGrenade::BounceTouch(CBaseEntity* pOther)
 {
     if (!pOther || pOther->edict() == pev->owner)
