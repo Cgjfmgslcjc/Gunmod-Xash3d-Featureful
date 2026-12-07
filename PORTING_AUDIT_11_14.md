@@ -118,3 +118,36 @@ Do not add client event handlers solely because a weapon has visual effects. The
 
 ### Audit limits
 This is a source-call-site audit, not a runtime verification. AR2 was intentionally excluded because its energy-ball and beam lifecycle belongs to the separate AR2 workstream. No client event source was modified in this step.
+
+## 17 — Custom weapon HUD metadata inventory (source-level)
+
+The pinned Gunmod `dlls/customweapons.h` reserves custom weapon IDs 17–25:
+- 17 `WEAPON_GRAVGUN`
+- 18 `WEAPON_BIG_COCK`
+- 19 `WEAPON_AR2` (excluded from this workstream)
+- 20 `WEAPON_GATEOFBABYLON`
+- 21 `WEAPON_M249`
+- 22 `WEAPON_KNIFE`
+- 23 `WEAPON_SHOCKRIFLE`
+- 24 `WEAPON_DISPLACER`
+- 25 `WEAPON_GRAPPLE`
+
+### Server-side ItemInfo values confirmed
+| Weapon | Ammo / max carry | Clip | Slot / position | Explicit generic sprite precache |
+|---|---|---:|---|---|
+| Gravity Gun | none | no clip | 0 / 3 | `sprites/weapon_gravgun.txt` |
+| Big Cock | `9mm` / five times the normal 9mm cap | 14 | 1 / 3 | `sprites/weapon_big_cock.txt` |
+| Gate of Babylon | none | no clip | 0 / 3 | `sprites/weapon_gateofbabylon.txt` |
+| M249 | `556` / 250 | 50 | 2 / 4 | no call found in `m249.cpp` |
+| Knife | none | no clip | 0 / 1 | no call found in `knife.cpp` |
+| Shock Rifle | `Shocks` / 10 | no clip | 4 / 4 | no call found in `shockrifle.cpp` |
+| Displacer | `uranium` / normal uranium cap | no clip | 3 / 4 | no call found in `displacer.cpp` |
+| Grapple | none | grapple-specific sentinel | 0 / 2 | no call found in `grapple.cpp` |
+
+### Port implications and limits
+- Preserve the upstream numeric IDs and ItemInfo metadata when wiring these weapons into the Featureful HUD path; the ID range is part of the network/HUD contract, not merely a display preference.
+- Three custom weapons explicitly call `PRECACHE_GENERIC` for their weapon sprite definition. The absence of such a call in the other inspected weapon source files is only a source-level finding; it does not prove their sprite text assets are absent or that their HUD display is broken.
+- The repository's upstream source tree does not expose the runtime sprite asset directory through the inspected path, so the actual `weapon_*.txt` contents and referenced `.spr` assets remain unverified. Do not invent replacements until the packaged resource tree is inspected.
+- AR2's ID 19, ammo/sprite metadata and HUD implementation remain with its dedicated workstream.
+
+Status: source metadata inventoried; no HUD/client source or sprite resource files modified, and no runtime HUD verification performed.
