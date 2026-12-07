@@ -33,6 +33,10 @@ Added `scripts/apply-gunmod-monster-hooks.py` and wired it into the native build
 
 The existing Featureful integration patch `0001-enable-gunmod-prop.patch` already implements the Hornet ownership/damage/removal hook, as well as the base monster hook. The existing source-aware adapter also handles Displacer Ball and Shock Beam. Those paths are intentionally not duplicated. The Snark/Crossbow adapter is source-committed and awaits ARM64 compile and runtime checks.
 
+## Latest native compile result
+
+The ARM64 build passed compilation of the new Snark/Crossbow interaction changes and the existing Hornet/base monster hooks. The overall build is still blocked by the same unrelated `port/gunmod/gateofbabylon.cpp:450` const-`EHANDLE` cast error. No errors were reported from the monster adapter.
+
 ## Status
 - [x] Dedicated branch created from `main`.
 - [ ] Build a classname and function-level delta inventory.
