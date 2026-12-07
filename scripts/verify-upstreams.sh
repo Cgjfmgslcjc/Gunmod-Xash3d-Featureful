@@ -294,6 +294,7 @@ grep -Fq 'FBitSet(pev->flags, FL_KILLME)' patches/featureful/0001-enable-gunmod-
 grep -Fq 'int m_iGravGunOwner{0};' patches/featureful/0001-enable-gunmod-prop.patch || fail "Transient grabbed-entity owner state is missing"
 grep -Fq 'g_engfuncs.pfnGetPlayerStats(host, &ping, &loss);' patches/featureful/0001-enable-gunmod-prop.patch || fail "Grabbed-entity client prediction compensation is missing"
 grep -Fq 'ent->m_iGravGunOwner = ENTINDEX( m_pPlayer->edict() );' port/gunmod/gravgun.cpp || fail "Gravity gun does not mark the locally grabbed entity"
+grep -Fq 'int SizeForGrapple() override { return GRAPPLE_SMALL; }' port/gunmod/prop.h || fail "Gunmod physics props must remain valid small Grapple targets"
 
 grep -Fq 'GunmodRules_RegisterCVars();' scripts/apply-gunmod-rules.py || fail "Gunmod spawn rules are not registered during GameDLLInit"
 grep -Fq 'mp_allow_weapon' port/gunmod/gunmod_rules.cpp || fail "Gunmod weapon allow-list command is missing"
