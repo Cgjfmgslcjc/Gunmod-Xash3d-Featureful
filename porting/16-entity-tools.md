@@ -19,6 +19,10 @@ The original `dlls/enttools.cpp` is unsafe to transplant verbatim: its blacklist
 - Gunmod: `upstream/gunmod/dlls/enttools.cpp`, `player.h`, `gravgunmod.cpp`.
 - Featureful: entity base/save-restore interfaces and Xash3D 0.21's `Documentation/extensions/entity-tools.md`.
 
+## Player metadata dependency
+
+The original Gunmod stores the Entity Tools rate counters in `GGMData.flEntScore` and `GGMData.flEntTime`, embedded in `CBasePlayer::m_ggm`. The player-system task (14) has confirmed that this aggregate is absent from Featureful. Task 16 should consume one narrowly-scoped shared player extension or an equivalent server-side per-client table; do not add duplicate members independently. Persistent entity ownership also needs a deliberate representation (stable player ID versus edict index) before implementing owner checks and `ent_chown`.
+
 ## Status
 - [x] Dedicated branch created from `main`.
 - [x] Confirmed engine command overlap; no duplicate command registration planned.
