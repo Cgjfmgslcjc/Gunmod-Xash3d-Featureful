@@ -16,23 +16,6 @@ def replace_once(text: str, old: str, new: str, label: str) -> str:
 
 
 def main() -> None:
-    hornet = FEATUREFUL / "dlls" / "hornet.h"
-    text = hornet.read_text()
-    anchor = "\tvoid EXPORT DieTouch( CBaseEntity *pOther );\n"
-    addition = anchor + """\tfloat TouchGravGun(CBaseEntity* attacker, int) override
-\t{
-\t\tif (!attacker)
-\t\t\treturn 0.0f;
-\t\tpev->owner = attacker->edict();
-\t\tpev->dmg *= 2.0f;
-\t\tif (m_pfnThink == &CBaseEntity::SUB_Remove)
-\t\t\tpev->nextthink = gpGlobals->time + 1.0f;
-\t\treturn 1000.0f;
-\t}
-"""
-    text = replace_once(text, anchor, addition, "hornet Gravity Gun interaction")
-    hornet.write_text(text)
-
     snark = FEATUREFUL / "dlls" / "squeakgrenade.cpp"
     text = snark.read_text()
     anchor = "\tvoid ReportAIState(ALERT_TYPE level) override;\n"
