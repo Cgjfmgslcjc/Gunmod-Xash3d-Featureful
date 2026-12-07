@@ -69,14 +69,14 @@ Remaining work is to finish classifying the non-PAK references in `scripts/audit
 
 ## 20 — Android build and device validation
 
-The latest ARM64 native-only workflow `Android ARM64 native compile (no APK)` completed successfully for commit `9aa39ba81346941049ce143b1c90a4bc91b631ca` (run `47851292713`). It compiled both Featureful server and client libraries, including `ent_dump`, the virtual CSave write-hook adapter, the Gate of Babylon HUD manifest, the Gunmod Shock Beam parity adapter, the new `gm_grenade` timed-grenade entity, and the shared `CGGrenade::TouchGravGun` owner-handoff hook. Both ELF headers passed AArch64 verification. It did not assemble an APK and did not run on a device.
+The latest ARM64 native-only workflow `Android ARM64 native compile (no APK)` completed successfully for commit `a63d7197eabdb5664e3722539f773c568df6f0f4` (run `47852407367`). It compiled both Featureful server and client libraries, including `ent_dump`, the virtual CSave write-hook adapter, the Gate of Babylon HUD manifest, the Gunmod Shock Beam parity adapter, the `gm_grenade` timed-grenade entity, the shared `CGGrenade::TouchGravGun` owner-handoff hook, and the Gravity Gun's explicit weapon save/restore state and temporary beam recreation changes. Both ELF headers passed AArch64 verification. It did not assemble an APK and did not run on a device.
 
 The workflow has now been extended to:
 1. collect `libhl_android_arm64.so` and `libclient_android_arm64.so` from the native build output;
 2. verify both ELF headers report AArch64;
 3. upload them as a 14-day GitHub Actions artifact named `gunmod-native-arm64-<commit>`.
 
-The latest artifact-upload path is validated. [Download the latest GitHub Actions artifact](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/47851292713/artifacts/16073782593): `gunmod-native-arm64-9aa39ba81346941049ce143b1c90a4bc91b631ca` (artifact ID `16073782593`, 31,010,961 bytes, archive SHA-256 `e0e51b0823fd16334841bae89c4dd7d444370b37319b7f9632902300b2de583c`). The server library SHA-256 is `49419ab1b702da4c0bf891819569ef2977b90139c529a4dc792d2152edc15d53`; the client library SHA-256 is `6c071967a6a326c7a92fb56b38d6974408758d989afd8d40c795fc2ad7157ae2`. It expires on 2026-12-21. It is a native-library artifact only, not an installable APK and not a complete game-data package.
+The latest artifact-upload path is validated. [Download the latest GitHub Actions artifact](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/47852407367/artifacts/16074196879): `gunmod-native-arm64-a63d7197eabdb5664e3722539f773c568df6f0f4` (artifact ID `16074196879`, 31,004,466 bytes, archive SHA-256 `ace8aa7ade50df308c21b5c54711d64644671f267ccae5d76b3f6d4c7f7b2db2`). The server library SHA-256 is `affd39f322b68885faf2448fc34551cd9fb3833882aa17a587a9a829570e2bf5`; the client library SHA-256 is `6c071967a6a326c7a92fb56b38d6974408758d989afd8d40c795fc2ad7157ae2`. It expires on 2026-12-21. It is a native-library artifact only, not an installable APK and not a complete game-data package.
 
 APK packaging remains intentionally paused until the porting matrix, client integration, resource/map coverage and runtime-readiness gates are satisfied. Real-device testing remains pending; no successful on-device launch, weapon, HUD, multiplayer or save/restore test is claimed here.
 
