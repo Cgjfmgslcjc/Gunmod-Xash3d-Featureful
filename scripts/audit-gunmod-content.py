@@ -54,12 +54,8 @@ def main() -> int:
                 continue
             scanned += 1
             for match in MAP_REFERENCE.finditer(source):
-                key = match.group("path").replace("\\\\", "/").lower()
+                key = match.group("path").replace("\\", "/").lower()
                 references.setdefault(key, set()).add(rel)
-
-    pak_names = {p.relative_to(PAK).as_posix().lower() for p in PAK.rglob("*") if p.is_file()}
-    for item in payloads:
-        item["also_in_android_pak"] = item["path"].lower() in pak_names
 
     report = {
         "pinned_source": "nillerusr/gunmod@efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1",
@@ -74,7 +70,7 @@ def main() -> int:
             "config_and_entity_payloads": sum(x["kind"] == "configuration-or-entity-definition" for x in payloads),
             "map_resource_references": len(references),
         },
-        "interpretation": "An absent BSP/WAD/nav/map source may be supplied separately by the user/map pack; source references alone do not prove a missing runtime asset.",
+        "interpretation": "An absent BSP/WAD/nav/map source may be supplied separately by a user/map pack; source references alone do not prove a missing runtime asset.",
     }
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
