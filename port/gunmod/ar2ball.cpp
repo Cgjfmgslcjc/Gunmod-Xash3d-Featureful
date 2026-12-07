@@ -164,7 +164,9 @@ void CAR2Ball::AR2Touch(CBaseEntity* other)
 	if (!other || other->edict() == pev->owner)
 		return;
 
-	if (m_flNextDirectHit < gpGlobals->time && other->pev->takedamage != DAMAGE_NO)
+	// Keep the original touch debounce even when the touched entity is not
+	// damageable. TraceAttack itself safely ignores entities with takedamage off.
+	if (m_flNextDirectHit < gpGlobals->time)
 	{
 		entvars_t* ownerVars = FNullEnt(pev->owner) ? pev : VARS(pev->owner);
 		TraceResult trace = UTIL_GetGlobalTrace();
