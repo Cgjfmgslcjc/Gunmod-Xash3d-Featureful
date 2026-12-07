@@ -37,7 +37,7 @@ size_t FieldElementSize(int type)
     case FIELD_STRING:
     case FIELD_MODELNAME:
     case FIELD_SOUNDNAME: return sizeof(string_t);
-    case FIELD_ENTITY:
+    case FIELD_ENTITY: return sizeof(EOFFSET);
     case FIELD_CLASSPTR:
     case FIELD_EVARS:
     case FIELD_EDICT:
@@ -211,10 +211,12 @@ public:
                 }
                 break;
             case FIELD_POINTER:
-            case FIELD_FUNCTION:
                 for (int j = 0; j < size; ++j)
                     DumpPrint(m_client, "%s%p", j ? ", " : "", static_cast<void**>(value)[j]);
                 DumpPrint(m_client, "\n");
+                break;
+            case FIELD_FUNCTION:
+                DumpPrint(m_client, "(function pointer; raw representation omitted)\n");
                 break;
             default:
                 DumpPrint(m_client, "(unsupported field type %d)\n", field->fieldType);
