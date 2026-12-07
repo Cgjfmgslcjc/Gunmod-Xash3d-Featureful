@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GUNMOD = ROOT / "upstream" / "gunmod"
 PAK_ROOT = GUNMOD / "android" / "pak"
+INTEGRATION_ASSETS = ROOT / "port" / "gunmod" / "assets"
 SOURCE_SUFFIXES = {
     ".c", ".cc", ".cpp", ".h", ".hpp", ".inl", ".qc", ".qci",
     ".txt", ".cfg", ".rc", ".json", ".fgd", ".ent",
@@ -66,6 +67,11 @@ def main() -> int:
         p.relative_to(PAK_ROOT).as_posix().lower()
         for p in PAK_ROOT.rglob("*") if p.is_file()
     }
+    if INTEGRATION_ASSETS.is_dir():
+        pak_files.update(
+            p.relative_to(INTEGRATION_ASSETS).as_posix().lower()
+            for p in INTEGRATION_ASSETS.rglob("*") if p.is_file()
+        )
     in_pak = sorted(asset for asset in found if asset in pak_files)
     external = sorted(asset for asset in found if asset not in pak_files)
 
