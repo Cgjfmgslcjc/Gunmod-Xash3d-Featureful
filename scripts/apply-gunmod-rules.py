@@ -27,18 +27,13 @@ def replace_once(text: str, old: str, new: str, label: str) -> str:
 def transform_cmake(text: str) -> str:
     anchor = "include_directories (. wpn_shared ../common ../engine ../pm_shared ../game_shared ../public)"
     insertion = """if(GUNMOD_PORT_ENABLE_GRAVGUN)
-\tlist(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp" "${GUNMOD_PORT_DIR}/gateofbabylon.cpp")
+\tlist(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp" "${GUNMOD_PORT_DIR}/gateofbabylon.cpp" "${GUNMOD_PORT_DIR}/enttools_dump.cpp")
 endif()
 
 """
     return replace_once(text, anchor, insertion + anchor, "dlls/CMakeLists.txt source registration")
 
 
-
-def transform_server_cmake_enttools(text: str) -> str:
-    anchor = '"\${GUNMOD_PORT_DIR}/gateofbabylon.cpp")'
-    replacement = '"\${GUNMOD_PORT_DIR}/gateofbabylon.cpp" "\${GUNMOD_PORT_DIR}/enttools_dump.cpp")'
-    return replace_once(text, anchor, replacement, "server CMake Entity Tools dump source registration")
 
 
 def transform_client_enttools_dispatch(text: str) -> str:
@@ -369,7 +364,6 @@ def main() -> int:
     args = parser.parse_args()
     targets = [
         (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_cmake),
-        (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_server_cmake_enttools),
         (FEATUREFUL / "dlls" / "client.cpp", transform_client_enttools_dispatch),
         (FEATUREFUL / "cl_dll" / "CMakeLists.txt", transform_client_cmake),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
