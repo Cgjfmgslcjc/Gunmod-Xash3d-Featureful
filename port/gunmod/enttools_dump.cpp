@@ -243,7 +243,7 @@ bool GunmodEntTools_ClientCommand(edict_t* player)
 
     if (mp_enttools_enable.value == 0.0f)
     {
-        DumpPrint(player, "Entity Tools are disabled; set mp_enttools_enable 1 to enable them.\\n");
+        DumpPrint(player, "Entity Tools are disabled; set mp_enttools_enable 1 to enable them.\n");
         return true;
     }
 
