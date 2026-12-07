@@ -13,6 +13,8 @@
 
 namespace
 {
+cvar_t mp_enttools_enable = {"mp_enttools_enable", "0", FCVAR_SERVER};
+
 void DumpPrint(edict_t* player, const char* format, ...)
 {
     char buffer[512];
@@ -229,10 +231,21 @@ private:
 };
 } // namespace
 
+void GunmodEntTools_RegisterCVars()
+{
+    CVAR_REGISTER(&mp_enttools_enable);
+}
+
 bool GunmodEntTools_ClientCommand(edict_t* player)
 {
     if (CMD_ARGC() == 0 || stricmp(CMD_ARGV(0), "ent_dump") != 0)
         return false;
+
+    if (mp_enttools_enable.value == 0.0f)
+    {
+        DumpPrint(player, "Entity Tools are disabled; set mp_enttools_enable 1 to enable them.\\n");
+        return true;
+    }
 
     if (CMD_ARGC() < 2 || CMD_ARGC() > 4)
     {
