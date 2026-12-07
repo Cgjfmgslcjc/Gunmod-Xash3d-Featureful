@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inventory actual map/config payloads and map-resource references in pinned Gunmod."""
+"""Inventory actual map/config payloads and literal map-resource references in pinned Gunmod."""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -10,10 +10,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GUNMOD = ROOT / "upstream" / "gunmod"
 PAK = GUNMOD / "android" / "pak"
-MAP_SUFFIXES = {".bsp", ".map", ".rmf", ".wad", ".nav"}
+MAP_SUFFIXES = {".bsp", ".map", ".rmf", ".wad", ".nav", ".nod"}
 CONFIG_SUFFIXES = {".cfg", ".res", ".ent", ".fgd", ".json"}
 SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".h", ".hpp", ".inl", ".qc", ".qci", ".cfg", ".res", ".ent", ".fgd", ".json"}
-MAP_REFERENCE = re.compile(r"""(?P<path>(?:maps|mapsrc|resource)/[A-Za-z0-9_./+() -]+)""", re.I)
+MAP_REFERENCE = re.compile(r"""(?P<path>(?:maps|mapsrc|resource)/[A-Za-z0-9_./+() -]+\.(?:bsp|map|rmf|wad|nav|nod|res|ent|cfg))\b""", re.I)
 SKIP_PARTS = {".git", "build", "cmake-build-debug"}
 
 def digest(path: Path) -> str:
@@ -22,6 +22,12 @@ def digest(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+def strip_cpp_comments(text: str) -> str:
+    # Preserve quoted strings while removing C/C++ comments so documentation
+    # examples are not misreported as live map dependencies.
+    token = re.compile(r'"(?:\\\\.|[^"\\\\])*"|//[^\n]*|/\*[\s\S]*?\*/')
+    return token.sub(lambda match: match.group(0) if match.group(0).startswith('"') else " ", text)
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -53,6 +59,8 @@ def main() -> int:
             except OSError:
                 continue
             scanned += 1
+            if suffix in {".c", ".cc", ".cpp", ".h", ".hpp", ".inl"}:
+                source = strip_cpp_comments(source)
             for match in MAP_REFERENCE.finditer(source):
                 key = match.group("path").replace("\\", "/").lower()
                 references.setdefault(key, set()).add(rel)
@@ -70,7 +78,7 @@ def main() -> int:
             "config_and_entity_payloads": sum(x["kind"] == "configuration-or-entity-definition" for x in payloads),
             "map_resource_references": len(references),
         },
-        "interpretation": "An absent BSP/WAD/nav/map source may be supplied separately by a user/map pack; source references alone do not prove a missing runtime asset.",
+        "interpretation": "Comment-only examples and runtime-generated node-graph paths are excluded; absent maps may be supplied separately by an external map pack.",
     }
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
