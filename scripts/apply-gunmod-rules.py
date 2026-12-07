@@ -129,6 +129,11 @@ def transform_m249(text: str) -> str:
         ('params.fire.shellModelAlternating = "models/saw_link.mdl";',
          "params.fire.shellModelAlternating = nullptr;"),
         ("params.fire.gunSmokeAttachment = 1;", "params.fire.gunSmokeAttachment = 0;"),
+        ("params.reload.animIndex = {WeaponParameters::ReloadAnim(M249_RELOAD)};", "params.reload.animIndex = {WeaponParameters::ReloadAnim(M249_RELOAD_END)};"),
+        ("params.reload.duration = 1.33f;", "params.reload.duration = 3.85f;"),
+        ("params.reload.idleDelay = 3.78f;", "params.reload.idleDelay = 4.0f;"),
+        ("params.endReload.animIndex = M249_RELOAD_END;", "params.endReload.animIndex = -1;"),
+        ("params.endReload.attackDelay = 2.4f;", "params.endReload.attackDelay = 0.0f;"),
     ]
     for index, (old, new) in enumerate(pairs):
         text = replace_once(text, old, new, f"M249 parity parameter {index + 1}")
