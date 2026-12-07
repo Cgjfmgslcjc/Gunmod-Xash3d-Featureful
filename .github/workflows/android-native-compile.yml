@@ -74,3 +74,5 @@ jobs:
 
       - name: Compile ARM64 native libraries (no APK)
         run: bash scripts/build-android-baseline.sh --native-only
+      - name: Verify ARM64 ELF outputs
+        run: python3 scripts/verify-android-native-libs.py
