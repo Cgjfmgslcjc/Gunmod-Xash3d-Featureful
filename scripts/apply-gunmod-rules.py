@@ -160,6 +160,8 @@ def transform_m249(text: str) -> str:
     return replace_once(text, old_sound, new_sound, "M249 randomized three-sound fire set")
 
 def transform_displacer(text: str) -> str:
+    if "bool UseDecrement() override { return false; }" in text:
+        return text
     return replace_once(
         text,
         "int WeaponId() const override { return WEAPON_DISPLACER; }",
@@ -228,7 +230,7 @@ def transform_shockbeam(text: str) -> str:
 
 
 def transform_shockrifle(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\\n\\tbool UseDecrement() override { return false; }\\n\\tvoid Holster() override;", "Shock Rifle server-authoritative prediction and holster ammo safeguard")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tvoid Holster() override;", "Shock Rifle server-authoritative prediction and holster ammo safeguard")
     text = replace_once(
         text,
         "bool CShockrifle::HandleAttackSubstitution(bool altMode)",
