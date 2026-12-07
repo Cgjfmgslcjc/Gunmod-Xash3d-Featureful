@@ -41,7 +41,7 @@ The pinned Gunmod Android PAK contains eight custom weapon HUD manifests:
 - `weapon_m249.txt`
 - `weapon_shockrifle.txt`
 
-New validator `scripts/audit-gunmod-hud.py` checks each manifest's declared entry count, 320/640 resolution entries, seven-field record format, sprite rectangles and every referenced sprite sheet. The pinned manifests currently pass: 8 manifests, 70 entries, no unresolved sprite-sheet references. Gunmod-owned sheets are verified against `android/pak/sprites`; sheets such as `320hud1`, `320hud2`, `640hud1`, `640hud4`, `640hud7` and `crosshairs` are explicitly classified as Half-Life base-game dependencies.
+New validator `scripts/audit-gunmod-hud.py` checks each manifest's declared entry count, 320/640 resolution entries, seven-field record format, sprite rectangles and every referenced sprite sheet. The pinned manifests currently pass: 9 manifests, 75 entries, no unresolved sprite-sheet references. Gunmod-owned sheets are verified against `android/pak/sprites`; sheets such as `320hud1`, `320hud2`, `640hud1`, `640hud4`, `640hud7` and `crosshairs` are explicitly classified as Half-Life base-game dependencies.
 
 The validator is invoked by `scripts/verify-upstreams.sh`. This is metadata/dependency validation, not proof that every HUD icon renders correctly on device.
 
