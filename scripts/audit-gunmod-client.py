@@ -60,14 +60,14 @@ def main() -> int:
     featureful_ids = read_defines(require_file(FEATUREFUL / "game_shared" / "weapon_ids.h"))
     # These IDs are added by the integration patch series, not by the pinned
     # upstream Featureful commit. Parse unified-diff additions directly.
-    patch_text = "\\n".join(
+    patch_text = "\n".join(
         patch_path.read_text(encoding="utf-8", errors="ignore")
         for patch_path in sorted((ROOT / "patches" / "featureful").glob("*.patch"))
     )
     featureful_ids.update({
         name: int(value)
         for name, value in re.findall(
-            r"^\\+\\s*#define\\s+(WEAPON_[A-Z0-9_]+)\\s+(\\d+)\\b",
+            r"^\+\s*#define\s+(WEAPON_[A-Z0-9_]+)\s+(\d+)\b",
             patch_text,
             re.M,
         )
