@@ -176,3 +176,13 @@ The current integration correctly avoids that wholesale import:
 - Confirm 320/640 HUD rendering, ammo2 display, selection ordering and weapon history on-device. No client source was modified in this audit step.
 
 Status: Featureful's generic HUD protocol and the ID-remapping design are source-confirmed. No HUD source, weapon IDs or binary assets were modified here.
+
+## 19 — Entity Tools ownership boundary check
+
+The pinned Gunmod code distinguishes two different kinds of ownership that must not be conflated:
+- Entity Tools ownership is persistent policy metadata: `enttools_data.enttools` marks an entity as created/imported through Entity Tools, and `enttools_data.ownerid` stores the owning user's stable ID. `Ent_CheckFire`, `Ent_RunGC(GC_ENTTOOLS, ...)`, `Ent_ChangeOwner` and `ent_import` rely on this metadata.
+- The current port's `CBaseEntity::m_iGravGunOwner` is a transient Gravity Gun interaction marker containing a player entity index. It is cleared when the Gravity Gun releases/holsters and is not a stable user identity or Entity Tools ownership record. Reusing it for Entity Tools would cause incorrect ownership and cleanup semantics.
+
+The upstream per-player creation-rate state (`m_ggm.flEntScore`, `m_ggm.flEntTime`) is also separate from the target's existing Gravity Gun state and has not been added to the target player class. A correct implementation needs a dedicated bounded per-player state, stable owner-ID acquisition, explicit save/restore policy for the ownership metadata, and cleanup on disconnect/entity removal.
+
+No owner metadata or creation-rate implementation was added in this step. Do not implement owner-scoped cleanup by testing `pev->owner` or `m_iGravGunOwner`: both represent different engine/gameplay relationships and are not substitutes for the original stable owner ID.
