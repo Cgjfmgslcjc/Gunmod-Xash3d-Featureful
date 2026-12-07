@@ -98,3 +98,23 @@ The pinned Xash3D 0.21 source documents the five native commands and the `sv_ent
 - Corrected the Gunmod rules adapter's console output strings so `mp_lightstyle` usage, `ent_rungc` usage and GC summary messages emit actual newlines rather than the literal two-character escape sequence.
 - Corrected lightstyle range validation to accept indices 0–255, not 256.
 - This is a source-level cleanup only; it has not yet been compiled or runtime-tested.
+
+## 16 — Weapon event and replicated-effect audit (partial, pinned Gunmod revision)
+
+### Confirmed event-script reuse
+- `dlls/big_cock.cpp` precaches `events/glock1.sc` and `events/glock2.sc`, then calls `PLAYBACK_EVENT_FULL` with those event IDs for its two firing paths.
+- The pinned client already declares `EV_FireGlock1` / `EV_FireGlock2` in `cl_dll/ev_hldm.cpp`, implements them there, and registers both script paths in `cl_dll/hl/hl_events.cpp`.
+- Therefore Big Cock's event path is covered by the existing Glock client handlers; a duplicate Big Cock client event handler is not justified by the source evidence.
+
+### Server-replicated effects found in the inspected custom weapons
+- `dlls/gateofbabylon.cpp`: emits a broadcast `TE_BEAMFOLLOW` temp entity; its pickup notification is a weapon-pickup message.
+- `dlls/shockrifle.cpp`: sends `TE_KILLBEAM` and `TE_BEAMENTS` temp-entity messages for its beam lifecycle.
+- `dlls/displacer.cpp`: sends `TE_BEAMFOLLOW`, `TE_BEAMCYLINDER`, `TE_KILLBEAM`, and `TE_BEAMENTS` messages.
+- `dlls/gravgun.cpp`, `dlls/m249.cpp`, and `dlls/grapple.cpp` contain weapon-pickup notifications; no `PLAYBACK_EVENT` or `PRECACHE_EVENT` call was found in the inspected source files.
+- `dlls/knife.cpp` likewise had no event playback/precache or temp-entity event calls in the inspected file.
+
+### Port decision
+Do not add client event handlers solely because a weapon has visual effects. The inspected beam/impact visuals are emitted through GoldSrc temp-entity messages and should be handled by the engine's existing temp-entity protocol. Big Cock reuses the existing Glock event scripts. A client-side implementation is only warranted if runtime testing proves a missing handler, unsupported temp-entity type, or a visual effect that was previously local-only.
+
+### Audit limits
+This is a source-call-site audit, not a runtime verification. AR2 was intentionally excluded because its energy-ball and beam lifecycle belongs to the separate AR2 workstream. No client event source was modified in this step.
