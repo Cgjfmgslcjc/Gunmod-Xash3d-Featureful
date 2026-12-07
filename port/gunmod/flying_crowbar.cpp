@@ -50,7 +50,7 @@ public:
             ClearMultiDamage();
             CBaseEntity* owner = m_hOwner;
             entvars_t* attacker = owner ? owner->pev : pev;
-            other->TraceAttack(pev, attacker, DamageInfo(pev->dmg, DMG_ALWAYSGIB),
+            other->TraceAttack(pev, attacker, DamageInfo(pev->dmg, DMG_GIB_CORPSE),
                                pev->velocity.Normalize(), &tr);
             ApplyMultiDamage(pev, attacker);
         }
