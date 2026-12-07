@@ -18,6 +18,16 @@ WEAPON_IDS = {
     "WEAPON_AR2": (19, 32),
     "WEAPON_GATEOFBABYLON": (20, 34),
 }
+# Standard Half-Life event scripts supplied by the installed base game.
+BASE_GAME_EVENTS = {
+    "events/glock1.sc", "events/glock2.sc", "events/shotgun1.sc",
+    "events/shotgun2.sc", "events/mp5.sc", "events/mp52.sc",
+    "events/python.sc", "events/gauss.sc", "events/gaussspin.sc",
+    "events/train.sc", "events/crowbar.sc", "events/crossbow1.sc",
+    "events/crossbow2.sc", "events/rpg.sc", "events/egon_fire.sc",
+    "events/egon_stop.sc", "events/firehornet.sc", "events/tripfire.sc",
+    "events/snarkfire.sc",
+}
 
 def require_file(path: Path) -> str:
     if not path.is_file():
@@ -48,9 +58,16 @@ def check_message_contract(tree: Path, label: str) -> list[str]:
         failures.append(f"{label}: secondary ammo display capacity is not declared")
     return failures
 
-def collect_event_contract(tree: Path) -> tuple[set[str], set[str], list[str]]:
-    hook_file = tree / "cl_dll" / "hl" / "hl_events.cpp"
-    hook_source = require_file(hook_file)
+def event_asset_exists(tree: Path, event: str) -> bool:
+    candidates = (
+        tree / event,
+        tree / "android" / "pak" / event,
+        tree / "android" / "app" / "src" / "main" / "assets" / event,
+    )
+    return any(path.is_file() for path in candidates)
+
+def collect_event_contract(tree: Path) -> tuple[set[str], set[str], list[str], list[str]]:
+    hook_source = require_file(tree / "cl_dll" / "hl" / "hl_events.cpp")
     hooks = set(re.findall(r'pfnHookEvent\s*\(\s*"([^"]+)"', hook_source))
     precached: set[str] = set()
     for source in (tree / "dlls", tree / "game_shared"):
@@ -62,14 +79,14 @@ def collect_event_contract(tree: Path) -> tuple[set[str], set[str], list[str]]:
             text = path.read_text(encoding="utf-8", errors="ignore")
             precached.update(re.findall(r'PRECACHE_EVENT\s*\(\s*[^,]+,\s*"([^"]+)"', text))
     missing_hooks = sorted(precached - hooks)
-    missing_files = sorted(
+    external_custom = sorted(
         event for event in (hooks | precached)
-        if event.startswith("events/") and not (tree / event).is_file()
+        if event.startswith("events/")
+        and event not in BASE_GAME_EVENTS
+        and not event_asset_exists(tree, event)
     )
-    return hooks, precached, [
-        *(f"server event {event} has no client pfnHookEvent registration" for event in missing_hooks),
-        *(f"referenced event script file is missing: {event}" for event in missing_files),
-    ]
+    issues = [f"server event {event} has no client pfnHookEvent registration" for event in missing_hooks]
+    return hooks, precached, issues, external_custom
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -78,10 +95,12 @@ def main() -> int:
     failures = []
     for tree, label in ((GUNMOD, "Gunmod"), (FEATUREFUL, "Featureful")):
         failures.extend(check_message_contract(tree, label))
-        hooks, precached, event_issues = collect_event_contract(tree)
+        hooks, precached, event_issues, external_custom = collect_event_contract(tree)
         print(f"{label} event hooks: {len(hooks)}; server precache references: {len(precached)}")
         for issue in event_issues:
             print(("FAIL: " if args.strict else "WARN: ") + f"{label}: {issue}")
+        for event in external_custom:
+            print(f"EXTERNAL EVENT ASSET: {label}: {event} is not in the pinned source/Android assets; verify delivery from the selected game data or package an authorized equivalent")
         if args.strict:
             failures.extend(f"{label}: {issue}" for issue in event_issues)
 
@@ -99,7 +118,6 @@ def main() -> int:
         if featureful_ids.get(name) != featureful_expected:
             failures.append(f"Featureful integration: {name} expected {featureful_expected}, got {featureful_ids.get(name)!r}")
 
-    # The original Android client does not compile custom server weapon classes.
     manifest = require_file(GUNMOD / "cl_dll" / "Android.mk")
     for forbidden in ("../dlls/gravgun.cpp", "../dlls/ar2.cpp",
                       "../dlls/big_cock.cpp", "../dlls/gateofbabylon.cpp"):
@@ -110,10 +128,11 @@ def main() -> int:
         print("\n".join("FAIL: " + item for item in failures), file=sys.stderr)
         return 1
     print("OK: standard weapon/ammo HUD messages and secondary ammo metadata exist in both clients")
-    print("OK: event script references, client event registrations and event files are audited")
-    print("OK: Gunmod IDs 17-20 map to Featureful integration IDs 31-34 without numeric collisions")
+    print("OK: all server-precached event paths have corresponding client hook registrations")
+    print("OK: custom event assets outside the pinned source are reported as external dependencies")
+    print("OK: Gunmod IDs 17-20 map to Featureful integration IDs 31-34")
     print("OK: server-authoritative weapon classes remain out of Gunmod's Android client target")
-    print("NOTE: visual rendering, local effects, input/viewmodel parity and runtime networking remain unverified")
+    print("NOTE: external event delivery, visual rendering, input/viewmodel parity and runtime networking remain unverified")
     return 0
 
 if __name__ == "__main__":
