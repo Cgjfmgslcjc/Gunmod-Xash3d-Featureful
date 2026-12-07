@@ -117,7 +117,36 @@ public:
     {
         if (!m_includeEntvars)
             return 1;
-        return CSave::WriteEntVars(name, vars);
+        if (!m_client || !vars)
+            return 0;
+
+        // This dumper is deliberately constructed with CSave(nullptr): it
+        // must never invoke the base serializer, which writes into a save
+        // buffer. Emit a useful, bounded summary of the entity's entvars.
+        DumpPrint(m_client, "%s (selected fields):\\n", name ? name : "ENTVARS");
+        DumpPrint(m_client, "classname: %s\\n", vars->classname ? STRING(vars->classname) : "");
+        DumpPrint(m_client, "globalname: %s\\n", vars->globalname ? STRING(vars->globalname) : "");
+        DumpPrint(m_client, "targetname: %s\\n", vars->targetname ? STRING(vars->targetname) : "");
+        DumpPrint(m_client, "target: %s\\n", vars->target ? STRING(vars->target) : "");
+        DumpPrint(m_client, "model: %s (index %d)\\n", vars->model ? STRING(vars->model) : "", vars->modelindex);
+        DumpPrint(m_client, "origin: [%.6g %.6g %.6g]\\n", vars->origin.x, vars->origin.y, vars->origin.z);
+        DumpPrint(m_client, "angles: [%.6g %.6g %.6g]\\n", vars->angles.x, vars->angles.y, vars->angles.z);
+        DumpPrint(m_client, "velocity: [%.6g %.6g %.6g]\\n", vars->velocity.x, vars->velocity.y, vars->velocity.z);
+        DumpPrint(m_client, "mins: [%.6g %.6g %.6g]\\n", vars->mins.x, vars->mins.y, vars->mins.z);
+        DumpPrint(m_client, "maxs: [%.6g %.6g %.6g]\\n", vars->maxs.x, vars->maxs.y, vars->maxs.z);
+        DumpPrint(m_client, "health: %.6g / %.6g; damage: %.6g\\n", vars->health, vars->max_health, vars->dmg);
+        DumpPrint(m_client, "movetype: %d; solid: %d; takedamage: %d\\n", vars->movetype, vars->solid, vars->takedamage);
+        DumpPrint(m_client, "flags: 0x%x; spawnflags: 0x%x\\n", vars->flags, vars->spawnflags);
+        DumpPrint(m_client, "render: mode=%d fx=%d amount=%.6g color=[%.6g %.6g %.6g]\\n",
+            vars->rendermode, vars->renderfx, vars->renderamt,
+            vars->rendercolor.x, vars->rendercolor.y, vars->rendercolor.z);
+        DumpPrint(m_client, "gravity: %.6g; friction: %.6g; nextthink: %+.3fs\\n",
+            vars->gravity, vars->friction, vars->nextthink - gpGlobals->time);
+        DumpPrint(m_client, "owner: %d; aiment: %d; enemy: %d\\n",
+            vars->owner ? ENTINDEX(vars->owner) : -1,
+            vars->aiment ? ENTINDEX(vars->aiment) : -1,
+            vars->enemy ? ENTINDEX(vars->enemy) : -1);
+        return 1;
     }
 
     int WriteFields(const char* name, void* base, TYPEDESCRIPTION* fields, int count) override
