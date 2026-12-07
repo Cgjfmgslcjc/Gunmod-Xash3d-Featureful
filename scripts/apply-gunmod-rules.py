@@ -34,6 +34,14 @@ endif()
     return replace_once(text, anchor, insertion + anchor, "dlls/CMakeLists.txt source registration")
 
 
+def transform_client_cmake(text: str) -> str:
+    # Big Cock is a CConfigurableWeapon and must be linked into the client DLL
+    # so EV_FireConfigurableWeapon can resolve WEAPON_BIG_COCK parameters.
+    anchor = "\\t../dlls/glock.cpp\\n"
+    insertion = "\\t../dlls/glock.cpp\\n\\t\"\${GUNMOD_PORT_DIR}/big_cock.cpp\"\\n"
+    return replace_once(text, anchor, insertion, "cl_dll/CMakeLists.txt Big Cock client registration")
+
+
 def transform_player_header(text: str) -> str:
     return replace_once(text, "\tbool m_bunnyhop;\n};", "\tbool m_bunnyhop;\n\t// Gunmod bottle interaction state.\n\tbool m_bSitted;\n};", "player.h bottle-sitting state")
 
@@ -341,6 +349,7 @@ def main() -> int:
     args = parser.parse_args()
     targets = [
         (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_cmake),
+        (FEATUREFUL / "cl_dll" / "CMakeLists.txt", transform_client_cmake),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
         (FEATUREFUL / "dlls" / "player.cpp", transform_player_cpp),
         (FEATUREFUL / "dlls" / "game.cpp", transform_game),
