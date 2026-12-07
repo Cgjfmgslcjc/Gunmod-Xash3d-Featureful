@@ -38,8 +38,8 @@ void CGMGrenade::Spawn()
 
 void CGMGrenade::SetProjectileParamsBeforeSpawn(const ProjectileParameters& params)
 {
-    m_isTimed = true;
     CGrenade::SetProjectileParamsBeforeSpawn(params);
+    m_isTimed = true;
 }
 
 void CGMGrenade::LaunchAsProjectile(const ProjectileParameters& params)
