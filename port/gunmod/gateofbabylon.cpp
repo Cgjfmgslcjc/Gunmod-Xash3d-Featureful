@@ -446,9 +446,11 @@ bool CGateOfBabylonSpawner::Intersects(const CGateOfBabylonSpawner* other) const
 {
 	if (!other)
 		return false;
-	const float threshold = 16.0f * pev->scale;
-	// Preserve Gunmod's placement rejection: avoid portals aligned too closely
-	// on either axis, even when the other coordinate differs substantially.
+	const CGateOfBabylon* weapon =
+		static_cast<const CGateOfBabylon*>(static_cast<const CBaseEntity*>(m_hWeapon));
+	const float threshold = weapon ? 16.0f * weapon->pev->scale : 0.0f;
+	// Gunmod evaluates the spacing threshold against the owning weapon's scale.
+	// Keep its OR rejection semantics: either nearly aligned axis rejects a spot.
 	return fabs(m_vecOffset.x - other->m_vecOffset.x) < threshold ||
 		fabs(m_vecOffset.y - other->m_vecOffset.y) < threshold;
 }
