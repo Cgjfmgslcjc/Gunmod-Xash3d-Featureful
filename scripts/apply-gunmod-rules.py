@@ -39,8 +39,8 @@ endif()
 
 
 def transform_saverestore(text: str) -> str:
-    old = "\\tint\\t\\tWriteEntVars( const char *pname, entvars_t *pev );\\t\\t// Save entvars_t (entvars_t)\\n\\tint\\t\\tWriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount );"
-    new = "\\tvirtual int WriteEntVars( const char *pname, entvars_t *pev );\\t\\t// Save entvars_t (entvars_t)\\n\\tvirtual int WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount );"
+    old = "\tint\t\tWriteEntVars( const char *pname, entvars_t *pev );\t\t// Save entvars_t (entvars_t)\n\tint\t\tWriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount );"
+    new = "\tvirtual int WriteEntVars( const char *pname, entvars_t *pev );\t\t// Save entvars_t (entvars_t)\n\tvirtual int WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount );"
     return replace_once(text, old, new, "saverestore.h virtual CSave write methods")
 
 
