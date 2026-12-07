@@ -44,7 +44,7 @@ void CGMGrenade::SetProjectileParamsBeforeSpawn(const ProjectileParameters& para
 
 void CGMGrenade::LaunchAsProjectile(const ProjectileParameters& params)
 {
-    CGGrenade::LaunchAsProjectile(params);
+    CGrenade::LaunchAsProjectile(params);
     pev->classname = MAKE_STRING("grenade");
     pev->dmg = 100.0f;
     pev->health = 15.0f;
@@ -129,7 +129,7 @@ void CGMGrenade::TumbleThink()
     if (pev->dmgtime <= gpGlobals->time)
     {
         SetTouch(nullptr);
-        SetThink(&CGGrenade::Detonate);
+        SetThink(&CGrenade::Detonate);
         pev->nextthink = gpGlobals->time;
         return;
     }
