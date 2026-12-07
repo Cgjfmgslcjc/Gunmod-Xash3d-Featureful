@@ -53,17 +53,17 @@ The pinned Xash3D FWGS 0.21 engine already implements the general-purpose entity
 - `ent_list`: list entities filtered by classname/targetname pattern.
 - `ent_getvars`: expose selected entity fields through client cvars and a callback.
 
-These are engine commands, not missing Gunmod game-DLL features. The engine documentation specifies `sv_enttools_enable 1` to enable server-side entity tools and `sv_enttools_maxfire` to cap the number of entities affected by `ent_fire`. Client-side callback scripting additionally requires `cmd_scripting 1`.
+These are engine commands, not missing Gunmod game-DLL features. The engine's `SV_ExecuteClientCommand` dispatches its `enttoolscmds[]` before calling the GameDLL's `pfnClientCommand`. Therefore a normal GameDLL `ClientCommand` hook cannot authorize or veto engine `ent_fire`, and a server command registration does not intercept it.
 
-Gunmod's `dlls/enttools.cpp` adds game-specific policy and functionality around entity manipulation. The remaining port audit is limited to:
-- `ent_dump`, which serializes an entity's save fields for inspection and is not listed in the pinned engine Entity Tools command documentation.
-- Gunmod's per-player entity-creation rate accounting (`m_ggm.flEntScore` / `flEntTime`).
-- Classname-pattern blacklist entries with block/kick/ban behavior and optional cleanup.
-- Owner-aware restrictions for `ent_fire`, including map-entity locking and player-entity restrictions.
-- Gunmod entity ownership metadata and owner-scoped `GC_ENTTOOLS` cleanup.
+Gunmod's additional ownership, blacklist and policy semantics are source-audited in [PORTING_ENTTOOLS_DESIGN.md](PORTING_ENTTOOLS_DESIGN.md). Important boundaries:
+- Entity Tools ownership is persistent state (0 ordinary, 1 temporary, 2 imported) plus a stable owner ID. It must not reuse the transient Gravity Gun `m_iGravGunOwner` entity index.
+- Exact upstream owner checks depend on GGM registered UIDs. The current port does not yet have that account/registration system.
+- Per-player creation quota, wildcard blacklist, owner-scoped `GC_ENTTOOLS`, `ent_import` and `ent_chown` semantics are documented; unsafe upstream argument/bounds bugs must not be copied.
+- The engine's `ent_create` cannot mark new entities as owned by the GameDLL without a creation callback or a deliberate GameDLL-owned replacement.
+- Adding `mp_enttools_*` cvars alone would not enforce anything and must not be represented as security.
 
-Do not register duplicate handlers for the engine-provided commands. First compare their exact semantics and security limits against Gunmod's wrappers; only add a DLL-side extension where a demonstrable behavior gap remains. Gunmod's original blacklist implementation also contains unsafe bounds/argument handling, so its implementation must not be copied verbatim.
- 
+**Current status:** policy semantics and integration blocker source-audited; no owner metadata, blacklist, import, chown or GC_ENTTOOLS implementation is claimed. A matching engine callback requires a custom rebuilt Xash3D engine; alternatively the engine command path must be disabled and deliberately replaced by a GameDLL implementation. Keep the engine-provided commands and avoid duplicate handlers until that choice is made.
+
 ## Deferred final phase: Co-op system
 
 Co-op is intentionally scheduled for the final implementation phase. It is not considered abandoned or out of scope. Before starting it, the core Gunmod weapons, ammo/gameplay rules, player behavior, entity systems, client prediction/HUD/events and baseline multiplayer behavior should be ported and audited. Then compare `coop.cpp` against Featureful's game rules and implement the missing co-op behavior as a separate integration stage, including spawn flow, inventory persistence, death/respawn, friendly-fire and map compatibility.
