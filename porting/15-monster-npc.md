@@ -25,6 +25,15 @@ A pinned-source search found explicit Gravity Gun overrides in:
 
 The existing integration patch already provides a generic monster hook and the displacer-ball/shock-beam hooks, but the hornet, snark and crossbow-bolt behaviors still need an explicit Featureful-side parity check. Do not duplicate the existing displacer/shock changes.
 
+## Implemented interaction slice
+
+Added `scripts/apply-gunmod-monster-hooks.py` and wired it into the native build script. It ports the missing Gunmod Gravity Gun callbacks for:
+- Hornet: transfer ownership, double damage and defer removal by one second when grabbed during removal.
+- Snark: switch to idle animation on release, extend its remaining lifetime and transfer its owner handle.
+- Crossbow bolt: restore fly/solid/touch/think state and aim the released bolt along the player's view.
+
+The existing Featureful integration already handles the base monster hook, Displacer Ball and Shock Beam; those paths are intentionally not duplicated. This adapter is source-committed but awaits ARM64 compile and runtime checks.
+
 ## Status
 - [x] Dedicated branch created from `main`.
 - [ ] Build a classname and function-level delta inventory.
