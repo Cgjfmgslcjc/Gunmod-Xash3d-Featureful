@@ -36,7 +36,7 @@ public:
         PropRespawn();
     }
 
-    void PropRespawn()
+    void PropRespawn() override
     {
         UTIL_SetSize(pev, g_vecZero, g_vecZero);
         pev->effects &= ~EF_NODRAW;
