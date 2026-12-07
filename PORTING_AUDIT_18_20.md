@@ -41,6 +41,8 @@ The pinned Gunmod Android PAK contains eight custom weapon HUD manifests:
 - `weapon_m249.txt`
 - `weapon_shockrifle.txt`
 
+Gunmod's Gate of Babylon source also precaches `sprites/weapon_gateofbabylon.txt`, but the pinned upstream tree omits that manifest. The integration supplies `port/gunmod/assets/sprites/weapon_gateofbabylon.txt` separately and overlays it into `extras.pak`. It reuses the stock Half-Life crowbar weapon-select layout and `crosshairs` sprite, matching Gate of Babylon's crowbar viewmodel/animation base; no invented `crowbar.spr` dependency is used.
+
 New validator `scripts/audit-gunmod-hud.py` checks each manifest's declared entry count, 320/640 resolution entries, seven-field record format, sprite rectangles and every referenced sprite sheet. The pinned manifests currently pass: 9 manifests, 75 entries, no unresolved sprite-sheet references. Gunmod-owned sheets are verified against `android/pak/sprites`; sheets such as `320hud1`, `320hud2`, `640hud1`, `640hud4`, `640hud7` and `crosshairs` are explicitly classified as Half-Life base-game dependencies.
 
 The validator is invoked by `scripts/verify-upstreams.sh`. This is metadata/dependency validation, not proof that every HUD icon renders correctly on device.
