@@ -6,10 +6,11 @@ left to the final porting phase.
 """
 from pathlib import Path
 import argparse
+import os
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-FEATUREFUL = ROOT / "upstream" / "halflife-featureful"
+FEATUREFUL = Path(os.environ.get("GUNMOD_FEATUREFUL_DIR", ROOT / "upstream" / "halflife-featureful"))
 
 
 def replace_once(text: str, old: str, new: str, label: str) -> str:
