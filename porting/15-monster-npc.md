@@ -13,6 +13,18 @@ Audit monster/NPC AI and gameplay deltas: damage responses, schedules/tasks/cond
 ## Implementation rules
 Do not copy legacy AI implementation wholesale. Preserve Featureful schedules, task IDs, save tables and modern helper APIs. Any changed monster class must retain original classname, keyvalues, spawnflags and save/restore behavior. Check map compatibility and damage attribution.
 
+## Confirmed Gunmod interaction deltas
+
+A pinned-source search found explicit Gravity Gun overrides in:
+- `monsters.h`: monster lifetime/owner refresh when grabbed.
+- `hornet.h`: transfer owner, double hornet damage and delay pending removal.
+- `squeakgrenade.cpp`: reset snark idle sequence on release, extend lifetime and transfer owner.
+- `shock.cpp`: transfer owner and rotate the shock beam toward the thrower's view on release.
+- `crossbow.cpp`: restore bolt flight/touch/think state on release and aim it toward the thrower's view.
+- `displacer.cpp`: transfer owner and trigger the displacer ball on release.
+
+The existing integration patch already provides a generic monster hook and the displacer-ball/shock-beam hooks, but the hornet, snark and crossbow-bolt behaviors still need an explicit Featureful-side parity check. Do not duplicate the existing displacer/shock changes.
+
 ## Status
 - [x] Dedicated branch created from `main`.
 - [ ] Build a classname and function-level delta inventory.
