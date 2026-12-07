@@ -9,6 +9,7 @@ on:
       - "scripts/apply-ar2-disintegration.py"
       - "scripts/build-android-baseline.sh"
       - "scripts/verify-upstreams.sh"
+      - "scripts/audit-gunmod-hud.py"
       - ".github/workflows/android-native-compile.yml"
       - "upstream/**"
 
@@ -74,3 +75,31 @@ jobs:
 
       - name: Compile ARM64 native libraries (no APK)
         run: bash scripts/build-android-baseline.sh --native-only
+
+      - name: Collect and verify ARM64 game libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANDROID_DIR="$GITHUB_WORKSPACE/upstream/halflife-featureful/android"
+          OUT="$GITHUB_WORKSPACE/dist/native/arm64-v8a"
+          mkdir -p "$OUT"
+
+          for library in libhl_android_arm64.so libclient_android_arm64.so; do
+            source="$(find "$ANDROID_DIR/app" -type f -name "$library" -print -quit)"
+            [[ -n "$source" ]] || { echo "Missing native output: $library" >&2; exit 1; }
+            cp "$source" "$OUT/$library"
+            readelf -h "$OUT/$library" | grep -q 'Machine:.*AArch64' || {
+              echo "Wrong ELF architecture for $library" >&2
+              exit 1
+            }
+            echo "Verified $library"
+            sha256sum "$OUT/$library"
+          done
+
+      - name: Upload ARM64 native libraries (no APK)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gunmod-native-arm64-${{ github.sha }}
+          path: dist/native/arm64-v8a/*.so
+          if-no-files-found: error
+          retention-days: 14
