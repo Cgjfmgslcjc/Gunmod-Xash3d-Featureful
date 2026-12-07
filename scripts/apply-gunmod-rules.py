@@ -321,9 +321,9 @@ int CBarnacleGrapple::Restore(CRestore& restore)
 \t\tCreateEffect();
 #endif
 }''',
-        '''void CBarnacleGrapple::CreateBeam()
+        '''#if !CLIENT_DLL
+void CBarnacleGrapple::CreateBeam()
 {
-#if !CLIENT_DLL
 \tif (m_pBeam || !m_pTip || !m_pPlayer)
 \t\treturn;
 
@@ -336,8 +336,8 @@ int CBarnacleGrapple::Restore(CRestore& restore)
 \tm_pBeam->SetBrightness(100.0);
 \tm_pBeam->SetEndAttachment(1);
 \tm_pBeam->pev->spawnflags |= SF_BEAM_TEMPORARY;
-#endif
 }
+#endif
 
 void CBarnacleGrapple::UpdateEffect()
 {
