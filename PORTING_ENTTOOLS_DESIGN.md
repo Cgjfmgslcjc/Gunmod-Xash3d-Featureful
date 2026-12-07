@@ -1,0 +1,95 @@
+# Gunmod Entity Tools ownership and policy port design
+
+Pinned sources:
+- Gunmod: `nillerusr/gunmod@efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1`
+- Xash3D FWGS: `FWGS/xash3d-fwgs@3372becffbaa5ed0cf004c153a3b8f3eca9f3f42`
+- Half-Life Featureful: `FreeSlave/halflife-featureful@bd4ef3abccb37023c775439ba73fdcf44c5c1e66`
+
+This document separates the behavior that must be preserved from the integration point that currently prevents a safe GameDLL-only implementation.
+
+## 1. Ownership model
+
+Gunmod's `enttools_data` has two independent fields:
+- `enttools`: 0 = ordinary/map entity, 1 = temporary Entity Tools-created entity, 2 = imported/persistent Entity Tools entity.
+- `ownerid`: stable owner identity string.
+
+Do not reuse Featureful's `CBaseEntity::m_iGravGunOwner`. That field is a transient player entity index used only while the Gravity Gun owns an object; it is cleared on release/holster and is neither persistent nor an account identity.
+
+The original owner ID is not simply `GETPLAYERAUTHID`. Gunmod's GGM layer resolves a player to a GGM state and returns its registered `szUID`. `GGM_GetAuthID` is used to locate/create that state, with an IP fallback when the engine auth ID is pending. `ent_import` changes temporary state-1 entities from the session/auth identity to the registered GGM UID and state 2. The current port does not yet contain that GGM registration/account subsystem, so it cannot honestly claim exact imported-owner parity.
+
+A future GameDLL data representation can use:
+- integer state (0/1/2);
+- a saved `string_t` owner ID (or a bounded fixed string with `FIELD_CHARACTER`);
+- explicit save-table entries in Featureful `CBaseEntity::m_SaveData[]`.
+
+A string field should be saved as `FIELD_STRING`; the state should be `FIELD_INTEGER`. Save/restore must be tested, and owner metadata must be cleared when an entity is recycled or reinitialized. The entity's Gravity Gun owner field remains separate.
+
+## 2. `ent_fire` policy semantics
+
+The pinned upstream policy has three independent controls:
+
+### Player targets
+`mp_enttools_players = 0` rejects player edicts as targets. A nonzero value allows them. This is independent of owner checks and map-entity locking.
+
+### Map-entity locking
+`mp_enttools_lockmapentities != 0` rejects a target whose Entity Tools state is 0. Both temporary state 1 and imported state 2 are marked as Entity Tools entities.
+
+### Owner checks
+- `mp_enttools_checkowner = 0`: no owner-based restriction.
+- Value 1: if the recorded owner UID resolves to an online player, only that player may operate on the entity. If the entity is state 2 and its owner is offline, deny. A state-1 entity with an offline owner is not denied by this branch.
+- Value 2: require exact owner-ID equality regardless of whether the owner is online.
+
+Do not replace these rules with `pev->owner`, `m_iGravGunOwner`, network userid, or a player entity index. Those represent different concepts and have different lifetimes.
+
+## 3. Blacklist and creation-rate semantics
+
+The upstream blacklist entry contains:
+- classname wildcard pattern;
+- per-minute quota;
+- behavior: 0 block, 1 kick, 2 ban;
+- optional owner-scoped cleanup.
+
+Only a matching blacklist entry with a positive quota increments the per-player score by `1 / limit`. A zero quota blocks every matching creation. When the score plus the next increment would exceed 1, the configured behavior is applied. Optional cleanup invokes `GC_ENTTOOLS` for the requesting owner. The score/time state is per-player and resets after more than 60 seconds; it is not a global entity count.
+
+The original implementation has defects that must not be copied:
+- It checks `flEntScore > 1` before checking whether the 60-second window has expired, so a score pushed above 1 can remain blocked indefinitely.
+- `Ent_AddToBlacklist_f` checks for fewer than four arguments but reads argument 4, and writes `pattern[32]` for a 32-byte array (out of bounds).
+- `Ent_Chown_f` prints usage on a wrong argument count but does not return before reading the arguments.
+- The owner-change pattern filter has null-name edge cases.
+
+A port should use bounded storage, strict argument counts, case-insensitive wildcard matching, a monotonic per-player window, and reset-before-quota-check ordering.
+
+## 4. Garbage collection and ownership changes
+
+`GC_ENTTOOLS` removes only entities with state 1. If an owner filter is supplied, it removes only temporary entities whose stored owner ID matches. State-2 imported entities are intentionally retained. This is distinct from common GC, which removes out-of-world/dead/temporary gameplay entities.
+
+`ent_chown` changes the state and owner ID for entities matching the old state, optional old owner, and optional classname/targetname pattern. Its argument validation must be fixed in the port. `ent_import` is coupled to the GGM registration system and should remain unavailable until the replacement identity model is decided.
+
+## 5. Engine/GameDLL integration blocker
+
+In the pinned Xash3D 0.21 engine, `ent_create`, `ent_fire`, `ent_getvars`, `ent_info` and `ent_list` are handled in the engine's client-user-command dispatcher (`engine/server/sv_client.c`, `SV_ExecuteClientCommand`, `enttoolscmds[]`). When `sv_enttools_enable` is enabled, the engine finds the matching command and returns before calling `svgame.dllFuncs.pfnClientCommand`.
+
+Consequences:
+- A GameDLL `ClientCommand` hook cannot veto or authorize the engine's `ent_fire` target.
+- Registering a server console command with `pfnAddServerCommand` does not intercept this client-user-command path.
+- The GameDLL cannot mark entities created by the engine's `ent_create` without an additional creation callback/wrapper.
+- Merely adding `mp_enttools_checkowner` and `mp_enttools_lockmapentities` cvars would provide no enforcement and would create a false security claim.
+
+Two viable integration designs remain:
+
+1. **Engine callback:** extend the engine/GameDLL interface with a policy callback invoked by `SV_EntFire_f` before any target mutation/use, plus a creation callback for `ent_create`. This requires rebuilding and distributing a matching custom Xash3D engine; it is not compatible with an unmodified installed 0.21 engine.
+2. **GameDLL-owned replacement:** disable the engine's `sv_enttools_enable` path and provide a policy-aware GameDLL command implementation for the subset of `ent_fire` / `ent_create` needed. This duplicates engine command behavior and must be treated as a deliberate replacement, not a small hook.
+
+For the current mod-extension target, which builds the Featureful GameDLL but does not build/replace the user's installed Xash3D engine, do not claim owner-policy enforcement until one of these designs is explicitly selected. Keep the engine-provided commands as-is when security policies are not enabled; do not silently override them.
+
+## 6. Current status and next implementation gate
+
+- Owner-state semantics: source-audited.
+- Stable identity: blocked on deciding whether to port GGM account registration or define a SteamID/IP-based replacement.
+- Persistent entity metadata: not added; do not alias the Gravity Gun owner field.
+- Per-player quota state and blacklist: semantics audited; no unsafe upstream code copied.
+- `ent_fire` authorization: blocked on the engine/GameDLL integration choice above.
+- `ent_create` ownership marking: blocked on a creation callback or GameDLL-owned wrapper.
+- `GC_ENTTOOLS`, `ent_import`, `ent_chown`: not implemented; their state-transition rules are documented above.
+
+No policy cvars are presented as enforced until the dispatch integration exists.
