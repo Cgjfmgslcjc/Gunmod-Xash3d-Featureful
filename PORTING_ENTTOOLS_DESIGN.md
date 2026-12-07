@@ -13,7 +13,7 @@ Gunmod's `enttools_data` has two independent fields:
 - `enttools`: 0 = ordinary/map entity, 1 = temporary Entity Tools-created entity, 2 = imported/persistent Entity Tools entity.
 - `ownerid`: stable owner identity string.
 
-Do not reuse Featureful's `CBaseEntity::m_iGravGunOwner`. That field is a transient player entity index used only while the Gravity Gun owns an object; it is cleared on release/holster and is neither persistent nor an account identity.
+Do not treat Featureful's `CBaseEntity::m_iGravGunOwner` as an account identity. It is a transient player entity index used while the Gravity Gun owns an object and is cleared on release/holster. The integration now adds it to `CBaseEntity::m_SaveData` as `FIELD_INTEGER` so an in-progress grab can survive save/restore; it still is not a stable UID and must not replace the GGM owner ID.
 
 The original owner ID is not simply `GETPLAYERAUTHID`. Gunmod's GGM layer resolves a player to a GGM state and returns its registered `szUID`. `GGM_GetAuthID` is used to locate/create that state, with an IP fallback when the engine auth ID is pending. `ent_import` changes temporary state-1 entities from the session/auth identity to the registered GGM UID and state 2. The current port does not yet contain that GGM registration/account subsystem, so it cannot honestly claim exact imported-owner parity.
 
