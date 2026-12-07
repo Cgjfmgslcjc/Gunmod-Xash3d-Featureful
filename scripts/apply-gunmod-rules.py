@@ -231,21 +231,7 @@ def transform_shockbeam(text: str) -> str:
 
 
 def transform_shockrifle(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tvoid Holster() override;", "Shock Rifle server-authoritative prediction and holster ammo safeguard")
-    text = replace_once(
-        text,
-        "bool CShockrifle::HandleAttackSubstitution(bool altMode)",
-        """void CShockrifle::Holster()
-{
-    CBasePlayerWeapon::Holster();
-    // Gunmod guarantees one shock charge when the weapon is put away empty.
-    if (m_pPlayer && m_pPlayer->m_rgAmmo[PrimaryAmmoIndex()] <= 0)
-        m_pPlayer->m_rgAmmo[PrimaryAmmoIndex()] = 1;
-}
-
-bool CShockrifle::HandleAttackSubstitution(bool altMode)""",
-        "Shock Rifle holster minimum-ammo behavior",
-    )
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }", "Shock Rifle server-authoritative prediction")
     pairs = [
         ('params.worldModel = "models/w_shock_rifle.mdl";', 'params.worldModel = "models/w_shock.mdl";'),
         ("params.fire.projectileOffsetSide = 9.0f;", "params.fire.projectileOffsetSide = 12.0f;"),
