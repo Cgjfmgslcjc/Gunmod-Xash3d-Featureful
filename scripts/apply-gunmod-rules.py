@@ -66,6 +66,12 @@ list(APPEND CLDLL_SOURCES "${GUNMOD_PORT_DIR}/big_cock.cpp")
 add_library (${CLDLL_LIBRARY} SHARED ${CLDLL_SOURCES})"""
     return replace_once(text, anchor, insertion, "cl_dll/CMakeLists.txt Big Cock client registration")
 
+def transform_cbase_save(text: str) -> str:
+    anchor = "\tDEFINE_FIELD( CBaseEntity, m_EFlags, FIELD_CHARACTER ),\n"
+    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER ),\n"
+    return replace_once(text, anchor, insertion, "Persist the Gunmod Gravity Gun owner index on entities")
+
+
 def transform_player_header(text: str) -> str:
     return replace_once(text, "\tbool m_bunnyhop;\n};", "\tbool m_bunnyhop;\n\t// Gunmod bottle interaction state.\n\tbool m_bSitted;\n};", "player.h bottle-sitting state")
 
@@ -646,6 +652,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_cmake),
         (FEATUREFUL / "dlls" / "client.cpp", transform_client_enttools_dispatch),
         (FEATUREFUL / "cl_dll" / "CMakeLists.txt", transform_client_cmake),
+        (FEATUREFUL / "dlls" / "cbase.cpp", transform_cbase_save),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
         (FEATUREFUL / "dlls" / "player.cpp", transform_player_cpp),
         (FEATUREFUL / "dlls" / "game.cpp", transform_game),
