@@ -61,7 +61,7 @@ public:
 	void Precache() override;
 	void EXPORT FollowPlayerThink();
 	bool FireBolts();
-	bool Intersects(const CGateOfBabylonSpawner* other) const;
+	bool Intersects(const CGateOfBabylonSpawner* other);
 
 #ifndef CLIENT_DLL
 	int Save(CSave& save) override;
@@ -442,12 +442,11 @@ bool CGateOfBabylonSpawner::FireBolts()
 	return true;
 }
 
-bool CGateOfBabylonSpawner::Intersects(const CGateOfBabylonSpawner* other) const
+bool CGateOfBabylonSpawner::Intersects(const CGateOfBabylonSpawner* other)
 {
 	if (!other)
 		return false;
-	const CGateOfBabylon* weapon =
-		static_cast<const CGateOfBabylon*>(static_cast<const CBaseEntity*>(m_hWeapon));
+	CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
 	const float threshold = weapon ? 16.0f * weapon->pev->scale : 0.0f;
 	// Gunmod evaluates the spacing threshold against the owning weapon's scale.
 	// Keep its OR rejection semantics: either nearly aligned axis rejects a spot.
