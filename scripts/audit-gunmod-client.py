@@ -13,10 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GUNMOD = ROOT / "upstream" / "gunmod"
 FEATUREFUL = ROOT / "upstream" / "halflife-featureful"
 
-HUD_MESSAGES = (
-    "WeaponList", "CurWeapon", "AmmoX", "AmmoPickup",
-    "WeapPickup", "ItemPickup",
-)
+HUD_MESSAGES = ("WeaponList", "CurWeapon", "AmmoX", "AmmoPickup", "WeapPickup", "ItemPickup")
 SECONDARY_MESSAGES = ("SecAmmoVal", "SecAmmoIcon")
 WEAPON_IDS = {
     "WEAPON_GRAVGUN": 31,
@@ -35,23 +32,25 @@ def check_message_contract(tree: Path, label: str) -> list[str]:
     secondary = require_file(tree / "cl_dll" / "ammo_secondary.cpp")
     failures = []
     for message in HUD_MESSAGES:
-        if not re.search(rf"MsgFunc_{message}\\s*\\(", ammo):
+        if not re.search(rf"MsgFunc_{message}\s*\(", ammo):
             failures.append(f"{label}: CHudAmmo lacks MsgFunc_{message}")
     for message in SECONDARY_MESSAGES:
-        if not re.search(rf"MsgFunc_{message}\\s*\\(", secondary):
+        if not re.search(rf"MsgFunc_{message}\s*\(", secondary):
             failures.append(f"{label}: secondary ammo HUD lacks MsgFunc_{message}")
     if "ammo2" not in ammo:
-        failures.append(f"{label}: weapon sprite loader does not reference secondary ammo sprite key 'ammo2'")
+        failures.append(f"{label}: weapon sprite loader lacks secondary ammo sprite key 'ammo2'")
     if "MAX_SEC_AMMO_VALUES" not in secondary:
         failures.append(f"{label}: secondary ammo display capacity is not declared")
     return failures
 
 def read_weapon_ids(path: Path) -> dict[str, int]:
     text = require_file(path)
-    found = {}
-    for name, value in re.findall(r"^\\s*#define\\s+(WEAPON_[A-Z0-9_]+)\\s+(\\d+)\\b", text, re.M):
-        found[name] = int(value)
-    return found
+    return {
+        name: int(value)
+        for name, value in re.findall(
+            r"^\s*#define\s+(WEAPON_[A-Z0-9_]+)\s+(\d+)\b", text, re.M
+        )
+    }
 
 def main() -> int:
     failures = []
@@ -65,24 +64,21 @@ def main() -> int:
             if ids.get(name) != expected:
                 failures.append(f"{label}: {name} expected {expected}, got {ids.get(name)!r}")
 
-    # The original Gunmod Android client intentionally does not compile the
-    # custom server weapon translation units. Keep this explicit: HUD/event
-    # parity must come from generic WeaponList/HUD metadata or actual client
-    # event call sites, not by compiling server weapon classes into the client.
+    # The original Android client does not compile custom server weapon classes.
     manifest = require_file(GUNMOD / "cl_dll" / "Android.mk")
     for forbidden in ("../dlls/gravgun.cpp", "../dlls/ar2.cpp",
                       "../dlls/big_cock.cpp", "../dlls/gateofbabylon.cpp"):
         if forbidden in manifest:
-            failures.append(f"Gunmod Android client unexpectedly compiles server weapon source {forbidden}")
+            failures.append(f"Gunmod Android client unexpectedly compiles {forbidden}")
 
     if failures:
-        print("\\n".join("FAIL: " + item for item in failures), file=sys.stderr)
+        print("\n".join("FAIL: " + item for item in failures), file=sys.stderr)
         return 1
-    print("OK: Gunmod and Featureful expose the standard WeaponList/CurWeapon/ammo HUD message handlers")
-    print("OK: both client HUDs support the secondary ammo message contract and ammo2 sprite metadata")
+    print("OK: standard WeaponList/CurWeapon/ammo HUD message handlers exist in both clients")
+    print("OK: secondary-ammo message handlers and ammo2 sprite metadata exist in both clients")
     print("OK: custom weapon IDs 31-34 match in both shared headers")
-    print("OK: Gunmod Android client manifest keeps server-authoritative weapon classes out of the client target")
-    print("NOTE: visual rendering, local effects, input/viewmodel parity and network behavior still require later runtime checks")
+    print("OK: server-authoritative weapon classes remain out of Gunmod's Android client target")
+    print("NOTE: visual rendering, local effects, input/viewmodel parity and runtime networking remain unverified")
     return 0
 
 if __name__ == "__main__":
