@@ -10,8 +10,13 @@
 class CFlyingCrowbar : public CBaseEntity
 {
 public:
+    int Save(CSave& save) override;
+    int Restore(CRestore& restore) override;
+    static TYPEDESCRIPTION m_SaveData[];
+
     void Spawn() override
     {
+        m_hOwner = nullptr;
         Precache();
         pev->movetype = MOVETYPE_TOSS;
         pev->solid = SOLID_BBOX;
@@ -43,10 +48,11 @@ public:
         {
             TraceResult tr = UTIL_GetGlobalTrace();
             ClearMultiDamage();
-            other->TraceAttack(pev, pev, DamageInfo(pev->dmg, DMG_GIB_CORPSE),
-                               pev->velocity.Normalize(), &tr);
             CBaseEntity* owner = m_hOwner;
-            ApplyMultiDamage(pev, owner ? owner->pev : pev);
+            entvars_t* attacker = owner ? owner->pev : pev;
+            other->TraceAttack(pev, attacker, DamageInfo(pev->dmg, DMG_ALWAYSGIB),
+                               pev->velocity.Normalize(), &tr);
+            ApplyMultiDamage(pev, attacker);
         }
 
         if (other->IsPlayer())
@@ -56,12 +62,9 @@ public:
         else
         {
             EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, "weapons/cbar_hit1.wav", 1.0f, ATTN_NORM, 0, 100);
-            if (UTIL_PointContents(pev->origin) != CONTENTS_WATER)
-            {
-                UTIL_Sparks(pev->origin);
-                UTIL_Sparks(pev->origin);
-                UTIL_Sparks(pev->origin);
-            }
+            UTIL_Sparks(pev->origin);
+            UTIL_Sparks(pev->origin);
+            UTIL_Sparks(pev->origin);
         }
 
         pev->effects |= EF_NODRAW;
@@ -89,10 +92,9 @@ public:
     void BubbleThink()
     {
         pev->owner = nullptr;
-        pev->nextthink = gpGlobals->time + 0.25f;
+        SetThink(nullptr);
         EMIT_SOUND_DYN(ENT(pev), CHAN_VOICE, "weapons/cbar_miss1.wav", 1.0f, ATTN_NORM, 0, 120);
-        if (pev->waterlevel)
-            UTIL_BubbleTrail(pev->origin - pev->velocity * 0.1f, pev->origin, 1);
+        UTIL_BubbleTrail(pev->origin - pev->velocity * 0.1f, pev->origin, 1);
     }
 
     float TouchGravGun(CBaseEntity* attacker, int stage) override
@@ -119,7 +121,7 @@ public:
         }
         if (stage == 3)
         {
-            angularImpulse = RANDOM_LONG(-500, -1000);
+            angularImpulse = RANDOM_LONG(-1000, -500);
             pev->avelocity.x = angularImpulse;
             pev->dmg -= int(angularImpulse / 10);
             SetThink(&CFlyingCrowbar::BubbleThink);
@@ -131,5 +133,24 @@ public:
 private:
     EHANDLE m_hOwner;
 };
+
+TYPEDESCRIPTION CFlyingCrowbar::m_SaveData[] =
+{
+    DEFINE_FIELD(CFlyingCrowbar, m_hOwner, FIELD_EHANDLE),
+};
+
+int CFlyingCrowbar::Save(CSave& save)
+{
+    if (!CBaseEntity::Save(save))
+        return 0;
+    return save.WriteFields("CFlyingCrowbar", this, m_SaveData, ARRAYSIZE(m_SaveData));
+}
+
+int CFlyingCrowbar::Restore(CRestore& restore)
+{
+    if (!CBaseEntity::Restore(restore))
+        return 0;
+    return restore.ReadFields("CFlyingCrowbar", this, m_SaveData, ARRAYSIZE(m_SaveData));
+}
 
 LINK_ENTITY_TO_CLASS(flying_crowbar, CFlyingCrowbar)
