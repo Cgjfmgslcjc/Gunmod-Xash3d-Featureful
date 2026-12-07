@@ -208,11 +208,162 @@ def transform_displacer(text: str) -> str:
 
 
 def transform_grapple(text: str) -> str:
-    return replace_once(
+    text = replace_once(
         text,
         "int WeaponId() const override { return WEAPON_GRAPPLE; }",
         "int WeaponId() const override { return WEAPON_GRAPPLE; }\n\tbool UseDecrement() override { return false; }",
         "Grapple must disable client weapon prediction like Gunmod",
+    )
+    text = replace_once(
+        text,
+        '#include "grapple_tonguetip.h"\n',
+        '''#include "grapple_tonguetip.h"
+
+TYPEDESCRIPTION CBarnacleGrappleTip::m_SaveData[] =
+{
+    DEFINE_FIELD(CBarnacleGrappleTip, m_GrappleType, FIELD_INTEGER),
+    DEFINE_FIELD(CBarnacleGrappleTip, m_bIsStuck, FIELD_BOOLEAN),
+    DEFINE_FIELD(CBarnacleGrappleTip, m_bMissed, FIELD_BOOLEAN),
+    DEFINE_FIELD(CBarnacleGrappleTip, m_hGrappleTarget, FIELD_EHANDLE),
+    DEFINE_FIELD(CBarnacleGrappleTip, m_vecOriginOffset, FIELD_VECTOR),
+};
+IMPLEMENT_SAVERESTORE(CBarnacleGrappleTip, CBaseEntity)
+''',
+        "Grapple tip save/restore registration",
+    )
+    text = replace_once(
+        text,
+        "void DestroyEffect();\n",
+        "void DestroyEffect();\n#if !CLIENT_DLL\n\tvoid CreateBeam();\n#endif\n",
+        "Grapple temporary beam recreation helper declaration",
+    )
+    text = replace_once(
+        text,
+        '''TYPEDESCRIPTION\tCBarnacleGrapple::m_SaveData[] =
+{
+\tDEFINE_FIELD( CBarnacleGrapple, m_pBeam, FIELD_CLASSPTR ),
+\tDEFINE_FIELD( CBarnacleGrapple, m_flShootTime, FIELD_TIME ),
+\tDEFINE_FIELD( CBarnacleGrapple, m_fireState, FIELD_INTEGER ),
+};
+IMPLEMENT_SAVERESTORE( CBarnacleGrapple, CBasePlayerWeapon )''',
+        '''TYPEDESCRIPTION\tCBarnacleGrapple::m_SaveData[] =
+{
+\tDEFINE_FIELD( CBarnacleGrapple, m_pTip, FIELD_CLASSPTR ),
+\tDEFINE_FIELD( CBarnacleGrapple, m_flShootTime, FIELD_TIME ),
+\tDEFINE_FIELD( CBarnacleGrapple, m_flDamageTime, FIELD_TIME ),
+\tDEFINE_FIELD( CBasePlayerWeapon, m_fireState, FIELD_INTEGER ),
+\tDEFINE_FIELD( CBarnacleGrapple, m_bGrappling, FIELD_BOOLEAN ),
+\tDEFINE_FIELD( CBarnacleGrapple, m_bMissed, FIELD_BOOLEAN ),
+\tDEFINE_FIELD( CBarnacleGrapple, m_bMomentaryStuck, FIELD_BOOLEAN ),
+};
+
+int CBarnacleGrapple::Save(CSave& save)
+{
+\tif (!CBasePlayerWeapon::Save(save))
+\t\treturn 0;
+\treturn save.WriteFields("CBarnacleGrapple", this, m_SaveData, ARRAYSIZE(m_SaveData));
+}
+
+int CBarnacleGrapple::Restore(CRestore& restore)
+{
+\tif (!CBasePlayerWeapon::Restore(restore))
+\t\treturn 0;
+\tconst int result = restore.ReadFields("CBarnacleGrapple", this, m_SaveData, ARRAYSIZE(m_SaveData));
+\t// The beam is SF_BEAM_TEMPORARY and is discarded by the engine on load.
+\tm_pBeam = nullptr;
+\treturn result;
+}''',
+        "Grapple weapon persistent state save/restore",
+    )
+    text = replace_once(
+        text,
+        '''\tif( !m_pBeam )
+\t{
+\t\tm_pBeam = CBeam::BeamCreate( "sprites/tongue.spr", 16 );
+
+\t\tm_pBeam->EntsInit( m_pTip->entindex(), m_pPlayer->entindex() );
+
+\t\tm_pBeam->SetFlags( BEAM_FSOLID );
+
+\t\tm_pBeam->SetBrightness( 100.0 );
+
+\t\tm_pBeam->SetEndAttachment( 1 );
+
+\t\tm_pBeam->pev->spawnflags |= SF_BEAM_TEMPORARY;
+\t}''',
+        '''\tCreateBeam();''',
+        "Grapple effect uses shared beam creation helper",
+    )
+    text = replace_once(
+        text,
+        '''void CBarnacleGrapple::UpdateEffect()
+{
+#if !CLIENT_DLL
+\tif( !m_pBeam || !m_pTip )
+\t\tCreateEffect();
+#endif
+}''',
+        '''void CBarnacleGrapple::CreateBeam()
+{
+#if !CLIENT_DLL
+\tif (m_pBeam || !m_pTip || !m_pPlayer)
+\t\treturn;
+
+\tm_pBeam = CBeam::BeamCreate("sprites/tongue.spr", 16);
+\tif (!m_pBeam)
+\t\treturn;
+
+\tm_pBeam->EntsInit(m_pTip->entindex(), m_pPlayer->entindex());
+\tm_pBeam->SetFlags(BEAM_FSOLID);
+\tm_pBeam->SetBrightness(100.0);
+\tm_pBeam->SetEndAttachment(1);
+\tm_pBeam->pev->spawnflags |= SF_BEAM_TEMPORARY;
+#endif
+}
+
+void CBarnacleGrapple::UpdateEffect()
+{
+#if !CLIENT_DLL
+\tif (!m_pTip)
+\t{
+\t\tCreateEffect();
+\t\treturn;
+\t}
+
+\t// Recreate only the transient beam after restore; keep the restored tip
+\t// and its grapple target/offset state intact.
+\tif (!m_pBeam)
+\t\tCreateBeam();
+#endif
+}''',
+        "Grapple beam is recreated without replacing restored tip",
+    )
+    text = replace_once(
+        text,
+        '''\tUTIL_RemoveAndClean(m_pBeam);
+
+\tif( m_pTip )''',
+        '''\tUTIL_RemoveAndClean(m_pBeam);
+\tm_pBeam = nullptr;
+
+\tif( m_pTip )''',
+        "Grapple beam pointer cleared after cleanup",
+    )
+    return text
+
+
+def transform_grapple_tonguetip(text: str) -> str:
+    text = replace_once(
+        text,
+        "public:\n\tvoid Precache() override;",
+        "public:\n\tDECLARE_SAVERESTORE();\n\tvoid Precache() override;",
+        "Grapple tip declares save/restore",
+    )
+    return replace_once(
+        text,
+        "\tm_bIsStuck = false;\n\tm_bMissed = false;",
+        "\tm_GrappleType = GRAPPLE_NOT_A_TARGET;\n\tm_bIsStuck = false;\n\tm_bMissed = false;\n\tm_hGrappleTarget = nullptr;\n\tm_vecOriginOffset = g_vecZero;",
+        "Initialize Grapple tip state before first save",
     )
 
 
@@ -476,6 +627,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "multiplay_gamerules.cpp", transform_multiplay),
         (FEATUREFUL / "dlls" / "m249.cpp", transform_m249),
         (FEATUREFUL / "dlls" / "displacer.cpp", transform_displacer),
+        (FEATUREFUL / "dlls" / "grapple_tonguetip.h", transform_grapple_tonguetip),
         (FEATUREFUL / "dlls" / "grapple.cpp", transform_grapple),
         (FEATUREFUL / "dlls" / "displacerball.h", transform_displacerball),
         (FEATUREFUL / "dlls" / "ggrenade.h", transform_ggrenade),
