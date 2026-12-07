@@ -344,5 +344,9 @@ python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset r
 
 echo "OK: source-wide Gunmod asset reference audit completed"
 
+[[ -f scripts/audit-gunmod-hud.py ]] || fail "Custom Gunmod HUD audit script is missing"
+python3 scripts/audit-gunmod-hud.py || fail "Custom Gunmod HUD metadata or sprite dependencies are invalid"
+echo "OK: all custom Gunmod HUD manifests and sprite dependencies are valid"
+
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
