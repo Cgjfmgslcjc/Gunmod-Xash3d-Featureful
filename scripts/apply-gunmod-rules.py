@@ -249,6 +249,15 @@ bool CShockrifle::HandleAttackSubstitution(bool altMode)""",
         ("params.fire.autoAimDegree = AUTOAIM_10DEGREES;", "params.fire.autoAimDegree = 0.0f;"),
         ("params.recharge.interval = bIsMultiplayer() ? 0.25f : 0.5f;", "params.recharge.interval = 0.6f;"),
         ("params.recharge.delayAfterFire = 1.0f;", "params.recharge.delayAfterFire = 0.0f;"),
+        ("beamVisual.SetLife(0.08f);", "beamVisual.SetLife(1.5f);"),
+        ("beamVisual.SetBeamWidth(1);", "beamVisual.SetBeamWidth(10);"),
+        ("beamVisual.SetBeamNoise(75);", "beamVisual.SetBeamNoise(100);"),
+        ("beamVisual.SetBeamScrollRate(30);", "beamVisual.SetBeamScrollRate(0);"),
+        ("beamVisual.SetFramerate(10);", "beamVisual.SetFramerate(12);"),
+        ("beamVisual.SetAlpha(190);", "beamVisual.SetAlpha(225);"),
+        ("beamVisual.SetColor(Color3(0, 253, 253));", "beamVisual.SetColor(Color3(55, 255, 255));"),
+        ("viewmodelBeam2.startAttachment = 1;", "viewmodelBeam2.visual = beamVisual;\\n\\tviewmodelBeam2.startAttachment = 1;"),
+        ("viewmodelBeam3.startAttachment = 1;", "viewmodelBeam3.visual = beamVisual;\\n\\tviewmodelBeam3.startAttachment = 1;"),
     ]
     for index, (old, new) in enumerate(pairs):
         text = replace_once(text, old, new, f"Shock Rifle Gunmod parity parameter {index + 1}")
