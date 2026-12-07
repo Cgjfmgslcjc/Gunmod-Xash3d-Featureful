@@ -11,7 +11,7 @@ LINK_ENTITY_TO_CLASS(gm_grenade, CGMGrenade)
 
 void CGMGrenade::Precache()
 {
-    CGGrenade::Precache();
+    CGrenade::Precache();
     PRECACHE_MODEL("models/grenade.mdl");
     PRECACHE_MODEL("models/w_grenade.mdl");
     PRECACHE_MODEL("sprites/glow02.spr");
@@ -81,7 +81,7 @@ void CGMGrenade::BounceTouch(CBaseEntity* pOther)
         if (pevOwner)
         {
             TraceResult trace = UTIL_GetGlobalTrace();
-            pOther->ApplyTraceAttack(this, pevOwner, DamageInfo(1.0f, DMG_CLUB), gpGlobals->v_forward, &trace);
+            pOther->ApplyTraceAttack(pev, pevOwner, DamageInfo(1.0f, DMG_CLUB), gpGlobals->v_forward, &trace);
         }
         m_flNextAttack = gpGlobals->time + 1.0f;
     }
