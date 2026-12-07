@@ -233,6 +233,24 @@ IMPLEMENT_SAVERESTORE(CBarnacleGrappleTip, CBaseEntity)
     )
     text = replace_once(
         text,
+        "\tm_bIsStuck = false;\n\tm_bMissed = false;",
+        "\tm_GrappleType = GRAPPLE_NOT_A_TARGET;\n\tm_bIsStuck = false;\n\tm_bMissed = false;\n\tm_hGrappleTarget = nullptr;\n\tm_vecOriginOffset = g_vecZero;",
+        "Initialize Grapple tip state before first save",
+    )
+    text = replace_once(
+        text,
+        "p->iPosition = 3;",
+        "p->iPosition = 2;",
+        "Restore Gunmod Grapple inventory position",
+    )
+    text = replace_once(
+        text,
+        'float flDamage = GetSkillValue("plr_grapple");',
+        "float flDamage = 30.0f;",
+        "Restore Gunmod fixed grapple damage",
+    )
+    text = replace_once(
+        text,
         "void DestroyEffect();\n",
         "void DestroyEffect();\n#if !CLIENT_DLL\n\tvoid CreateBeam();\n#endif\n",
         "Grapple temporary beam recreation helper declaration",
@@ -353,17 +371,11 @@ void CBarnacleGrapple::UpdateEffect()
 
 
 def transform_grapple_tonguetip(text: str) -> str:
-    text = replace_once(
+    return replace_once(
         text,
         "public:\n\tvoid Precache() override;",
         "public:\n\tDECLARE_SAVERESTORE();\n\tvoid Precache() override;",
         "Grapple tip declares save/restore",
-    )
-    return replace_once(
-        text,
-        "\tm_bIsStuck = false;\n\tm_bMissed = false;",
-        "\tm_GrappleType = GRAPPLE_NOT_A_TARGET;\n\tm_bIsStuck = false;\n\tm_bMissed = false;\n\tm_hGrappleTarget = nullptr;\n\tm_vecOriginOffset = g_vecZero;",
-        "Initialize Grapple tip state before first save",
     )
 
 
