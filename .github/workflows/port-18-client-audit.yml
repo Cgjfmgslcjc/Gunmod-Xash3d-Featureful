@@ -1,0 +1,27 @@
+name: Gunmod client manifest audit
+
+on:
+  push:
+    paths:
+      - "scripts/audit-gunmod-client.py"
+      - ".github/workflows/port-18-client-audit.yml"
+      - "upstream/**"
+  pull_request:
+    paths:
+      - "scripts/audit-gunmod-client.py"
+      - ".github/workflows/port-18-client-audit.yml"
+      - "upstream/**"
+
+permissions:
+  contents: read
+
+jobs:
+  client-manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Audit original client source list and event scripts
+        run: python3 scripts/audit-gunmod-client.py --strict
