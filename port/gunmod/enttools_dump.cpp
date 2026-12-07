@@ -49,7 +49,7 @@ size_t FieldElementSize(int type)
     case FIELD_BOOLEAN:
     case FIELD_CHARACTER: return sizeof(byte);
     case FIELD_SHORT: return sizeof(short);
-    case FIELD_FUNCTION: return sizeof(void*) * 2;
+    case FIELD_FUNCTION: return sizeof(void*);
     case FIELD_INT64: return sizeof(std::uint64_t);
     default: return 0;
     }
