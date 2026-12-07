@@ -1,4 +1,4 @@
-# Gunmod migration audit — workers 18–20
+# Supplemental audit — client HUD, resources and Android build
 
 Pinned source snapshots:
 - Xash3D FWGS 0.21: `3372becffbaa5ed0cf004c153a3b8f3eca9f3f42`
@@ -67,14 +67,14 @@ Remaining work is to finish classifying the non-PAK references in `scripts/audit
 
 ## 20 — Android build and device validation
 
-The ARM64 native-only workflow `Android ARM64 native compile (no APK)` completed successfully for commit `df1cbf9bbca13dc0cb932b437d40aa36c8871568` (run `47833221448`). Its compile step builds the Featureful Android native targets, including the server and client game libraries. It did not assemble an APK and did not run on a device.
+The ARM64 native-only workflow `Android ARM64 native compile (no APK)` completed successfully for commit `d116ab7a0c2704ae872b774210b429fd7aebb3e3` (run `47841437566`). It compiled both the Featureful server and client libraries for ARM64, then verified their ELF machine type. This run includes the Big Cock client-parameter source registration and the Gate of Babylon EHANDLE/signature fixes. It did not assemble an APK and did not run on a device. An earlier successful native compile at `df1cbf9` remains historical evidence only.
 
 The workflow has now been extended to:
 1. collect `libhl_android_arm64.so` and `libclient_android_arm64.so` from the native build output;
 2. verify both ELF headers report AArch64;
 3. upload them as a 14-day GitHub Actions artifact named `gunmod-native-arm64-<commit>`.
 
-The new artifact-upload path is not yet validated until the workflow triggered by this change completes. It is a native-library artifact only, not an installable APK and not a complete game-data package.
+The artifact-upload path is now validated. GitHub Actions artifact `gunmod-native-arm64-d116ab7a0c2704ae872b774210b429fd7aebb3e3` (artifact ID `16069176986`, 30,826,836 bytes, SHA-256 `e6b24ce40552c77fb0167defd78c8f2a008da726dee62b8be177a78b734e3efb`) contains the two ARM64 native libraries and expires on 2026-12-21. It is a native-library artifact only, not an installable APK and not a complete game-data package.
 
 APK packaging remains intentionally paused until the porting matrix, client integration, resource/map coverage and runtime-readiness gates are satisfied. Real-device testing remains pending; no successful on-device launch, weapon, HUD, multiplayer or save/restore test is claimed here.
 
