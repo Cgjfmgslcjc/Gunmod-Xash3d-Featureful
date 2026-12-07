@@ -185,7 +185,7 @@ The pinned Gunmod code distinguishes two different kinds of ownership that must 
 
 The upstream per-player creation-rate state (`m_ggm.flEntScore`, `m_ggm.flEntTime`) is also separate from the target's existing Gravity Gun state and has not been added to the target player class. A correct implementation needs a dedicated bounded per-player state, stable owner-ID acquisition, explicit save/restore policy for the ownership metadata, and cleanup on disconnect/entity removal.
 
-No owner metadata or creation-rate implementation was added in this step. Do not implement owner-scoped cleanup by testing `pev->owner` or `m_iGravGunOwner`: both represent different engine/gameplay relationships and are not substitutes for the original stable owner ID.
+No owner metadata or creation-rate implementation was added in this step. Do not implement owner-scoped cleanup by testing `pev->owner` or `m_iGravGunOwner`: both represent different engine/gameplay relationships and are not substitutes for the original stable owner ID. The pinned engine dispatches `ent_fire` before GameDLL `pfnClientCommand`, so the GameDLL cannot currently enforce this policy on the built-in command; see [PORTING_ENTTOOLS_DESIGN.md](PORTING_ENTTOOLS_DESIGN.md) before selecting an integration path.
 
 ## 20 — Entity Tools policy semantics (deeper source trace)
 
@@ -200,7 +200,7 @@ Additional inspection of the pinned `enttools.cpp` and `gravgunmod.cpp` clarifie
 
 This trace means the port cannot faithfully implement ownership with only a boolean “created by tools” marker or a single entity owner pointer. It needs the two-state lifecycle, the auth-ID-to-registered-UID import transition, and the exact GC filtering rules. The original `ent_chown` handler also prints usage on an incorrect argument count but fails to return before reading arguments; the port should validate all six arguments and return before parsing when invalid.
 
-Status: policy semantics source-audited; no ownership, blacklist, import, chown or GC_ENTTOOLS implementation was added in this step.
+Status: policy semantics source-audited; no ownership, blacklist, import, chown or GC_ENTTOOLS implementation was added in this step. The engine/GameDLL dispatch boundary is now confirmed: built-in `ent_fire` bypasses GameDLL `ClientCommand`, so policy enforcement requires either an engine callback/custom engine build or a deliberate GameDLL-owned replacement. See [PORTING_ENTTOOLS_DESIGN.md](PORTING_ENTTOOLS_DESIGN.md).
 
 ## 21 — `ent_dump` compatibility blocker in Featureful save API
 
