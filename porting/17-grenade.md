@@ -15,6 +15,17 @@ The AR2 energy sphere (`ar2grenade`) is a dedicated projectile and is owned by t
 ## Implementation rules
 Retain Featureful entity lifecycle and save/restore conventions. Port the actual Gunmod deltas, not a second copy of stock grenade code. Keep classname and map/weapon compatibility stable. Any Gravity Gun hook must use the existing `TouchGravGun` integration rather than introducing a competing interaction path.
 
+## Implemented source slice
+
+- Added `port/gunmod/gm_grenade.h/.cpp`, a Featureful `CGrenade` subclass linked as `gm_grenade`.
+- Reuses Featureful explosion, radius damage, ownership, and base save/restore behavior.
+- Restores Gunmod's distinct collision debounce, slow-motion danger sound, bounce friction, tumble timer, water slowdown and damage impulse.
+- Stores debounce/danger state in entity vars to avoid adding unsaved C++ member state.
+- Added `scripts/apply-gm-grenade.py` to register the source in the Featureful server CMake target and point the configurable hand-grenade weapon at `gm_grenade`.
+- Wired the adapter into `scripts/build-android-baseline.sh`.
+
+Important: this source slice is committed, but it is not yet compile-verified or runtime-verified. Exact throw-velocity parity and cooked-fuse timing still require in-game testing.
+
 ## Status
 - [x] Dedicated branch created from `main`.
 - [ ] Confirm exact Gunmod grenade source and behavior delta.
