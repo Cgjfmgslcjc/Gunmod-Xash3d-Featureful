@@ -12,6 +12,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SPRITES = ROOT / "upstream" / "gunmod" / "android" / "pak" / "sprites"
+INTEGRATION_SPRITES = ROOT / "port" / "gunmod" / "assets" / "sprites"
+
+
+def manifest_path(name: str) -> Path:
+    integration = INTEGRATION_SPRITES / name
+    return integration if integration.is_file() else SPRITES / name
 
 MANIFESTS = (
     "weapon_ar2.txt",
@@ -22,6 +28,7 @@ MANIFESTS = (
     "weapon_knife.txt",
     "weapon_m249.txt",
     "weapon_shockrifle.txt",
+    "weapon_gateofbabylon.txt",
 )
 
 # These sheets are not shipped in Gunmod's Android PAK; they are standard
@@ -33,6 +40,7 @@ BASE_GAME_SHEETS = {
     "640hud4",
     "640hud7",
     "crosshairs",
+    "crowbar",
 }
 
 
@@ -81,7 +89,7 @@ def main() -> int:
         raise SystemExit(f"Pinned Gunmod sprite directory is missing: {SPRITES}")
 
     pak_sheets = {path.stem for path in SPRITES.glob("*.spr")}
-    missing_manifests = [name for name in MANIFESTS if not (SPRITES / name).is_file()]
+    missing_manifests = [name for name in MANIFESTS if not manifest_path(name).is_file()]
     if missing_manifests:
         raise SystemExit("Missing custom HUD manifests: " + ", ".join(missing_manifests))
 
@@ -89,7 +97,7 @@ def main() -> int:
     used_pak: set[str] = set()
     used_base: set[str] = set()
     for name in MANIFESTS:
-        count, records = parse_manifest(SPRITES / name)
+        count, records = parse_manifest(manifest_path(name))
         total_entries += count
         referenced = {record[2] for record in records}
         unresolved = referenced - pak_sheets - BASE_GAME_SHEETS
