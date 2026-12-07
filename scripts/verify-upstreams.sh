@@ -335,3 +335,8 @@ echo "OK: source-wide Gunmod asset reference audit completed"
 
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
+
+# Gunmod's original Displacer derives from CBasePlayerWeaponU, and Grapple
+# explicitly disables local ammo decrement. Preserve that server-authoritative
+# behavior in Featureful; otherwise client prediction can double-consume ammo.
+grep -Fq 'bool UseDecrement() override { return false; }' patches/featureful/0001-enable-gunmod-prop.patch || fail "Displacer/Grapple unpredicted weapon compatibility patch is missing"
