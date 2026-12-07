@@ -227,7 +227,20 @@ TYPEDESCRIPTION CBarnacleGrappleTip::m_SaveData[] =
     DEFINE_FIELD(CBarnacleGrappleTip, m_hGrappleTarget, FIELD_EHANDLE),
     DEFINE_FIELD(CBarnacleGrappleTip, m_vecOriginOffset, FIELD_VECTOR),
 };
-IMPLEMENT_SAVERESTORE(CBarnacleGrappleTip, CBaseEntity);
+
+int CBarnacleGrappleTip::Save(CSave& save)
+{
+    if (!CBaseEntity::Save(save))
+        return 0;
+    return save.WriteFields("CBarnacleGrappleTip", this, m_SaveData, ARRAYSIZE(m_SaveData));
+}
+
+int CBarnacleGrappleTip::Restore(CRestore& restore)
+{
+    if (!CBaseEntity::Restore(restore))
+        return 0;
+    return restore.ReadFields("CBarnacleGrappleTip", this, m_SaveData, ARRAYSIZE(m_SaveData));
+}
 ''',
         "Grapple tip save/restore registration",
     )
@@ -374,7 +387,7 @@ def transform_grapple_tonguetip(text: str) -> str:
     return replace_once(
         text,
         "public:\n\tvoid Precache() override;",
-        "public:\n\tDECLARE_SAVERESTORE();\n\tvoid Precache() override;",
+        "public:\n\tint Save(CSave& save) override;\n\tint Restore(CRestore& restore) override;\n\tstatic TYPEDESCRIPTION m_SaveData[];\n\tvoid Precache() override;",
         "Grapple tip declares save/restore",
     )
 
