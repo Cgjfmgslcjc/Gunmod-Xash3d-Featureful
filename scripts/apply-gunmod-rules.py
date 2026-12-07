@@ -402,7 +402,7 @@ def main() -> int:
         updated = transform(original)
         if not args.check and updated != original:
             path.write_text(updated, encoding="utf-8")
-        print(f"OK: {'validated' if args.check else 'applied'} {path.relative_to(ROOT)}")
+        print(f"OK: {'validated' if args.check else 'applied'} {path.relative_to(FEATUREFUL)}")
     return 0
 
 
