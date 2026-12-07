@@ -1,0 +1,25 @@
+# 14 — Player system port
+
+Reference pins: Gunmod `efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1`; Featureful `bd4ef3abccb37023c775439ba73fdcf44c5c1e66`; Xash3D FWGS 0.21 `3372becffbaa5ed0cf004c153a3b8f3eca9f3f42`.
+
+## Scope
+Behavioral comparison of Gunmod player/gameplay changes against Featureful: inventory and weapon ownership, ammo slots/carry rules, weapon selection, damage/death and death packing, movement/PM shared behavior, player save/restore, custom messages and spawn/loadout interactions.
+
+## Known integration boundaries
+- Gunmod source of truth: `upstream/gunmod/dlls/player.cpp`, `player.h`, `game.cpp`, `gamerules.cpp`, `pm_shared/pm_shared.c` and related shared headers.
+- Featureful baseline: `upstream/halflife-featureful/dlls/player.cpp`, `player.h`, `gamerules.cpp`, inventory/weapon registry and shared movement code.
+- Existing `port/gunmod/gunmod_rules.cpp` owns the initial non-Co-op spawn loadout and allow-list. Do not duplicate or overwrite it; coordinate any required hook.
+- Co-op remains deferred to the final phase.
+
+## Implementation rules
+Port only demonstrable Gunmod deltas. Preserve Featureful's modern inventory/weapon registry interfaces; do not wholesale replace Featureful player.cpp with legacy Gunmod code. Save/restore fields must be registered and initialized consistently. Shared movement changes must be audited on both server and client sides before editing.
+
+## Status
+- [x] Dedicated branch created from `main`.
+- [ ] Complete function-level Gunmod/Featureful diff.
+- [ ] Implement isolated player adapter/patches.
+- [ ] Android ARM64 compile.
+- [ ] Runtime verification in Xash3D 0.21.
+
+## Coordination
+Avoid `port/gunmod/gravgun.cpp`, `ar2.cpp`, `ar2ball.cpp`, `gunmod_rules.cpp` unless a narrowly-scoped integration hook is required. Record cross-task dependencies before changing shared player or game-rule files.
