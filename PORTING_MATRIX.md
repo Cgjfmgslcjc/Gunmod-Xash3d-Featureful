@@ -70,27 +70,29 @@ Co-op is intentionally scheduled for the final implementation phase. It is not c
 
 ## Client DLL, prediction and HUD
 
-The pinned Gunmod Android client build includes the stock weapon client code and a complete HUD/input/rendering stack, but its `cl_dll/Android.mk` does **not** compile the custom weapon source files. The custom weapons are primarily server-authoritative and use `CBasePlayerWeaponU`; AR2 and Gravity Gun explicitly disable decrement/prediction. Displacer and Grapple override `UseDecrement` back to true and therefore need individual investigation. Consequently, a blanket port of every custom weapon into the client DLL would be incorrect. Client work should be driven by actual networked viewmodel state, HUD/ammo metadata, and event/effect call sites.
+The pinned Gunmod Android client build includes the stock weapon client code and a complete HUD/input/rendering stack, but its `cl_dll/Android.mk` does **not** compile Gunmod's custom weapon source files. The Featureful client already compiles its generic configurable-weapon framework and its compatible implementations for M249, Knife, Shock Rifle, Displacer and Grapple. The integration keeps those adapted weapons server-authoritative by disabling decrement/prediction in the shared source adapters. Do not add independent prediction copies of every Gunmod weapon.
+
+The custom Big Cock adapter derives from `CConfigurableWeapon`; its source is now included in the Featureful client target as well as the server target so the generic client event handler can resolve `WEAPON_BIG_COCK` parameters. Server-only ammo registration code is guarded out of the client build. AR2, Gravity Gun and Gate of Babylon retain their server-side implementations and do not currently have custom client event call sites.
 
 | Area | Current status | Missing work |
 |---|---|---|
-| Custom weapon client code | Needs audit | Original client build omits the custom weapon .cpp files; implement only the client-side viewmodel, HUD, event and local-effect behavior actually required by each server-authoritative weapon |
-| Weapon prediction | Partially aligned | Explicitly disabled prediction for all currently implemented Gunmod custom weapons that derive from `CBasePlayerWeaponU`; continue checking client event/HUD state and any remaining weapon-specific prediction paths |
-| Weapon events | Not ported | Register and port Gunmod event scripts/handlers, muzzle flashes, shell ejection, sounds, tracers and impact effects |
-| HUD weapon selection | Not ported | Custom weapon IDs, slot/position, selection icons and weapon list |
-| Primary/secondary ammo HUD | Not ported | Custom ammo names, secondary ammo panel and pickup notifications |
-| Custom HUD assets/metadata | Not ported | All custom `sprites/weapon_*.txt`, sprite sheets, icons, crosshair and status indicators |
-| Input and view effects | Needs audit | Grapple, displacer, gravgun and custom weapon camera/viewmodel effects |
+| Custom weapon client code | Source-audited; Big Cock client parameters integrated | Original Gunmod client omitted custom weapon sources. Featureful's compatible weapon implementations are reused; Big Cock is now compiled into both client/server targets because its configurable fire event requires client-side parameters. Verify runtime behavior |
+| Weapon prediction | Partially aligned | Current adapted Gunmod weapons disable decrement/prediction where required, including Displacer and Grapple. Verify client/server weapon state and switching in-game |
+| Weapon events | Source-audited; generic event path reused | No custom event calls were found in AR2, Gate, M249, Knife, Shock Rifle, Displacer, Grapple, Gravity Gun, props, flying crowbar or bottle. Big Cock uses Featureful's `events/glock1.sc` configurable event protocol; verify local effects and shell ejection in-game |
+| HUD weapon selection | Generic Featureful protocol reused | Confirm live WeaponList registration, custom weapon IDs 31–34, slot/position and selection icons |
+| Primary/secondary ammo HUD | Generic HUD support confirmed | Featureful loads `ammo` and `ammo2` sprite entries; verify AR2 secondary ammo and pickup notifications at runtime |
+| Custom HUD assets/metadata | Source-validated | All eight custom `sprites/weapon_*.txt` manifests (70 entries) and referenced sprite sheets are validated by `scripts/audit-gunmod-hud.py`; visual rendering still requires device testing |
+| Input and view effects | Needs runtime audit | Grapple, Displacer, Gravity Gun and custom weapon camera/viewmodel effects |
 
 ## Asset and packaging coverage
 
 | Area | Current status | Missing work |
 |---|---|---|
 | Original Gunmod asset source | Present as pinned submodule | Source is `upstream/gunmod/android/pak/` at the pinned Gunmod commit; keep binary assets out of the public integration repo |
-| Gunmod Android asset inventory | Initial inventory verified; source-reference audit added | The pinned source contains 103 files (about 9.89 MB). `scripts/audit-gunmod-assets.py` now scans literal model/sound/sprite/map-style references across Gunmod source and classifies which are present in the Android PAK; references outside the PAK remain explicitly unclassified because they may be supplied by the Half-Life base game, maps or runtime content |
-| Runtime asset delivery | Packaging pipeline implemented; runtime pending | Build script creates the original-compatible `extras.pak` from the pinned submodule, places it in Featureful's Android APK assets, and launcher extracts it to private storage then passes `pakfile` to Xash3D 0.21 (`XASH3D_EXTRAS_PAK2`); verify on-device after the full port is ready |
+| Gunmod Android asset inventory | Initial inventory and HUD manifest validation verified | The pinned source contains 103 files (about 9.89 MB). `scripts/audit-gunmod-assets.py` scans literal model/sound/sprite/map-style references and classifies non-PAK references as unclassified; `scripts/audit-gunmod-hud.py` validates all eight custom weapon HUD manifests and sprite-sheet dependencies |
+| Runtime asset delivery | Packaging pipeline implemented; runtime pending | Build script creates the original-compatible `extras.pak` from the pinned submodule, places it in Featureful's Android APK assets, and launcher extracts it to private storage then passes `pakfile` to Xash3D 0.21 (`XASH3D_EXTRAS_PAK2`); verify on-device after APK packaging is reopened |
 | Base-game assets | External dependency | Valve/Half-Life base-game assets are not part of Gunmod's Android PAK and must be supplied by the installed base game |
-| Map/config assets | Not yet inventoried | Check maps, cfg files, skill data, entity definitions and resource manifests; the Android PAK is not assumed to contain all map/config content |
+| Map/config assets | Pinned repository inventory completed; no map/config bundle found | The pinned Gunmod tree contains no shipped `.bsp`, `.res`, `.wad`, `.nav` or standalone map/config payloads. Maps and map-specific configs are external inputs; continue auditing entity classnames, spawnflags, keyvalues and runtime dependencies for separately supplied maps |
 
 ## Source-list finding
 
