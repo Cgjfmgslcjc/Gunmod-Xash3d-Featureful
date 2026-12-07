@@ -82,7 +82,27 @@ Two viable integration designs remain:
 
 For the current mod-extension target, which builds the Featureful GameDLL but does not build/replace the user's installed Xash3D engine, do not claim owner-policy enforcement until one of these designs is explicitly selected. Keep the engine-provided commands as-is when security policies are not enabled; do not silently override them.
 
-## 6. Current status and next implementation gate
+## 6. Current implementation status
+
+### `ent_dump` (implemented; runtime pending)
+
+The unique read-only `ent_dump` command is now ported as `port/gunmod/enttools_dump.cpp` and registered through the Featureful GameDLL's `ClientCommand` path. The source adapter makes the relevant `CSave::WriteEntVars` and `CSave::WriteFields` methods virtual so the dumper can inspect the existing save descriptors without changing the engine ABI.
+
+Usage:
+
+```text
+ent_dump <index|targetname|classname|!index_serial|!cross> [include_empty] [include_entvars]
+```
+
+- Resolves an entity by index, targetname, classname, stable `!index_serial` instance selector, or the original Gunmod-style crosshair search.
+- Prints the entity's registered save-table fields, including time values as offsets from current game time and entity references as index/classname.
+- Optional `include_empty` includes zero-valued descriptor fields.
+- Optional `include_entvars` prints a bounded summary of key entvars. It does not call the base serializer with the null save buffer used by the dumper.
+- `mp_enttools_enable` defaults to 0 and must be enabled before the command responds.
+
+The command has passed source verification. ARM64 native compilation and in-game output/selector testing are still pending.
+
+### Remaining extensions
 
 - Owner-state semantics: source-audited.
 - Stable identity: blocked on deciding whether to port GGM account registration or define a SteamID/IP-based replacement.
