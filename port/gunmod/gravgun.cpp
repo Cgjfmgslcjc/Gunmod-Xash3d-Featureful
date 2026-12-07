@@ -113,7 +113,7 @@ TYPEDESCRIPTION CGravGun::m_SaveData[] =
 {
     DEFINE_FIELD(CGravGun, m_flLastCmd, FIELD_TIME),
     DEFINE_FIELD(CGravGun, m_iStage, FIELD_INTEGER),
-    DEFINE_FIELD(CGravGun, m_fireState, FIELD_INTEGER),
+    DEFINE_FIELD(CBasePlayerWeapon, m_fireState, FIELD_INTEGER),
     DEFINE_FIELD(CGravGun, m_iGrabFailures, FIELD_INTEGER),
     DEFINE_FIELD(CGravGun, m_hAimentEntity, FIELD_EHANDLE),
     DEFINE_FIELD(CGravGun, m_flNextGravgunAttack, FIELD_TIME),
