@@ -12,6 +12,7 @@ on:
       - ".github/workflows/port-18-client-audit.yml"
       - "upstream/**"
 
+# Source-level audit only; no Android APK/native build is triggered here.
 permissions:
   contents: read
 
