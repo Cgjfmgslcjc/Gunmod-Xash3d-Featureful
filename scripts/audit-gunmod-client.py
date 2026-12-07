@@ -59,12 +59,19 @@ def main() -> int:
     gunmod_ids = read_defines(require_file(GUNMOD / "dlls" / "customweapons.h"))
     featureful_ids = read_defines(require_file(FEATUREFUL / "game_shared" / "weapon_ids.h"))
     # These IDs are added by the integration patch series, not by the pinned
-    # upstream Featureful commit. Include patch additions in this source audit.
-    for patch_path in sorted((ROOT / "patches" / "featureful").glob("*.patch")):
-        patch = patch_path.read_text(encoding="utf-8", errors="ignore")
-        featureful_ids.update(read_defines("\n".join(
-            line[1:] for line in patch.splitlines() if line.startswith("+#define ")
-        )))
+    # upstream Featureful commit. Parse unified-diff additions directly.
+    patch_text = "\\n".join(
+        patch_path.read_text(encoding="utf-8", errors="ignore")
+        for patch_path in sorted((ROOT / "patches" / "featureful").glob("*.patch"))
+    )
+    featureful_ids.update({
+        name: int(value)
+        for name, value in re.findall(
+            r"^\\+\\s*#define\\s+(WEAPON_[A-Z0-9_]+)\\s+(\\d+)\\b",
+            patch_text,
+            re.M,
+        )
+    })
     for name, (gunmod_expected, featureful_expected) in WEAPON_IDS.items():
         if gunmod_ids.get(name) != gunmod_expected:
             failures.append(f"Gunmod: {name} expected {gunmod_expected}, got {gunmod_ids.get(name)!r}")
