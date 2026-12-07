@@ -13,12 +13,14 @@ FEATUREFUL = ROOT / "upstream" / "halflife-featureful"
 
 
 def replace_once(text: str, old: str, new: str, label: str) -> str:
+    # Check the complete replacement first: most insertions retain the old
+    # anchor as part of the new text, so checking old first duplicates them.
+    if new in text:
+        return text
     if old in text:
         if text.count(old) != 1:
             raise SystemExit(f"{label}: expected one anchor, found {text.count(old)}")
         return text.replace(old, new, 1)
-    if new in text:
-        return text
     raise SystemExit(f"{label}: source anchor not found")
 
 
