@@ -447,7 +447,8 @@ bool CGateOfBabylonSpawner::Intersects(const CGateOfBabylonSpawner* other) const
 	if (!other)
 		return false;
 	const float threshold = 16.0f * pev->scale;
-	return fabs(m_vecOffset.x - other->m_vecOffset.x) < threshold ||
+	// Two portal sprites overlap only when their bounds are close on both axes.
+	return fabs(m_vecOffset.x - other->m_vecOffset.x) < threshold &&
 		fabs(m_vecOffset.y - other->m_vecOffset.y) < threshold;
 }
 
