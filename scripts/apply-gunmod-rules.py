@@ -231,7 +231,21 @@ def transform_shockbeam(text: str) -> str:
 
 
 def transform_shockrifle(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }", "Shock Rifle server-authoritative prediction")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tvoid SecondaryAttack() override;", "Shock Rifle server-authoritative prediction and secondary idle action")
+    text = replace_once(
+        text,
+        "bool CShockrifle::HandleAttackSubstitution(bool altMode)",
+        """void CShockrifle::SecondaryAttack()
+{
+    // Gunmod right-click plays an idle pose and applies a 3.3-second cooldown.
+    SendWeaponAnim(SHOCK_IDLE1);
+    m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 3.3f;
+    m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 3.3f;
+}
+
+bool CShockrifle::HandleAttackSubstitution(bool altMode)""",
+        "Shock Rifle non-firing secondary action",
+    )
     pairs = [
         ('params.worldModel = "models/w_shock_rifle.mdl";', 'params.worldModel = "models/w_shock.mdl";'),
         ("params.fire.projectileOffsetSide = 9.0f;", "params.fire.projectileOffsetSide = 12.0f;"),
@@ -242,6 +256,7 @@ def transform_shockrifle(text: str) -> str:
         ("params.fire.autoAimDegree = AUTOAIM_10DEGREES;", "params.fire.autoAimDegree = 0.0f;"),
         ("params.recharge.interval = bIsMultiplayer() ? 0.25f : 0.5f;", "params.recharge.interval = 0.6f;"),
         ("params.recharge.delayAfterFire = 1.0f;", "params.recharge.delayAfterFire = 0.0f;"),
+        ("params.secondaryFireType = SecondaryFireType::DISABLED;", "params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;"),
         ("beamVisual.SetLife(0.08f);", "beamVisual.SetLife(1.5f);"),
         ("beamVisual.SetBeamWidth(1);", "beamVisual.SetBeamWidth(10);"),
         ("beamVisual.SetBeamNoise(75);", "beamVisual.SetBeamNoise(100);"),
