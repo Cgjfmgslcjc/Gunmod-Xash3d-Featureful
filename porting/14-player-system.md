@@ -35,3 +35,16 @@ A symbol comparison of the pinned `player.cpp` files shows that many legacy play
 
 ## Coordination
 Avoid `port/gunmod/gravgun.cpp`, `ar2.cpp`, `ar2ball.cpp`, `gunmod_rules.cpp` unless a narrowly-scoped integration hook is required. Record cross-task dependencies before changing shared player or game-rule files.
+
+
+## Follow-up function-level trace
+
+The remaining Gunmod-only names have now been mapped to Featureful's replacement systems:
+
+- `FlashlightIsOn` is not missing: Featureful defines it inline in `player.h` and includes both the dim-light effect and its explicit `m_fFlashlightON` state. No port is needed.
+- `SelectNextItem` belongs to Gunmod's legacy linked-list weapon-slot cycling. Featureful uses its `CBasePlayerWeapon` inventory/weapon registry and exposes `SelectPrevItem`, `SelectLastItem` and `SelectItem`; copying the old chain-relink implementation would be incorrect. Any required cycle-order parity must be handled in the new registry path, after weapon slot semantics are compared.
+- `TabulateAmmo` and the old fixed globals (`ammo_9mm`, `ammo_357`, `ammo_bolts`, etc.) are absent from Featureful's player implementation/header. Featureful reads ammo through `GetAmmoIndex` / `AmmoInventory` and sends registry-driven ammo updates. The old cache function should not be restored.
+- Gunmod's `Touch` override is only the `mp_semclip` player-player collision workaround, not a general touch feature. The pinned Featureful player source has no matching `mp_semclip` path. This is an optional legacy multiplayer behavior, not a blocker for the current non-Co-op port; defer it unless the target game mode explicitly requires semiclip.
+- Gunmod's `Pain` chooses one of three hard-coded player pain samples. Featureful uses its sound-script framework for player sounds; this needs a call-site audit around damage feedback before deciding whether a dedicated hurt sound hook is missing. Do not add a duplicate sound path solely because the old method name disappeared.
+
+These results narrow the player work: no code change is justified yet for flashlight state, ammo tabulation, or old inventory chain rotation. The outstanding work is to trace the pain/damage feedback path, determine whether semiclip is desired, and map any genuinely missing Gunmod player-state consumers (excluding the shared Entity Tools counters owned by task 16).
