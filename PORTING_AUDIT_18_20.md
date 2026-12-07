@@ -74,7 +74,7 @@ The workflow has now been extended to:
 2. verify both ELF headers report AArch64;
 3. upload them as a 14-day GitHub Actions artifact named `gunmod-native-arm64-<commit>`.
 
-The artifact-upload path is now validated. GitHub Actions artifact `gunmod-native-arm64-d116ab7a0c2704ae872b774210b429fd7aebb3e3` (artifact ID `16069176986`, 30,826,836 bytes, SHA-256 `e6b24ce40552c77fb0167defd78c8f2a008da726dee62b8be177a78b734e3efb`) contains the two ARM64 native libraries and expires on 2026-12-21. It is a native-library artifact only, not an installable APK and not a complete game-data package.
+The artifact-upload path is now validated. [Download the GitHub Actions artifact](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/47841437566/artifacts/16069176986): `gunmod-native-arm64-d116ab7a0c2704ae872b774210b429fd7aebb3e3` (artifact ID `16069176986`, 30,826,836 bytes, archive SHA-256 `e6b24ce40552c77fb0167defd78c8f2a008da726dee62b8be177a78b734e3efb`). The server library SHA-256 is `cc402248782b4931c7fa7d6a8ed4b3baa4a01f1cfcb478d29f34ebaab4f94768`; the client library SHA-256 is `657b1da2740082b9bf4c3926cb0db5f5adc8a1ea734f0f9455bfd5bb2f56df7d`. The artifact expires on 2026-12-21. It is a native-library artifact only, not an installable APK and not a complete game-data package.
 
 APK packaging remains intentionally paused until the porting matrix, client integration, resource/map coverage and runtime-readiness gates are satisfied. Real-device testing remains pending; no successful on-device launch, weapon, HUD, multiplayer or save/restore test is claimed here.
 
