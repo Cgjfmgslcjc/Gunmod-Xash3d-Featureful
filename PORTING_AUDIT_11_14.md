@@ -151,3 +151,28 @@ The pinned Gunmod `dlls/customweapons.h` reserves custom weapon IDs 17–25:
 - AR2's ID 19, ammo/sprite metadata and HUD implementation remain with its dedicated workstream.
 
 Status: source metadata inventoried; no HUD/client source or sprite resource files modified, and no runtime HUD verification performed.
+
+## 18 — Corrected HUD resource and weapon-ID compatibility findings
+
+This section supersedes the provisional sprite-precache inference in section 17. The earlier check only searched individual server weapon source files for `PRECACHE_GENERIC`; that was not a valid way to determine whether HUD manifests existed or whether the client could load them.
+
+### Featureful HUD protocol confirmed
+- The pinned Featureful SDK defines `MAX_WEAPONS = 64` and `WEAPON_SLOTS_HARDLIMIT = 9` in `game_shared/common_limits.h`.
+- The client handles the generic `WeaponList`, `CurWeapon`, `AmmoX` and pickup messages in `cl_dll/ammo.cpp`. `MsgFunc_WeaponList` accepts weapon IDs from 0 through 63, validates slot, position and ammo indices, and registers the weapon in `WeaponsResource`.
+- `WeaponsResource::LoadWeaponSprites` loads `sprites/<weapon classname>.txt` and resolves the `weapon`, `weapon_s`, `ammo` and `ammo2` entries. Thus Featureful's generic HUD path supports custom weapon manifests and secondary-ammo icons; separate per-weapon client HUD code is not inherently required.
+- The pinned Gunmod Android PAK contains all eight custom manifests: `weapon_ar2.txt`, `weapon_big_cock.txt`, `weapon_displacer.txt`, `weapon_grapple.txt`, `weapon_gravgun.txt`, `weapon_knife.txt`, `weapon_m249.txt` and `weapon_shockrifle.txt`. The repository's `scripts/audit-gunmod-hud.py` validates all eight manifests and their referenced sprite sheets (70 manifest entries in total); this remains source validation, not a rendered-device test.
+
+### Weapon-ID collision and current remapping
+The upstream Gunmod `customweapons.h` assigns custom IDs 17–25. Those numeric values cannot be copied unchanged into Featureful: its pinned `game_shared/weapon_ids.h` already assigns IDs 16–30 to Grapple, Eagle, Pipewrench, M249, Displacer, Medkit, Shock Rifle, Spore Launcher, Sniper Rifle, Knife, Penguin, Uzi, Flamethrower, Nailgun and Grenade Launcher. Directly importing Gunmod's custom ID macros would collide with existing Featureful weapons and corrupt weapon registration/network HUD state.
+
+The current integration correctly avoids that wholesale import:
+- Reuses Featureful's existing compatible weapon IDs/classes for Grapple (16), M249 (19), Displacer (20), Shock Rifle (22) and Knife (25), with Gunmod behavior adapted in their existing Featureful implementations.
+- Allocates new non-conflicting IDs 31–34 for Gravity Gun, AR2, Big Cock and Gate of Babylon. Patch `patches/featureful/0003-gate-of-babylon.patch` adds these IDs and registers their feature names; the earlier integration patches/scripts register the corresponding availability.
+- The Featureful `WeaponList` message carries the actual Featureful ID and the generic client HUD accepts this range. Do not restore Gunmod's original 17–25 numeric assignments in the ported source.
+
+### Remaining verification
+- Verify all eight manifests and sheet dependencies on the pinned PAK with `scripts/audit-gunmod-hud.py` in a checkout with submodules initialized.
+- Confirm the live server `WeaponList` messages carry the intended mapped IDs, slot/position and ammo indices for each enabled custom weapon.
+- Confirm 320/640 HUD rendering, ammo2 display, selection ordering and weapon history on-device. No client source was modified in this audit step.
+
+Status: Featureful's generic HUD protocol and the ID-remapping design are source-confirmed. No HUD source, weapon IDs or binary assets were modified here.
