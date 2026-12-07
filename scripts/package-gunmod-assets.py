@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "upstream" / "gunmod" / "android" / "pak"
+INTEGRATION_ASSETS = ROOT / "port" / "gunmod" / "assets"
 DEST = ROOT / "upstream" / "halflife-featureful" / "android" / "app" / "src" / "main" / "assets" / "extras.pak"
 
 REQUIRED = (
@@ -64,6 +65,7 @@ REQUIRED = (
     "sprites/weapon_knife.txt",
     "sprites/weapon_m249.txt",
     "sprites/weapon_shockrifle.txt",
+    "sprites/weapon_gateofbabylon.txt",
     "sound/ar2/ar2launch1.wav",
     "sound/ar2/ar2launch2.wav",
     "sound/ar2/ar2gravgun.wav",
@@ -175,6 +177,25 @@ def collect_files() -> list[tuple[str, Path, int]]:
         if len(encoded) > 55:
             raise SystemExit(f"PAK path exceeds the 55-byte GoldSrc limit: {rel}")
         entries.append((rel, path, path.stat().st_size))
+
+    # Integration-owned HUD metadata is overlaid into the same extras.pak.
+    # It is kept outside the pinned upstream submodule to preserve provenance.
+    if INTEGRATION_ASSETS.is_dir():
+        existing = {name for name, _, _ in entries}
+        for path in sorted(INTEGRATION_ASSETS.rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(INTEGRATION_ASSETS).as_posix()
+            if rel in existing:
+                raise SystemExit(f"Integration asset collides with upstream Gunmod asset: {rel}")
+            try:
+                encoded = rel.encode("ascii")
+            except UnicodeEncodeError as exc:
+                raise SystemExit(f"PAK path is not ASCII: {rel}") from exc
+            if len(encoded) > 55:
+                raise SystemExit(f"PAK path exceeds the 55-byte GoldSrc limit: {rel}")
+            entries.append((rel, path, path.stat().st_size))
+            existing.add(rel)
 
     names = {name for name, _, _ in entries}
     missing = [name for name in REQUIRED if name not in names]
