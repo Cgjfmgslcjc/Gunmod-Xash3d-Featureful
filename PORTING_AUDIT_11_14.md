@@ -63,10 +63,10 @@ Status: pending event-call inventory.
 - Compare Gunmod player/gameplay changes with Featureful player and game-rule hooks.
 - Inventory monster/NPC damage responses, AI hooks, weapon drops and Gravity Gun interactions.
 - Inventory custom map entity classnames, spawnflags, keyvalues and map compatibility.
-- Port only Gunmod-specific Entity Tools extensions; Xash3D 0.21 already provides `ent_create`, `ent_fire`, `ent_info`, `ent_list` and `ent_getvars`.
+- Port only Gunmod-specific Entity Tools extensions; Xash3D 0.21 already provides `ent_create`, `ent_fire`, `ent_info`, `ent_list` and `ent_getvars` in the engine. It also provides engine-level `sv_enttools_enable` and `sv_enttools_maxfire` controls; the Gunmod `mp_enttools_*` settings are additional game-DLL policy, not replacements for those engine safeguards.
 
 ### Entity Tools safety findings
-The original Gunmod `dlls/enttools.cpp` includes ownership checks, map-entity locking, player-target restrictions, per-player creation rate accounting and a classname-pattern blacklist. These are policy extensions around the engine commands, not reasons to register duplicate engine handlers. The original blacklist parser has unsafe argument/bounds handling (including a write beyond the end of its 32-byte pattern array); do not copy it verbatim. Any port must validate argument count, clamp/copy strings safely, and make owner/player restrictions explicit.
+The original Gunmod `dlls/enttools.cpp` includes ownership checks, map-entity locking, player-target restrictions, per-player creation rate accounting and a classname-pattern blacklist. These are policy extensions around the engine commands, not reasons to register duplicate engine handlers. The original `ent_dump` is the one extra game-DLL command absent from the documented Xash3D command set. The original blacklist parser has unsafe argument/bounds handling (including a write beyond the end of its 32-byte pattern array); do not copy it verbatim. Any port must validate argument count, clamp/copy strings safely, and make owner/player restrictions explicit.
 
 ### Guardrails
 - Co-op remains deferred to the final phase.
@@ -75,7 +75,7 @@ The original Gunmod `dlls/enttools.cpp` includes ownership checks, map-entity lo
 - Treat unclassified resources outside Gunmod's Android PAK as possible base-game/map/runtime dependencies until proven missing.
 
 ### Reproducible Entity Tools audit evidence
-The original `dlls/enttools.cpp` registers these commands: `ent_list`, `ent_info`, `ent_fire`, `ent_create`, `ent_getvars`, and `ent_dump`. Xash3D 0.21 already provides the first five as engine Entity Tools commands, so the only command-level addition identified here is `ent_dump`; the remaining port is policy and metadata:
+The original `dlls/enttools.cpp` registers these commands: `ent_list`, `ent_info`, `ent_fire`, `ent_create`, `ent_getvars`, and `ent_dump`. Xash3D 0.21 already provides the first five as engine Entity Tools commands, so `ent_dump` is the only additional command identified so far; the remaining port is policy and metadata:
 - `mp_enttools_players`, `mp_enttools_lockmapentities`, `mp_enttools_checkowner`, `mp_enttools_enable`, `mp_enttools_maxfire`, and model validation.
 - Per-player create-rate state (`flEntScore`, `flEntTime`) and blacklist behavior.
 - Owner metadata and `ent_import` / `ent_chown` workflows.
@@ -83,10 +83,18 @@ The original `dlls/enttools.cpp` registers these commands: `ent_list`, `ent_info
 
 The upstream blacklist parser checks for too few arguments but does not return, then reads argument 4; it also writes `pattern[32]` in a 32-byte array after copying 31 bytes. The port must correct both defects rather than reproduce them.
 
-Status: audit started; no Entity Tools/player/NPC/map implementation changes made.
+Status: source comparison corrected; no Entity Tools/player/NPC/map implementation changes made.
 
 ## Build and validation gate
 
 - Android ARM64 native compilation is separate from APK packaging.
 - Do not run the APK packaging workflow until the complete source, client, resource, map and runtime-readiness checks are satisfied.
 - A successful native compile is not proof of runtime behavior or feature parity.
+
+### Xash3D 0.21 engine-side confirmation
+The pinned Xash3D 0.21 source documents the five native commands and the `sv_enttools_enable` / `sv_enttools_maxfire` cvars. Keep these engine controls intact; the Gunmod layer must not shadow or re-register the engine command names. The engine documentation also notes that console scripting is needed for callback-driven workflows, which matters for `ent_getvars` and `ent_create` callbacks.
+
+## 15 — Current small integration fix
+- Corrected the Gunmod rules adapter's console output strings so `mp_lightstyle` usage, `ent_rungc` usage and GC summary messages emit actual newlines rather than the literal two-character escape sequence.
+- Corrected lightstyle range validation to accept indices 0–255, not 256.
+- This is a source-level cleanup only; it has not yet been compiled or runtime-tested.
