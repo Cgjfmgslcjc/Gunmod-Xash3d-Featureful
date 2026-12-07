@@ -254,9 +254,21 @@ public:
                 DumpPrint(m_client, "\n");
                 break;
             case FIELD_BOOLEAN:
+                for (int j = 0; j < size; ++j)
+                    DumpPrint(m_client, "%s%s", j ? ", " : "", static_cast<bool*>(value)[j] ? "true" : "false");
+                DumpPrint(m_client, "\n");
+                break;
             case FIELD_CHARACTER:
                 for (int j = 0; j < size; ++j)
-                    DumpPrint(m_client, "%s%d", j ? ", " : "", static_cast<unsigned char*>(value)[j]);
+                {
+                    const signed char ch = static_cast<signed char*>(value)[j];
+                    if (ch < 32)
+                        DumpPrint(m_client, "\\%d", static_cast<int>(ch));
+                    else
+                        DumpPrint(m_client, "%c", static_cast<char>(ch));
+                    if (ch == 0)
+                        break;
+                }
                 DumpPrint(m_client, "\n");
                 break;
             case FIELD_SHORT:
