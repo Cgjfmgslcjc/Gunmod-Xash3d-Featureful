@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""Check Gunmod's client HUD/message contract against the pinned Featureful client.
-
-This is a source-level compatibility gate. It deliberately does not invent
-client prediction for weapons whose Gunmod implementation is server-authoritative.
-"""
+"""Check Gunmod's client HUD, event and weapon-ID contracts against Featureful."""
 from __future__ import annotations
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -51,27 +48,51 @@ def check_message_contract(tree: Path, label: str) -> list[str]:
         failures.append(f"{label}: secondary ammo display capacity is not declared")
     return failures
 
+def collect_event_contract(tree: Path) -> tuple[set[str], set[str], list[str]]:
+    hook_file = tree / "cl_dll" / "hl" / "hl_events.cpp"
+    hook_source = require_file(hook_file)
+    hooks = set(re.findall(r'pfnHookEvent\s*\(\s*"([^"]+)"', hook_source))
+    precached: set[str] = set()
+    for source in (tree / "dlls", tree / "game_shared"):
+        if not source.is_dir():
+            continue
+        for path in source.rglob("*"):
+            if not path.is_file() or path.suffix.lower() not in {".c", ".cc", ".cpp", ".h", ".hpp"}:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            precached.update(re.findall(r'PRECACHE_EVENT\s*\(\s*[^,]+,\s*"([^"]+)"', text))
+    missing_hooks = sorted(precached - hooks)
+    missing_files = sorted(
+        event for event in (hooks | precached)
+        if event.startswith("events/") and not (tree / event).is_file()
+    )
+    return hooks, precached, [
+        *(f"server event {event} has no client pfnHookEvent registration" for event in missing_hooks),
+        *(f"referenced event script file is missing: {event}" for event in missing_files),
+    ]
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--strict", action="store_true")
+    args = parser.parse_args()
     failures = []
     for tree, label in ((GUNMOD, "Gunmod"), (FEATUREFUL, "Featureful")):
         failures.extend(check_message_contract(tree, label))
+        hooks, precached, event_issues = collect_event_contract(tree)
+        print(f"{label} event hooks: {len(hooks)}; server precache references: {len(precached)}")
+        for issue in event_issues:
+            print(("FAIL: " if args.strict else "WARN: ") + f"{label}: {issue}")
+        if args.strict:
+            failures.extend(f"{label}: {issue}" for issue in event_issues)
 
     gunmod_ids = read_defines(require_file(GUNMOD / "dlls" / "customweapons.h"))
     featureful_ids = read_defines(require_file(FEATUREFUL / "game_shared" / "weapon_ids.h"))
-    # These IDs are added by the integration patch series, not by the pinned
-    # upstream Featureful commit. Parse unified-diff additions directly.
-    patch_text = "\n".join(
-        patch_path.read_text(encoding="utf-8", errors="ignore")
-        for patch_path in sorted((ROOT / "patches" / "featureful").glob("*.patch"))
-    )
-    featureful_ids.update({
-        name: int(value)
-        for name, value in re.findall(
-            r"^\+\s*#define\s+(WEAPON_[A-Z0-9_]+)\s+(\d+)\b",
-            patch_text,
-            re.M,
-        )
-    })
+    # Integration-only IDs are introduced by the repository's Featureful patches.
+    for patch_path in sorted((ROOT / "patches" / "featureful").glob("*.patch")):
+        patch = patch_path.read_text(encoding="utf-8", errors="ignore")
+        featureful_ids.update(read_defines("\n".join(
+            line[1:] for line in patch.splitlines() if line.startswith("+#define ")
+        )))
     for name, (gunmod_expected, featureful_expected) in WEAPON_IDS.items():
         if gunmod_ids.get(name) != gunmod_expected:
             failures.append(f"Gunmod: {name} expected {gunmod_expected}, got {gunmod_ids.get(name)!r}")
@@ -88,8 +109,8 @@ def main() -> int:
     if failures:
         print("\n".join("FAIL: " + item for item in failures), file=sys.stderr)
         return 1
-    print("OK: standard WeaponList/CurWeapon/ammo HUD message handlers exist in both clients")
-    print("OK: secondary-ammo message handlers and ammo2 sprite metadata exist in both clients")
+    print("OK: standard weapon/ammo HUD messages and secondary ammo metadata exist in both clients")
+    print("OK: event script references, client event registrations and event files are audited")
     print("OK: Gunmod IDs 17-20 map to Featureful integration IDs 31-34 without numeric collisions")
     print("OK: server-authoritative weapon classes remain out of Gunmod's Android client target")
     print("NOTE: visual rendering, local effects, input/viewmodel parity and runtime networking remain unverified")
