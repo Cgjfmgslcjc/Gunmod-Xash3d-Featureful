@@ -1,0 +1,80 @@
+# Gunmod migration work log — workers 11–14
+
+This work log records the next uncovered integration areas. It is deliberately separate from the weapon adapter files so parallel workers can continue changing their own source files without merge conflicts.
+
+Pinned references:
+- Xash3D FWGS 0.21: `3372becffbaa5ed0cf004c153a3b8f3eca9f3f42`
+- Featureful: `bd4ef3abccb37023c775439ba73fdcf44c5c1e66`
+- Gunmod: `efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1`
+
+## 11 — Client weapon state and prediction audit
+
+### Confirmed source facts
+- Gunmod's Android client source list is `upstream/gunmod/cl_dll/Android.mk`.
+- That list compiles the stock Half-Life client weapon placeholders and standard HUD/input/event code.
+- It does not compile Gunmod's custom server weapon source files (`ar2.cpp`, `big_cock.cpp`, `gateofbabylon.cpp`, `m249.cpp`, `knife.cpp`, `shockrifle.cpp`, `displacer.cpp`, `grapple.cpp`, or `gravgun.cpp`).
+- Gunmod's `cl_dll/hl/hl_weapons.cpp` only constructs/predicts the standard Half-Life weapons and its weapon-ID switch contains only those standard weapons.
+
+### Port rule
+Do not add every custom weapon to the client prediction table. Preserve server-authoritative behavior for the custom weapons whose Gunmod base class disables prediction. Client work must be driven by real network state, viewmodel, HUD/ammo metadata, event scripts and local visual effects. Displacer/Grapple remain subject to their separate Featureful adapter audit; do not infer prediction behavior solely from the Featureful class defaults.
+
+### Remaining checks
+- Compare each custom weapon's `GetItemInfo`, weapon ID, slot/position and ammo types with Featureful's weapon registry.
+- Verify custom viewmodel/worldmodel selection and server-sent weapon animation state.
+- Check whether any weapon relies on a client-only event handler or prediction-only effect; add only those handlers that have a concrete call site.
+
+Status: source audit started; no client source changes made.
+
+## 12 — HUD, ammo panels and weapon selection
+
+### Scope
+- Weapon selection metadata and custom weapon IDs.
+- `sprites/weapon_*.txt` definitions and sprite-sheet references.
+- Primary and secondary ammo icons, ammo pickup notifications and custom ammo names.
+- Any custom crosshair/status indicator required by an actual weapon implementation.
+
+### Guardrails
+- Reuse Featureful's existing HUD protocol and metadata loader where compatible.
+- Do not create a parallel HUD message protocol without proving a message is missing.
+- AR2 already has original `sprites/weapon_ar2.txt` and `sprites/ar2.spr`; runtime verification of the primary/secondary ammo icons is still pending. Do not overwrite AR2 metadata while its independent worker is handling that subsystem.
+
+Status: pending systematic HUD metadata comparison.
+
+## 13 — Weapon events, local effects and input/viewmodel behavior
+
+### Scope
+- Audit server `PLAYBACK_EVENT` / event calls for migrated weapons and map them to client event handlers.
+- Check muzzle flash, shell ejection, impact/tracer, sounds, beam/particle effects and viewmodel animation.
+- Audit special input/view effects for Gravity Gun, Displacer and Grapple.
+
+### Guardrails
+- Server-created replicated entities/effects may replace a client event only when the behavior is equivalent and verified.
+- Do not duplicate effects already emitted by Featureful or by a replicated entity.
+- The AR2 beam and energy sphere lifecycle remain owned by the AR2 workstream; this workstream only records client-facing integration gaps and must not alter AR2 implementation files.
+
+Status: pending event-call inventory.
+
+## 14 — Player, monster, map-entity and Entity Tools parity audit
+
+### Scope
+- Compare Gunmod player/gameplay changes with Featureful player and game-rule hooks.
+- Inventory monster/NPC damage responses, AI hooks, weapon drops and Gravity Gun interactions.
+- Inventory custom map entity classnames, spawnflags, keyvalues and map compatibility.
+- Port only Gunmod-specific Entity Tools extensions; Xash3D 0.21 already provides `ent_create`, `ent_fire`, `ent_info`, `ent_list` and `ent_getvars`.
+
+### Entity Tools safety findings
+The original Gunmod `dlls/enttools.cpp` includes ownership checks, map-entity locking, player-target restrictions, per-player creation rate accounting and a classname-pattern blacklist. These are policy extensions around the engine commands, not reasons to register duplicate engine handlers. The original blacklist parser has unsafe argument/bounds handling (including a write beyond the end of its 32-byte pattern array); do not copy it verbatim. Any port must validate argument count, clamp/copy strings safely, and make owner/player restrictions explicit.
+
+### Guardrails
+- Co-op remains deferred to the final phase.
+- Do not reimplement engine-provided Entity Tools commands.
+- Preserve existing player/death-packing changes and do not overwrite the AR2 disintegration adapter or concurrent weapon patches.
+- Treat unclassified resources outside Gunmod's Android PAK as possible base-game/map/runtime dependencies until proven missing.
+
+Status: audit started; no Entity Tools/player/NPC/map implementation changes made.
+
+## Build and validation gate
+
+- Android ARM64 native compilation is separate from APK packaging.
+- Do not run the APK packaging workflow until the complete source, client, resource, map and runtime-readiness checks are satisfied.
+- A successful native compile is not proof of runtime behavior or feature parity.
