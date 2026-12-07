@@ -68,10 +68,62 @@ bool IsFieldEmpty(const TYPEDESCRIPTION* field, const void* data)
     return true;
 }
 
-CBaseEntity* FindDumpEntity(const char* selector)
+edict_t* FindCrossEntity(edict_t* player)
+{
+    if (!player)
+        return nullptr;
+
+    edict_t* closest = nullptr;
+    float maxDot = 0.94f;
+    Vector forward;
+    UTIL_MakeVectorsPrivate(player->v.v_angle, forward, nullptr, nullptr);
+    const Vector viewPos = player->v.origin + player->v.view_ofs;
+    float maxLength = 1000.0f;
+
+    TraceResult trace;
+    UTIL_TraceLine(viewPos, viewPos + forward * 1000.0f, missile, player, &trace);
+    closest = trace.pHit;
+    maxLength = (viewPos - trace.vecEndPos).Length() + 30.0f;
+
+    for (int i = 1; i < gpGlobals->maxEntities; ++i)
+    {
+        edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
+        if (!candidate || candidate->free || candidate == player)
+            continue;
+        if (candidate->v.solid == SOLID_BSP || candidate->v.movetype == MOVETYPE_PUSHSTEP ||
+            candidate->v.movetype == MOVETYPE_FOLLOW)
+            continue;
+
+        const Vector origin = VecBModelOrigin(&candidate->v);
+        Vector lineOfSight = origin - viewPos;
+        const float distance = lineOfSight.Length();
+        if (distance > maxLength || distance <= 0.0f)
+            continue;
+
+        lineOfSight = UTIL_ClampVectorToBox(lineOfSight, candidate->v.size * 0.5f);
+        const float dot = DotProduct(lineOfSight, forward);
+        if (dot <= maxDot)
+            continue;
+
+        TraceResult visibility;
+        UTIL_TraceLine(viewPos, origin, missile, player, &visibility);
+        if ((visibility.vecEndPos - viewPos).Length() + 30.0f < distance)
+            continue;
+
+        closest = candidate;
+        maxDot = dot;
+    }
+
+    return closest;
+}
+
+CBaseEntity* FindDumpEntity(const char* selector, edict_t* player)
 {
     if (!selector || !*selector)
         return nullptr;
+
+    if (stricmp(selector, "!cross") == 0)
+        return CBaseEntity::Instance(FindCrossEntity(player));
 
     if (selector[0] == '!' && selector[1])
     {
@@ -284,7 +336,7 @@ bool GunmodEntTools_ClientCommand(edict_t* player)
         return true;
     }
 
-    CBaseEntity* entity = FindDumpEntity(CMD_ARGV(1));
+    CBaseEntity* entity = FindDumpEntity(CMD_ARGV(1), player);
     if (!entity)
     {
         DumpPrint(player, "ent_dump: entity '%s' not found\n", CMD_ARGV(1));
