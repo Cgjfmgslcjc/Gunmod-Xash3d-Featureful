@@ -103,7 +103,8 @@ public:
         params.fire.autoAimDegree.main = AUTOAIM_10DEGREES;
         params.fire.autoAimDegree.alt = 0.0f;
         params.fire.muzzleFlash = true;
-        params.fire.weaponVolume = BIG_EXPLOSION_VOLUME;
+        // Gunmod's BIG_EXPLOSION_VOLUME is 2048; keep the value shared by client/server.
+        params.fire.weaponVolume = 2048;
         params.fire.weaponFlash = NORMAL_GUN_FLASH;
         params.fire.tracerFreq = 5;
         params.fire.bulletDistance = 8192;
