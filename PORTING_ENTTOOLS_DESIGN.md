@@ -57,7 +57,7 @@ The original implementation has defects that must not be copied:
 - `Ent_Chown_f` prints usage on a wrong argument count but does not return before reading the arguments.
 - The owner-change pattern filter has null-name edge cases.
 
-A port should use bounded storage, strict argument counts, case-insensitive wildcard matching, a monotonic per-player window, and reset-before-quota-check ordering.
+A port should use bounded storage, strict argument counts, case-insensitive wildcard matching, a monotonic per-player window, and reset-before-quota-check ordering. It must also reject an unavailable/empty player identity before comparing owner IDs; the upstream `Ent_CheckFire` passes `GGM_GetPlayerID(player)` directly to `strcmp`, even though that helper can return NULL for a player without a registered state. Owner changes must use bounded string assignment rather than upstream `strcpy` into the fixed 33-byte owner buffer.
 
 ## 4. Garbage collection and ownership changes
 
