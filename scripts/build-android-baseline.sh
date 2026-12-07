@@ -79,6 +79,7 @@ done
 
 python3 "$ROOT/scripts/apply-ar2-disintegration.py"
 python3 "$ROOT/scripts/apply-gunmod-rules.py"
+python3 "$ROOT/scripts/apply-gm-grenade.py"
 if [[ "$NATIVE_ONLY" == false ]]; then
   python3 "$ROOT/scripts/apply-gunmod-assets.py"
 
