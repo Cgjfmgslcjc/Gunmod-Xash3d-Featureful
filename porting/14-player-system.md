@@ -14,6 +14,14 @@ Behavioral comparison of Gunmod player/gameplay changes against Featureful: inve
 ## Implementation rules
 Port only demonstrable Gunmod deltas. Preserve Featureful's modern inventory/weapon registry interfaces; do not wholesale replace Featureful player.cpp with legacy Gunmod code. Save/restore fields must be registered and initialized consistently. Shared movement changes must be audited on both server and client sides before editing.
 
+## Confirmed player-state differences
+
+- Gunmod's `player.h` embeds `GGMData m_ggm`; Featureful's pinned `player.h` does not.
+- `GGMData` includes spawn timestamp/state, menu and loading flags, local confirmation, change-level pointer, Entity Tools rate-limit counters (`flEntScore` / `flEntTime`), and a pointer to external per-player state.
+- The rate-limit counters are shared with task 16 (Entity Tools). They should not be reintroduced as duplicate fields by that task.
+- The existing Featureful integration already adds the opt-in player `TouchGravGun` hook and the `mp_gravgun_players` policy. Do not add a second hook.
+- The Gunmod player source contains additional state/persistence references used by `coop.cpp`, `gravgunmod.cpp`, triggers and both single-/multiplayer game rules. These are not automatically required for the current non-Co-op gameplay slice; each must be mapped to an active feature before implementation.
+
 ## Status
 - [x] Dedicated branch created from `main`.
 - [ ] Complete function-level Gunmod/Featureful diff.
