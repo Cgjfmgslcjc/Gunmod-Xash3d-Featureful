@@ -41,9 +41,8 @@ git -C upstream/halflife-featureful archive HEAD | tar -x -C "$PATCH_CHECK_DIR"
 git -C "$PATCH_CHECK_DIR" init -q
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch" || fail "Featureful base integration patch failed in disposable patch check"
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0003-gate-of-babylon.patch" || fail "Gate of Babylon weapon registry patch failed in disposable patch check"
-git -C "$PATCH_CHECK_DIR" apply --check "$ROOT/patches/featureful/0004-enttools-dump-virtual-save.patch" || fail "Featureful CSave virtual dispatch patch does not apply after the weapon patches"
-git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0004-enttools-dump-virtual-save.patch" || fail "Featureful CSave virtual dispatch patch failed in disposable patch check"
-echo "OK: ordered Featureful Gunmod + Gate + Entity Tools save-hook patch series applies cleanly"
+python3 "$ROOT/scripts/apply-gunmod-rules.py" --check >/dev/null || fail "Featureful Gunmod source adapters, including Entity Tools save hooks, do not apply cleanly"
+echo "OK: ordered Featureful Gunmod + Gate patches and idempotent Entity Tools save-hook adapter validate cleanly"
 
 [[ -f port/gunmod/enttools_dump.cpp && -f port/gunmod/enttools_dump.h ]] || fail "Gunmod ent_dump source/header is missing"
 grep -Fq 'virtual int WriteEntVars' "$PATCH_CHECK_DIR/dlls/saverestore.h" || fail "Featureful CSave WriteEntVars virtual hook is missing"
