@@ -257,6 +257,12 @@ def transform_shockrifle(text: str) -> str:
     text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tvoid SecondaryAttack() override;", "Shock Rifle server-authoritative prediction and secondary idle action")
     text = replace_once(
         text,
+        "#else\n\tp->iSlot = 3;\n\tp->iPosition = 4;\n#endif",
+        "#else\n\tp->iSlot = 4;\n\tp->iPosition = 4;\n#endif",
+        "Shock Rifle Gunmod inventory slot",
+    )
+    text = replace_once(
+        text,
         "bool CShockrifle::HandleAttackSubstitution(bool altMode)",
         """void CShockrifle::SecondaryAttack()
 {
