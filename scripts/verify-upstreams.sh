@@ -40,8 +40,10 @@ trap 'rm -rf "$PATCH_CHECK_DIR"' EXIT
 git -C upstream/halflife-featureful archive HEAD | tar -x -C "$PATCH_CHECK_DIR"
 git -C "$PATCH_CHECK_DIR" init -q
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch" || fail "Featureful base integration patch failed in disposable patch check"
-git -C "$PATCH_CHECK_DIR" apply --check "$ROOT/patches/featureful/0003-gate-of-babylon.patch" || fail "Gate of Babylon weapon registry patch does not apply after the base integration patch"
-echo "OK: ordered Featureful Gunmod + Gate patch series applies cleanly"
+git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0003-gate-of-babylon.patch" || fail "Gate of Babylon weapon registry patch failed in disposable patch check"
+git -C "$PATCH_CHECK_DIR" apply --check "$ROOT/patches/featureful/0004-enttools-dump-virtual-save.patch" || fail "Featureful CSave virtual dispatch patch does not apply after the weapon patches"
+git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0004-enttools-dump-virtual-save.patch" || fail "Featureful CSave virtual dispatch patch failed in disposable patch check"
+echo "OK: ordered Featureful Gunmod + Gate + Entity Tools save-hook patch series applies cleanly"
 
 python3 scripts/apply-ar2-disintegration.py --check || fail "AR2 disintegration source adapter cannot apply cleanly"
 echo "OK: AR2 disintegration source adapter is compatible with the pinned Featureful snapshot"
