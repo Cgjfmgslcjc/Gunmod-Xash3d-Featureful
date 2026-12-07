@@ -7,6 +7,7 @@ The current adapted server-side sources are:
 - `ar2ball.cpp` / `ar2ball.h`: the standalone AR2 energy sphere entity (`ar2grenade`), including bounce movement, direct-hit damage, timed/water detonation, two-band blast damage, shockwave cylinders, and Gravity Gun interaction.
 - `ar2.cpp`: the Featureful-native `weapon_ar2` implementation, custom five-pellet primary fire, energy-sphere secondary fire, reload/idle behavior, and the `ammo_ar2` / `ammo_ar2_altfire` pickup entities.
 - `gateofbabylon.cpp`: initial server-side Gate of Babylon weapon, seven following portal entities, bolt projectile, impact handling, Gravity Gun release hook, and save/restore fields.
+- `bottle.cpp`: fixed Bottle prop with duck-to-sit touch behavior; its respawn callback is virtualized through `CProp` so the special touch handler is restored after respawn.
 
 ## Integration
 
@@ -34,6 +35,9 @@ The AR2 energy sphere:
 - saves its fuse, debounce, sound state, and shockwave sprite index.
 
 The Android build script applies the ordered Featureful integration patches and enables `GUNMOD_PORT_ENABLE_GRAVGUN`; this option compiles the prop, Gravity Gun, AR2 weapon, AR2 energy-sphere, Big Cock, Flying Crowbar, Bottle, and Gate of Babylon server sources. Gate of Babylon reserves weapon ID 34, registers its classname in Featureful's weapon registry/allow-list, and preserves server-authoritative behavior with `UseDecrement() == false`. The patches also register the AR2 weapon ID and both ammo types, precache both ammo pickups and the sphere, and preserve AR2's disintegration gib effect and player death-packing branch. AR2 client prediction/events, custom primary-fire attachment beam, HUD sprite metadata, and full asset validation remain outstanding. Gate of Babylon has passed the Android ARM64 native compile; runtime checks, full Gravity Gun stage parity, moving-brush attachment, HUD/animation verification, and save/restore testing remain outstanding.
+
+
+The custom `CProp::PropRespawn()` hook is virtual so subclasses such as `CBottle` regain their specialized touch/use callbacks after the inherited `RespawnThink()` path. The original non-virtual declaration silently dispatched to the base implementation on respawn.
 
 ## Verification status
 
