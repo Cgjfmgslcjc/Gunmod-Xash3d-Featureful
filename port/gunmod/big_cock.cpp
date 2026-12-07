@@ -3,9 +3,11 @@
 #include "cbase.h"
 #include "weapons.h"
 #include "player.h"
+#if !defined(CLIENT_DLL)
 #include "ammunition.h"
 #include "mod_features.h"
 #include "game.h"
+#endif
 
 namespace
 {
@@ -132,6 +134,7 @@ public:
 LINK_WEAPON_TO_CLASS(weapon_big_cock, CBigCock)
 LINK_ENTITY_TO_CLASS(weapon_90mhandcock, CBigCock)
 
+#if !defined(CLIENT_DLL)
 class CBigCockAmmoClip : public CBasePlayerAmmo
 {
 public:
@@ -158,3 +161,4 @@ public:
 
 LINK_ENTITY_TO_CLASS(ammo_cockclip, CBigCockAmmoClip)
 LINK_ENTITY_TO_CLASS(ammo_9mcocks, CBigCockAmmoClip)
+#endif // !CLIENT_DLL
