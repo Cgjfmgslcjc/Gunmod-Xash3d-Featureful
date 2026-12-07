@@ -124,7 +124,7 @@ public:
 	void EXPORT DeployThink();
 	void EXPORT DieThink();
 	void DamageSound( void );
-	void PropRespawn();
+	virtual void PropRespawn();
 	void KeyValue(KeyValueData* pkvd) override;
 
 	static const char *pSoundsWood[];
