@@ -24,11 +24,11 @@ def digest(path: Path) -> str:
     return h.hexdigest()
 
 def strip_cpp_comments(text: str) -> str:
-    # Preserve quoted strings while removing C/C++ comments so documentation
-    # examples are not misreported as live map dependencies.
-    token = re.compile(r'"(?:\\\\.|[^"\\\\])*"|//[^\n]*|/\*[\s\S]*?\*/')
-    return token.sub(lambda match: match.group(0) if match.group(0).startswith('"') else " ", text)
-
+    # This source inventory only looks for literal map file paths. Removing
+    # comments first prevents examples in comments from being counted as
+    # runtime dependencies.
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    return re.sub(r"//[^\n]*", " ", text)
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
