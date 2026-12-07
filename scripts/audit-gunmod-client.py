@@ -1,57 +1,88 @@
 #!/usr/bin/env python3
-"""Audit the pinned Gunmod client source manifest without compiling server-only weapons."""
+"""Check Gunmod's client HUD/message contract against the pinned Featureful client.
+
+This is a source-level compatibility gate. It deliberately does not invent
+client prediction for weapons whose Gunmod implementation is server-authoritative.
+"""
 from __future__ import annotations
-import argparse
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GUNMOD = ROOT / "upstream" / "gunmod"
-SERVER_ONLY_WEAPONS = {
-    "gravgun.cpp", "ar2.cpp", "big_cock.cpp", "gateofbabylon.cpp",
-    "shockrifle.cpp", "displacer.cpp", "m249.cpp", "knife.cpp",
-    "grapple.cpp", "unpredictedweapon.cpp",
+FEATUREFUL = ROOT / "upstream" / "halflife-featureful"
+
+HUD_MESSAGES = (
+    "WeaponList", "CurWeapon", "AmmoX", "AmmoPickup",
+    "WeapPickup", "ItemPickup",
+)
+SECONDARY_MESSAGES = ("SecAmmoVal", "SecAmmoIcon")
+WEAPON_IDS = {
+    "WEAPON_GRAVGUN": 31,
+    "WEAPON_AR2": 32,
+    "WEAPON_BIG_COCK": 33,
+    "WEAPON_GATEOFBABYLON": 34,
 }
 
-def source_entries(makefile: Path) -> set[str]:
-    """Read make/CMake source tokens; retain only C/C++ translation units."""
-    text = makefile.read_text(encoding="utf-8", errors="ignore")
-    text = re.sub(r"\\\n", " ", text)
-    return {
-        Path(token.strip('"').strip("'").strip("\\")).name.lower()
-        for token in re.findall(r"[A-Za-z0-9_./+-]+\.(?:c|cc|cpp)", text, re.I)
-    }
+def require_file(path: Path) -> str:
+    if not path.is_file():
+        raise RuntimeError(f"required pinned source file missing: {path.relative_to(ROOT)}")
+    return path.read_text(encoding="utf-8", errors="ignore")
+
+def check_message_contract(tree: Path, label: str) -> list[str]:
+    ammo = require_file(tree / "cl_dll" / "ammo.cpp")
+    secondary = require_file(tree / "cl_dll" / "ammo_secondary.cpp")
+    failures = []
+    for message in HUD_MESSAGES:
+        if not re.search(rf"MsgFunc_{message}\\s*\\(", ammo):
+            failures.append(f"{label}: CHudAmmo lacks MsgFunc_{message}")
+    for message in SECONDARY_MESSAGES:
+        if not re.search(rf"MsgFunc_{message}\\s*\\(", secondary):
+            failures.append(f"{label}: secondary ammo HUD lacks MsgFunc_{message}")
+    if "ammo2" not in ammo:
+        failures.append(f"{label}: weapon sprite loader does not reference secondary ammo sprite key 'ammo2'")
+    if "MAX_SEC_AMMO_VALUES" not in secondary:
+        failures.append(f"{label}: secondary ammo display capacity is not declared")
+    return failures
+
+def read_weapon_ids(path: Path) -> dict[str, int]:
+    text = require_file(path)
+    found = {}
+    for name, value in re.findall(r"^\\s*#define\\s+(WEAPON_[A-Z0-9_]+)\\s+(\\d+)\\b", text, re.M):
+        found[name] = int(value)
+    return found
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--strict", action="store_true",
-                        help="fail if a server-authoritative custom weapon is listed in Gunmod's client Android manifest")
-    args = parser.parse_args()
-    client_dir = GUNMOD / "cl_dll"
-    manifests = [p for p in (client_dir / "Android.mk", client_dir / "CMakeLists.txt") if p.is_file()]
-    if not manifests:
-        raise SystemExit("Pinned Gunmod client Android.mk/CMakeLists.txt not found")
-    client_sources: set[str] = set()
-    for manifest in manifests:
-        client_sources |= source_entries(manifest)
+    failures = []
+    for tree, label in ((GUNMOD, "Gunmod"), (FEATUREFUL, "Featureful")):
+        failures.extend(check_message_contract(tree, label))
 
-    events_dir = GUNMOD / "events"
-    event_files = sorted(p.relative_to(GUNMOD).as_posix() for p in events_dir.rglob("*") if p.is_file()) if events_dir.is_dir() else []
-    custom_client_files = sorted(name for name in client_sources if name in SERVER_ONLY_WEAPONS)
-    print(f"Client manifests: {', '.join(p.relative_to(GUNMOD).as_posix() for p in manifests)}")
-    print(f"Client translation units discovered: {len(client_sources)}")
-    print(f"Event script files discovered: {len(event_files)}")
-    for path in event_files:
-        print(f"  event: {path}")
-    if custom_client_files:
-        print("WARNING: server-authoritative custom weapon translation units appear in the client manifest:")
-        for name in custom_client_files:
-            print(f"  {name}")
-        if args.strict:
-            return 1
-    else:
-        print("OK: server-authoritative custom weapon implementations are not compiled into the client DLL")
-    print("Client follow-up: map event scripts and HUD metadata to Featureful client handlers; do not enable prediction by copying server weapon classes.")
+    gunmod_ids = read_weapon_ids(GUNMOD / "game_shared" / "weapon_ids.h")
+    featureful_ids = read_weapon_ids(FEATUREFUL / "game_shared" / "weapon_ids.h")
+    for name, expected in WEAPON_IDS.items():
+        for label, ids in (("Gunmod", gunmod_ids), ("Featureful", featureful_ids)):
+            if ids.get(name) != expected:
+                failures.append(f"{label}: {name} expected {expected}, got {ids.get(name)!r}")
+
+    # The original Gunmod Android client intentionally does not compile the
+    # custom server weapon translation units. Keep this explicit: HUD/event
+    # parity must come from generic WeaponList/HUD metadata or actual client
+    # event call sites, not by compiling server weapon classes into the client.
+    manifest = require_file(GUNMOD / "cl_dll" / "Android.mk")
+    for forbidden in ("../dlls/gravgun.cpp", "../dlls/ar2.cpp",
+                      "../dlls/big_cock.cpp", "../dlls/gateofbabylon.cpp"):
+        if forbidden in manifest:
+            failures.append(f"Gunmod Android client unexpectedly compiles server weapon source {forbidden}")
+
+    if failures:
+        print("\\n".join("FAIL: " + item for item in failures), file=sys.stderr)
+        return 1
+    print("OK: Gunmod and Featureful expose the standard WeaponList/CurWeapon/ammo HUD message handlers")
+    print("OK: both client HUDs support the secondary ammo message contract and ammo2 sprite metadata")
+    print("OK: custom weapon IDs 31-34 match in both shared headers")
+    print("OK: Gunmod Android client manifest keeps server-authoritative weapon classes out of the client target")
+    print("NOTE: visual rendering, local effects, input/viewmodel parity and network behavior still require later runtime checks")
     return 0
 
 if __name__ == "__main__":
