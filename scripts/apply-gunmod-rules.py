@@ -227,7 +227,7 @@ TYPEDESCRIPTION CBarnacleGrappleTip::m_SaveData[] =
     DEFINE_FIELD(CBarnacleGrappleTip, m_hGrappleTarget, FIELD_EHANDLE),
     DEFINE_FIELD(CBarnacleGrappleTip, m_vecOriginOffset, FIELD_VECTOR),
 };
-IMPLEMENT_SAVERESTORE(CBarnacleGrappleTip, CBaseEntity)
+IMPLEMENT_SAVERESTORE(CBarnacleGrappleTip, CBaseEntity);
 ''',
         "Grapple tip save/restore registration",
     )
