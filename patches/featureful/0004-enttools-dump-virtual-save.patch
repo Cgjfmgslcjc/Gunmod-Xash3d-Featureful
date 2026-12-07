@@ -1,7 +1,7 @@
 diff --git a/dlls/saverestore.h b/dlls/saverestore.h
 --- a/dlls/saverestore.h
 +++ b/dlls/saverestore.h
-@@ -77,8 +77,8 @@ public:
+@@ -77,4 +77,4 @@ public:
  	void	WritePositionVector( const char *pname, const float *value, int count );	// array of pos vectors
  	void	WriteFunction( const char *pname, void **value, int count );		// Save a function pointer
 -	int		WriteEntVars( const char *pname, entvars_t *pev );		// Save entvars_t (entvars_t)
