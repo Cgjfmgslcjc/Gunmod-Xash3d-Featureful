@@ -212,3 +212,23 @@ The upstream Gunmod implementation defines a `CDumper : CSave` and hides `WriteF
 A faithful port needs an intentional SDK-side extension (make the two writer hooks virtual and add a matching patch, with all server code rebuilt against the same class definition), or a separate reflection walker that obtains the entity's save descriptors without relying on virtual dispatch. Any SDK patch must be applied consistently to the server build and verified against the pinned source. The command also needs strict argument/entity-index validation rather than copying the original unchecked `CMD_ARGV(2/3)` reads.
 
 Status: blocker identified from pinned Featureful declarations and implementation; `ent_dump` has not been implemented and no SDK ABI/source files were changed.
+
+
+## 22 — First implementation pass: ent_dump on Featureful
+
+### Implemented in source
+- Added port/gunmod/enttools_dump.cpp and .h with a read-only player console command handler for ent_dump.
+- The handler validates argument count, supports entity index, targetname/classname lookup and !index_serial instance checks, and avoids the original unconditional CMD_ARGV(2/3) reads.
+- Added mp_enttools_enable (default off) and registered it during game initialization. ent_dump reports that Entity Tools must be enabled before dumping.
+- The dumper overrides CSave::WriteFields and CSave::WriteEntVars, traversing Featureful's existing save descriptors and printing fields rather than writing a save buffer.
+- Added Featureful patch 0004-enttools-dump-virtual-save.patch to make those two CSave methods virtual. This is required because CBaseEntity::Save(CSave&) invokes them through a base reference.
+- Updated scripts/apply-gunmod-rules.py to add the dumper to the server target, add the port include directory, register the enable cvar, include the command header, and dispatch ent_dump from ClientCommand.
+- Updated scripts/verify-upstreams.sh to apply-check and apply the new SDK patch in the ordered patch series and check the source/registration anchors.
+
+### Important limits
+- This is the first implementation pass for ent_dump, not the full Entity Tools port. ent_create, ent_fire, owner metadata, ent_chown, ent_import, blacklist quotas and GC_ENTTOOLS remain separate tasks.
+- The dump output handles the Featureful field types currently used by the save descriptors; function fields are printed as addresses rather than demangled names.
+- The patch changes the CSave vtable. The server game DLL must be fully rebuilt against the patched Featureful headers and sources; mixing old/new game-DLL objects is unsupported.
+- No local compile, Android ARM64 compile, runtime test or APK build has been performed for this implementation pass. The ordered patch and source verification scripts are prepared but have not been executed in this chat environment.
+
+Status: source implementation and build integration committed; compile/runtime verification pending.
