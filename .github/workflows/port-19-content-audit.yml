@@ -1,0 +1,27 @@
+name: Gunmod maps and config inventory
+
+on:
+  push:
+    paths:
+      - "scripts/audit-gunmod-content.py"
+      - ".github/workflows/port-19-content-audit.yml"
+      - "upstream/**"
+  pull_request:
+    paths:
+      - "scripts/audit-gunmod-content.py"
+      - ".github/workflows/port-19-content-audit.yml"
+      - "upstream/**"
+
+permissions:
+  contents: read
+
+jobs:
+  content-inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Inventory maps and configuration resources
+        run: python3 scripts/audit-gunmod-content.py --json
