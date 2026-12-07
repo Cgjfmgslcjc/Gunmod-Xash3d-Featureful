@@ -30,7 +30,7 @@ def transform_cmake(text: str) -> str:
     insertion = """set(GUNMOD_PORT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../port/gunmod")
 if(GUNMOD_PORT_ENABLE_GRAVGUN)
 	include_directories("${GUNMOD_PORT_DIR}")
-	list(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp" "${GUNMOD_PORT_DIR}/gateofbabylon.cpp" "${GUNMOD_PORT_DIR}/enttools_dump.cpp")
+	list(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp" "${GUNMOD_PORT_DIR}/gateofbabylon.cpp" "${GUNMOD_PORT_DIR}/enttools_dump.cpp" "${GUNMOD_PORT_DIR}/gmgrenade.cpp")
 endif()
 
 """
