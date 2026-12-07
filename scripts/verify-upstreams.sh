@@ -51,6 +51,9 @@ grep -Fq 'virtual int WriteFields' "$PATCH_CHECK_DIR/dlls/saverestore.h" || fail
 grep -Fq 'GunmodEntTools_ClientCommand(pEntity)' scripts/apply-gunmod-rules.py || fail "Player command dispatch for ent_dump is not registered"
 grep -Fq 'GunmodEntTools_RegisterCVars();' scripts/apply-gunmod-rules.py || fail "Entity Tools enable cvar registration is missing"
 grep -Fq 'mp_enttools_enable' port/gunmod/enttools_dump.cpp || fail "ent_dump enable cvar is missing"
+grep -Fq 'enttools_dump.cpp' scripts/apply-gunmod-rules.py || fail "ent_dump server source is not added to CMake"
+grep -Fq 'include_directories("${GUNMOD_PORT_DIR}")' scripts/apply-gunmod-rules.py || fail "Gunmod server include directory is missing"
+grep -Fq 'set(GUNMOD_PORT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../port/gunmod")' scripts/apply-gunmod-rules.py || fail "Gunmod server source path is not defined"
 echo "OK: Gunmod ent_dump source, SDK virtual hooks, player dispatch and enable cvar are registered"
 
 python3 scripts/apply-ar2-disintegration.py --check || fail "AR2 disintegration source adapter cannot apply cleanly"
