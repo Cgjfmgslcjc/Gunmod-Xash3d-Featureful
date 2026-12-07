@@ -45,6 +45,14 @@ git -C "$PATCH_CHECK_DIR" apply --check "$ROOT/patches/featureful/0004-enttools-
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0004-enttools-dump-virtual-save.patch" || fail "Featureful CSave virtual dispatch patch failed in disposable patch check"
 echo "OK: ordered Featureful Gunmod + Gate + Entity Tools save-hook patch series applies cleanly"
 
+[[ -f port/gunmod/enttools_dump.cpp && -f port/gunmod/enttools_dump.h ]] || fail "Gunmod ent_dump source/header is missing"
+grep -Fq 'virtual int WriteEntVars' "$PATCH_CHECK_DIR/dlls/saverestore.h" || fail "Featureful CSave WriteEntVars virtual hook is missing"
+grep -Fq 'virtual int WriteFields' "$PATCH_CHECK_DIR/dlls/saverestore.h" || fail "Featureful CSave WriteFields virtual hook is missing"
+grep -Fq 'GunmodEntTools_ClientCommand(pEntity)' scripts/apply-gunmod-rules.py || fail "Player command dispatch for ent_dump is not registered"
+grep -Fq 'GunmodEntTools_RegisterCVars();' scripts/apply-gunmod-rules.py || fail "Entity Tools enable cvar registration is missing"
+grep -Fq 'mp_enttools_enable' port/gunmod/enttools_dump.cpp || fail "ent_dump enable cvar is missing"
+echo "OK: Gunmod ent_dump source, SDK virtual hooks, player dispatch and enable cvar are registered"
+
 python3 scripts/apply-ar2-disintegration.py --check || fail "AR2 disintegration source adapter cannot apply cleanly"
 echo "OK: AR2 disintegration source adapter is compatible with the pinned Featureful snapshot"
 python3 scripts/apply-gunmod-rules.py --check || fail "Gunmod spawn-rule adapter cannot apply cleanly"
