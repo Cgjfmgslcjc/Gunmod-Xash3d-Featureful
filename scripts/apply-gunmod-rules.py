@@ -262,6 +262,81 @@ def transform_shockbeam(text: str) -> str:
     return replace_once(text, anchor, addition, "Shock Beam Gravity Gun redirect hook")
 
 
+def transform_shockbeam_cpp(text: str) -> str:
+    text = replace_once(
+        text,
+        '#include "shockbeam.h"\n',
+        '#include "shockbeam.h"\n#include "shake.h"\n',
+        "Shock Beam screen fade include",
+    )
+    text = replace_once(
+        text,
+        '.RenderProps(kRenderTransAdd, Color3(255, 255, 255), 255, kRenderFxDistort);',
+        '.RenderProps(kRenderTransAdd, Color3(255, 255, 255), 70, kRenderFxNoDissipation);',
+        "Shock Beam original sprite transparency",
+    )
+    text = replace_once(
+        text,
+        '.Alpha(180)\n\t\t.BeamParams(60, 0, 10)\n\t\t.RenderColor(0, 253, 253)',
+        '.Alpha(190)\n\t\t.BeamParams(30, 20, 20)\n\t\t.RenderColor(0, 255, 255)',
+        "Shock Beam primary beam appearance",
+    )
+    text = replace_once(
+        text,
+        '.Alpha(180)\n\t\t.BeamParams(20, 30, 30)\n\t\t.RenderColor(255, 255, 157)',
+        '.Alpha(190)\n\t\t.BeamParams(30, 65, 20)\n\t\t.RenderColor(255, 255, 173)',
+        "Shock Beam noise beam appearance",
+    )
+    text = replace_once(
+        text,
+        '.Radius(80)\n\t\t.RenderColor(8, 253, 253)\n\t\t.Life(0.5f)\n\t\t.Decay(100.0f);',
+        '.Radius(80)\n\t\t.RenderColor(0, 255, 255)\n\t\t.Life(1.0f)\n\t\t.Decay(100.0f);',
+        "Shock Beam original dynamic light",
+    )
+    text = replace_once(
+        text,
+        'DamageInfo damageInfo = GetProjectileDirectDamageInfo();\n\t\tdamageInfo.damage *= 3.0f;\n\t\tdamageInfo.SetGibPolicy(GIB_ALWAYS);\n\t\t::RadiusDamage(pev->origin, pev, pevOwner ? pevOwner : pev, RadiusDamageInfo(damageInfo, 144) );',
+        'DamageInfo damageInfo{100.0f, DMG_SHOCK};\n\t\tdamageInfo.SetGibPolicy(GIB_ALWAYS);\n\t\t::RadiusDamage(pev->origin, pev, pevOwner ? pevOwner : pev, RadiusDamageInfo(damageInfo, 150.0f) );',
+        "Shock Beam underwater discharge damage and radius",
+    )
+    text = replace_once(
+        text,
+        'if (pMonster && pMonster->IsAlive())',
+        'if (pMonster)',
+        "Shock Beam glow shell on all monsters",
+    )
+    text = replace_once(
+        text,
+        '\tClearEffects();\n\tif (!pOther->pev->takedamage)',
+        '\tClearEffects();\n\tif (pOther->IsPlayer())\n\t\tUTIL_ScreenFade(pOther, Vector(0, 200, 200), 0.3f, 0.3f, 255, FFADE_IN);\n\tif (!pOther->pev->takedamage)',
+        "Shock Beam player hit screen fade",
+    )
+    text = replace_once(
+        text,
+        '\t\tconst int baseDecal = gDecals[DECAL_OPFOR_SCORCH1].index >= 0 ? DECAL_OPFOR_SCORCH1 : DECAL_SMALLSCORCH1;\n\t\tUTIL_DecalTrace(&tr, baseDecal + RANDOM_LONG(0, 2));',
+        '\t\tUTIL_DecalTrace(&tr, DECAL_SMALLSCORCH1 + RANDOM_LONG(0, 2));',
+        "Shock Beam original small scorch decals",
+    )
+    text = replace_once(
+        text,
+        '\t\tDamageInfo damageInfo = GetProjectileDirectDamageInfo();\n\t\tif (pMonster && !pMonster->IsAlive())\n\t\t{\n\t\t\tdamageInfo.type |= DMG_CLUB;\n\t\t}',
+        '\t\tDamageInfo damageInfo = GetProjectileDirectDamageInfo();',
+        "Shock Beam original direct-hit damage type",
+    )
+    text = replace_once(
+        text,
+        'DamageInfo damageInfo{0.0f, DMG_SHOCK};\n\tif (!FNullEnt(pev->owner) && (pev->owner->v.flags & FL_CLIENT))\n\t{\n\t\tif (g_pGameRules->IsMultiplayer())\n\t\t\tdamageInfo.damage = GetSkillValue("plr_shockroachm");\n\t\telse\n\t\t\tdamageInfo.damage = GetSkillValue("plr_shockroachs");\n\t}\n\telse\n\t{\n\t\tdamageInfo.damage = GetSkillValue("shockroach");\n\t}\n\treturn damageInfo;',
+        'DamageInfo damageInfo{10.0f, DMG_ENERGYBEAM};\n\tdamageInfo.SetGibPolicy(GIB_ALWAYS);\n\treturn damageInfo;',
+        "Shock Beam original 10-damage energy projectile",
+    )
+    return replace_once(
+        text,
+        'm_pSprite->SetAttachment( edict(), 0 );',
+        'm_pSprite->SetAttachment( edict(), 1 );',
+        "Shock Beam original sprite attachment",
+    )
+
+
 def transform_shockrifle(text: str) -> str:
     text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tvoid SecondaryAttack() override;", "Shock Rifle server-authoritative prediction and secondary idle action")
     text = replace_once(
@@ -391,6 +466,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "grapple.cpp", transform_grapple),
         (FEATUREFUL / "dlls" / "displacerball.h", transform_displacerball),
         (FEATUREFUL / "dlls" / "shockbeam.h", transform_shockbeam),
+        (FEATUREFUL / "dlls" / "shockbeam.cpp", transform_shockbeam_cpp),
         (FEATUREFUL / "dlls" / "shockrifle.cpp", transform_shockrifle),
         (FEATUREFUL / "dlls" / "knife.cpp", transform_knife),
         (FEATUREFUL / "dlls" / "weapons.cpp", transform_weapon_respawn),
