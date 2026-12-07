@@ -15,11 +15,12 @@ FEATUREFUL = ROOT / "upstream" / "halflife-featureful"
 
 HUD_MESSAGES = ("WeaponList", "CurWeapon", "AmmoX", "AmmoPickup", "WeapPickup", "ItemPickup")
 SECONDARY_MESSAGES = ("SecAmmoVal", "SecAmmoIcon")
+# Gunmod's private weapon IDs are not the same numeric range as Featureful's.
 WEAPON_IDS = {
-    "WEAPON_GRAVGUN": 31,
-    "WEAPON_AR2": 32,
-    "WEAPON_BIG_COCK": 33,
-    "WEAPON_GATEOFBABYLON": 34,
+    "WEAPON_GRAVGUN": (17, 31),
+    "WEAPON_BIG_COCK": (18, 33),
+    "WEAPON_AR2": (19, 32),
+    "WEAPON_GATEOFBABYLON": (20, 34),
 }
 
 def require_file(path: Path) -> str:
@@ -43,7 +44,7 @@ def check_message_contract(tree: Path, label: str) -> list[str]:
         failures.append(f"{label}: secondary ammo display capacity is not declared")
     return failures
 
-def read_weapon_ids(path: Path) -> dict[str, int]:
+def read_defines(path: Path) -> dict[str, int]:
     text = require_file(path)
     return {
         name: int(value)
@@ -57,12 +58,13 @@ def main() -> int:
     for tree, label in ((GUNMOD, "Gunmod"), (FEATUREFUL, "Featureful")):
         failures.extend(check_message_contract(tree, label))
 
-    gunmod_ids = read_weapon_ids(GUNMOD / "game_shared" / "weapon_ids.h")
-    featureful_ids = read_weapon_ids(FEATUREFUL / "game_shared" / "weapon_ids.h")
-    for name, expected in WEAPON_IDS.items():
-        for label, ids in (("Gunmod", gunmod_ids), ("Featureful", featureful_ids)):
-            if ids.get(name) != expected:
-                failures.append(f"{label}: {name} expected {expected}, got {ids.get(name)!r}")
+    gunmod_ids = read_defines(GUNMOD / "dlls" / "customweapons.h")
+    featureful_ids = read_defines(FEATUREFUL / "game_shared" / "weapon_ids.h")
+    for name, (gunmod_expected, featureful_expected) in WEAPON_IDS.items():
+        if gunmod_ids.get(name) != gunmod_expected:
+            failures.append(f"Gunmod: {name} expected {gunmod_expected}, got {gunmod_ids.get(name)!r}")
+        if featureful_ids.get(name) != featureful_expected:
+            failures.append(f"Featureful: {name} expected {featureful_expected}, got {featureful_ids.get(name)!r}")
 
     # The original Android client does not compile custom server weapon classes.
     manifest = require_file(GUNMOD / "cl_dll" / "Android.mk")
@@ -76,7 +78,7 @@ def main() -> int:
         return 1
     print("OK: standard WeaponList/CurWeapon/ammo HUD message handlers exist in both clients")
     print("OK: secondary-ammo message handlers and ammo2 sprite metadata exist in both clients")
-    print("OK: custom weapon IDs 31-34 match in both shared headers")
+    print("OK: Gunmod IDs 17-20 map to Featureful IDs 31-34 without numeric collisions")
     print("OK: server-authoritative weapon classes remain out of Gunmod's Android client target")
     print("NOTE: visual rendering, local effects, input/viewmodel parity and runtime networking remain unverified")
     return 0
