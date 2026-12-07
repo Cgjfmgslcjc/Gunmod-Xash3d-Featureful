@@ -5,6 +5,7 @@ This is a source-level compatibility gate. It deliberately does not invent
 client prediction for weapons whose Gunmod implementation is server-authoritative.
 """
 from __future__ import annotations
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -54,6 +55,13 @@ def read_defines(path: Path) -> dict[str, int]:
     }
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="treat all source-contract discrepancies as CI failures (default checks are already strict)",
+    )
+    parser.parse_args()
     failures = []
     for tree, label in ((GUNMOD, "Gunmod"), (FEATUREFUL, "Featureful")):
         failures.extend(check_message_contract(tree, label))
