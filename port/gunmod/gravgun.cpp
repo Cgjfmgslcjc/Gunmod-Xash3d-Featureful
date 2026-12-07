@@ -90,6 +90,9 @@ public:
 	float Fire(const Vector &vecOrigSrc, const Vector &vecDir);
 
 	bool HasAmmo(void);
+	int Save(CSave& save) override;
+	int Restore(CRestore& restore) override;
+	static TYPEDESCRIPTION m_SaveData[];
 
 
 	enum GRAV_FIREMODE { FIRE_NARROW, FIRE_WIDE };
@@ -106,10 +109,53 @@ private:
 	float				m_fPushSpeed;
 };
 
+TYPEDESCRIPTION CGravGun::m_SaveData[] =
+{
+    DEFINE_FIELD(CGravGun, m_flLastCmd, FIELD_TIME),
+    DEFINE_FIELD(CGravGun, m_iStage, FIELD_INTEGER),
+    DEFINE_FIELD(CGravGun, m_iGrabFailures, FIELD_INTEGER),
+    DEFINE_FIELD(CGravGun, m_hAimentEntity, FIELD_EHANDLE),
+    DEFINE_FIELD(CGravGun, m_flNextGravgunAttack, FIELD_TIME),
+    DEFINE_FIELD(CGravGun, m_fireMode, FIELD_INTEGER),
+    DEFINE_FIELD(CGravGun, m_deployed, FIELD_BOOLEAN),
+    DEFINE_FIELD(CGravGun, m_fPushSpeed, FIELD_FLOAT),
+};
+
+int CGravGun::Save(CSave& save)
+{
+    if (!CBasePlayerWeapon::Save(save))
+        return 0;
+    return save.WriteFields("CGravGun", this, m_SaveData, ARRAYSIZE(m_SaveData));
+}
+
+int CGravGun::Restore(CRestore& restore)
+{
+    if (!CBasePlayerWeapon::Restore(restore))
+        return 0;
+
+    const int result = restore.ReadFields("CGravGun", this, m_SaveData, ARRAYSIZE(m_SaveData));
+
+    // These are temporary server entities and are removed by the engine
+    // during save/restore. Never keep their pre-save raw pointers.
+    m_pBeam = nullptr;
+    m_pNoise = nullptr;
+    m_pSprite = nullptr;
+    return result;
+}
+
 LINK_WEAPON_TO_CLASS(weapon_gravgun, CGravGun);
 
 void CGravGun::Spawn()
 {
+    m_pBeam = nullptr;
+    m_pNoise = nullptr;
+    m_pSprite = nullptr;
+    m_hAimentEntity = nullptr;
+    m_iStage = 0;
+    m_iGrabFailures = 0;
+    m_fPushSpeed = 0.0f;
+    m_deployed = false;
+
 	pev->classname = MAKE_STRING("weapon_gravgun");
 	Precache();
 	SetMyModel();
@@ -503,6 +549,10 @@ void CGravGun::PullThink()
 {
 	if( m_hAimentEntity )
 	{
+		Vector origin = m_hAimentEntity->pev->origin;
+		if( m_hAimentEntity->IsBSPModel() )
+			origin = VecBModelOrigin(m_hAimentEntity->pev);
+		UpdateEffect(pev->origin, origin, 1);
 		Pull( m_hAimentEntity );
 		pev->nextthink = gpGlobals->time + 0.05;
 	}
@@ -665,7 +715,7 @@ float CGravGun::Fire(const Vector &vecOrigSrc, const Vector &vecDir)
 void CGravGun::UpdateEffect(const Vector &startPoint, const Vector &endPoint, float timeBlend)
 {
 #ifndef CLIENT_DLL
-	if (!m_pBeam)
+	if (!m_pBeam || !m_pNoise)
 	{
 		CreateEffect();
 	}
