@@ -100,7 +100,7 @@ public:
 	void SecondaryAttack() override;
 	void Reload() override {}
 	void WeaponIdle() override;
-	bool IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner);
+	bool IntersectsOtherSpawner(CGateOfBabylonSpawner* spawner);
 
 #ifndef CLIENT_DLL
 	int Save(CSave& save) override;
@@ -593,7 +593,7 @@ void CGateOfBabylon::WeaponIdle()
 	SendWeaponAnim(GOB_IDLE);
 }
 
-bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner)
+bool CGateOfBabylon::IntersectsOtherSpawner(CGateOfBabylonSpawner* spawner)
 {
 	for (int i = 0; i < m_iSpawnerCount; ++i)
 	{
