@@ -22,6 +22,10 @@ Port only demonstrable Gunmod deltas. Preserve Featureful's modern inventory/wea
 - The existing Featureful integration already adds the opt-in player `TouchGravGun` hook and the `mp_gravgun_players` policy. Do not add a second hook.
 - The Gunmod player source contains additional state/persistence references used by `coop.cpp`, `gravgunmod.cpp`, triggers and both single-/multiplayer game rules. These are not automatically required for the current non-Co-op gameplay slice; each must be mapped to an active feature before implementation.
 
+## Function-level audit result
+
+A symbol comparison of the pinned `player.cpp` files shows that many legacy player methods are absent by name in Featureful because the modern player implementation has expanded/replaced those systems. Gunmod-only method names include `Pain`, `Touch`, `SelectNextItem`, `FlashlightIsOn`, `TabulateAmmo` and `TouchGravGun`. The existing integration already supplies the opt-in `TouchGravGun` behavior. The remaining names need call-site tracing rather than blind copying: inventory/weapon selection and flashlight state have Featureful-specific implementations, and the player touch path is tied to Gravity Gun interaction.
+
 ## Status
 - [x] Dedicated branch created from `main`.
 - [ ] Complete function-level Gunmod/Featureful diff.
