@@ -11,7 +11,7 @@ EXPECTED = ("libhl_android_arm64.so", "libclient_android_arm64.so")
 
 def inspect(path: Path) -> tuple[int, int]:
     data = path.read_bytes()[:20]
-    if len(data) < 20 or data[:4] != b"\\x7fELF":
+    if len(data) < 20 or data[:4] != b"\x7fELF":
         raise ValueError("not an ELF file")
     elf_class, encoding = data[4], data[5]
     if elf_class != 2:
@@ -40,7 +40,7 @@ def main() -> int:
             for path in valid:
                 print(f"OK: {path.relative_to(ROOT)} is ELF64/AArch64")
     if failures:
-        print("\\n".join(f"ERROR: {item}" for item in failures), file=sys.stderr)
+        print("\n".join(f"ERROR: {item}" for item in failures), file=sys.stderr)
         return 1
     return 0
 
