@@ -5,7 +5,6 @@ This is a source-level compatibility gate. It deliberately does not invent
 client prediction for weapons whose Gunmod implementation is server-authoritative.
 """
 from __future__ import annotations
-import argparse
 import re
 import sys
 from pathlib import Path
@@ -16,7 +15,6 @@ FEATUREFUL = ROOT / "upstream" / "halflife-featureful"
 
 HUD_MESSAGES = ("WeaponList", "CurWeapon", "AmmoX", "AmmoPickup", "WeapPickup", "ItemPickup")
 SECONDARY_MESSAGES = ("SecAmmoVal", "SecAmmoIcon")
-# Gunmod's private weapon IDs are not the same numeric range as Featureful's.
 WEAPON_IDS = {
     "WEAPON_GRAVGUN": (17, 31),
     "WEAPON_BIG_COCK": (18, 33),
@@ -28,6 +26,14 @@ def require_file(path: Path) -> str:
     if not path.is_file():
         raise RuntimeError(f"required pinned source file missing: {path.relative_to(ROOT)}")
     return path.read_text(encoding="utf-8", errors="ignore")
+
+def read_defines(text: str) -> dict[str, int]:
+    return {
+        name: int(value)
+        for name, value in re.findall(
+            r"^\s*#define\s+(WEAPON_[A-Z0-9_]+)\s+(\d+)\b", text, re.M
+        )
+    }
 
 def check_message_contract(tree: Path, label: str) -> list[str]:
     ammo = require_file(tree / "cl_dll" / "ammo.cpp")
@@ -45,34 +51,25 @@ def check_message_contract(tree: Path, label: str) -> list[str]:
         failures.append(f"{label}: secondary ammo display capacity is not declared")
     return failures
 
-def read_defines(path: Path) -> dict[str, int]:
-    text = require_file(path)
-    return {
-        name: int(value)
-        for name, value in re.findall(
-            r"^\s*#define\s+(WEAPON_[A-Z0-9_]+)\s+(\d+)\b", text, re.M
-        )
-    }
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="treat all source-contract discrepancies as CI failures (default checks are already strict)",
-    )
-    parser.parse_args()
     failures = []
     for tree, label in ((GUNMOD, "Gunmod"), (FEATUREFUL, "Featureful")):
         failures.extend(check_message_contract(tree, label))
 
-    gunmod_ids = read_defines(GUNMOD / "dlls" / "customweapons.h")
-    featureful_ids = read_defines(FEATUREFUL / "game_shared" / "weapon_ids.h")
+    gunmod_ids = read_defines(require_file(GUNMOD / "dlls" / "customweapons.h"))
+    featureful_ids = read_defines(require_file(FEATUREFUL / "game_shared" / "weapon_ids.h"))
+    # These IDs are added by the integration patch series, not by the pinned
+    # upstream Featureful commit. Include patch additions in this source audit.
+    for patch_path in sorted((ROOT / "patches" / "featureful").glob("*.patch")):
+        patch = patch_path.read_text(encoding="utf-8", errors="ignore")
+        featureful_ids.update(read_defines("\n".join(
+            line[1:] for line in patch.splitlines() if line.startswith("+#define ")
+        )))
     for name, (gunmod_expected, featureful_expected) in WEAPON_IDS.items():
         if gunmod_ids.get(name) != gunmod_expected:
             failures.append(f"Gunmod: {name} expected {gunmod_expected}, got {gunmod_ids.get(name)!r}")
         if featureful_ids.get(name) != featureful_expected:
-            failures.append(f"Featureful: {name} expected {featureful_expected}, got {featureful_ids.get(name)!r}")
+            failures.append(f"Featureful integration: {name} expected {featureful_expected}, got {featureful_ids.get(name)!r}")
 
     # The original Android client does not compile custom server weapon classes.
     manifest = require_file(GUNMOD / "cl_dll" / "Android.mk")
@@ -86,7 +83,7 @@ def main() -> int:
         return 1
     print("OK: standard WeaponList/CurWeapon/ammo HUD message handlers exist in both clients")
     print("OK: secondary-ammo message handlers and ammo2 sprite metadata exist in both clients")
-    print("OK: Gunmod IDs 17-20 map to Featureful IDs 31-34 without numeric collisions")
+    print("OK: Gunmod IDs 17-20 map to Featureful integration IDs 31-34 without numeric collisions")
     print("OK: server-authoritative weapon classes remain out of Gunmod's Android client target")
     print("NOTE: visual rendering, local effects, input/viewmodel parity and runtime networking remain unverified")
     return 0
