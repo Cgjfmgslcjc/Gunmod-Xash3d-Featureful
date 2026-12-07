@@ -100,7 +100,7 @@ ent_dump <index|targetname|classname|!index_serial|!cross> [include_empty] [incl
 - Optional `include_entvars` prints a bounded summary of key entvars. It does not call the base serializer with the null save buffer used by the dumper.
 - `mp_enttools_enable` defaults to 0 and must be enabled before the command responds.
 
-The command has passed source verification. ARM64 native compilation and in-game output/selector testing are still pending.
+The command has passed source verification and the Android ARM64 native-library build (run `47846313341`, commit `3a7e17f`). In-game output/selector testing is still pending.
 
 ### Remaining extensions
 
