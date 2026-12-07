@@ -169,6 +169,10 @@ def transform_displacer(text: str) -> str:
 
 
 def transform_grapple(text: str) -> str:
+    # Some pinned Featureful revisions already declare this override. Avoid
+    # inserting a duplicate class member when the upstream source has it.
+    if "bool UseDecrement() override { return false; }" in text:
+        return text
     return replace_once(
         text,
         "int WeaponId() const override { return WEAPON_GRAPPLE; }",
