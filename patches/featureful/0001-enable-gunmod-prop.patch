@@ -369,3 +369,26 @@ diff --git a/dlls/weapons.cpp b/dlls/weapons.cpp
 +	UTIL_PrecacheOther( "ar2grenade" );
  
  	if (g_pGameRules->DeadPlayerWeapons(nullptr) != GR_PLR_DROP_GUN_NO)
+
+diff --git a/dlls/displacer.cpp b/dlls/displacer.cpp
+--- a/dlls/displacer.cpp
++++ b/dlls/displacer.cpp
+@@ -42,6 +42,7 @@ public:
+ #endif
+ 	void Precache() override;
+ 	int WeaponId() const override { return WEAPON_DISPLACER; }
++	bool UseDecrement() override { return false; }
+ 
+ 	bool GetItemInfo(ItemInfo *p) override;
+ 	WeaponParameters GetDefaultParameters() const override;
+diff --git a/dlls/grapple.cpp b/dlls/grapple.cpp
+--- a/dlls/grapple.cpp
++++ b/dlls/grapple.cpp
+@@ -250,6 +250,7 @@ public:
+ 	void PrecacheDefaultModelSounds() override;
+ 	void Spawn() override;
+ 	int WeaponId() const override { return WEAPON_GRAPPLE; }
++	bool UseDecrement() override { return false; }
+ 	void EndAttack();
+ 
+ 	bool GetItemInfo(ItemInfo *p) override;
