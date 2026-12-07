@@ -186,3 +186,18 @@ The pinned Gunmod code distinguishes two different kinds of ownership that must 
 The upstream per-player creation-rate state (`m_ggm.flEntScore`, `m_ggm.flEntTime`) is also separate from the target's existing Gravity Gun state and has not been added to the target player class. A correct implementation needs a dedicated bounded per-player state, stable owner-ID acquisition, explicit save/restore policy for the ownership metadata, and cleanup on disconnect/entity removal.
 
 No owner metadata or creation-rate implementation was added in this step. Do not implement owner-scoped cleanup by testing `pev->owner` or `m_iGravGunOwner`: both represent different engine/gameplay relationships and are not substitutes for the original stable owner ID.
+
+## 20 — Entity Tools policy semantics (deeper source trace)
+
+Additional inspection of the pinned `enttools.cpp` and `gravgunmod.cpp` clarifies the original policy behavior:
+
+- `mp_enttools_checkowner = 0`: no owner-based restriction. Value 1: if the entity owner's UID currently resolves to an online player, only that player may operate on it; if the entity is marked imported/persistent state 2 but its owner is offline, operation is denied. Value 2: strict UID equality is required regardless of online status.
+- `mp_enttools_lockmapentities`: blocks `ent_fire` on entities whose `enttools_data.enttools` marker is zero. This is distinct from owner matching.
+- `mp_enttools_players`: independently controls whether player edicts can be targets of `ent_fire`; it does not grant permission to affect other entities.
+- Blacklist entries use a classname wildcard pattern, a per-minute quota, a behavior (0 block, 1 kick, 2 ban) and an optional owner-scoped cleanup flag. The per-player score is only incremented for matching blacklist entries with a positive quota; it is not a global all-entity creation counter. The score/time pair resets after more than 60 seconds.
+- New Entity Tools entities are tagged as temporary state 1 with the creator's current auth ID. `ent_import` requires a registered GGM account and changes matching entities owned by the current auth ID from state 1 to persistent state 2, replacing the owner ID with the registered UID.
+- `GC_ENTTOOLS` removes only state-1 entities, optionally filtered by owner UID. It intentionally does not remove imported state-2 entities. `ent_chown` can alter the marker and owner ID based on old owner, wildcard pattern and state values.
+
+This trace means the port cannot faithfully implement ownership with only a boolean “created by tools” marker or a single entity owner pointer. It needs the two-state lifecycle, the auth-ID-to-registered-UID import transition, and the exact GC filtering rules. The original `ent_chown` handler also prints usage on an incorrect argument count but fails to return before reading arguments; the port should validate all six arguments and return before parsing when invalid.
+
+Status: policy semantics source-audited; no ownership, blacklist, import, chown or GC_ENTTOOLS implementation was added in this step.
