@@ -38,7 +38,6 @@ public:
 	void PrimaryAttack() override;
 	void SecondaryAttack() override;
 	void Reload() override;
-	void Holster() override;
 	void WeaponIdle() override;
 };
 
@@ -84,6 +83,7 @@ WeaponParameters CAR2::GetDefaultParameters() const
 	params.priority = 25;
 
 	params.deploy.animIndex = AR2_DEPLOY;
+	params.holster.animIndex = AR2_DEPLOY;
 	params.idleAnims.main = WeaponParameters::IdleAnimArray{
 		WeaponParameters::IdleAnim{AR2_LONGIDLE, 0.5f, 41.0f / 8.0f},
 		WeaponParameters::IdleAnim{AR2_IDLE1, 0.5f, 111.0f / 35.0f},
@@ -222,14 +222,6 @@ void CAR2::Reload()
 		return;
 
 	DefaultReload(30, AR2_RELOAD, 1.0f);
-}
-
-void CAR2::Holster()
-{
-	// Match Gunmod's holster sequence: retire the configurable weapon state,
-	// then send the AR2 deploy sequence used by the original weapon.
-	CConfigurableWeapon::Holster();
-	SendWeaponAnim(AR2_DEPLOY);
 }
 
 void CAR2::WeaponIdle()
