@@ -81,7 +81,7 @@ The custom Big Cock adapter derives from `CConfigurableWeapon`; its source is no
 | Weapon events | Source-audited; generic event path reused | No custom event calls were found in AR2, Gate, M249, Knife, Shock Rifle, Displacer, Grapple, Gravity Gun, props, flying crowbar or bottle. Big Cock uses Featureful's `events/glock1.sc` configurable event protocol; verify local effects and shell ejection in-game |
 | HUD weapon selection | Generic Featureful protocol reused | Confirm live WeaponList registration, custom weapon IDs 31–34, slot/position and selection icons |
 | Primary/secondary ammo HUD | Generic HUD support confirmed | Featureful loads `ammo` and `ammo2` sprite entries; verify AR2 secondary ammo and pickup notifications at runtime |
-| Custom HUD assets/metadata | Source-validated | All eight custom `sprites/weapon_*.txt` manifests (70 entries) and referenced sprite sheets are validated by `scripts/audit-gunmod-hud.py`; visual rendering still requires device testing |
+| Custom HUD assets/metadata | Source-validated | All nine custom `sprites/weapon_*.txt` manifests (75 entries) and referenced sprite sheets are validated by `scripts/audit-gunmod-hud.py`; visual rendering still requires device testing |
 | Input and view effects | Needs runtime audit | Grapple, Displacer, Gravity Gun and custom weapon camera/viewmodel effects |
 
 ## Asset and packaging coverage
