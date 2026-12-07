@@ -2,6 +2,7 @@
 #ifndef GUNMOD_GMGRENADE_H
 #define GUNMOD_GMGRENADE_H
 
+#include "basemonster.h"
 #include "ggrenade.h"
 
 // Gunmod's timed grenade variant. It intentionally reuses Featureful's
