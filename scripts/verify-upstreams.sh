@@ -47,6 +47,11 @@ grep -Fq 'p->iSlot = 3;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displace
 grep -Fq 'p->iPosition = 4;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer inventory position does not match Gunmod"
 grep -Fq 'params.initialAmmoAmount = 30;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer starting ammo does not match Gunmod's 30 uranium"
 grep -Fq 'params.fire.ammoPerFire.alt = 30;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer teleport ammo cost does not match Gunmod's 30 uranium"
+grep -Fq 'params.fire.ammoPerFire = 20;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer primary ammo cost does not match Gunmod's 20 uranium"
+grep -Fq 'params.fire.delayAfterEmpty = 0.3f;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer empty-ammo retry delay does not match Gunmod"
+grep -Fq 'params.fire.cycleTime = 1.6f;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer primary cooldown does not match Gunmod"
+grep -Fq 'params.fire.cycleTime.alt = 4.0f;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer teleport cooldown does not match Gunmod"
+grep -Fq 'params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer alternate fire routing is missing"
 grep -Fq 'params.playerAnimExt = "gauss";' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer player animation extension does not match Gunmod"
 echo "OK: ordered Featureful Gunmod + Gate patches and Entity Tools source adapters apply cleanly"
 
