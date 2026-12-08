@@ -66,10 +66,16 @@ list(APPEND CLDLL_SOURCES "${GUNMOD_PORT_DIR}/big_cock.cpp")
 add_library (${CLDLL_LIBRARY} SHARED ${CLDLL_SOURCES})"""
     return replace_once(text, anchor, insertion, "cl_dll/CMakeLists.txt Big Cock client registration")
 
+def transform_cbase_header(text: str) -> str:
+    anchor = "\tint m_iGravGunOwner{0};\n"
+    insertion = anchor + "\t// Persistent Gunmod Entity Tools ownership; deliberately separate from Gravity Gun state.\n\tint m_iEntToolsState{0};\n\tchar m_szEntToolsOwner[33]{};\n"
+    return replace_once(text, anchor, insertion, "cbase.h persistent Entity Tools ownership fields")
+
+
 def transform_cbase_save(text: str) -> str:
     anchor = "\tDEFINE_FIELD( CBaseEntity, m_EFlags, FIELD_CHARACTER ),\n"
-    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER ),\n"
-    return replace_once(text, anchor, insertion, "Persist the Gunmod Gravity Gun owner index on entities")
+    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iEntToolsState, FIELD_INTEGER ),\n\tDEFINE_ARRAY( CBaseEntity, m_szEntToolsOwner, FIELD_CHARACTER, 33 ),\n"
+    return replace_once(text, anchor, insertion, "Persist Gunmod Entity Tools ownership metadata")
 
 
 def transform_player_header(text: str) -> str:
@@ -673,6 +679,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_cmake),
         (FEATUREFUL / "dlls" / "client.cpp", transform_client_enttools_dispatch),
         (FEATUREFUL / "cl_dll" / "CMakeLists.txt", transform_client_cmake),
+        (FEATUREFUL / "dlls" / "cbase.h", transform_cbase_header),
         (FEATUREFUL / "dlls" / "cbase.cpp", transform_cbase_save),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
         (FEATUREFUL / "dlls" / "player.cpp", transform_player_cpp),
