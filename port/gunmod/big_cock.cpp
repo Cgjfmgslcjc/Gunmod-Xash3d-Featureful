@@ -130,7 +130,7 @@ public:
         params.fire.tracerFreq = 5;
         params.fire.bulletDistance = 8192;
         params.fire.delayAfterEmpty = 0.4f;
-        params.fire.clientPunchPitch = 0.0f;
+        params.fire.clientPunchPitch = -2.0f; // Gunmod EV_FireGlock1/2 applies V_PunchAxis(0, -2).
         params.fire.clientPunchYaw = 0.0f;
         params.fire.pushbackForce.main = 500.0f;
         params.fire.pushbackForce.alt = 125.0f;
