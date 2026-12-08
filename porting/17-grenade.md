@@ -71,3 +71,7 @@ The important mismatch was the hand-grenade configuration selecting `GRENADEPHYS
 Updated `scripts/apply-gm-grenade.py` to set `projectileGrenadePhysics = GRENADEPHYS_CLASSIC` for the adapted hand grenade. This reuses Featureful's existing exact pitch/velocity implementation instead of duplicating it in `CGMGrenade`. The weapon configuration also retains its 16-unit forward offset, absolute player-velocity addition, punch-angle handling and cooked three-second fuse.
 
 This resolves the code-path discrepancy by source inspection. The transformed source still needs an automated adapter check/build and in-game confirmation of low/high pitch throws and cooked fuse timing.
+
+### Native rebuild after classic-physics adapter update
+
+Workflow run `48117948653` (job `147660364698`, commit `9904b1051e636e5ac7847f794440dab248b7c803`) executed the updated build pipeline. The log shows `port/gunmod/gm_grenade.cpp.o` compiled successfully; the build stopped at the pre-existing `port/gunmod/gateofbabylon.cpp:450` invalid `EHANDLE` to `CBaseEntity*` cast. This confirms the grenade translation unit remains clean after the adapter-script update, but does not prove a complete ARM64 library build. The same Gate compile blocker has since been fixed on `main`; this task branch has not absorbed that unrelated workstream's change.
