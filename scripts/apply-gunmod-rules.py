@@ -171,9 +171,9 @@ def transform_big_cock_client_tracers(text: str) -> str:
     vector_start = text.find(vector_call, bullets_start)
     if function_start < 0 or bullets_start < 0 or vector_start < 0:
         raise SystemExit("Big Cock server/client tracer separation: configurable bullet event block not found")
-    line_start = text.rfind("\\n", 0, vector_start) + 1
+    line_start = text.rfind("\n", 0, vector_start) + 1
     indent = text[line_start:vector_start]
-    insertion = indent + declaration + "\\n"
+    insertion = indent + declaration + "\n"
     return text[:vector_start + len(vector_call) + 1] + insertion + text[vector_start + len(vector_call) + 1:]
 
 
