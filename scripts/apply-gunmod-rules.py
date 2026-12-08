@@ -181,6 +181,10 @@ def transform_m249(text: str) -> str:
     text = replace_once(text, "int WeaponId() const override { return WEAPON_M249; }", "int WeaponId() const override { return WEAPON_M249; }\n\tbool UseDecrement() override { return false; }", "M249 server-authoritative prediction")
     pairs = [
         ("p->iPosition = 3;", "p->iPosition = 4;"),
+        ("WeaponParameters::IdleAnim{M249_SLOWIDLE, 0.8f, 5.0f}",
+         "WeaponParameters::IdleAnim{M249_SLOWIDLE, 0.5f, FloatRange(10.0f, 15.0f)}"),
+        ("WeaponParameters::IdleAnim{M249_IDLE2, 0.2f, 155.0f / 25.0f}",
+         "WeaponParameters::IdleAnim{M249_IDLE2, 0.5f, FloatRange(10.0f, 15.0f)}"),
         ("params.initialAmmoAmount = 50;", "params.initialAmmoAmount = 100;"),
         ('params.fire.damageInfo.main.damage = ::GetSkillValueRange("plr_556_bullet");',
          "params.fire.damageInfo.main.damage = 3.0f;"),
