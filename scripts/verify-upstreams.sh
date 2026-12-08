@@ -43,6 +43,11 @@ git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0001-enable-gunmod-pro
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0003-gate-of-babylon.patch" || fail "Gate of Babylon weapon registry patch failed in disposable patch check"
 python3 "$ROOT/scripts/apply-gunmod-rules.py" --check >/dev/null || fail "Featureful Gunmod source adapters, including Entity Tools save hooks, do not apply cleanly"
 GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-gunmod-rules.py" >/dev/null || fail "Featureful source adapters failed on the disposable patched SDK checkout"
+grep -Fq 'pTarget->IsPlayer() || !strcmp(STRING(pTarget->pev->classname), "prop")' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple dead player/prop target cleanup is missing"
+grep -Fq 'weapons/bgrapple_cough.wav' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple prop chew cough penalty is missing"
+grep -Fq 'SendWeaponAnim(BGRAPPLE_COUGH);' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple prop chew cough animation is missing"
+grep -Fq 'm_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 4.5f;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple prop chew recovery cooldown is missing"
+grep -Fq 'gpGlobals->v_up * -10.0;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple muzzle tip offset does not match Gunmod"
 echo "OK: ordered Featureful Gunmod + Gate patches and Entity Tools source adapters apply cleanly"
 
 [[ -f port/gunmod/enttools_dump.cpp && -f port/gunmod/enttools_dump.h ]] || fail "Gunmod ent_dump source/header is missing"
