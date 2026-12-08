@@ -23,10 +23,6 @@ void CGMGrenade::Spawn()
     pev->dmg = 100.0f;
     pev->health = 15.0f;
     pev->takedamage = DAMAGE_YES;
-    pev->friction = 0.8f;
-    pev->gravity = 1.0f;
-    pev->sequence = RANDOM_LONG(3, 6);
-    pev->framerate = 1.0f;
 
     // fuser1 stores the one-second collision-damage debounce; iuser1 stores
     // whether the slow-grenade danger sound has already been emitted.
@@ -50,10 +46,6 @@ void CGMGrenade::LaunchAsProjectile(const ProjectileParameters& params)
     pev->dmg = 100.0f;
     pev->health = 15.0f;
     pev->takedamage = DAMAGE_YES;
-    pev->friction = 0.8f;
-    pev->gravity = 1.0f;
-    pev->sequence = RANDOM_LONG(3, 6);
-    pev->framerate = 1.0f;
     pev->fuser1 = 0.0f;
     pev->iuser1 = 0;
     SetTouch(&CGMGrenade::BounceTouch);
@@ -84,7 +76,7 @@ void CGMGrenade::BounceTouch(CBaseEntity* other)
     if (!pev->iuser1 && testVelocity.IsLengthLessThanOrEqual(60.0f))
     {
         InsertAISound(bits_SOUND_DANGER, pev->origin,
-                      static_cast<int>(GetProjectileRadiusDamageInfo().GetRadius()), 0.3f);
+                      static_cast<int>(pev->dmg / 0.4f), 0.3f);
         pev->iuser1 = 1;
     }
 
@@ -92,7 +84,6 @@ void CGMGrenade::BounceTouch(CBaseEntity* other)
     {
         pev->velocity = pev->velocity * 0.8f;
         pev->sequence = 1;
-        ResetSequenceInfo();
     }
     else
     {
