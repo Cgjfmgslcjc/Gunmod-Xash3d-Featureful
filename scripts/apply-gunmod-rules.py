@@ -581,7 +581,7 @@ bool CShockrifle::HandleAttackSubstitution(bool altMode)""",
 
 
 def transform_knife(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_KNIFE; }", "int WeaponId() const override { return WEAPON_KNIFE; }\n\tbool UseDecrement() override { return false; }", "Knife server-authoritative prediction")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_KNIFE; }", "int WeaponId() const override { return WEAPON_KNIFE; }\n\tbool UseDecrement() override { return false; }\n\tvoid SecondaryAttack() override;", "Knife server-authoritative prediction and original single-swing secondary attack")
     pairs = [
         ("p->iPosition = 2;", "p->iPosition = 1;"),
         ('params.fire.damageInfo.main.damage = ::GetSkillValueRange("plr_knife");',
@@ -597,6 +597,8 @@ def transform_knife(text: str) -> str:
         ("params.fire.chargeEachFire.alt = true;", "params.fire.chargeEachFire.alt = false;"),
         ("params.fire.chargeDamage.alt = true;", "params.fire.chargeDamage.alt = false;"),
         ("params.fire.anims.alt = {KNIFE_STAB};", "params.fire.anims.alt = {KNIFE_ATTACK3};"),
+        ("params.fire.hitAnims.alt = WeaponParameters::FireAnimArray{};",
+         "params.fire.hitAnims.alt = {KNIFE_ATTACK3};"),
         ("params.fire.chargeAnims.alt = {KNIFE_CHARGE};",
          "params.fire.chargeAnims.alt = WeaponParameters::FireAnimArray{};"),
         ("params.fire.chargeTime.alt = 0.8f;", "params.fire.chargeTime.alt = 0.0f;"),
@@ -606,6 +608,25 @@ def transform_knife(text: str) -> str:
     ]
     for index, (old, new) in enumerate(pairs):
         text = replace_once(text, old, new, f"Knife Gunmod parity parameter {index + 1}")
+    text = replace_once(
+        text,
+        "LINK_WEAPON_TO_CLASS(weapon_knife, CKnife)",
+        """LINK_WEAPON_TO_CLASS(weapon_knife, CKnife)
+
+void CKnife::SecondaryAttack()
+{
+    // Gunmod stab is a single trace: do not schedule SwingAgain,
+    // lock primary fire, or replace the existing idle timer.
+    const float nextPrimaryAttack = m_flNextPrimaryAttack;
+    const float timeWeaponIdle = m_flTimeWeaponIdle;
+    m_swingIsAltAttack = true;
+    Swing(true);
+    m_flNextPrimaryAttack = nextPrimaryAttack;
+    m_flTimeWeaponIdle = timeWeaponIdle;
+    m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.8f;
+}""",
+        "Knife original single-trace secondary attack timing",
+    )
     return text
 
 
