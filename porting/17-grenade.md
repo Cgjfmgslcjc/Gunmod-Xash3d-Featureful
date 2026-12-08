@@ -32,10 +32,11 @@ The ARM64 build compiled `port/gunmod/gm_grenade.cpp` successfully after correct
 
 ## Status
 - [x] Dedicated branch created from `main`.
-- [ ] Confirm exact Gunmod grenade source and behavior delta.
-- [ ] Implement grenade adapter/patch.
-- [ ] Android ARM64 compile.
-- [ ] Fuse, bounce, blast, water, save/restore and Gravity Gun runtime tests.
+- [x] Confirm exact Gunmod grenade source and behavior delta.
+- [x] Implement grenade adapter/patch.
+- [x] ARM64 translation-unit compilation (the full build was blocked by the unrelated Gate error in the recorded run).
+- [ ] Re-run full Android ARM64 build after current mainline integration fixes.
+- [ ] Fuse, pitch-dependent throw, bounce, blast, water, save/restore and Gravity Gun runtime tests.
 
 ## Coordination
 Do not touch AR2 projectile files. Coordinate with the Gravity Gun/physics-prop workstream before modifying shared entity interaction hooks.
@@ -49,7 +50,7 @@ A direct comparison against the pinned `upstream/gunmod/dlls/ggrenade.cpp` found
 - The original fuse check runs before the `IsInWorld()` removal check. The adapter now detonates an expired grenade before checking bounds, matching the original ordering.
 - Radius damage now supplies the same explicit default explosion-radius multiplier used by the current Featureful grenade implementation, with the Gunmod damage value of 100.
 
-The adapter still needs a native compile after these changes and in-game checks. Exact pitch-dependent throw speed remains an open parity item: Gunmod calculates launch speed from the player's throw angle (capped at 500), while Featureful's configurable projectile path has its own speed handling. The current classname adapter alone does not prove those formulas are identical.
+The adapter still needs a native compile after these changes and in-game checks. Exact pitch-dependent throw speed has since been traced to Featureful's `CConfigurableWeapon::ProjectileAttack()` and the adapter now forces `GRENADEPHYS_CLASSIC`, matching Gunmod's `4.0` multiplier and `500` cap. See the follow-up section below.
 
 
 ### Rebuild after parity corrections
