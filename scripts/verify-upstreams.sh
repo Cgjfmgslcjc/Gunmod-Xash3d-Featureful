@@ -70,7 +70,7 @@ echo "OK: Gunmod ent_dump source, SDK virtual hooks, player dispatch and enable 
 
 python3 scripts/apply-ar2-disintegration.py --check || fail "AR2 disintegration source adapter cannot apply cleanly"
 echo "OK: AR2 disintegration source adapter is compatible with the pinned Featureful snapshot"
-python3 scripts/apply-gunmod-rules.py --check || fail "Gunmod spawn-rule adapter cannot apply cleanly"
+GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 scripts/apply-gunmod-rules.py --check || fail "Gunmod spawn-rule adapter cannot apply cleanly"
 echo "OK: Gunmod non-Co-op spawn-rule adapter is compatible with the pinned Featureful snapshot"
 
 python3 scripts/apply-gunmod-assets.py --check || fail "Gunmod Android launcher PAK integration cannot apply cleanly"
