@@ -794,6 +794,8 @@ void CKnife::PrimaryAttack()
     m_swingIsAltAttack = false;
     if (!Swing(true))
     {
+        const int swingIndex = m_iSwing++;
+        SendWeaponAnim((swingIndex % 2) == 0 ? KNIFE_ATTACK2 : KNIFE_ATTACK3);
 #ifndef CLIENT_DLL
         SetThink(&CKnife::SwingAgainGunmod);
         pev->nextthink = gpGlobals->time + 0.1f;
@@ -807,7 +809,12 @@ void CKnife::SwingAgainGunmod()
 {
     const float nextSecondaryAttack = m_flNextSecondaryAttack;
     const float timeWeaponIdle = m_flTimeWeaponIdle;
-    Swing(false);
+    if (!Swing(false))
+    {
+        const int swingIndex = m_iSwing++;
+        SendWeaponAnim((swingIndex % 2) == 0 ? KNIFE_ATTACK2 : KNIFE_ATTACK3);
+        PlayWeaponSoundScript(MyParameters().fire.sound.Get(false));
+    }
     m_flNextSecondaryAttack = nextSecondaryAttack;
     m_flTimeWeaponIdle = timeWeaponIdle;
 }
