@@ -243,6 +243,52 @@ def transform_grapple(text: str) -> str:
         '#include "grapple_tonguetip.h"\n',
         '''#include "grapple_tonguetip.h"
 
+// Preserve Gunmod's explicit grapple target classes while retaining
+// Featureful's configurable SizeForGrapple() fallback for newer entities.
+static int GunmodGrappleTargetSize(CBaseEntity* pTarget)
+{
+    if (!pTarget)
+        return GRAPPLE_NOT_A_TARGET;
+
+    const char* classname = STRING(pTarget->pev->classname);
+    static const char* smallTargets[] =
+    {
+        "monster_bloater", "monster_snark", "monster_rat", "monster_babycrab",
+        "monster_cockroach", "monster_flyer_flock", "monster_headcrab",
+        "monster_leech", "prop", "monster_satchel", "monster_tripmine", "grenade"
+    };
+    static const char* mediumTargets[] =
+    {
+        "monster_alien_controller", "monster_alien_slave", "monster_barney",
+        "monster_bullchicken", "monster_houndeye", "monster_human_assassin",
+        "monster_human_grunt", "monster_scientist", "monster_zombie"
+    };
+    static const char* largeTargets[] =
+    {
+        "monster_alien_grunt", "monster_bigmomma", "monster_gargantua",
+        "monster_grunt_repel", "monster_ichthyosaur", "monster_nihilanth"
+    };
+    static const char* fixedTargets[] =
+    {
+        "monster_barnacle", "monster_sitting_scientist", "monster_tentacle", "ammo_spore"
+    };
+
+    for (size_t i = 0; i < ARRAYSIZE(smallTargets); ++i)
+        if (FStrEq(classname, smallTargets[i]))
+            return GRAPPLE_SMALL;
+    for (size_t i = 0; i < ARRAYSIZE(mediumTargets); ++i)
+        if (FStrEq(classname, mediumTargets[i]))
+            return GRAPPLE_MEDIUM;
+    for (size_t i = 0; i < ARRAYSIZE(largeTargets); ++i)
+        if (FStrEq(classname, largeTargets[i]))
+            return GRAPPLE_LARGE;
+    for (size_t i = 0; i < ARRAYSIZE(fixedTargets); ++i)
+        if (FStrEq(classname, fixedTargets[i]))
+            return GRAPPLE_FIXED;
+
+    return GRAPPLE_NOT_A_TARGET;
+}
+
 TYPEDESCRIPTION CBarnacleGrappleTip::m_SaveData[] =
 {
     DEFINE_FIELD(CBarnacleGrappleTip, m_GrappleType, FIELD_INTEGER),
@@ -286,19 +332,42 @@ int CBarnacleGrappleTip::Restore(CRestore& restore)
         "float flDamage = 30.0f;",
         "Restore Gunmod fixed grapple damage",
     )
-    # Gunmod's custom prop entity is not part of Featureful's monster
-    # SizeForGrapple hierarchy; explicitly retain it as a small grapple target.
     text = replace_once(
         text,
-        "else if (pTarget->SizeForGrapple() != GRAPPLE_NOT_A_TARGET)",
-        """else if (FStrEq(STRING(pTarget->pev->classname), "prop"))
+        """else if (pTarget->SizeForGrapple() != GRAPPLE_NOT_A_TARGET)
 \t{
-\t\tm_hGrappleTarget = pTarget;
-\t\tm_vecOriginOffset = pev->origin - pTarget->pev->origin;
-\t\treturn GRAPPLE_SMALL;
-\t}
-\telse if (pTarget->SizeForGrapple() != GRAPPLE_NOT_A_TARGET)""",
-        "Gunmod physics prop is a small Grapple target",
+\t\tif (pTarget->SizeForGrapple() == GRAPPLE_FIXED) {
+\t\t\tbIsFixed = true;
+\t\t} else {
+\t\t\tm_hGrappleTarget = pTarget;
+\t\t\tm_vecOriginOffset = pev->origin - pTarget->pev->origin;
+\t\t\treturn pTarget->SizeForGrapple();
+\t\t}
+\t}""",
+        """else
+\t{
+\t\tconst int gunmodTargetSize = GunmodGrappleTargetSize(pTarget);
+\t\tif (gunmodTargetSize == GRAPPLE_FIXED)
+\t\t\tbIsFixed = true;
+\t\telse if (gunmodTargetSize != GRAPPLE_NOT_A_TARGET)
+\t\t{
+\t\t\tm_hGrappleTarget = pTarget;
+\t\t\tm_vecOriginOffset = pev->origin - pTarget->pev->origin;
+\t\t\treturn gunmodTargetSize;
+\t\t}
+\t\telse if (pTarget->SizeForGrapple() != GRAPPLE_NOT_A_TARGET)
+\t\t{
+\t\t\tif (pTarget->SizeForGrapple() == GRAPPLE_FIXED)
+\t\t\t\tbIsFixed = true;
+\t\t\telse
+\t\t\t{
+\t\t\t\tm_hGrappleTarget = pTarget;
+\t\t\t\tm_vecOriginOffset = pev->origin - pTarget->pev->origin;
+\t\t\t\treturn pTarget->SizeForGrapple();
+\t\t\t}
+\t\t}
+\t}""",
+        "Restore all original Gunmod grapple target classes with Featureful fallback",
     )
     # Match Gunmod's dead-target and physics-prop lifecycle behavior.
     text = replace_once(
