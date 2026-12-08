@@ -136,6 +136,11 @@ def main() -> int:
         failures.append("Featureful client: generic fire event does not decode the weapon ID from iparam2")
     if "WeaponEventFlags::ALTMODE" not in generic_event_impl:
         failures.append("Featureful client: generic fire event does not decode alternate-fire mode")
+    gunmod_displacer = require_file(GUNMOD / "dlls" / "displacer.cpp")
+    if re.search(r"\\b(?:PRECACHE_EVENT|PLAYBACK_EVENT_FULL)\\s*\\(", gunmod_displacer):
+        failures.append("Gunmod source: Displacer unexpectedly depends on a custom client event script")
+    if "TE_BEAMENTS" not in gunmod_displacer or "TE_KILLBEAM" not in gunmod_displacer:
+        failures.append("Gunmod source: original Displacer attachment-beam creation/cleanup path is incomplete")
     big_cock = require_file(ROOT / "port" / "gunmod" / "big_cock.cpp")
     if "class CBigCock : public CConfigurableWeapon" not in big_cock:
         failures.append("Gunmod Big Cock client adapter does not use CConfigurableWeapon")
