@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "scripts/audit-gunmod-client.py"
+      - "scripts/apply-gunmod-rules.py"
       - "scripts/audit-gunmod-hud.py"
       - "scripts/audit-gunmod-assets.py"
       - "scripts/package-gunmod-assets.py"
@@ -32,6 +33,8 @@ jobs:
         with:
           submodules: recursive
           fetch-depth: 0
+      - name: Validate Featureful source adapters without building
+        run: python3 scripts/apply-gunmod-rules.py --check
       - name: Audit original client source list and event scripts
         run: python3 scripts/audit-gunmod-client.py --strict
       - name: Audit custom weapon HUD manifests and sprite dependencies
