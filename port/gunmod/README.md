@@ -76,3 +76,8 @@ The upstream Entity Tools code also contains unsafe blacklist argument handling 
 ### Native Entity Tools engine boundary
 
 On the pinned Xash3D 0.21 source, `ent_fire` and `ent_create` are dispatched directly by the engine's `SV_EntFire_f` / `SV_EntCreate_f` handlers before the GameDLL `pfnClientCommand` fallback. A Featureful-only ClientCommand hook therefore cannot enforce owner/player/map restrictions on native `ent_fire` or tag native `ent_create` entities with creator metadata. Full parity requires a coordinated engine extension and a matching rebuilt Xash3D runtime; this mod-only build does not replace the installed engine. We will not shadow the native command names or repurpose gameplay owner fields to fake this integration.
+
+
+### Entity Tools fire authorization policy core
+
+The port now exposes `GunmodEntTools_CanFireEntity`, which encodes the upstream player-target, map-lock, and two owner-check modes with fail-closed handling for invalid targets/states. It is a standalone policy helper only: pinned Xash3D 0.21 handles native `ent_fire` inside the engine before GameDLL `pfnClientCommand`, so this helper is not yet connected to the native command. Full enforcement still requires the coordinated engine callback/runtime extension and a trusted server-side owner-online lookup.
