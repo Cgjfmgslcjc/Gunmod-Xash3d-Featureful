@@ -467,7 +467,13 @@ def transform_displacerball(text: str) -> str:
 \t\treturn 300.0f;
 \t}
 """
-    return replace_once(text, anchor, addition, "Displacer Ball Gravity Gun interaction hook")
+    text = replace_once(text, anchor, addition, "Displacer Ball Gravity Gun interaction hook")
+    return replace_once(
+        text,
+        "#define DISPLACERBALL_SPEED 500.0f",
+        "#define DISPLACERBALL_SPEED 300.0f",
+        "Displacer Ball projectile speed matches Gunmod",
+    )
 
 
 def transform_ggrenade(text: str) -> str:

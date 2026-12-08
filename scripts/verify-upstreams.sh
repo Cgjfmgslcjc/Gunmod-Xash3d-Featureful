@@ -57,6 +57,7 @@ for check in \
   grep -Fq "$check" "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer Gunmod parity is missing: $check"
 done
 grep -Fq 'params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer alternate fire routing is missing"
+grep -Fq '#define DISPLACERBALL_SPEED 300.0f' "$PATCH_CHECK_DIR/dlls/displacerball.h" || fail "Displacer Ball projectile speed does not match Gunmod's 300 units/second"
 
 # Verify the transformed Grapple lifecycle and physics-prop behavior.
 for check in \
