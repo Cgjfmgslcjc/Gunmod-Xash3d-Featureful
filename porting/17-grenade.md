@@ -55,3 +55,18 @@ The adapter still needs a native compile after these changes and in-game checks.
 ### Rebuild after parity corrections
 
 Workflow run `48108555837` reached the ARM64 C++ build after the three corrections above. The log shows `port/gunmod/gm_grenade.cpp.o` was compiled without a grenade-source diagnostic. The overall native build still stopped on the known unrelated Gate of Babylon error at `gateofbabylon.cpp:450` (invalid cast from `const EHANDLE` to `const CBaseEntity*`). This is source-compilation evidence for the grenade translation unit, not a successful full native build.
+
+### Classic throw-physics parity (resolved at source level)
+
+The pinned Featureful `CConfigurableWeapon::ProjectileAttack()` already contains the same pitch remapping as Gunmod:
+
+- Add player punch angle when `projectileRespectPunchangle` is enabled.
+- For grenade physics, remap pitch with the `-10` degree offset and the original positive/negative pitch scaling.
+- Compute launch speed as `(90 - adjustedPitch) * 4.0`, capped at `500.0`.
+- Use the remapped forward vector and add the player's current velocity.
+
+The important mismatch was the hand-grenade configuration selecting `GRENADEPHYS_AUTO`. That setting allows the player's new-grenade-physics preference to switch to the anniversary formula (`6.5` multiplier and up to `1000` speed). Gunmod always uses the classic `4.0` / `500` behavior.
+
+Updated `scripts/apply-gm-grenade.py` to set `projectileGrenadePhysics = GRENADEPHYS_CLASSIC` for the adapted hand grenade. This reuses Featureful's existing exact pitch/velocity implementation instead of duplicating it in `CGMGrenade`. The weapon configuration also retains its 16-unit forward offset, absolute player-velocity addition, punch-angle handling and cooked three-second fuse.
+
+This resolves the code-path discrepancy by source inspection. The transformed source still needs an automated adapter check/build and in-game confirmation of low/high pitch throws and cooked fuse timing.
