@@ -43,6 +43,73 @@ git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0001-enable-gunmod-pro
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0003-gate-of-babylon.patch" || fail "Gate of Babylon weapon registry patch failed in disposable patch check"
 GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-gunmod-rules.py" --check >/dev/null || fail "Featureful Gunmod source adapters, including Entity Tools save hooks, do not apply cleanly"
 GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-gunmod-rules.py" >/dev/null || fail "Featureful source adapters failed on the disposable patched SDK checkout"
+# Verify the transformed Displacer values against the original Gunmod contract.
+for check in \
+  'p->iSlot = 3;' \
+  'p->iPosition = 4;' \
+  'params.initialAmmoAmount = 30;' \
+  'params.fire.ammoPerFire = 20;' \
+  'params.fire.ammoPerFire.alt = 30;' \
+  'params.fire.delayAfterEmpty = 0.3f;' \
+  'params.fire.cycleTime = 1.6f;' \
+  'params.fire.cycleTime.alt = 4.0f;' \
+  'params.playerAnimExt = "gauss";'; do
+  grep -Fq "$check" "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer Gunmod parity is missing: $check"
+done
+grep -Fq 'params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer alternate fire routing is missing"
+
+# Verify the transformed Grapple lifecycle and physics-prop behavior.
+for check in \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_GrappleType, FIELD_INTEGER)' \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_bIsStuck, FIELD_BOOLEAN)' \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_bMissed, FIELD_BOOLEAN)' \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_hGrappleTarget, FIELD_EHANDLE)' \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_vecOriginOffset, FIELD_VECTOR)' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_pTip, FIELD_CLASSPTR )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_flShootTime, FIELD_TIME )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_flDamageTime, FIELD_TIME )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_bGrappling, FIELD_BOOLEAN )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_bMissed, FIELD_BOOLEAN )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_bMomentaryStuck, FIELD_BOOLEAN )'; do
+  grep -Fq "$check" "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple save state is missing: $check"
+done
+grep -Fq 'm_pBeam = nullptr;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple restore must clear the temporary beam pointer"
+grep -Fq 'void CBarnacleGrapple::CreateBeam()' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple beam recreation helper is missing"
+grep -Fq 'CBarnacleGrappleTip::Save(CSave& save)' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple tip Save implementation is missing"
+grep -Fq 'CBarnacleGrappleTip::Restore(CRestore& restore)' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple tip Restore implementation is missing"
+grep -Fq 'pTarget->IsPlayer() || !strcmp(STRING(pTarget->pev->classname), "prop")' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple dead player/prop target cleanup is missing"
+grep -Fq 'weapons/bgrapple_cough.wav' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple prop-chew cough penalty is missing"
+grep -Fq 'm_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 4.5f;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple prop-chew recovery cooldown is missing"
+grep -Fq 'gpGlobals->v_up * -10.0;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple tip muzzle offset does not match Gunmod"
+
+# Verify Gravity Gun persistent state and transient effect cleanup.
+for check in \
+  'DEFINE_FIELD(CGravGun, m_flLastCmd, FIELD_TIME)' \
+  'DEFINE_FIELD(CGravGun, m_iStage, FIELD_INTEGER)' \
+  'DEFINE_FIELD(CGravGun, m_iGrabFailures, FIELD_INTEGER)' \
+  'DEFINE_FIELD(CGravGun, m_hAimentEntity, FIELD_EHANDLE)' \
+  'DEFINE_FIELD(CGravGun, m_flNextGravgunAttack, FIELD_TIME)' \
+  'DEFINE_FIELD(CGravGun, m_fireMode, FIELD_INTEGER)' \
+  'DEFINE_FIELD(CGravGun, m_deployed, FIELD_BOOLEAN)' \
+  'DEFINE_FIELD(CGravGun, m_fPushSpeed, FIELD_FLOAT)'; do
+  grep -Fq "$check" port/gunmod/gravgun.cpp || fail "Gravity Gun save state is missing: $check"
+done
+grep -Fq 'm_pBeam = nullptr;' port/gunmod/gravgun.cpp || fail "Gravity Gun restore must clear its beam pointer"
+grep -Fq 'm_pNoise = nullptr;' port/gunmod/gravgun.cpp || fail "Gravity Gun restore must clear its noise pointer"
+grep -Fq 'm_pSprite = nullptr;' port/gunmod/gravgun.cpp || fail "Gravity Gun restore must clear its sprite pointer"
+grep -Fq 'DEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER )' scripts/apply-gunmod-rules.py || fail "Gravity Gun owner index is not persisted on CBaseEntity"
+
+# Verify CProp ownership and timing state are part of its save table.
+for check in \
+  'DEFINE_FIELD( CProp, m_owner2, FIELD_EHANDLE )' \
+  'DEFINE_FIELD( CProp, m_attacker, FIELD_EHANDLE )' \
+  'DEFINE_FIELD( CProp, m_flNextAttack, FIELD_TIME )' \
+  'DEFINE_FIELD( CProp, m_flRespawnTime, FIELD_FLOAT )' \
+  'DEFINE_FIELD( CProp, m_flTouchTimer, FIELD_TIME )' \
+  'DEFINE_FIELD( CProp, m_iTouchCounter, FIELD_INTEGER )'; do
+  grep -Fq "$check" port/gunmod/prop.cpp || fail "Physics prop save state is missing: $check"
+done
+
 echo "OK: ordered Featureful Gunmod + Gate patches and Entity Tools source adapters apply cleanly"
 
 [[ -f port/gunmod/enttools_dump.cpp && -f port/gunmod/enttools_dump.h ]] || fail "Gunmod ent_dump source/header is missing"
