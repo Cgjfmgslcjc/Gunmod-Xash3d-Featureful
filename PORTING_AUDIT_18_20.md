@@ -69,16 +69,13 @@ Remaining work is to finish classifying the non-PAK references in `scripts/audit
 
 ## 20 — Android build and device validation
 
-The latest ARM64 native-only workflow `Android ARM64 native compile (no APK)` completed successfully for commit `1ed5a4c783ccfcf13fc95afbffae2fe4e5afdd56` (run `47858392131`). It compiled both Featureful server and client libraries, including `ent_dump`, the virtual CSave write-hook adapter, the Gate of Babylon HUD manifest, the Gunmod Shock Beam parity adapter, the `gm_grenade` timed-grenade entity, the shared `CGGrenade::TouchGravGun` owner-handoff hook, the Gravity Gun weapon/entity save-state adapters, the Grapple weapon/tip save/restore adapters, and the flying crowbar owner-save/damage-attribution/one-shot-think fixes. Both ELF headers passed AArch64 verification. It did not assemble an APK and did not run on a device.
+The latest ARM64 native-only workflow `Android ARM64 native compile (no APK)` completed successfully for commit `42a9fe1384fbdc74cde01847a512ac927ed2bff1` (run `48112579875`, run number 196, attempt 2). It compiled both Featureful server and client libraries. The `Collect and verify ARM64 game libraries` step passed for both `libhl_android_arm64.so` and `libclient_android_arm64.so`, including AArch64 ELF-header verification, and the artifact upload step passed.
 
-The workflow has now been extended to:
-1. collect `libhl_android_arm64.so` and `libclient_android_arm64.so` from the native build output;
-2. verify both ELF headers report AArch64;
-3. upload them as a 14-day GitHub Actions artifact named `gunmod-native-arm64-<commit>`.
+The build includes the merged Displacer, Grapple, Gravity Gun, Physics Props, Gate of Babylon and client/HUD integration changes present at this commit. The latest Gate of Babylon follow-up also restores moving-brush attachment for bolts using Featureful's `MOVETYPE_COMPOUND` / `pev->aiment` path; this is source/build validated, not yet runtime validated.
 
-The latest artifact-upload path is validated. [Download the latest GitHub Actions artifact](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/47858392131/artifacts/16076966873): `gunmod-native-arm64-1ed5a4c783ccfcf13fc95afbffae2fe4e5afdd56` (artifact ID `16076966873`, 31,008,201 bytes, archive SHA-256 `6e7a87f1ea236c57b5502bb588ef7d996638c723dc72e5ed9ff3ff0cf94db289`). The server library SHA-256 is `397bb4b5a2af0baf42b8aa245cb71a62ec9ec0fbdfcc7a205940839720912819`; the client library SHA-256 is `90f478b62d439e06e771abd36ed301529fcd54c1b28ce84f7a8b6b58fa69f3b1`. It expires on 2026-12-21. It is a native-library artifact only, not an installable APK and not a complete game-data package.
+The uploaded artifact is named `gunmod-native-arm64-42a9fe1384fbdc74cde01847a512ac927ed2bff1` (artifact ID `16190173956`, 31,030,757 bytes, archive SHA-256 `a2781076b98b00d41f6e2a2f1d46ac11276af0d947bbe992dc8461fc3c9fe24e`). It expires on 2026-12-22. [Download the native ARM64 libraries](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48112579875/artifacts/16190173956). This is a native-library artifact only, not an installable APK and not a complete game-data package.
 
-APK packaging remains intentionally paused until the porting matrix, client integration, resource/map coverage and runtime-readiness gates are satisfied. Real-device testing remains pending; no successful on-device launch, weapon, HUD, multiplayer or save/restore test is claimed here.
+APK packaging remains intentionally paused until the remaining porting/resource coverage and runtime-readiness gates are satisfied. Real-device testing remains pending; no successful on-device launch, weapon, HUD, multiplayer or save/restore test is claimed here.
 
 ## Validation boundary
 
