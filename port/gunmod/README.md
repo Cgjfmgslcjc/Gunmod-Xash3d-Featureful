@@ -46,3 +46,21 @@ The custom `CProp::PropRespawn()` hook is virtual so subclasses such as `CBottle
 ## Verification status
 
 The adapted sources have passed the GitHub Actions ARM64 native-library build. A successful native compile does not prove that the APK packaging, installation, asset mounting, or in-game behavior is correct; those remain separate validation steps.
+
+
+## Entity Tools ownership layer (first pass)
+
+The Featureful entity integration now has independent persistent fields:
+- m_iEntToolsState: 0 = ordinary/map entity, 1 = temporary Entity Tools entity, 2 = imported/persistent entity.
+- m_szEntToolsOwner[33]: bounded 32-character owner ID plus terminator.
+
+Both fields are added to CBaseEntity::m_SaveData by scripts/apply-gunmod-rules.py. They are deliberately separate from m_iGravGunOwner, which remains transient Gravity Gun interaction state and is not part of the save descriptor.
+
+The server-side port exposes:
+- GunmodEntTools_SetOwner and GunmodEntTools_OwnsEntity;
+- GunmodEntTools_ChangeOwner, with validated state values, bounded owner IDs, and case-insensitive * / ? matching against classname or targetname;
+- GunmodEntTools_RunGC, which marks only state-1 temporary entities for removal, optionally filtered by exact owner ID.
+
+When mp_enttools_enable 1 is set, server-console commands ent_chown and ent_rungc are registered. ent_chown <oldowner|*> <pattern|*> <newowner|-> <oldstate> <newstate> supports explicit clearing to state 0 with -; ent_rungc [owner_uid] only collects temporary state-1 entities. Neither command removes state-2 imported entities.
+
+This does not yet recreate GGM account registration or the original ent_import workflow. No automatic owner assignment is claimed for engine-native ent_create, because its creator identity is not currently exposed to this game-DLL integration. The ownership policy hooks for ent_fire (checkowner, lockmapentities, and player-target filtering) are also not yet wired into the engine command implementation.
