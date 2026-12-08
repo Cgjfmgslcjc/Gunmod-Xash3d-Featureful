@@ -74,7 +74,7 @@ def transform_cbase_header(text: str) -> str:
 
 def transform_cbase_save(text: str) -> str:
     anchor = "\tDEFINE_FIELD( CBaseEntity, m_EFlags, FIELD_CHARACTER ),\n"
-    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iEntToolsState, FIELD_INTEGER ),\n\tDEFINE_ARRAY( CBaseEntity, m_szEntToolsOwner, FIELD_CHARACTER, 33 ),\n"
+    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER ),\n\tDEFINE_FIELD( CBaseEntity, m_iEntToolsState, FIELD_INTEGER ),\n\tDEFINE_ARRAY( CBaseEntity, m_szEntToolsOwner, FIELD_CHARACTER, 33 ),\n"
     return replace_once(text, anchor, insertion, "Persist Gunmod Entity Tools ownership metadata")
 
 
@@ -211,12 +211,24 @@ def transform_m249(text: str) -> str:
     return replace_once(text, old_sound, new_sound, "M249 randomized three-sound fire set")
 
 def transform_displacer(text: str) -> str:
-    return replace_once(
+    text = replace_once(
         text,
         "int WeaponId() const override { return WEAPON_DISPLACER; }",
         "int WeaponId() const override { return WEAPON_DISPLACER; }\n\tbool UseDecrement() override { return false; }",
         "Displacer must remain server-authoritative like Gunmod CBasePlayerWeaponU",
     )
+    # Match Gunmod: 30 starting uranium, 20 primary / 30 return teleport,
+    # original inventory position and player animation extension.
+    text = replace_once(
+        text,
+        "#if FEATURE_OPFOR_WEAPON_SLOTS\n\tp->iSlot = 5;\n\tp->iPosition = 1;\n#else\n\tp->iSlot = 3;\n\tp->iPosition = 6;\n#endif",
+        "p->iSlot = 3;\n\tp->iPosition = 4;",
+        "Displacer Gunmod inventory slot and position",
+    )
+    text = replace_once(text, "params.initialAmmoAmount = 40;", "params.initialAmmoAmount = 30;", "Displacer Gunmod starting uranium amount")
+    text = replace_once(text, 'params.playerAnimExt = "egon";', 'params.playerAnimExt = "gauss";', "Displacer Gunmod player animation extension")
+    text = replace_once(text, "params.fire.ammoPerFire.alt = 60;", "params.fire.ammoPerFire.alt = 30;", "Displacer Gunmod secondary teleport ammo cost")
+    return replace_once(text, "params.fire.delayAfterEmpty = 0.5f;", "params.fire.delayAfterEmpty = 0.3f;", "Displacer Gunmod empty-ammo retry delay")
 
 
 def transform_grapple(text: str) -> str:
@@ -274,6 +286,43 @@ int CBarnacleGrappleTip::Restore(CRestore& restore)
         "float flDamage = 30.0f;",
         "Restore Gunmod fixed grapple damage",
     )
+    # Match Gunmod's dead-target and physics-prop lifecycle behavior.
+    text = replace_once(
+        text,
+        """if( !pTarget )
+			{
+				EndAttack();
+				return;
+			}""",
+        """if (!pTarget || ((pTarget->IsPlayer() || !strcmp(STRING(pTarget->pev->classname), "prop")) && !pTarget->IsAlive()))
+			{
+				EndAttack();
+				return;
+			}""",
+        "Grapple releases dead player and prop targets",
+    )
+    text = replace_once(
+        text,
+        'EMIT_SOUND_DYN(ENT(m_pPlayer->pev), CHAN_VOICE, pszSample, VOL_NORM, ATTN_NORM, 0, 125 );',
+        '''EMIT_SOUND_DYN(ENT(m_pPlayer->pev), CHAN_VOICE, pszSample, VOL_NORM, ATTN_NORM, 0, 125 );
+							if (!strcmp(STRING(pHit->pev->classname), "prop"))
+							{
+								EndAttack();
+								EMIT_SOUND_DYN(ENT(m_pPlayer->pev), CHAN_STATIC, "weapons/bgrapple_cough.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+								SendWeaponAnim(BGRAPPLE_COUGH);
+								m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 4.5f;
+								m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 10.0f;
+								return;
+							}''',
+        "Grapple prop chew releases hook with Gunmod cough penalty",
+    )
+    text = replace_once(
+        text,
+        "gpGlobals->v_up * -8.0;",
+        "gpGlobals->v_up * -10.0;",
+        "Grapple tip origin matches Gunmod muzzle offset",
+    )
+
     text = replace_once(
         text,
         "void DestroyEffect();\n",
