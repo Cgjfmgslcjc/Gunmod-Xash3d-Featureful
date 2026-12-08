@@ -232,3 +232,24 @@ Status: blocker identified from pinned Featureful declarations and implementatio
 - No local compile, Android ARM64 compile, runtime test or APK build has been performed for this implementation pass. The ordered patch and source verification scripts are prepared but have not been executed in this chat environment.
 
 Status: source implementation and build integration committed; compile/runtime verification pending.
+
+
+## 23 — Entity Tools persistent ownership primitives
+
+### Implemented
+- scripts/apply-gunmod-rules.py now adds m_iEntToolsState and m_szEntToolsOwner[33] to CBaseEntity, and adds both to CBaseEntity::m_SaveData through DEFINE_FIELD / DEFINE_ARRAY.
+- The Entity Tools metadata is distinct from m_iGravGunOwner. The latter is transient Gravity Gun interaction state and is no longer added to the base save descriptor by the integration transform.
+- Added bounded owner-ID validation and independent state values: 0 ordinary/map, 1 temporary Entity Tools, 2 imported/persistent.
+- Added GunmodEntTools_SetOwner, GunmodEntTools_OwnsEntity, GunmodEntTools_ChangeOwner, and GunmodEntTools_RunGC.
+- ent_chown and ent_rungc are registered as server-console commands and gated by mp_enttools_enable (default off).
+- ent_chown validates argument count and state values, supports * wildcard matching for classname/targetname, and bounded owner IDs. State 0 clears owner metadata.
+- ent_rungc only marks state-1 entities for removal; state-2 imported entities are preserved. Optional owner filtering uses exact ID comparison.
+- scripts/verify-upstreams.sh checks the new data fields, helper functions, and server command registrations.
+
+### Not yet implemented / verified
+- GGM account registration and ent_import are not available in the current Featureful integration. We must not silently substitute a raw Steam auth ID and claim it is equivalent to the upstream registered UID.
+- Automatic ownership assignment for engine-native ent_create is not wired because the engine command does not currently pass creator identity to this game-DLL layer.
+- mp_enttools_checkowner, mp_enttools_lockmapentities, and mp_enttools_players policy enforcement is not yet connected to engine ent_fire; those engine commands already exist and must not be shadow-registered.
+- No local compile, Android ARM64 compile, runtime test, or APK build has been performed. The transform and verification scripts have been updated but not executed in this environment.
+
+Status: persistent metadata and server-side ownership/GC primitives committed; end-to-end creation/import/fire ownership remains pending.
