@@ -211,11 +211,37 @@ def transform_m249(text: str) -> str:
     return replace_once(text, old_sound, new_sound, "M249 randomized three-sound fire set")
 
 def transform_displacer(text: str) -> str:
-    return replace_once(
+    text = replace_once(
         text,
         "int WeaponId() const override { return WEAPON_DISPLACER; }",
         "int WeaponId() const override { return WEAPON_DISPLACER; }\n\tbool UseDecrement() override { return false; }",
         "Displacer must remain server-authoritative like Gunmod CBasePlayerWeaponU",
+    )
+    # Match Gunmod's actual inventory contract: 30 starting cells, 20 for
+    # primary fire and 30 for the return teleport (Featureful defaults to 40/60).
+    text = replace_once(
+        text,
+        "#if FEATURE_OPFOR_WEAPON_SLOTS\n\tp->iSlot = 5;\n\tp->iPosition = 1;\n#else\n\tp->iSlot = 3;\n\tp->iPosition = 6;\n#endif",
+        "p->iSlot = 3;\n\tp->iPosition = 4;",
+        "Displacer Gunmod inventory slot and position",
+    )
+    text = replace_once(
+        text,
+        "params.initialAmmoAmount = 40;",
+        "params.initialAmmoAmount = 30;",
+        "Displacer Gunmod starting uranium amount",
+    )
+    text = replace_once(
+        text,
+        'params.playerAnimExt = "egon";',
+        'params.playerAnimExt = "gauss";',
+        "Displacer Gunmod player animation extension",
+    )
+    return replace_once(
+        text,
+        "params.fire.ammoPerFire.alt = 60;",
+        "params.fire.ammoPerFire.alt = 30;",
+        "Displacer Gunmod secondary teleport ammo cost",
     )
 
 
