@@ -48,9 +48,18 @@ void CGMGrenade::LaunchAsProjectile(const ProjectileParameters& params)
     pev->takedamage = DAMAGE_YES;
     pev->fuser1 = 0.0f;
     pev->iuser1 = 0;
+    // Featureful's base timed-grenade launcher applies the newer default
+    // gravity/friction/sequence. Gunmod's CGMGrenade keeps normal gravity,
+    // default friction and the model's initial sequence instead.
+    pev->gravity = 1.0f;
+    pev->friction = 1.0f;
+    pev->sequence = 0;
+    ResetSequenceInfo();
+    pev->framerate = 1.0f;
+    pev->angles = UTIL_VecToAngles(pev->velocity);
     SetTouch(&CGMGrenade::BounceTouch);
     SetThink(&CGMGrenade::TumbleThink);
-    pev->nextthink = gpGlobals->time + 0.1f;
+    pev->nextthink = gpGlobals->time;
 }
 
 void CGMGrenade::BounceTouch(CBaseEntity* other)
