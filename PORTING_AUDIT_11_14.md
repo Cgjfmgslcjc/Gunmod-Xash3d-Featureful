@@ -294,3 +294,20 @@ Identity dependency is now source-audited. `ent_import`, automatic creator owner
 The pinned engine source was inspected at `3372becffbaa5ed0cf004c153a3b8f3eca9f3f42`: `enttoolscmds[]` maps `ent_create` and `ent_fire` directly to `SV_EntCreate_f` / `SV_EntFire_f`; `SV_ExecuteClientCommand` searches that table before the `pfnClientCommand` fallback. This is a source-level call-path audit only; no engine patch, native compile, or runtime test was performed.
 
 Status: native-command boundary confirmed; full policy parity requires coordinated engine work and a rebuilt engine runtime.
+
+
+## 26 — Entity Tools ent_fire authorization policy core
+
+### Implemented
+- Added `GunmodEntTools_CanFireEntity` as a standalone GameDLL policy function, with inputs for caller owner ID, whether the target's recorded owner is online, `mp_enttools_checkowner` mode, map-entity lock, and player-target permission.
+- The helper reproduces the upstream policy order: reject player targets when disabled; reject state-0 map entities when map locking is enabled; mode 0 permits remaining targets; mode 1 requires an exact caller/owner match when the owner is online and rejects offline state-2 imported entities; mode 2 requires exact owner equality.
+- Invalid target pointers, invalid entity states, and unknown owner modes fail closed.
+- Added declarations and static source-verification checks for the helper.
+
+### Important integration boundary
+- This helper is deliberately not called by native `ent_fire`: the pinned Xash3D engine consumes that command in `SV_EntFire_f` before GameDLL `pfnClientCommand`. Calling the helper only from Featureful ClientCommand would not protect the native command.
+- The helper is a reusable policy core for a future coordinated engine callback/extension. It does not itself make the native command secure or complete.
+- No GGM online-owner lookup is available in this port yet; the caller of the helper must supply the result from a trusted server-side identity provider. No client-supplied owner UID is trusted.
+- No compile, CI, engine rebuild, or runtime test has been performed for this addition.
+
+Status: policy semantics implemented as a standalone helper; engine callback and trusted identity integration remain pending.
