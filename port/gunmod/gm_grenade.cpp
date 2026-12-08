@@ -9,7 +9,8 @@ LINK_ENTITY_TO_CLASS(gm_grenade, CGMGrenade)
 
 RadiusDamageInfo CGMGrenade::GetDefaultProjectileRadiusDamageInfo()
 {
-    return RadiusDamageInfo(DamageInfo{100.0f, DMG_BLAST});
+    DamageInfo damageInfo{100.0f, DMG_BLAST};
+    return RadiusDamageInfo(damageInfo, pev->dmg * DEFAULT_EXPLOSION_RADIUS_MULTIPLIER);
 }
 
 void CGMGrenade::Spawn()
@@ -110,15 +111,8 @@ void CGMGrenade::BounceTouch(CBaseEntity* other)
 
 void CGMGrenade::TumbleThink()
 {
-    if (!IsInWorld())
-    {
-        UTIL_Remove(this);
-        return;
-    }
-
-    StudioFrameAdvance();
-    pev->nextthink = gpGlobals->time + 0.1f;
-
+    // Gunmod checks the fuse before the world-bounds test: an expired
+    // grenade must detonate even if its final movement took it out of world.
     if (pev->dmgtime - 1.0f < gpGlobals->time)
     {
         InsertAISound(bits_SOUND_DANGER,
@@ -128,11 +122,18 @@ void CGMGrenade::TumbleThink()
 
     if (pev->dmgtime <= gpGlobals->time)
     {
-        SetTouch(nullptr);
-        SetThink(&CGrenade::Detonate);
-        pev->nextthink = gpGlobals->time;
+        Detonate();
         return;
     }
+
+    if (!IsInWorld())
+    {
+        UTIL_Remove(this);
+        return;
+    }
+
+    StudioFrameAdvance();
+    pev->nextthink = gpGlobals->time + 0.1f;
 
     if (pev->waterlevel != WL_NotInWater)
     {
@@ -144,11 +145,17 @@ void CGMGrenade::TumbleThink()
 TakeDamageResult CGMGrenade::TakeDamage(entvars_t* inflictor, entvars_t* attacker,
                                         const DamageInfo& damageInfo)
 {
+    // The original Gunmod implementation subtracts the hit once here and
+    // then delegates to CBaseMonster::TakeDamage, which applies it again.
+    // Preserve that observed low-durability behavior.
+    pev->health -= damageInfo.damage;
+
     if (inflictor)
     {
         const Vector direction = inflictor->origin - pev->origin;
         pev->velocity = direction * damageInfo.damage / -7.0f;
-        pev->avelocity.x = pev->avelocity.x * 0.5f + RANDOM_FLOAT(-100.0f, 100.0f);
     }
+    pev->avelocity.x = pev->avelocity.x * 0.5f + RANDOM_FLOAT(-100.0f, 100.0f);
+
     return CGrenade::TakeDamage(inflictor, attacker, damageInfo);
 }
