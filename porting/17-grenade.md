@@ -39,3 +39,14 @@ The ARM64 build compiled `port/gunmod/gm_grenade.cpp` successfully after correct
 
 ## Coordination
 Do not touch AR2 projectile files. Coordinate with the Gravity Gun/physics-prop workstream before modifying shared entity interaction hooks.
+
+
+## Follow-up source parity corrections
+
+A direct comparison against the pinned `upstream/gunmod/dlls/ggrenade.cpp` found three behavior details worth preserving, now corrected in `gm_grenade.cpp`:
+
+- The original custom grenade subtracts incoming damage from `pev->health` before delegating to the base monster damage routine. This effectively applies the hit twice in the legacy implementation; the adapter now preserves that observed low-durability behavior rather than silently changing it.
+- The original fuse check runs before the `IsInWorld()` removal check. The adapter now detonates an expired grenade before checking bounds, matching the original ordering.
+- Radius damage now supplies the same explicit default explosion-radius multiplier used by the current Featureful grenade implementation, with the Gunmod damage value of 100.
+
+The adapter still needs a native compile after these changes and in-game checks. Exact pitch-dependent throw speed remains an open parity item: Gunmod calculates launch speed from the player's throw angle (capped at 500), while Featureful's configurable projectile path has its own speed handling. The current classname adapter alone does not prove those formulas are identical.
