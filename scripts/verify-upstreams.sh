@@ -378,3 +378,7 @@ echo "OK: all custom Gunmod HUD manifests and sprite dependencies are valid"
 
 echo "Upstream pins, Xash3D 0.21 identity, and staged port source verification passed."
 echo "This is a source-integrity check, not a game-DLL build or runtime test."
+
+# Gate of Babylon embeds the original crowbar-bullet decal behavior on static impacts.
+grep -Fq 'DecalGunshot(trace, direction, BULLET_PLAYER_CROWBAR);' port/gunmod/gateofbabylon.cpp || fail "Gate of Babylon impact decal no longer matches Gunmod"
+echo "OK: Gate of Babylon crowbar-bullet impact decal parity is present"
