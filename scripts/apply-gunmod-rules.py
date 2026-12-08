@@ -153,6 +153,17 @@ def transform_multiplay(text: str) -> str:
     return replace_once(text, anchor, insertion + anchor, "multiplay_gamerules.cpp spawn loadout hook")
 
 
+def transform_big_cock_client_tracers(text: str) -> str:
+    # Gunmod's glock1/glock2 client events pass tracerFreq=0; the server
+    # independently emits the original tracer stream at frequency 5.
+    old = """\t\tEV_HLDM_FireBullets(idx, forward, right, up, fire.bulletCount.Get(altMode), vecSrc, fire.bulletDistance.Get(altMode),
+\t\t\t\t\t\t\t\t\t\tfire.tracerFreq.Get(altMode), &g_tracerCount[idx - 1], spreadX, spreadY);"""
+    new = """\t\tconst int clientTracerFreq = weaponId == WEAPON_BIG_COCK ? 0 : fire.tracerFreq.Get(altMode);
+\t\tEV_HLDM_FireBullets(idx, forward, right, up, fire.bulletCount.Get(altMode), vecSrc, fire.bulletDistance.Get(altMode),
+\t\t\t\t\t\t\t\t\t\tclientTracerFreq, &g_tracerCount[idx - 1], spreadX, spreadY);"""
+    return replace_once(text, old, new, "Big Cock server/client tracer separation")
+
+
 def transform_m249(text: str) -> str:
     text = replace_once(text, "int WeaponId() const override { return WEAPON_M249; }", "int WeaponId() const override { return WEAPON_M249; }\n\tbool UseDecrement() override { return false; }", "M249 server-authoritative prediction")
     pairs = [
@@ -817,6 +828,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_cmake),
         (FEATUREFUL / "dlls" / "client.cpp", transform_client_enttools_dispatch),
         (FEATUREFUL / "cl_dll" / "CMakeLists.txt", transform_client_cmake),
+        (FEATUREFUL / "cl_dll" / "ev_hldm.cpp", transform_big_cock_client_tracers),
         (FEATUREFUL / "dlls" / "cbase.h", transform_cbase_header),
         (FEATUREFUL / "dlls" / "cbase.cpp", transform_cbase_save),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
