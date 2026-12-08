@@ -9,10 +9,68 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cctype>
 #include <cstdarg>
 
 namespace
 {
+bool IsValidOwnerId(const char* ownerId)
+{
+    if (!ownerId || !*ownerId || strlen(ownerId) > 32)
+        return false;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(ownerId); *p; ++p)
+        if (*p < 33 || *p > 126)
+            return false;
+    return true;
+}
+
+bool WildcardMatchInsensitive(const char* pattern, const char* value)
+{
+    if (!pattern || !*pattern)
+        return true;
+    if (!value)
+        value = "";
+
+    const char* star = nullptr;
+    const char* retry = nullptr;
+    while (*value)
+    {
+        if (*pattern == '?' || tolower(static_cast<unsigned char>(*pattern)) ==
+                              tolower(static_cast<unsigned char>(*value)))
+        {
+            ++pattern;
+            ++value;
+        }
+        else if (*pattern == '*')
+        {
+            star = pattern++;
+            retry = value;
+        }
+        else if (star)
+        {
+            pattern = star + 1;
+            value = ++retry;
+        }
+        else
+            return false;
+    }
+    while (*pattern == '*')
+        ++pattern;
+    return *pattern == '\0';
+}
+
+bool EntityMatchesPattern(const CBaseEntity* entity, const char* pattern)
+{
+    if (!pattern || !*pattern)
+        return true;
+    const char* classname = entity && entity->pev && entity->pev->classname
+        ? STRING(entity->pev->classname) : "";
+    const char* targetname = entity && entity->pev && entity->pev->targetname
+        ? STRING(entity->pev->targetname) : "";
+    return WildcardMatchInsensitive(pattern, classname) ||
+           WildcardMatchInsensitive(pattern, targetname);
+}
+
 cvar_t mp_enttools_enable = {"mp_enttools_enable", "0", FCVAR_SERVER};
 
 void DumpPrint(edict_t* player, const char* format, ...)
@@ -325,6 +383,84 @@ private:
     bool m_includeEntvars;
 };
 } // namespace
+
+void GunmodEntTools_SetOwner(CBaseEntity* entity, int state, const char* ownerId)
+{
+    if (!entity || state < GUNMOD_ENTTOOLS_MAP || state > GUNMOD_ENTTOOLS_IMPORTED)
+        return;
+    if (state == GUNMOD_ENTTOOLS_MAP)
+    {
+        entity->m_iEntToolsState = GUNMOD_ENTTOOLS_MAP;
+        entity->m_szEntToolsOwner[0] = '\0';
+        return;
+    }
+    if (!IsValidOwnerId(ownerId))
+        return;
+
+    entity->m_iEntToolsState = state;
+    snprintf(entity->m_szEntToolsOwner, sizeof(entity->m_szEntToolsOwner), "%s", ownerId);
+}
+
+bool GunmodEntTools_OwnsEntity(const CBaseEntity* entity, const char* ownerId)
+{
+    return entity && IsValidOwnerId(ownerId) &&
+           entity->m_iEntToolsState != GUNMOD_ENTTOOLS_MAP &&
+           strncmp(entity->m_szEntToolsOwner, ownerId, sizeof(entity->m_szEntToolsOwner)) == 0;
+}
+
+int GunmodEntTools_ChangeOwner(const char* oldOwner, const char* pattern,
+                               const char* newOwner, int oldState, int newState)
+{
+    if (oldState < GUNMOD_ENTTOOLS_MAP || oldState > GUNMOD_ENTTOOLS_IMPORTED ||
+        newState < GUNMOD_ENTTOOLS_MAP || newState > GUNMOD_ENTTOOLS_IMPORTED)
+        return -1;
+    if (newState != GUNMOD_ENTTOOLS_MAP && !IsValidOwnerId(newOwner))
+        return -1;
+    if (oldOwner && *oldOwner && !IsValidOwnerId(oldOwner))
+        return -1;
+
+    int changed = 0;
+    for (int index = gpGlobals->maxClients + 5; index < gpGlobals->maxEntities; ++index)
+    {
+        edict_t* edict = g_engfuncs.pfnPEntityOfEntIndex(index);
+        if (!edict || edict->free)
+            continue;
+        CBaseEntity* entity = CBaseEntity::Instance(edict);
+        if (!entity || entity->m_iEntToolsState != oldState ||
+            !EntityMatchesPattern(entity, pattern))
+            continue;
+        if (oldOwner && *oldOwner &&
+            strncmp(entity->m_szEntToolsOwner, oldOwner, sizeof(entity->m_szEntToolsOwner)) != 0)
+            continue;
+
+        GunmodEntTools_SetOwner(entity, newState, newState == GUNMOD_ENTTOOLS_MAP ? nullptr : newOwner);
+        ++changed;
+    }
+    return changed;
+}
+
+int GunmodEntTools_RunGC(const char* ownerId)
+{
+    if (ownerId && *ownerId && !IsValidOwnerId(ownerId))
+        return -1;
+
+    int removed = 0;
+    for (int index = gpGlobals->maxClients + 5; index < gpGlobals->maxEntities; ++index)
+    {
+        edict_t* edict = g_engfuncs.pfnPEntityOfEntIndex(index);
+        if (!edict || edict->free || (edict->v.flags & FL_KILLME))
+            continue;
+        CBaseEntity* entity = CBaseEntity::Instance(edict);
+        if (!entity || entity->m_iEntToolsState != GUNMOD_ENTTOOLS_TEMPORARY)
+            continue;
+        if (ownerId && *ownerId && !GunmodEntTools_OwnsEntity(entity, ownerId))
+            continue;
+
+        edict->v.flags |= FL_KILLME;
+        ++removed;
+    }
+    return removed;
+}
 
 void GunmodEntTools_RegisterCVars()
 {
