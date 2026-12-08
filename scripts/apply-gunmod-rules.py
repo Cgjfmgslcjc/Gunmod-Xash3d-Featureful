@@ -274,6 +274,44 @@ int CBarnacleGrappleTip::Restore(CRestore& restore)
         "float flDamage = 30.0f;",
         "Restore Gunmod fixed grapple damage",
     )
+    # Gunmod treats dead player/prop targets as detached hooks and makes
+    # chewing a physics prop release the hook with the original cough penalty.
+    text = replace_once(
+        text,
+        """if( !pTarget )
+			{
+				EndAttack();
+				return;
+			}""",
+        """if (!pTarget || ((pTarget->IsPlayer() || !strcmp(STRING(pTarget->pev->classname), "prop")) && !pTarget->IsAlive()))
+			{
+				EndAttack();
+				return;
+			}""",
+        "Grapple releases dead player and prop targets",
+    )
+    text = replace_once(
+        text,
+        'EMIT_SOUND_DYN(ENT(m_pPlayer->pev), CHAN_VOICE, pszSample, VOL_NORM, ATTN_NORM, 0, 125 );',
+        '''EMIT_SOUND_DYN(ENT(m_pPlayer->pev), CHAN_VOICE, pszSample, VOL_NORM, ATTN_NORM, 0, 125 );
+							if (!strcmp(STRING(pHit->pev->classname), "prop"))
+							{
+								EndAttack();
+								EMIT_SOUND_DYN(ENT(m_pPlayer->pev), CHAN_STATIC, "weapons/bgrapple_cough.wav", VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+								SendWeaponAnim(BGRAPPLE_COUGH);
+								m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 4.5f;
+								m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 10.0f;
+								return;
+							}''',
+        "Grapple prop chew releases hook with Gunmod cough penalty",
+    )
+    text = replace_once(
+        text,
+        "gpGlobals->v_up * -8.0;",
+        "gpGlobals->v_up * -10.0;",
+        "Grapple tip origin matches Gunmod muzzle offset",
+    )
+
     text = replace_once(
         text,
         "void DestroyEffect();\n",
