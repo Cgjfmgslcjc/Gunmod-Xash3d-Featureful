@@ -308,6 +308,7 @@ grep -Fq 'params.fire.damageInfo.Materialize(true).damage = 25.0f;' port/gunmod/
 grep -Fq 'return m_bFiring ? 2 : CConfigurableWeapon::ViewModelBody();' port/gunmod/big_cock.cpp || fail "Big Cock fire event must use Gunmod's body-2 firing animation without changing deploy/reload body"
 grep -Fq 'params.fire.shellOffsetForward = 20;' port/gunmod/big_cock.cpp || fail "Big Cock client shell ejection forward offset must match Gunmod's glock event"
 grep -Fq 'params.fire.shellOffsetSide = 4;' port/gunmod/big_cock.cpp || fail "Big Cock client shell ejection side offset must match Gunmod's glock event"
+grep -Fq 'params.fire.clientPunchPitch = -2.0f;' port/gunmod/big_cock.cpp || fail "Big Cock client fire event must preserve Gunmod's -2 degree pitch punch"
 grep -Fq 'g_modFeatures.SetMaxAmmo("9mm", 1250);' port/gunmod/gunmod_rules.cpp || fail "Big Cock five-times 9mm carry capacity is missing"
 grep -Fq 'GunmodRules_TolchockEnabled()' port/gunmod/gunmod_rules.cpp || fail "mp_tolchock state accessor is missing"
 grep -Fq 'GunmodRules_CustomWeaponsEnabled()' port/gunmod/gunmod_rules.cpp || fail "mp_gunmod state accessor is missing"
