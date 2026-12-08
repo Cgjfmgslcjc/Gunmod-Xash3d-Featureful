@@ -262,7 +262,7 @@ void CGateOfBabylonBolt::BoltTouch(CBaseEntity* other)
 	{
 		const Vector direction = pev->velocity.Normalize();
 		// Match Gunmod's crowbar-bullet decal texture, not the generic club decal.
-		DecalGunshot(trace, direction, BULLET_PLAYER_CROWBAR);
+		DecalSmack(trace);
 		UTIL_SetOrigin(pev, pev->origin - direction * RANDOM_FLOAT(10.0f, 15.0f));
 		pev->angles = UTIL_VecToAngles(-direction);
 		pev->angles.z = roll;
