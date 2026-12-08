@@ -126,6 +126,11 @@ def main() -> int:
         featureful_hooks_source,
     ):
         failures.append("Featureful client: generic configurable-weapon hook for events/glock1.sc is missing")
+    generic_event_impl = require_file(FEATUREFUL / "cl_dll" / "ev_hldm.cpp")
+    if "const int weaponId = iparam2 & 0x3F;" not in generic_event_impl:
+        failures.append("Featureful client: generic fire event does not decode the weapon ID from iparam2")
+    if "WeaponEventFlags::ALTMODE" not in generic_event_impl:
+        failures.append("Featureful client: generic fire event does not decode alternate-fire mode")
     big_cock = require_file(ROOT / "port" / "gunmod" / "big_cock.cpp")
     if "class CBigCock : public CConfigurableWeapon" not in big_cock:
         failures.append("Gunmod Big Cock client adapter does not use CConfigurableWeapon")
@@ -163,6 +168,7 @@ def main() -> int:
     print("OK: all server-precached event paths have corresponding client hook registrations")
     print("OK: custom event assets outside the pinned source are reported as external dependencies")
     print("OK: Gunmod IDs 17-20 map to Featureful integration IDs 31-34")
+    print("OK: Big Cock uses Featureful's generic glock1 event, weapon-ID decoding and alternate-fire protocol")
     print("OK: server-authoritative weapon classes remain out of Gunmod's Android client target")
     print("NOTE: external event delivery, visual rendering, input/viewmodel parity and runtime networking remain unverified")
     return 0
