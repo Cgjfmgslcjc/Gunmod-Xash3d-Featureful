@@ -343,6 +343,8 @@ grep -Fq 'viewmodelBeam2.visual = beamVisual;' scripts/apply-gunmod-rules.py || 
 grep -Fq 'viewmodelBeam3.visual = beamVisual;' scripts/apply-gunmod-rules.py || fail "Shock Rifle third attachment beam visual is missing"
 grep -Fq 'params.fire.damageInfo.main.damage = 15.0f;' scripts/apply-gunmod-rules.py || fail "Knife primary slash damage adaptation is missing"
 grep -Fq 'params.fire.damageInfo.Materialize(true).damage = 40.0f;' scripts/apply-gunmod-rules.py || fail "Knife secondary stab damage adaptation is missing"
+grep -Fq 'Knife original single-trace secondary attack timing' scripts/apply-gunmod-rules.py || fail "Knife secondary attack must preserve independent 0.8-second cooldown"
+grep -Fq 'params.fire.hitAnims.alt = {KNIFE_ATTACK3};' scripts/apply-gunmod-rules.py || fail "Knife secondary hit animation must use the original attack3 sequence"
 grep -Fq 'M249 server-authoritative prediction' scripts/apply-gunmod-rules.py || fail "M249 prediction parity adapter is missing"
 grep -Fq 'Knife server-authoritative prediction' scripts/apply-gunmod-rules.py || fail "Knife prediction parity adapter is missing"
 grep -Fq 'Shock Rifle server-authoritative prediction' scripts/apply-gunmod-rules.py || fail "Shock Rifle prediction parity adapter is missing"
