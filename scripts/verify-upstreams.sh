@@ -78,6 +78,8 @@ grep -Fq 'm_pBeam = nullptr;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapp
 grep -Fq 'void CBarnacleGrapple::CreateBeam()' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple beam recreation helper is missing"
 grep -Fq 'CBarnacleGrappleTip::Save(CSave& save)' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple tip Save implementation is missing"
 grep -Fq 'CBarnacleGrappleTip::Restore(CRestore& restore)' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple tip Restore implementation is missing"
+grep -Fq 'FStrEq(STRING(pTarget->pev->classname), "prop")' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Gunmod physics prop is not classified as a Grapple target"
+grep -Fq 'return GRAPPLE_SMALL;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Gunmod physics prop must use the small Grapple target class"
 grep -Fq 'pTarget->IsPlayer() || !strcmp(STRING(pTarget->pev->classname), "prop")' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple dead player/prop target cleanup is missing"
 grep -Fq 'weapons/bgrapple_cough.wav' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple prop-chew cough penalty is missing"
 grep -Fq 'm_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 4.5f;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple prop-chew recovery cooldown is missing"
