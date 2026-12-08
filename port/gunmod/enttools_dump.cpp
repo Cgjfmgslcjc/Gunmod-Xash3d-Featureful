@@ -487,6 +487,42 @@ bool GunmodEntTools_OwnsEntity(const CBaseEntity* entity, const char* ownerId)
            strncmp(entity->m_szEntToolsOwner, ownerId, sizeof(entity->m_szEntToolsOwner)) == 0;
 }
 
+bool GunmodEntTools_CanFireEntity(const CBaseEntity* target, const char* callerOwnerId,
+                                  bool ownerOnline, int checkOwnerMode,
+                                  bool lockMapEntities, bool allowPlayerTargets)
+{
+    if (!target || !target->edict() || !target->pev)
+        return false;
+
+    const int entityIndex = ENTINDEX(target->edict());
+    if (!allowPlayerTargets && entityIndex > 0 && entityIndex <= gpGlobals->maxClients)
+        return false;
+
+    const int state = target->m_iEntToolsState;
+    if (state < GUNMOD_ENTTOOLS_MAP || state > GUNMOD_ENTTOOLS_IMPORTED)
+        return false;
+
+    if (lockMapEntities && state == GUNMOD_ENTTOOLS_MAP)
+        return false;
+
+    if (checkOwnerMode == 0)
+        return true;
+
+    if (checkOwnerMode == 1)
+    {
+        // Match Gunmod's online-owner rule: online owners require an exact
+        // caller match; imported entities with an offline owner are locked.
+        if (ownerOnline)
+            return GunmodEntTools_OwnsEntity(target, callerOwnerId);
+        return state != GUNMOD_ENTTOOLS_IMPORTED;
+    }
+
+    if (checkOwnerMode == 2)
+        return GunmodEntTools_OwnsEntity(target, callerOwnerId);
+
+    return false;
+}
+
 int GunmodEntTools_ChangeOwner(const char* oldOwner, const char* pattern,
                                const char* newOwner, int oldState, int newState)
 {
