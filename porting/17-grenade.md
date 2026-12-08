@@ -50,3 +50,8 @@ A direct comparison against the pinned `upstream/gunmod/dlls/ggrenade.cpp` found
 - Radius damage now supplies the same explicit default explosion-radius multiplier used by the current Featureful grenade implementation, with the Gunmod damage value of 100.
 
 The adapter still needs a native compile after these changes and in-game checks. Exact pitch-dependent throw speed remains an open parity item: Gunmod calculates launch speed from the player's throw angle (capped at 500), while Featureful's configurable projectile path has its own speed handling. The current classname adapter alone does not prove those formulas are identical.
+
+
+### Rebuild after parity corrections
+
+Workflow run `48108555837` reached the ARM64 C++ build after the three corrections above. The log shows `port/gunmod/gm_grenade.cpp.o` was compiled without a grenade-source diagnostic. The overall native build still stopped on the known unrelated Gate of Babylon error at `gateofbabylon.cpp:450` (invalid cast from `const EHANDLE` to `const CBaseEntity*`). This is source-compilation evidence for the grenade translation unit, not a successful full native build.
