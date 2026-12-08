@@ -129,6 +129,8 @@ grep -Fq 'm_iEntToolsState' scripts/apply-gunmod-rules.py || fail "Entity Tools 
 grep -Fq 'm_szEntToolsOwner' scripts/apply-gunmod-rules.py || fail "Entity Tools owner ID field is missing"
 grep -Fq 'GunmodEntTools_ChangeOwner' port/gunmod/enttools_dump.cpp || fail "Entity Tools owner transfer helper is missing"
 grep -Fq 'GunmodEntTools_RunGC' port/gunmod/enttools_dump.cpp || fail "Entity Tools temporary GC helper is missing"
+grep -Fq 'GunmodEntTools_CanFireEntity' port/gunmod/enttools_dump.cpp || fail "Entity Tools ent_fire authorization policy helper is missing"
+grep -Fq 'GunmodEntTools_CanFireEntity' port/gunmod/enttools_dump.h || fail "Entity Tools ent_fire authorization API declaration is missing"
 grep -Fq 'pfnAddServerCommand("ent_chown"' port/gunmod/enttools_dump.cpp || fail "ent_chown server command registration is missing"
 grep -Fq 'pfnAddServerCommand("ent_rungc"' port/gunmod/enttools_dump.cpp || fail "ent_rungc server command registration is missing"
 grep -Fq 'enttools_dump.cpp' scripts/apply-gunmod-rules.py || fail "ent_dump server source is not added to CMake"
