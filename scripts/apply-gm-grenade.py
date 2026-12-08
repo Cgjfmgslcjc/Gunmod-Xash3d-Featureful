@@ -33,6 +33,10 @@ endif()
                         'params.fire.projectileName = "hand grenade";',
                         'params.fire.projectileName = "gm_grenade";',
                         "hand grenade projectile adapter")
+    text = replace_once(text,
+                        "params.fire.projectileGrenadePhysics = WeaponParameters::Fire::GRENADEPHYS_AUTO;",
+                        "params.fire.projectileGrenadePhysics = WeaponParameters::Fire::GRENADEPHYS_CLASSIC;",
+                        "Gunmod classic throw physics")
     grenade.write_text(text)
 
 
