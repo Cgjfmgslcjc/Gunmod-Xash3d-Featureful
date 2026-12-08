@@ -48,6 +48,27 @@ public:
     int WeaponId() const override { return WEAPON_BIG_COCK; }
     bool UseDecrement() override { return false; }
 
+    // Gunmod's glock1/glock2 client events always play fire animations with
+    // viewmodel body 2, while deploy/reload/idle use the default body.
+    void PrimaryAttack() override
+    {
+        m_bFiring = true;
+        CConfigurableWeapon::PrimaryAttack();
+        m_bFiring = false;
+    }
+
+    void SecondaryAttack() override
+    {
+        m_bFiring = true;
+        CConfigurableWeapon::SecondaryAttack();
+        m_bFiring = false;
+    }
+
+    int ViewModelBody() override
+    {
+        return m_bFiring ? 2 : CConfigurableWeapon::ViewModelBody();
+    }
+
     bool GetItemInfo(ItemInfo* p) override
     {
         p->iSlot = 1;
@@ -114,9 +135,9 @@ public:
         params.fire.pushbackForce.main = 500.0f;
         params.fire.pushbackForce.alt = 125.0f;
         params.fire.pushbackVertical = true;
-        params.fire.shellOffsetForward = 32;
+        params.fire.shellOffsetForward = 20;
         params.fire.shellOffsetUp = -12;
-        params.fire.shellOffsetSide = 6;
+        params.fire.shellOffsetSide = 4;
         params.fire.shellModel = "models/shell.mdl";
         params.fire.shellSound = TE_BOUNCE_SHELL;
 
@@ -130,6 +151,9 @@ public:
         params.dropAmmo.classname = "ammo_cockclip";
         return std::move(params);
     }
+
+private:
+    bool m_bFiring{false};
 };
 
 LINK_WEAPON_TO_CLASS(weapon_big_cock, CBigCock)
