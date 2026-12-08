@@ -28,6 +28,16 @@ BASE_GAME_EVENTS = {
     "events/egon_stop.sc", "events/firehornet.sc", "events/tripfire.sc",
     "events/snarkfire.sc",
 }
+# Featureful also compiles handlers for optional/expansion features. Keep those
+# dependencies visible without misreporting them as missing Gunmod assets.
+FEATUREFUL_EVENT_ROLES = {
+    "events/medkit.sc": "Featureful Medkit; not part of the selected Gunmod weapon set",
+    "events/penguinfire.sc": "optional Featureful creature/weapon handler",
+    "events/vehicle.sc": "optional Featureful vehicle handler",
+}
+FEATUREFUL_ADAPTED_OUT_EVENTS = {
+    "events/displacer.sc": "removed by the Gunmod Displacer adapter; spin-up beams use the original TE_BEAMENTS path",
+}
 
 def require_file(path: Path) -> str:
     if not path.is_file():
@@ -100,9 +110,52 @@ def main() -> int:
         for issue in event_issues:
             print(("FAIL: " if args.strict else "WARN: ") + f"{label}: {issue}")
         for event in external_custom:
-            print(f"EXTERNAL EVENT ASSET: {label}: {event} is not in the pinned source/Android assets; verify delivery from the selected game data or package an authorized equivalent")
+            adapted = FEATUREFUL_ADAPTED_OUT_EVENTS.get(event)
+            role = FEATUREFUL_EVENT_ROLES.get(event)
+            if label == "Featureful" and adapted:
+                print(f"FEATUREFUL EVENT ADAPTED OUT: {event}: {adapted}")
+            elif label == "Featureful" and role:
+                print(f"FEATUREFUL OPTIONAL EVENT ASSET: {event}: {role}; not bundled in the Gunmod Android PAK")
+            else:
+                print(f"EXTERNAL EVENT ASSET: {label}: {event} is not in the pinned source/Android assets; verify delivery from the selected game data or package an authorized equivalent")
         if args.strict:
             failures.extend(f"{label}: {issue}" for issue in event_issues)
+
+    # The migrated Big Cock is a CConfigurableWeapon on both sides. Its
+    # Featureful client contract uses the shared glock1 callback and carries
+    # WEAPON_BIG_COCK in generic event parameters; it no longer uses the
+    # original Gunmod-specific glock2 callback implementation.
+    featureful_hooks_source = require_file(FEATUREFUL / "cl_dll" / "hl" / "hl_events.cpp")
+    if not re.search(
+        r'pfnHookEvent\s*\(\s*"events/glock1\.sc"\s*,\s*EV_FireConfigurableWeapon\s*\)',
+        featureful_hooks_source,
+    ):
+        failures.append("Featureful client: generic configurable-weapon hook for events/glock1.sc is missing")
+    generic_event_impl = require_file(FEATUREFUL / "cl_dll" / "ev_hldm.cpp")
+    if "const int weaponId = iparam2 & 0x3F;" not in generic_event_impl:
+        failures.append("Featureful client: generic fire event does not decode the weapon ID from iparam2")
+    if "WeaponEventFlags::ALTMODE" not in generic_event_impl:
+        failures.append("Featureful client: generic fire event does not decode alternate-fire mode")
+    gunmod_displacer = require_file(GUNMOD / "dlls" / "displacer.cpp")
+    if re.search(r"\b(?:PRECACHE_EVENT|PLAYBACK_EVENT_FULL)\s*\(", gunmod_displacer):
+        failures.append("Gunmod source: Displacer unexpectedly depends on a custom client event script")
+    if "TE_BEAMENTS" not in gunmod_displacer or "TE_KILLBEAM" not in gunmod_displacer:
+        failures.append("Gunmod source: original Displacer attachment-beam creation/cleanup path is incomplete")
+    big_cock = require_file(ROOT / "port" / "gunmod" / "big_cock.cpp")
+    if "class CBigCock : public CConfigurableWeapon" not in big_cock:
+        failures.append("Gunmod Big Cock client adapter does not use CConfigurableWeapon")
+    if "WeaponId() const override { return WEAPON_BIG_COCK; }" not in big_cock:
+        failures.append("Gunmod Big Cock client adapter does not publish WEAPON_BIG_COCK")
+    adapter_script = require_file(ROOT / "scripts" / "apply-gunmod-rules.py")
+    client_source_registration = 'list(APPEND CLDLL_SOURCES "' + "$" + '{GUNMOD_PORT_DIR}/big_cock.cpp")'
+    if client_source_registration not in adapter_script:
+        failures.append("Featureful client CMake adapter does not compile the Big Cock configurable-weapon parameters")
+    if "Remove Opposing Force displacer.sc dependency" not in adapter_script:
+        failures.append("Gunmod Displacer adapter does not remove the Featureful-only displacer.sc dependency")
+    if "Restore Gunmod Displacer spin-up beams without a custom event script" not in adapter_script:
+        failures.append("Gunmod Displacer adapter does not restore the original TE_BEAMENTS spin-up effect")
+    if "Restore Gunmod Displacer beam cleanup when holstered" not in adapter_script:
+        failures.append("Gunmod Displacer adapter does not stop the original attachment beams on holster")
 
     gunmod_ids = read_defines(require_file(GUNMOD / "dlls" / "customweapons.h"))
     featureful_ids = read_defines(require_file(FEATUREFUL / "game_shared" / "weapon_ids.h"))
@@ -131,6 +184,8 @@ def main() -> int:
     print("OK: all server-precached event paths have corresponding client hook registrations")
     print("OK: custom event assets outside the pinned source are reported as external dependencies")
     print("OK: Gunmod IDs 17-20 map to Featureful integration IDs 31-34")
+    print("OK: Big Cock uses Featureful's generic glock1 event, weapon-ID decoding and alternate-fire protocol")
+    print("OK: Gunmod Displacer restores its TE_BEAMENTS effect and no longer requires events/displacer.sc")
     print("OK: server-authoritative weapon classes remain out of Gunmod's Android client target")
     print("NOTE: external event delivery, visual rendering, input/viewmodel parity and runtime networking remain unverified")
     return 0
