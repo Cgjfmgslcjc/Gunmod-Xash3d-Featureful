@@ -186,6 +186,25 @@ grep -q 'TakeDamageResult CProp::TakeDamage' port/gunmod/prop.cpp || fail "CProp
 grep -q 'KilledResult CProp::Killed' port/gunmod/prop.cpp || fail "CProp is missing the Featureful KilledResult adapter"
 grep -q 'WeaponId() const override { return WEAPON_GRAVGUN; }' port/gunmod/gravgun.cpp || fail "Gravity gun is missing its Featureful weapon ID"
 grep -q 'UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || fail "Gravity gun must remain server-authoritative"
+# The Gravity Gun's persistent grab state must survive save/restore. Its beam
+# and sprite entities are transient and must be rebuilt, never restored as raw pointers.
+for field in \
+  'DEFINE_FIELD(CGravGun, m_flLastCmd, FIELD_TIME)' \
+  'DEFINE_FIELD(CGravGun, m_iStage, FIELD_INTEGER)' \
+  'DEFINE_FIELD(CGravGun, m_iGrabFailures, FIELD_INTEGER)' \
+  'DEFINE_FIELD(CGravGun, m_hAimentEntity, FIELD_EHANDLE)' \
+  'DEFINE_FIELD(CGravGun, m_flNextGravgunAttack, FIELD_TIME)' \
+  'DEFINE_FIELD(CGravGun, m_fireMode, FIELD_INTEGER)' \
+  'DEFINE_FIELD(CGravGun, m_deployed, FIELD_BOOLEAN)' \
+  'DEFINE_FIELD(CGravGun, m_fPushSpeed, FIELD_FLOAT)'; do
+  grep -Fq "$field" port/gunmod/gravgun.cpp || fail "Gravity Gun save table is missing: $field"
+done
+grep -Fq 'm_pBeam = nullptr;' port/gunmod/gravgun.cpp || fail "Gravity Gun restore must clear transient beam pointers"
+grep -Fq 'm_pNoise = nullptr;' port/gunmod/gravgun.cpp || fail "Gravity Gun restore must clear transient noise pointers"
+grep -Fq 'm_pSprite = nullptr;' port/gunmod/gravgun.cpp || fail "Gravity Gun restore must clear transient sprite pointers"
+grep -Fq 'DEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER )' scripts/apply-gunmod-rules.py || fail "Gravity Gun entity ownership index is not saved"
+grep -Fq 'm_hAimentEntity->m_iGravGunOwner = 0;' port/gunmod/gravgun.cpp || fail "Gravity Gun must release entity ownership when stopping"
+
 [[ -f port/gunmod/ar2ball.h && -f port/gunmod/ar2ball.cpp ]] || fail "AR2 energy sphere source is missing"
 [[ -f port/gunmod/ar2.cpp ]] || fail "AR2 weapon and ammo pickup source is missing"
 [[ -f port/gunmod/gunmod_rules.cpp && -f port/gunmod/gunmod_rules.h ]] || fail "Gunmod weapon/ammo spawn-rule adapter is missing"
