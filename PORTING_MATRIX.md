@@ -25,7 +25,7 @@ Legend:
 
 | System / source | Current status | Missing work |
 |---|---|---|
-| Physics props | Ported (partial) | Compare all prop keyvalues, shapes, material sounds, break/respawn/explosion behavior, save/restore and map compatibility |
+| Physics props | Ported (partial); CProp save table now includes owner/attacker EHANDLEs, impact debounce and touch-loop timestamps, respawn interval, and touch counter | Compare all prop keyvalues, shapes, material sounds, break/respawn/explosion behavior, full save/load lifecycle and map compatibility; verify collisions and Gravity Gun/Grapple interaction in-game |
 | Gunmod weapon/ammo rules (`gunmod.cpp`) | Ported (partial, non-Co-op) | `mp_gunmod`, `mp_tolchock` cvars, `mp_allow_weapon`, `mp_allow_ammo`, default weapon/ammo allow-lists, non-Co-op spawn loadout, optional toilet prop on weapon respawn, and the independent `mp_lightstyle <number> <pattern>` server command are adapted; full ammo-cap parity for all ammo types remains open |
 | Co-op rules (`coop.cpp`) | Deferred to final phase | Implement only after core player, weapon, ammo, entity, client and multiplayer foundations are stable; then port spawn, inventory, revive/respawn, friendly-fire and co-op map behavior |
 | Common entity garbage collection (`gravgunmod.cpp`) | Ported (partial) | Added `ent_rungc 0` for conservative cleanup of spark showers, fast-falling pickups/props and gibs; owner/pattern-based cleanup, out-of-world scans and enttools-owned entity cleanup remain deferred |
