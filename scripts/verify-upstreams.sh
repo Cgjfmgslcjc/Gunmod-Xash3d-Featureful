@@ -78,8 +78,18 @@ grep -Fq 'm_pBeam = nullptr;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapp
 grep -Fq 'void CBarnacleGrapple::CreateBeam()' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple beam recreation helper is missing"
 grep -Fq 'CBarnacleGrappleTip::Save(CSave& save)' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple tip Save implementation is missing"
 grep -Fq 'CBarnacleGrappleTip::Restore(CRestore& restore)' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple tip Restore implementation is missing"
-grep -Fq 'FStrEq(STRING(pTarget->pev->classname), "prop")' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Gunmod physics prop is not classified as a Grapple target"
-grep -Fq 'return GRAPPLE_SMALL;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Gunmod physics prop must use the small Grapple target class"
+grep -Fq 'GunmodGrappleTargetSize(pTarget)' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Original Gunmod grapple target classifier is missing"
+grep -Fq 'pTarget->SizeForGrapple()' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Featureful configurable grapple target fallback is missing"
+for target in \\
+  monster_bloater monster_snark monster_rat monster_babycrab monster_cockroach \\
+  monster_flyer_flock monster_headcrab monster_leech prop monster_satchel \\
+  monster_tripmine grenade monster_alien_controller monster_alien_slave \\
+  monster_barney monster_bullchicken monster_houndeye monster_human_assassin \\
+  monster_human_grunt monster_scientist monster_zombie monster_alien_grunt \\
+  monster_bigmomma monster_gargantua monster_grunt_repel monster_ichthyosaur \\
+  monster_nihilanth monster_barnacle monster_sitting_scientist monster_tentacle ammo_spore; do
+  grep -Fq "\\"$target\\"" "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Gunmod Grapple target class is missing: $target"
+done
 grep -Fq 'pTarget->IsPlayer() || !strcmp(STRING(pTarget->pev->classname), "prop")' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple dead player/prop target cleanup is missing"
 grep -Fq 'weapons/bgrapple_cough.wav' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple prop-chew cough penalty is missing"
 grep -Fq 'm_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 4.5f;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple prop-chew recovery cooldown is missing"
