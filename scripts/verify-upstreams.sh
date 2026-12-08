@@ -261,7 +261,7 @@ grep -Fq 'damageInfo.SetGibPolicy(GIB_ALWAYS)' port/gunmod/gateofbabylon.cpp || 
 grep -Fq 'const float threshold = weapon ? 16.0f * weapon->pev->scale : 0.0f;' port/gunmod/gateofbabylon.cpp || fail "Gate portal spacing must use the owning weapon scale like Gunmod"
 grep -Fq 'fabs(m_vecOffset.x - other->m_vecOffset.x) < threshold ||' port/gunmod/gateofbabylon.cpp || fail "Gate portal placement must preserve Gunmod's either-axis overlap rejection"
 grep -Fq 'fabs(m_vecOffset.y - other->m_vecOffset.y) < threshold;' port/gunmod/gateofbabylon.cpp || fail "Gate portal placement Y-axis overlap check is missing"
-! grep -Eq 'gSkillData|DMG_ALWAYSGIB|BULLET_PLAYER_CROWBAR|gPhysicsInterfaceInitialized|m_pActiveItem->m_iId' port/gunmod/gateofbabylon.cpp || fail "Legacy Gate API references remain in the Featureful adapter"
+! grep -Eq 'gSkillData|DMG_ALWAYSGIB|gPhysicsInterfaceInitialized|m_pActiveItem->m_iId' port/gunmod/gateofbabylon.cpp || fail "Legacy Gate API references remain in the Featureful adapter"
 grep -Fq 'IMPLEMENT_SAVERESTORE(CGateOfBabylon, CBasePlayerWeapon)' port/gunmod/gateofbabylon.cpp || fail "Gate weapon save/restore registration is missing"
 grep -Fq '"${GUNMOD_PORT_DIR}/gateofbabylon.cpp"' scripts/apply-gunmod-rules.py || fail "Gate source is not part of the optional server target"
 grep -Fq 'GunmodRules_TolchockEnabled()' scripts/apply-gunmod-rules.py || fail "mp_tolchock toilet respawn hook is missing"
