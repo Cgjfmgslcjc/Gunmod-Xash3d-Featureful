@@ -137,7 +137,7 @@ def main() -> int:
     if "WeaponEventFlags::ALTMODE" not in generic_event_impl:
         failures.append("Featureful client: generic fire event does not decode alternate-fire mode")
     gunmod_displacer = require_file(GUNMOD / "dlls" / "displacer.cpp")
-    if re.search(r"\\b(?:PRECACHE_EVENT|PLAYBACK_EVENT_FULL)\\s*\\(", gunmod_displacer):
+    if re.search(r"\b(?:PRECACHE_EVENT|PLAYBACK_EVENT_FULL)\s*\(", gunmod_displacer):
         failures.append("Gunmod source: Displacer unexpectedly depends on a custom client event script")
     if "TE_BEAMENTS" not in gunmod_displacer or "TE_KILLBEAM" not in gunmod_displacer:
         failures.append("Gunmod source: original Displacer attachment-beam creation/cleanup path is incomplete")
