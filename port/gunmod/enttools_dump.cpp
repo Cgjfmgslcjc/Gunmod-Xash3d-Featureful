@@ -73,6 +73,85 @@ bool EntityMatchesPattern(const CBaseEntity* entity, const char* pattern)
 
 cvar_t mp_enttools_enable = {"mp_enttools_enable", "0", FCVAR_SERVER};
 
+bool ParseStateArgument(const char* text, int& state)
+{
+    if (!text || !*text)
+        return false;
+    char* end = nullptr;
+    const long parsed = strtol(text, &end, 10);
+    if (!end || *end != '\0' || parsed < GUNMOD_ENTTOOLS_MAP ||
+        parsed > GUNMOD_ENTTOOLS_IMPORTED)
+        return false;
+    state = static_cast<int>(parsed);
+    return true;
+}
+
+void EntChownServerCommand()
+{
+    if (mp_enttools_enable.value == 0.0f)
+    {
+        ALERT(at_console, "Entity Tools are disabled; set mp_enttools_enable 1 to enable them.\n");
+        return;
+    }
+    if (CMD_ARGC() != 6)
+    {
+        ALERT(at_console, "Usage: ent_chown <oldowner|*> <pattern|*> <newowner|-> <oldstate> <newstate>\n");
+        return;
+    }
+
+    int oldState = 0;
+    int newState = 0;
+    if (!ParseStateArgument(CMD_ARGV(4), oldState) ||
+        !ParseStateArgument(CMD_ARGV(5), newState))
+    {
+        ALERT(at_console, "ent_chown: states must be 0, 1 or 2\n");
+        return;
+    }
+
+    const char* oldOwner = CMD_ARGV(1);
+    const char* pattern = CMD_ARGV(2);
+    const char* newOwner = CMD_ARGV(3);
+    if (strcmp(oldOwner, "*") == 0)
+        oldOwner = "";
+    if (strcmp(pattern, "*") == 0)
+        pattern = "";
+    if (strcmp(newOwner, "-") == 0)
+        newOwner = "";
+
+    if (newState != GUNMOD_ENTTOOLS_MAP && !IsValidOwnerId(newOwner))
+    {
+        ALERT(at_console, "ent_chown: new owner must be a printable ID of at most 32 characters\n");
+        return;
+    }
+
+    const int changed = GunmodEntTools_ChangeOwner(oldOwner, pattern, newOwner,
+                                                    oldState, newState);
+    if (changed < 0)
+        ALERT(at_console, "ent_chown: invalid owner/state arguments\n");
+    else
+        ALERT(at_console, "ent_chown: changed ownership on %d entities\n", changed);
+}
+
+void EntRunGCServerCommand()
+{
+    if (mp_enttools_enable.value == 0.0f)
+    {
+        ALERT(at_console, "Entity Tools are disabled; set mp_enttools_enable 1 to enable them.\n");
+        return;
+    }
+    if (CMD_ARGC() > 2)
+    {
+        ALERT(at_console, "Usage: ent_rungc [owner_uid]\n");
+        return;
+    }
+    const char* ownerId = CMD_ARGC() == 2 ? CMD_ARGV(1) : "";
+    const int removed = GunmodEntTools_RunGC(ownerId);
+    if (removed < 0)
+        ALERT(at_console, "ent_rungc: invalid owner ID\n");
+    else
+        ALERT(at_console, "ent_rungc: marked %d temporary entities for removal\n", removed);
+}
+
 void DumpPrint(edict_t* player, const char* format, ...)
 {
     char buffer[512];
@@ -465,6 +544,11 @@ int GunmodEntTools_RunGC(const char* ownerId)
 void GunmodEntTools_RegisterCVars()
 {
     CVAR_REGISTER(&mp_enttools_enable);
+    if (g_engfuncs.pfnAddServerCommand)
+    {
+        g_engfuncs.pfnAddServerCommand("ent_chown", EntChownServerCommand);
+        g_engfuncs.pfnAddServerCommand("ent_rungc", EntRunGCServerCommand);
+    }
 }
 
 bool GunmodEntTools_ClientCommand(edict_t* player)
