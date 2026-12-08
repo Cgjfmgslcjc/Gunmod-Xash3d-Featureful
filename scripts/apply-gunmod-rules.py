@@ -286,6 +286,20 @@ int CBarnacleGrappleTip::Restore(CRestore& restore)
         "float flDamage = 30.0f;",
         "Restore Gunmod fixed grapple damage",
     )
+    # Gunmod's custom prop entity is not part of Featureful's monster
+    # SizeForGrapple hierarchy; explicitly retain it as a small grapple target.
+    text = replace_once(
+        text,
+        "else if (pTarget->SizeForGrapple() != GRAPPLE_NOT_A_TARGET)",
+        """else if (FStrEq(STRING(pTarget->pev->classname), "prop"))
+\t{
+\t\tm_hGrappleTarget = pTarget;
+\t\tm_vecOriginOffset = pev->origin - pTarget->pev->origin;
+\t\treturn GRAPPLE_SMALL;
+\t}
+\telse if (pTarget->SizeForGrapple() != GRAPPLE_NOT_A_TARGET)""",
+        "Gunmod physics prop is a small Grapple target",
+    )
     # Match Gunmod's dead-target and physics-prop lifecycle behavior.
     text = replace_once(
         text,
