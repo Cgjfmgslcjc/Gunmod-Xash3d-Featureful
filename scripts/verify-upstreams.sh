@@ -441,7 +441,7 @@ grep -Fq 'void PrimaryAttack() override;' scripts/apply-gunmod-rules.py || fail 
 grep -Fq 'const float nextSecondaryAttack = m_flNextSecondaryAttack;' scripts/apply-gunmod-rules.py || fail "Knife slash must preserve independent stab cooldown"
 grep -Fq 'void SwingAgainGunmod();' scripts/apply-gunmod-rules.py || fail "Knife delayed slash follow-up must preserve independent cooldowns"
 grep -Fq 'SetThink(&CKnife::SwingAgainGunmod);' scripts/apply-gunmod-rules.py || fail "Knife primary miss must use the cooldown-preserving follow-up swing"
-grep -Fq 'Swing(false);' scripts/apply-gunmod-rules.py || fail "Knife delayed follow-up swing is missing"
+grep -Fq '!Swing(false)' scripts/apply-gunmod-rules.py || fail "Knife delayed follow-up swing is missing"
 grep -Fq 'const int swingIndex = m_iSwing;' scripts/apply-gunmod-rules.py || fail "Knife stab must preserve the slash animation sequence index"
 grep -Fq 'm_iSwing = swingIndex;' scripts/apply-gunmod-rules.py || fail "Knife stab must not advance the slash animation sequence"
 grep -Fq 'const int swingIndex = m_iSwing++;' scripts/apply-gunmod-rules.py || fail "Knife miss swings must advance the alternating slash animation sequence"
