@@ -83,3 +83,17 @@ A correct end-to-end port needs an explicit engine-to-game callback seam rather 
 The callback must be added to a versioned engine/game interface or another explicit shared interface. Do not smuggle owner identity through `pev->owner`, `targetname`, or arbitrary user keyvalues: those fields already have gameplay semantics and can be supplied by the client. The owner identity source also remains a product decision: the original Gunmod registered UID is not interchangeable with a raw Steam/authentication string.
 
 This is now the implementation gate for the remaining 16号 scope. A DLL-only implementation may expose the inspection and manual owner/GC commands, but must not claim automatic `ent_create` ownership or protected `ent_fire` semantics.
+
+## Cross-branch implementation review (main, 2026-12-08)
+
+The shared `main` branch now contains a DLL-side Entity Tools slice (`port/gunmod/enttools_dump.cpp/.h`) that is not yet present on this task branch:
+
+- `ent_dump` traverses Featureful save descriptors through explicit virtual `CSave::WriteEntVars` / `WriteFields` hooks and can print selected `entvars` fields.
+- Entity metadata helpers record state (`MAP`, `TEMPORARY`, `IMPORTED`) and a bounded owner string; `ent_chown` and `ent_rungc` are registered as new server commands.
+- `GunmodEntTools_CanFireEntity` contains a DLL-side policy helper for player targets, map locking and owner checks.
+
+Important limitation: a search of the current helper source finds no engine-side caller for `GunmodEntTools_CanFireEntity`, and the existing engine `ent_create`/`ent_fire` dispatch is unchanged. Therefore the helper is policy logic, not an enforced security boundary; automatic creator attribution and protected mutation are still unimplemented until the engine callback contract is wired.
+
+One input-validation issue remains in the main-branch `ent_dump` command: its optional `include_empty` and `include_entvars` flags are parsed with `atoi`, so malformed strings silently become zero and values other than 0/1 are accepted. Replace this with strict parsing (exactly `0` or `1`, or a validated integer range) before treating the command as hardened. The owner ID and state parsing in `ent_chown` are stricter and should remain so.
+
+This is a cross-branch review note only. Do not copy the main-branch files into this branch or duplicate them; coordinate the engine callback and ownership identity work with the session integrating the shared DLL implementation.
