@@ -30,7 +30,7 @@ void CGMGrenade::Spawn()
     pev->iuser1 = 0;
     SetTouch(&CGMGrenade::BounceTouch);
     SetThink(&CGMGrenade::TumbleThink);
-    pev->nextthink = gpGlobals->time + 0.1f;
+    pev->nextthink = gpGlobals->time;
 }
 
 void CGMGrenade::SetProjectileParamsBeforeSpawn(const ProjectileParameters& params)
