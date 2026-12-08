@@ -753,7 +753,7 @@ bool CShockrifle::HandleAttackSubstitution(bool altMode)""",
 
 
 def transform_knife(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_KNIFE; }", "int WeaponId() const override { return WEAPON_KNIFE; }\n\tbool UseDecrement() override { return false; }\n\tvoid PrimaryAttack() override;\n\tvoid SecondaryAttack() override;\n\tvoid SwingAgainGunmod();", "Knife server-authoritative prediction and independent primary/secondary cooldowns")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_KNIFE; }", "int WeaponId() const override { return WEAPON_KNIFE; }\n\tbool UseDecrement() override { return false; }\n\tvoid PrimaryAttack() override;\n\tvoid SecondaryAttack() override;\n\tvoid EXPORT SwingAgainGunmod();", "Knife server-authoritative prediction and independent primary/secondary cooldowns")
     pairs = [
         ("p->iPosition = 2;", "p->iPosition = 1;"),
         ('params.fire.damageInfo.main.damage = ::GetSkillValueRange("plr_knife");',
