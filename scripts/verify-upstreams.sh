@@ -183,6 +183,12 @@ echo "OK: original AR2 models, HUD metadata, sprite and sound assets are present
 
 # Guard the adapted source interfaces and Android CMake integration.
 grep -q 'TakeDamageResult CProp::TakeDamage' port/gunmod/prop.cpp || fail "CProp is missing the Featureful DamageInfo adapter"
+grep -Fq 'DEFINE_FIELD( CProp, m_owner2, FIELD_EHANDLE )' port/gunmod/prop.cpp || fail "Physics prop owner state is not saved"
+grep -Fq 'DEFINE_FIELD( CProp, m_attacker, FIELD_EHANDLE )' port/gunmod/prop.cpp || fail "Physics prop damage attribution is not saved"
+grep -Fq 'DEFINE_FIELD( CProp, m_flNextAttack, FIELD_TIME )' port/gunmod/prop.cpp || fail "Physics prop impact debounce timer is not saved"
+grep -Fq 'DEFINE_FIELD( CProp, m_flRespawnTime, FIELD_FLOAT )' port/gunmod/prop.cpp || fail "Physics prop respawn interval is not saved"
+grep -Fq 'DEFINE_FIELD( CProp, m_flTouchTimer, FIELD_TIME )' port/gunmod/prop.cpp || fail "Physics prop touch-loop timer is not saved"
+grep -Fq 'DEFINE_FIELD( CProp, m_iTouchCounter, FIELD_INTEGER )' port/gunmod/prop.cpp || fail "Physics prop touch-loop counter is not saved"
 grep -q 'KilledResult CProp::Killed' port/gunmod/prop.cpp || fail "CProp is missing the Featureful KilledResult adapter"
 grep -q 'WeaponId() const override { return WEAPON_GRAVGUN; }' port/gunmod/gravgun.cpp || fail "Gravity gun is missing its Featureful weapon ID"
 grep -q 'UseDecrement() override { return false; }' port/gunmod/gravgun.cpp || fail "Gravity gun must remain server-authoritative"
