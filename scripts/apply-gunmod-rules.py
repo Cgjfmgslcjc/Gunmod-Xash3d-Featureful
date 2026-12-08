@@ -753,7 +753,7 @@ bool CShockrifle::HandleAttackSubstitution(bool altMode)""",
 
 
 def transform_knife(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_KNIFE; }", "int WeaponId() const override { return WEAPON_KNIFE; }\n\tbool UseDecrement() override { return false; }\n\tvoid SecondaryAttack() override;", "Knife server-authoritative prediction and original single-swing secondary attack")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_KNIFE; }", "int WeaponId() const override { return WEAPON_KNIFE; }\n\tbool UseDecrement() override { return false; }\n\tvoid PrimaryAttack() override;\n\tvoid SecondaryAttack() override;", "Knife server-authoritative prediction and independent primary/secondary cooldowns")
     pairs = [
         ("p->iPosition = 2;", "p->iPosition = 1;"),
         ('params.fire.damageInfo.main.damage = ::GetSkillValueRange("plr_knife");',
@@ -785,14 +785,27 @@ def transform_knife(text: str) -> str:
         "LINK_WEAPON_TO_CLASS(weapon_knife, CKnife)",
         """LINK_WEAPON_TO_CLASS(weapon_knife, CKnife)
 
+void CKnife::PrimaryAttack()
+{
+    // Gunmod's slash leaves the independent stab cooldown and existing idle
+    // timer untouched; Featureful's generic melee path advances both.
+    const float nextSecondaryAttack = m_flNextSecondaryAttack;
+    const float timeWeaponIdle = m_flTimeWeaponIdle;
+    CConfigurableWeapon::PrimaryAttack();
+    m_flNextSecondaryAttack = nextSecondaryAttack;
+    m_flTimeWeaponIdle = timeWeaponIdle;
+}
+
 void CKnife::SecondaryAttack()
 {
-    // Gunmod stab is a single trace: do not schedule SwingAgain,
-    // lock primary fire, or replace the existing idle timer.
+    // Gunmod stab is a single trace: do not schedule SwingAgain, lock primary
+    // fire, change the slash animation index, or replace the idle timer.
     const float nextPrimaryAttack = m_flNextPrimaryAttack;
     const float timeWeaponIdle = m_flTimeWeaponIdle;
+    const int swingIndex = m_iSwing;
     m_swingIsAltAttack = true;
     Swing(true);
+    m_iSwing = swingIndex;
     m_flNextPrimaryAttack = nextPrimaryAttack;
     m_flTimeWeaponIdle = timeWeaponIdle;
     m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.8f;
