@@ -1,5 +1,7 @@
 #pragma once
 
+class CBaseEntity;
+
 // Gunmod Entity Tools' extra entity-inspection command.
 // Entity Tools state values mirror the original Gunmod marker semantics.
 enum GunmodEntToolsState
