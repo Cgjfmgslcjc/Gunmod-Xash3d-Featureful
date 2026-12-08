@@ -66,6 +66,14 @@ TYPEDESCRIPTION CProp::m_SaveData[] =
 	DEFINE_FIELD( CProp, m_shape, FIELD_INTEGER ),
 	DEFINE_FIELD( CProp, m_oldshape, FIELD_INTEGER ),
 	DEFINE_FIELD( CProp, m_pHolstered, FIELD_EHANDLE ),
+	// Preserve interaction ownership and timing across level saves. These fields
+	// affect later impact damage, Gravity Gun attribution and respawn scheduling.
+	DEFINE_FIELD( CProp, m_owner2, FIELD_EHANDLE ),
+	DEFINE_FIELD( CProp, m_attacker, FIELD_EHANDLE ),
+	DEFINE_FIELD( CProp, m_flNextAttack, FIELD_TIME ),
+	DEFINE_FIELD( CProp, m_flRespawnTime, FIELD_FLOAT ),
+	DEFINE_FIELD( CProp, m_flTouchTimer, FIELD_TIME ),
+	DEFINE_FIELD( CProp, m_iTouchCounter, FIELD_INTEGER ),
 	DEFINE_FIELD( CProp, m_flSpawnHealth, FIELD_FLOAT ),
 	DEFINE_FIELD( CProp, m_flFloorFriction, FIELD_FLOAT ),
 	DEFINE_FIELD( CProp, m_flCollideFriction, FIELD_FLOAT ),
