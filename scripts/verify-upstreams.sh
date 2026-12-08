@@ -444,6 +444,8 @@ grep -Fq 'SetThink(&CKnife::SwingAgainGunmod);' scripts/apply-gunmod-rules.py ||
 grep -Fq 'Swing(false);' scripts/apply-gunmod-rules.py || fail "Knife delayed follow-up swing is missing"
 grep -Fq 'const int swingIndex = m_iSwing;' scripts/apply-gunmod-rules.py || fail "Knife stab must preserve the slash animation sequence index"
 grep -Fq 'm_iSwing = swingIndex;' scripts/apply-gunmod-rules.py || fail "Knife stab must not advance the slash animation sequence"
+grep -Fq 'const int swingIndex = m_iSwing++;' scripts/apply-gunmod-rules.py || fail "Knife miss swings must advance the alternating slash animation sequence"
+grep -Fq 'PlayWeaponSoundScript(MyParameters().fire.sound.Get(false));' scripts/apply-gunmod-rules.py || fail "Knife delayed miss swing must replay the original miss sound"
 grep -Fq 'M249 server-authoritative prediction' scripts/apply-gunmod-rules.py || fail "M249 prediction parity adapter is missing"
 grep -Fq 'Knife server-authoritative prediction' scripts/apply-gunmod-rules.py || fail "Knife prediction parity adapter is missing"
 grep -Fq 'Shock Rifle server-authoritative prediction' scripts/apply-gunmod-rules.py || fail "Shock Rifle prediction parity adapter is missing"
