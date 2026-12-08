@@ -28,6 +28,14 @@ BASE_GAME_EVENTS = {
     "events/egon_stop.sc", "events/firehornet.sc", "events/tripfire.sc",
     "events/snarkfire.sc",
 }
+# Featureful also compiles handlers for optional/expansion features. Keep those
+# dependencies visible without misreporting them as missing Gunmod assets.
+FEATUREFUL_EVENT_ROLES = {
+    "events/displacer.sc": "required by the enabled Featureful Displacer weapon",
+    "events/medkit.sc": "Featureful Medkit; not part of the selected Gunmod weapon set",
+    "events/penguinfire.sc": "optional Featureful creature/weapon handler",
+    "events/vehicle.sc": "optional Featureful vehicle handler",
+}
 
 def require_file(path: Path) -> str:
     if not path.is_file():
@@ -100,9 +108,33 @@ def main() -> int:
         for issue in event_issues:
             print(("FAIL: " if args.strict else "WARN: ") + f"{label}: {issue}")
         for event in external_custom:
-            print(f"EXTERNAL EVENT ASSET: {label}: {event} is not in the pinned source/Android assets; verify delivery from the selected game data or package an authorized equivalent")
+            role = FEATUREFUL_EVENT_ROLES.get(event)
+            if label == "Featureful" and role:
+                print(f"FEATUREFUL EVENT DEPENDENCY: {event}: {role}; not bundled in the Gunmod Android PAK")
+            else:
+                print(f"EXTERNAL EVENT ASSET: {label}: {event} is not in the pinned source/Android assets; verify delivery from the selected game data or package an authorized equivalent")
         if args.strict:
             failures.extend(f"{label}: {issue}" for issue in event_issues)
+
+    # The migrated Big Cock is a CConfigurableWeapon on both sides. Its
+    # Featureful client contract uses the shared glock1 callback and carries
+    # WEAPON_BIG_COCK in generic event parameters; it no longer uses the
+    # original Gunmod-specific glock2 callback implementation.
+    featureful_hooks_source = require_file(FEATUREFUL / "cl_dll" / "hl" / "hl_events.cpp")
+    if not re.search(
+        r'pfnHookEvent\s*\(\s*"events/glock1\.sc"\s*,\s*EV_FireConfigurableWeapon\s*\)',
+        featureful_hooks_source,
+    ):
+        failures.append("Featureful client: generic configurable-weapon hook for events/glock1.sc is missing")
+    big_cock = require_file(ROOT / "port" / "gunmod" / "big_cock.cpp")
+    if "class CBigCock : public CConfigurableWeapon" not in big_cock:
+        failures.append("Gunmod Big Cock client adapter does not use CConfigurableWeapon")
+    if "WeaponId() const override { return WEAPON_BIG_COCK; }" not in big_cock:
+        failures.append("Gunmod Big Cock client adapter does not publish WEAPON_BIG_COCK")
+    adapter_script = require_file(ROOT / "scripts" / "apply-gunmod-rules.py")
+    client_source_registration = 'list(APPEND CLDLL_SOURCES "' + "$" + '{GUNMOD_PORT_DIR}/big_cock.cpp")'
+    if client_source_registration not in adapter_script:
+        failures.append("Featureful client CMake adapter does not compile the Big Cock configurable-weapon parameters")
 
     gunmod_ids = read_defines(require_file(GUNMOD / "dlls" / "customweapons.h"))
     featureful_ids = read_defines(require_file(FEATUREFUL / "game_shared" / "weapon_ids.h"))
