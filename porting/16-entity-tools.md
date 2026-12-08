@@ -97,3 +97,13 @@ Important limitation: a search of the current helper source finds no engine-side
 One input-validation issue remains in the main-branch `ent_dump` command: its optional `include_empty` and `include_entvars` flags are parsed with `atoi`, so malformed strings silently become zero and values other than 0/1 are accepted. Replace this with strict parsing (exactly `0` or `1`, or a validated integer range) before treating the command as hardened. The owner ID and state parsing in `ent_chown` are stricter and should remain so.
 
 This is a cross-branch review note only. Do not copy the main-branch files into this branch or duplicate them; coordinate the engine callback and ownership identity work with the session integrating the shared DLL implementation.
+
+### Latest shared-main native build finding
+
+The current `main` ARM64 native build (`48117883741`, job `147660330981`, commit `3bd609c9e73bc63cb1cffb1394d1d010207678d2`) progressed past the earlier Gate of Babylon `EHANDLE` cast, then failed compiling `port/gunmod/enttools_dump.cpp`:
+
+- `enttools_dump.cpp:494:21` and `:497:38`: `GunmodEntTools_CanFireEntity(const CBaseEntity* target, ...)` calls `target->edict()`, but Featureful's `edict()` member is not `const`.
+- This is a compile-time const-correctness mismatch in the shared Entity Tools helper, not an engine callback implementation.
+- Minimal fix: either make the helper accept `CBaseEntity*` (if mutation is not required but the API can be non-const), or obtain the edict from the public `pev` field without calling the non-const member. Keep the API's const semantics if possible.
+
+The build also emits a non-fatal switch warning in the dumper for unhandled `FIELD_*` values; the default case reports unsupported types, so this is not the current build blocker. The main-branch owner should fix the two hard errors before the next ARM64 compile.
