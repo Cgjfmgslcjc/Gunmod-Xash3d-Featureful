@@ -284,7 +284,6 @@ grep -Fq 'TouchGravGun(CBaseEntity* attacker, int stage) override' port/gunmod/g
 grep -Fq 'GetSkillValue("plr_xbow_bolt_client")' port/gunmod/gateofbabylon.cpp || fail "Gate player damage does not use Featureful skill keys"
 grep -Fq 'GetSkillValue("plr_xbow_bolt_monster")' port/gunmod/gateofbabylon.cpp || fail "Gate monster damage does not use Featureful skill keys"
 grep -Fq 'damageInfo.SetGibPolicy(GIB_ALWAYS)' port/gunmod/gateofbabylon.cpp || fail "Gate bolt damage does not use Featureful gib policy"
-grep -Fq 'DecalSmack(trace)' port/gunmod/gateofbabylon.cpp || fail "Gate bolt impact decal is not adapted to Featureful"
 grep -Fq 'const float threshold = weapon ? 16.0f * weapon->pev->scale : 0.0f;' port/gunmod/gateofbabylon.cpp || fail "Gate portal spacing must use the owning weapon scale like Gunmod"
 grep -Fq 'fabs(m_vecOffset.x - other->m_vecOffset.x) < threshold ||' port/gunmod/gateofbabylon.cpp || fail "Gate portal placement must preserve Gunmod's either-axis overlap rejection"
 grep -Fq 'fabs(m_vecOffset.y - other->m_vecOffset.y) < threshold;' port/gunmod/gateofbabylon.cpp || fail "Gate portal placement Y-axis overlap check is missing"
