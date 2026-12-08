@@ -211,13 +211,60 @@ def transform_m249(text: str) -> str:
     return replace_once(text, old_sound, new_sound, "M249 randomized three-sound fire set")
 
 def transform_displacer(text: str) -> str:
-    return replace_once(
+    text = replace_once(
         text,
         "int WeaponId() const override { return WEAPON_DISPLACER; }",
         "int WeaponId() const override { return WEAPON_DISPLACER; }\n\tbool UseDecrement() override { return false; }",
         "Displacer must remain server-authoritative like Gunmod CBasePlayerWeaponU",
     )
-
+    text = replace_once(
+        text,
+        "\tunsigned short m_usDisplacer;\n",
+        "#if !CLIENT_DLL\n\tint m_iLight;\n#endif\n",
+        "Replace Featureful-only Displacer event handle with Gunmod beam sprite index",
+    )
+    text = replace_once(
+        text,
+        '\tPRECACHE_MODEL("sprites/lgtning.spr");\n\n\tUTIL_PrecacheOther("displacer_ball");\n\n\tm_usDisplacer = PRECACHE_EVENT(1, "events/displacer.sc");',
+        '\t#if !CLIENT_DLL\n\tm_iLight = PRECACHE_MODEL("sprites/lgtning.spr");\n\t#endif\n\n\tUTIL_PrecacheOther("displacer_ball");',
+        "Remove Opposing Force displacer.sc dependency and precache the original beam sprite",
+    )
+    text = replace_once(
+        text,
+        "\tSendWeaponAnim(DISPLACER_HOLSTER);\n\n\tSetThink(nullptr);",
+        "\tSendWeaponAnim(DISPLACER_HOLSTER);\n#if !CLIENT_DLL\n\tMESSAGE_BEGIN(MSG_ONE, SVC_TEMPENTITY, NULL, m_pPlayer->pev);\n\t\tWRITE_BYTE(TE_KILLBEAM);\n\t\tWRITE_SHORT(m_pPlayer->entindex());\n\tMESSAGE_END();\n#endif\n\n\tSetThink(nullptr);",
+        "Restore Gunmod Displacer beam cleanup when holstered",
+    )
+    return replace_once(
+        text,
+        "\tSendWeaponAnim( DISPLACER_SPINUP );\n\n\tPLAYBACK_EVENT_FULL(0, m_pPlayer->edict(), m_usDisplacer, 0, g_vecZero, g_vecZero, 0, 0, 0, 0, 0, 1);",
+        """\tSendWeaponAnim( DISPLACER_SPINUP );
+#if !CLIENT_DLL
+\t// Match Gunmod's three attachment beams without requiring Opposing Force's
+\t// events/displacer.sc asset. The event handler was Featureful-only.
+\tfor (int j = 2; j <= 4; ++j)
+\t{
+\t\tconst int i = (j >= 4) ? 2 : (j + 1);
+\t\tMESSAGE_BEGIN(MSG_ONE, SVC_TEMPENTITY, NULL, m_pPlayer->pev);
+\t\t\tWRITE_BYTE(TE_BEAMENTS);
+\t\t\tWRITE_SHORT((m_pPlayer->entindex() & 0x0FFF) | ((i & 0xF) << 12));
+\t\t\tWRITE_SHORT((m_pPlayer->entindex() & 0x0FFF) | ((j & 0xF) << 12));
+\t\t\tWRITE_SHORT(m_iLight);
+\t\t\tWRITE_BYTE(0);
+\t\t\tWRITE_BYTE(12);
+\t\t\tWRITE_BYTE(9);
+\t\t\tWRITE_BYTE(10);
+\t\t\tWRITE_BYTE(40);
+\t\t\tWRITE_BYTE(55);
+\t\t\tWRITE_BYTE(255);
+\t\t\tWRITE_BYTE(55);
+\t\t\tWRITE_BYTE(205);
+\t\t\tWRITE_BYTE(0);
+\t\tMESSAGE_END();
+\t}
+#endif""",
+        "Restore Gunmod Displacer spin-up beams without a custom event script",
+    )
 
 def transform_grapple(text: str) -> str:
     text = replace_once(
