@@ -75,3 +75,9 @@ This resolves the code-path discrepancy by source inspection. The transformed so
 ### Native rebuild after classic-physics adapter update
 
 Workflow run `48117948653` (job `147660364698`, commit `9904b1051e636e5ac7847f794440dab248b7c803`) executed the updated build pipeline. The log shows `port/gunmod/gm_grenade.cpp.o` compiled successfully; the build stopped at the pre-existing `port/gunmod/gateofbabylon.cpp:450` invalid `EHANDLE` to `CBaseEntity*` cast. This confirms the grenade translation unit remains clean after the adapter-script update, but does not prove a complete ARM64 library build. The same Gate compile blocker has since been fixed on `main`; this task branch has not absorbed that unrelated workstream's change.
+
+### Spawn/bounce parity correction and save/restore caveat
+
+A closer comparison of Gunmod `CGMGrenade::Spawn()` and `BounceTouch()` against the Featureful base class found that the first adapter draft had introduced unsupported spawn overrides: `friction = 0.8`, a random initial sequence (`3..6`), and an animation reset on ground contact. Those are not in Gunmod's custom grenade implementation and have been removed. The danger-sound radius now uses Gunmod's exact `pev->dmg / 0.4` expression, and the map-spawn think begins immediately as in the original `Spawn()`; launched projectiles still use the normal 0.1-second tumble cadence.
+
+The custom entity factory is `gm_grenade`, but Gunmod itself changes the runtime `pev->classname` to `grenade` in `Spawn()`. The adapter preserves that compatibility behavior. This creates a save/restore question: verify whether the engine's save entity reconstruction preserves the custom private-data class or recreates a stock `CGrenade` from the runtime classname. The original Gunmod code uses the same classname change, so do not alter it casually; test a save/load with a live thrown grenade before claiming subclass behavior survives restoration.
