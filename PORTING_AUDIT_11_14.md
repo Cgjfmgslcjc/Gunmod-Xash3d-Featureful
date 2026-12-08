@@ -253,3 +253,22 @@ Status: source implementation and build integration committed; compile/runtime v
 - No local compile, Android ARM64 compile, runtime test, or APK build has been performed. The transform and verification scripts have been updated but not executed in this environment.
 
 Status: persistent metadata and server-side ownership/GC primitives committed; end-to-end creation/import/fire ownership remains pending.
+
+
+
+## 24 — Upstream GGM identity and ent_import dependency audit
+
+### Confirmed upstream identity model
+- The pinned Gunmod implementation does not treat the engine authentication ID as the registered account UID. GGM keeps separate registered-account state (`GGMPlayerState::szUID`, `fRegistered`) and a login mapping (`GGMLogin`) that associates the current authentication identity/name with that account state.
+- `GGM_GetAuthID(CBasePlayer*)` supplies the current engine authentication identity; `GGM_GetPlayerID(edict_t*)` supplies the identity used by Entity Tools ownership checks. `GGM_PlayerByID` is used to determine whether an owner is currently online.
+- Upstream `ent_import` is accepted only when the player has a GGM state with `fRegistered == true`. It calls `Ent_ChangeOwner(GGM_GetAuthID(player), NULL, pState->szUID, 1, 2)`: only state-1 entities associated with the current auth identity are promoted to state 2 and assigned the registered account UID.
+- Upstream `ent_create` first marks a created entity state 1; it promotes it to state 2 only when the creator has a registered GGM account. The owner ID is the GGM player identity, not an arbitrary client-provided string.
+
+### Porting consequence
+- The current Featureful port has no GGM account store/login subsystem or `m_ggm` player data. A repository search found no `m_ggm` references in the current integration. Therefore the original `ent_import` semantics cannot be implemented correctly by simply copying the command.
+- Do not use a raw Steam/auth ID as a substitute for a registered UID, and do not allow a client to submit an arbitrary UID to promote entities. Either port the GGM account/registration layer as a separate dependency, or introduce a server-controlled identity-provider interface with an explicit authenticated/registered result before implementing import.
+- The upstream create ownership block contains a likely typo: `if (plid);` has an empty statement, so the following `strcpy` executes unconditionally. The port must use bounded copying and reject a missing/invalid owner identity.
+- The upstream blacklist implementation was also rechecked: its argument-count guard fails to return, and it writes `pattern[32]` into a 32-byte array. These defects must not be copied. Rate accounting is per player and only advances for matching blacklist patterns with a positive per-minute limit; it is not a global entity creation counter.
+
+### Status
+Identity dependency is now source-audited. `ent_import`, automatic creator ownership, and blacklist quota enforcement remain unimplemented; no substitute identity semantics have been introduced.
