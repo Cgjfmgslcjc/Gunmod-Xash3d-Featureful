@@ -41,7 +41,7 @@ git -C upstream/halflife-featureful archive HEAD | tar -x -C "$PATCH_CHECK_DIR"
 git -C "$PATCH_CHECK_DIR" init -q
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0001-enable-gunmod-prop.patch" || fail "Featureful base integration patch failed in disposable patch check"
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0003-gate-of-babylon.patch" || fail "Gate of Babylon weapon registry patch failed in disposable patch check"
-python3 "$ROOT/scripts/apply-gunmod-rules.py" --check >/dev/null || fail "Featureful Gunmod source adapters, including Entity Tools save hooks, do not apply cleanly"
+GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-gunmod-rules.py" --check >/dev/null || fail "Featureful Gunmod source adapters, including Entity Tools save hooks, do not apply cleanly"
 GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-gunmod-rules.py" >/dev/null || fail "Featureful source adapters failed on the disposable patched SDK checkout"
 echo "OK: ordered Featureful Gunmod + Gate patches and Entity Tools source adapters apply cleanly"
 
@@ -58,7 +58,7 @@ echo "OK: Gunmod ent_dump source, SDK virtual hooks, player dispatch and enable 
 
 python3 scripts/apply-ar2-disintegration.py --check || fail "AR2 disintegration source adapter cannot apply cleanly"
 echo "OK: AR2 disintegration source adapter is compatible with the pinned Featureful snapshot"
-python3 scripts/apply-gunmod-rules.py --check || fail "Gunmod spawn-rule adapter cannot apply cleanly"
+GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 scripts/apply-gunmod-rules.py --check || fail "Gunmod spawn-rule adapter cannot apply cleanly"
 echo "OK: Gunmod non-Co-op spawn-rule adapter is compatible with the pinned Featureful snapshot"
 
 python3 scripts/apply-gunmod-assets.py --check || fail "Gunmod Android launcher PAK integration cannot apply cleanly"
