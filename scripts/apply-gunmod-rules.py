@@ -156,12 +156,25 @@ def transform_multiplay(text: str) -> str:
 def transform_big_cock_client_tracers(text: str) -> str:
     # Gunmod's glock1/glock2 client events pass tracerFreq=0; the server
     # independently emits the original tracer stream at frequency 5.
-    old = """\t\tEV_HLDM_FireBullets(idx, forward, right, up, fire.bulletCount.Get(altMode), vecSrc, fire.bulletDistance.Get(altMode),
-\t\t\t\t\t\t\t\t\t\tfire.tracerFreq.Get(altMode), &g_tracerCount[idx - 1], spreadX, spreadY);"""
-    new = """\t\tconst int clientTracerFreq = weaponId == WEAPON_BIG_COCK ? 0 : fire.tracerFreq.Get(altMode);
-\t\tEV_HLDM_FireBullets(idx, forward, right, up, fire.bulletCount.Get(altMode), vecSrc, fire.bulletDistance.Get(altMode),
-\t\t\t\t\t\t\t\t\t\tclientTracerFreq, &g_tracerCount[idx - 1], spreadX, spreadY);"""
-    return replace_once(text, old, new, "Big Cock server/client tracer separation")
+    old_call = "fire.tracerFreq.Get(altMode), &g_tracerCount[idx - 1], spreadX, spreadY);"
+    new_call = "clientTracerFreq, &g_tracerCount[idx - 1], spreadX, spreadY);"
+    declaration = "const int clientTracerFreq = weaponId == WEAPON_BIG_COCK ? 0 : fire.tracerFreq.Get(altMode);"
+    if declaration in text and new_call in text:
+        return text
+    if text.count(old_call) != 1:
+        raise SystemExit(f"Big Cock server/client tracer separation: expected one event call anchor, found {text.count(old_call)}")
+    text = text.replace(old_call, new_call, 1)
+
+    function_start = text.find("static void EV_PerformWeaponFire")
+    bullets_start = text.find("if (fireType == WeaponParameters::Fire::BULLETS)", function_start)
+    vector_call = "Vector vecSrc = EV_GetGunPosition(args, origin);"
+    vector_start = text.find(vector_call, bullets_start)
+    if function_start < 0 or bullets_start < 0 or vector_start < 0:
+        raise SystemExit("Big Cock server/client tracer separation: configurable bullet event block not found")
+    line_start = text.rfind("\\n", 0, vector_start) + 1
+    indent = text[line_start:vector_start]
+    insertion = indent + declaration + "\\n"
+    return text[:vector_start + len(vector_call) + 1] + insertion + text[vector_start + len(vector_call) + 1:]
 
 
 def transform_m249(text: str) -> str:
