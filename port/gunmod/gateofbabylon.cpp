@@ -261,7 +261,7 @@ void CGateOfBabylonBolt::BoltTouch(CBaseEntity* other)
 	if (FClassnameIs(other->pev, "worldspawn"))
 	{
 		const Vector direction = pev->velocity.Normalize();
-		// Match Gunmod's crowbar-bullet decal texture, not the generic club decal.
+		// Gunmod's BULLET_PLAYER_CROWBAR maps to the DMG_CLUB decal family.
 		DecalSmack(trace);
 		UTIL_SetOrigin(pev, pev->origin - direction * RANDOM_FLOAT(10.0f, 15.0f));
 		pev->angles = UTIL_VecToAngles(-direction);
@@ -283,9 +283,11 @@ void CGateOfBabylonBolt::BoltTouch(CBaseEntity* other)
 		pev->velocity = g_vecZero;
 		pev->avelocity.z = 0;
 		pev->nextthink = gpGlobals->time + 10.0f;
-		// Featureful no longer exposes Gunmod's physics-interface-ready
-		// global. Keep the bolt fixed at the impact point; moving-brush
-		// attachment remains a parity item rather than guessing readiness.
+		// Featureful implements simple MoveWith through MOVETYPE_COMPOUND.
+		// Preserve Gunmod's moving-brush attachment without its obsolete
+		// physics-interface initialization guard.
+		pev->movetype = MOVETYPE_COMPOUND;
+		pev->aiment = other->edict();
 	}
 
 	if (UTIL_PointContents(pev->origin) != CONTENTS_WATER)
