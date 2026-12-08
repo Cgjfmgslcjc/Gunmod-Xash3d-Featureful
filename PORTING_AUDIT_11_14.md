@@ -272,3 +272,25 @@ Status: persistent metadata and server-side ownership/GC primitives committed; e
 
 ### Status
 Identity dependency is now source-audited. `ent_import`, automatic creator ownership, and blacklist quota enforcement remain unimplemented; no substitute identity semantics have been introduced.
+
+
+## 25 — Pinned Xash3D 0.21 Entity Tools execution boundary
+
+### Engine call path confirmed at pinned Xash3D commit
+- In `engine/server/sv_client.c`, the engine owns the `enttoolscmds[]` table and directly dispatches `ent_fire` to static `SV_EntFire_f` before it calls the game DLL's `pfnClientCommand` fallback.
+- The same engine-owned table directly dispatches `ent_create` to `SV_EntCreate_f`. The engine creates the edict, applies keyvalues, assigns a generated targetname when needed, calls spawn/think, and sends the entity information to the client.
+- Consequently, adding checks only to Featureful's `CBasePlayer::ClientCommand` / `GunmodEntTools_ClientCommand` cannot protect the native `ent_fire` or observe the native `ent_create` creator. Those commands are consumed by the engine before the game-DLL command dispatcher.
+- The native `SV_EntFire_f` loops over matching entities and directly mutates entvars or invokes game-DLL Touch/Use/KeyValue callbacks. There is no existing per-entity GameDLL authorization callback in this loop.
+- The native `SV_EntCreate_f` has access to `sv_client_t *cl` and the newly created edict, but no callback exposes the creator identity to the game DLL as Entity Tools metadata.
+
+### Consequence for this mod-only repository
+- A pure Featureful game-DLL patch cannot faithfully enforce `mp_enttools_checkowner`, `mp_enttools_lockmapentities`, or `mp_enttools_players` on the existing `ent_fire` command.
+- A pure game-DLL patch also cannot automatically tag entities created by the engine-native `ent_create` with state/owner metadata.
+- Do not register a duplicate `ent_fire` / `ent_create` command in the game DLL and claim it overrides the engine implementation. Do not overload `pev->owner` or Gravity Gun ownership fields as a shortcut; those fields have unrelated gameplay semantics.
+- Correct full parity requires a coordinated Xash3D engine extension (a versioned, optional GameDLL authorization/creator callback, or an engine-side policy implementation) and a Featureful GameDLL implementation compiled against that extension. The runtime engine binary must include the extension; the current mod build alone does not replace the installed Xash3D engine.
+- Until that engine extension is deliberately added and the matching runtime is built, the existing safe server-console `ent_chown` / `ent_rungc` primitives remain available, while native client `ent_fire` owner policy and native `ent_create` ownership remain explicitly unsupported.
+
+### Verification evidence
+The pinned engine source was inspected at `3372becffbaa5ed0cf004c153a3b8f3eca9f3f42`: `enttoolscmds[]` maps `ent_create` and `ent_fire` directly to `SV_EntCreate_f` / `SV_EntFire_f`; `SV_ExecuteClientCommand` searches that table before the `pfnClientCommand` fallback. This is a source-level call-path audit only; no engine patch, native compile, or runtime test was performed.
+
+Status: native-command boundary confirmed; full policy parity requires coordinated engine work and a rebuilt engine runtime.
