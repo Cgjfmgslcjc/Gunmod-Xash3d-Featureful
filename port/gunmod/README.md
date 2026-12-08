@@ -71,3 +71,8 @@ This does not yet recreate GGM account registration or the original ent_import w
 The original `ent_import` is tied to Gunmod's GGM registration/login system: it promotes only the caller's state-1 entities from the current engine auth identity to the caller's registered GGM UID (state 2). The current Featureful port does not include that account store or player state, so `ent_import` is intentionally not exposed yet. A raw auth ID is not equivalent to a registered account UID, and clients must not be allowed to supply arbitrary owner IDs. Automatic ownership for engine-native `ent_create` and the `ent_fire` policy hooks remain pending as well.
 
 The upstream Entity Tools code also contains unsafe blacklist argument handling and an out-of-bounds terminator write; these will be corrected rather than copied. Its rate accounting is per-player and applies only to matching blacklist patterns with positive limits.
+
+
+### Native Entity Tools engine boundary
+
+On the pinned Xash3D 0.21 source, `ent_fire` and `ent_create` are dispatched directly by the engine's `SV_EntFire_f` / `SV_EntCreate_f` handlers before the GameDLL `pfnClientCommand` fallback. A Featureful-only ClientCommand hook therefore cannot enforce owner/player/map restrictions on native `ent_fire` or tag native `ent_create` entities with creator metadata. Full parity requires a coordinated engine extension and a matching rebuilt Xash3D runtime; this mod-only build does not replace the installed engine. We will not shadow the native command names or repurpose gameplay owner fields to fake this integration.
