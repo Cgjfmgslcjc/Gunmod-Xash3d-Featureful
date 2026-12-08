@@ -809,11 +809,11 @@ void CKnife::SwingAgainGunmod()
 {
     const float nextSecondaryAttack = m_flNextSecondaryAttack;
     const float timeWeaponIdle = m_flTimeWeaponIdle;
+    PlayWeaponSoundScript(MyParameters().fire.sound.Get(false));
     if (!Swing(false))
     {
         const int swingIndex = m_iSwing++;
         SendWeaponAnim((swingIndex % 2) == 0 ? KNIFE_ATTACK2 : KNIFE_ATTACK3);
-        PlayWeaponSoundScript(MyParameters().fire.sound.Get(false));
     }
     m_flNextSecondaryAttack = nextSecondaryAttack;
     m_flTimeWeaponIdle = timeWeaponIdle;
