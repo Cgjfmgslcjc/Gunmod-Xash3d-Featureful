@@ -35,8 +35,8 @@ bool WildcardMatchInsensitive(const char* pattern, const char* value)
     const char* retry = nullptr;
     while (*value)
     {
-        if (*pattern == '?' || tolower(static_cast<unsigned char>(*pattern)) ==
-                              tolower(static_cast<unsigned char>(*value)))
+        if (*pattern == '?' || std::tolower(static_cast<unsigned char>(*pattern)) ==
+                              std::tolower(static_cast<unsigned char>(*value)))
         {
             ++pattern;
             ++value;
@@ -578,6 +578,7 @@ bool GunmodEntTools_ClientCommand(edict_t* player)
     const bool includeEmpty = CMD_ARGC() > 2 && atoi(CMD_ARGV(2)) != 0;
     const bool includeEntvars = CMD_ARGC() > 3 && atoi(CMD_ARGV(3)) != 0;
     DumpPrint(player, "Dumping entity %d (%s)\n", ENTINDEX(entity->edict()), STRING(entity->pev->classname));
+    DumpPrint(player, "Entity Tools state: %d; owner: %s\n", entity->m_iEntToolsState, entity->m_szEntToolsOwner[0] ? entity->m_szEntToolsOwner : "(none)");
     CGunmodEntityDumper dumper(player, includeEmpty, includeEntvars);
     if (!entity->Save(dumper))
         DumpPrint(player, "ent_dump: entity save descriptor traversal failed\n");
