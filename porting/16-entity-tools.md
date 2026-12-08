@@ -56,3 +56,30 @@ Persistent entity ownership also needs a deliberate representation. An edict ind
 
 ## Coordination
 The engine-side change is outside the current Featureful-only native build path. Do not fake the policy with an unreachable DLL handler. Coordinate the engine build path and shared player/GC ownership design before implementing the security-sensitive behavior.
+
+
+## Engine command call-sequence trace
+
+The pinned Xash3D 0.21 implementation confirms the exact ownership boundary:
+
+- `SV_EntCreate_f` allocates the entity with `SV_CreateNamedEntity` (or its engine/restore fallback), positions and links it, dispatches user keyvalues, generates a targetname, then calls the game DLL's `pfnSpawn`, `pfnThink` and drop-to-floor routines.
+- `SV_EntFire_f` resolves its target and directly edits entvars or calls the game's `pfnKeyValue`, `pfnTouch` and `pfnUse` functions.
+- Both commands are dispatched by `SV_ExecuteClientCommand` from the engine's `enttoolscmds[]` table before the game DLL's ordinary `pfnClientCommand` callback.
+
+Consequences:
+1. `ent_dump`, `ent_chown`, and `ent_rungc` are valid DLL-side additions because they are new commands and do not shadow engine commands.
+2. A DLL-only `ClientCommand` cannot enforce creation-rate policy, blacklist checks, player restrictions or ownership policy for the existing engine commands.
+3. Entity ownership assignment cannot be inferred safely inside `pfnSpawn`: the DLL receives the entity, but not the client that issued `ent_create`.
+4. The engine's built-in `sv_enttools_enable` gate only enables/disables the command family; it does not provide Gunmod's owner-aware policy.
+
+## Recommended engine/DLL seam
+
+A correct end-to-end port needs an explicit engine-to-game callback seam rather than command shadowing. The minimum callback contract should cover:
+
+- `OnEntToolsCreate(clientEdict, createdEdict)`: called by `SV_EntCreate_f` after successful creation and before returning to the client. The DLL assigns persistent owner metadata only after validating the creator identity.
+- `CanEntToolsFire(clientEdict, targetEdict, operation)`: called by `SV_EntFire_f` immediately before each mutation/touch/use operation. The DLL applies `mp_enttools_players`, `mp_enttools_lockmapentities`, and `mp_enttools_checkowner` policy.
+- The callback must receive the actual edict pointers (or index plus serial) rather than a bare entity index, so edict reuse cannot transfer ownership accidentally.
+
+The callback must be added to a versioned engine/game interface or another explicit shared interface. Do not smuggle owner identity through `pev->owner`, `targetname`, or arbitrary user keyvalues: those fields already have gameplay semantics and can be supplied by the client. The owner identity source also remains a product decision: the original Gunmod registered UID is not interchangeable with a raw Steam/authentication string.
+
+This is now the implementation gate for the remaining 16号 scope. A DLL-only implementation may expose the inspection and manual owner/GC commands, but must not claim automatic `ent_create` ownership or protected `ent_fire` semantics.
