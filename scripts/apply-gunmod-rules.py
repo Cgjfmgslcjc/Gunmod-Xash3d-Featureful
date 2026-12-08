@@ -237,11 +237,17 @@ def transform_displacer(text: str) -> str:
         'params.playerAnimExt = "gauss";',
         "Displacer Gunmod player animation extension",
     )
-    return replace_once(
+    text = replace_once(
         text,
         "params.fire.ammoPerFire.alt = 60;",
         "params.fire.ammoPerFire.alt = 30;",
         "Displacer Gunmod secondary teleport ammo cost",
+    )
+    return replace_once(
+        text,
+        "params.fire.delayAfterEmpty = 0.5f;",
+        "params.fire.delayAfterEmpty = 0.3f;",
+        "Displacer Gunmod empty-ammo retry delay",
     )
 
 
