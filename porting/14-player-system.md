@@ -55,3 +55,26 @@ These results narrow the player work: no code change is justified yet for flashl
 The pinned Gunmod player implementation contains the `CBasePlayer::Pain` definition, but searching the repository for calls to `Pain()` returns no player call sites. Other NPC code uses `PainSound()` independently; that is not the same method. Therefore the old player `Pain` method is not evidence of missing damage feedback and should not be ported. Featureful's player `TakeDamage` path is the authoritative place to investigate only if runtime testing demonstrates missing feedback.
 
 This closes the method-name audit for `Pain`, `FlashlightIsOn`, `SelectNextItem`, `TabulateAmmo`, and `Touch`: none currently justifies copying the legacy implementation into Featureful. The remaining substantive player work is state/consumer mapping and optional `mp_semclip` behavior.
+
+
+## Semiclip dependency trace
+
+The `mp_semclip` option is not just a player `Touch` override. In the pinned Gunmod snapshot it is declared in `coop.cpp` (default off), exported from `coop_util.h`, and used by:
+- server player `Touch` to temporarily set player solids to `SOLID_NOT`;
+- server `PostThink` to keep the temporary collision window open for 0.5 seconds;
+- server `PostThink` to restore `SOLID_SLIDEBOX` and relink entities on the next pass;
+- client `client.cpp` prediction to set local player solid state to `SOLID_NOT` while the option is enabled.
+
+This is therefore a coordinated server + client + cvar behavior, not a safe one-file player patch. Featureful's pinned player class has no `Touch` override, and its client prediction path is structurally different. Keep this feature deferred with the Co-op integration unless semiclip is explicitly required in the non-Co-op target. If enabled later, port the complete prediction/restoration loop and test narrow corridors, player disconnect/death, map transitions, and cvar toggling; a server-only implementation would cause prediction/collision disagreement.
+
+## Function audit status
+
+The legacy method-name audit is complete for the listed symbols:
+- `Pain`: definition has no player call sites in pinned Gunmod; do not port.
+- `FlashlightIsOn`: replaced by Featureful's inline implementation.
+- `SelectNextItem`: replaced by Featureful's registry-driven weapon-selection APIs.
+- `TabulateAmmo`: replaced by registry-driven ammo access/update.
+- `Touch`: only the optional semiclip behavior, which requires a broader client/server port.
+- `TouchGravGun`: already supplied by the shared integration.
+
+No player.cpp wholesale copy or isolated duplicate hook is justified by these differences.
