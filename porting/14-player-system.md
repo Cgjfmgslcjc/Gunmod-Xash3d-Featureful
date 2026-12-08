@@ -17,7 +17,7 @@ Port only demonstrable Gunmod deltas. Preserve Featureful's modern inventory/wea
 ## Confirmed player-state differences
 
 - Gunmod's `player.h` embeds `GGMData m_ggm`; Featureful's pinned `player.h` does not.
-- `GGMData` includes spawn timestamp/state, menu and loading flags, local confirmation, change-level pointer, Entity Tools rate-limit counters (`flEntScore` / `flEntTime`), and a pointer to external per-player state.
+- `GGMData` includes spawn timestamp/state, menu and loading flags, local confirmation, change-level pointer, Entity Tools rate-limit counters (`flEntScore` / `flEntTime`), a `GGM_PlayerMenu` object, a pointer to external per-player state, and a 32-byte `fRegisterInput` buffer. The buffer is used by the account-registration command; it is not merely padding and must not be omitted if the legacy registration flow is retained.
 - The rate-limit counters are shared with task 16 (Entity Tools). They should not be reintroduced as duplicate fields by that task.
 - The existing Featureful integration already adds the opt-in player `TouchGravGun` hook and the `mp_gravgun_players` policy. Do not add a second hook.
 - The Gunmod player source contains additional state/persistence references used by `coop.cpp`, `gravgunmod.cpp`, triggers and both single-/multiplayer game rules. These are not automatically required for the current non-Co-op gameplay slice; each must be mapped to an active feature before implementation.
@@ -78,3 +78,17 @@ The legacy method-name audit is complete for the listed symbols:
 - `TouchGravGun`: already supplied by the shared integration.
 
 No player.cpp wholesale copy or isolated duplicate hook is justified by these differences.
+
+## Complete GGMData layout and consumer classification
+
+The pinned `gravgunmod.h` declaration has these fields in order:
+
+- `flSpawnTime`: set during player spawn and used by Co-op transition/spawn-protection checks to reject players who have been active for less than the required interval.
+- `iState`: player lifecycle state (`UNINITIALIZED`, `CONNECTED`, `SPECTATOR_BEGIN`, `SPAWNED`, `SPECTATOR`, `POINT_SELECT`, `LOAD_FIX`); consumed by multiplayer rules, initial menus, reconnect/load paths and client save/restore logic.
+- `fTouchMenu`, `menu`, `fTouchLoading`: UI/loading lifecycle state. `GGM_PlayerMenu` itself contains up to five menu entries (256-byte command + 32-byte label), a title, visibility/count state and a player pointer.
+- `iLocalConfirm`, `pChangeLevel`: paired local change-level confirmation state; the pointer refers to a live changelevel trigger and must be treated as transient, not blindly serialized across maps.
+- `flEntScore`, `flEntTime`: Entity Tools create-rate counters, shared with task 16; do not duplicate them.
+- `pState`: pointer to the runtime `GGMPlayerState` record. That record links registered UID, registration/persistence flags and temporary gameplay state (health, battery, frags/deaths, weapon/ammo inventory and map-independent position). It is external account/gameplay state, not a simple scalar player member.
+- `fRegisterInput[32]`: bounded scratch buffer used by the account registration command before calling `GGM_Register`. Preserve it only if the legacy registration flow is included; validate length and termination rather than copying the original unchecked behavior.
+
+This completes the struct-field inventory. It does not imply that the whole GGM account/Co-op subsystem belongs in the current non-Co-op port. Each field is gated by its actual consumer: `flSpawnTime`/`iState`/menu/loading/registration belong to the legacy account and Co-op lifecycle; `pChangeLevel`/`iLocalConfirm` are Co-op transition-specific; Entity Tools counters are owned by task 16; and `pState` requires the separate UID/account persistence subsystem. Do not add a monolithic `GGMData` clone to Featureful just to preserve unused fields.
