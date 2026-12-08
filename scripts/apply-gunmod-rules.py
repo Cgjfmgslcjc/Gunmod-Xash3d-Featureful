@@ -753,7 +753,7 @@ bool CShockrifle::HandleAttackSubstitution(bool altMode)""",
 
 
 def transform_knife(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_KNIFE; }", "int WeaponId() const override { return WEAPON_KNIFE; }\n\tbool UseDecrement() override { return false; }\n\tvoid PrimaryAttack() override;\n\tvoid SecondaryAttack() override;", "Knife server-authoritative prediction and independent primary/secondary cooldowns")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_KNIFE; }", "int WeaponId() const override { return WEAPON_KNIFE; }\n\tbool UseDecrement() override { return false; }\n\tvoid PrimaryAttack() override;\n\tvoid SecondaryAttack() override;\n\tvoid SwingAgainGunmod();", "Knife server-authoritative prediction and independent primary/secondary cooldowns")
     pairs = [
         ("p->iPosition = 2;", "p->iPosition = 1;"),
         ('params.fire.damageInfo.main.damage = ::GetSkillValueRange("plr_knife");',
@@ -787,11 +787,27 @@ def transform_knife(text: str) -> str:
 
 void CKnife::PrimaryAttack()
 {
-    // Gunmod's slash leaves the independent stab cooldown and existing idle
-    // timer untouched; Featureful's generic melee path advances both.
+    // Gunmod's slash only advances primary cooldown; the stab cooldown and
+    // current idle timer remain independent of the slash.
     const float nextSecondaryAttack = m_flNextSecondaryAttack;
     const float timeWeaponIdle = m_flTimeWeaponIdle;
-    CConfigurableWeapon::PrimaryAttack();
+    m_swingIsAltAttack = false;
+    if (!Swing(true))
+    {
+#ifndef CLIENT_DLL
+        SetThink(&CKnife::SwingAgainGunmod);
+        pev->nextthink = gpGlobals->time + 0.1f;
+#endif
+    }
+    m_flNextSecondaryAttack = nextSecondaryAttack;
+    m_flTimeWeaponIdle = timeWeaponIdle;
+}
+
+void CKnife::SwingAgainGunmod()
+{
+    const float nextSecondaryAttack = m_flNextSecondaryAttack;
+    const float timeWeaponIdle = m_flTimeWeaponIdle;
+    Swing(false);
     m_flNextSecondaryAttack = nextSecondaryAttack;
     m_flTimeWeaponIdle = timeWeaponIdle;
 }
