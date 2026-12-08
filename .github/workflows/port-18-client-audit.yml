@@ -35,7 +35,14 @@ jobs:
           submodules: recursive
           fetch-depth: 0
       - name: Validate Featureful source adapters without building
-        run: python3 scripts/apply-gunmod-rules.py --check
+        run: |
+          adapter_tree="$(mktemp -d)"
+          trap 'rm -rf "$adapter_tree"' EXIT
+          git -C upstream/halflife-featureful archive HEAD | tar -x -C "$adapter_tree"
+          git -C "$adapter_tree" init -q
+          git -C "$adapter_tree" apply patches/featureful/0001-enable-gunmod-prop.patch
+          git -C "$adapter_tree" apply patches/featureful/0003-gate-of-babylon.patch
+          GUNMOD_FEATUREFUL_DIR="$adapter_tree" python3 scripts/apply-gunmod-rules.py --check
       - name: Audit original client source list and event scripts
         run: python3 scripts/audit-gunmod-client.py --strict
       - name: Audit custom weapon HUD manifests and sprite dependencies
