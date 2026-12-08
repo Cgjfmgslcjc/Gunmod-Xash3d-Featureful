@@ -14,6 +14,7 @@ on:
   pull_request:
     paths:
       - "scripts/audit-gunmod-client.py"
+      - "scripts/apply-gunmod-rules.py"
       - "scripts/audit-gunmod-hud.py"
       - "scripts/audit-gunmod-assets.py"
       - "scripts/package-gunmod-assets.py"
