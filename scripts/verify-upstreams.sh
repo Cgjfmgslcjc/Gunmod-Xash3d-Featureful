@@ -43,6 +43,30 @@ git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0001-enable-gunmod-pro
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0003-gate-of-babylon.patch" || fail "Gate of Babylon weapon registry patch failed in disposable patch check"
 python3 "$ROOT/scripts/apply-gunmod-rules.py" --check >/dev/null || fail "Featureful Gunmod source adapters, including Entity Tools save hooks, do not apply cleanly"
 GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-gunmod-rules.py" >/dev/null || fail "Featureful source adapters failed on the disposable patched SDK checkout"
+# Verify the transformed Grapple implementation persists the actual hook/tip
+# state while discarding and rebuilding its temporary beam entity.
+for field in \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_GrappleType, FIELD_INTEGER)' \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_bIsStuck, FIELD_BOOLEAN)' \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_bMissed, FIELD_BOOLEAN)' \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_hGrappleTarget, FIELD_EHANDLE)' \
+  'DEFINE_FIELD(CBarnacleGrappleTip, m_vecOriginOffset, FIELD_VECTOR)' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_pTip, FIELD_CLASSPTR )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_flShootTime, FIELD_TIME )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_flDamageTime, FIELD_TIME )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_bGrappling, FIELD_BOOLEAN )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_bMissed, FIELD_BOOLEAN )' \
+  'DEFINE_FIELD( CBarnacleGrapple, m_bMomentaryStuck, FIELD_BOOLEAN )'; do
+  grep -Fq "$field" "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple transformed save table is missing: $field"
+done
+grep -Fq 'm_pBeam = nullptr;' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple restore must clear its transient beam pointer"
+grep -Fq 'void CBarnacleGrapple::CreateBeam()' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple beam recreation helper is missing"
+grep -Fq 'CBarnacleGrappleTip::Save(CSave& save)' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple tip Save implementation is missing"
+grep -Fq 'CBarnacleGrappleTip::Restore(CRestore& restore)' "$PATCH_CHECK_DIR/dlls/grapple.cpp" || fail "Grapple tip Restore implementation is missing"
+grep -Fq 'BallTouch(attacker);' "$PATCH_CHECK_DIR/dlls/displacerball.h" || fail "Displacer Ball Gravity Gun release does not trigger BallTouch"
+grep -Fq 'if (stage == 2)' "$PATCH_CHECK_DIR/dlls/displacerball.h" || fail "Displacer Ball must trigger teleport only on Gravity Gun release"
+grep -Fq 'bool UseDecrement() override { return false; }' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer server-authoritative prediction adapter is missing"
+
 echo "OK: ordered Featureful Gunmod + Gate patches and Entity Tools source adapters apply cleanly"
 
 [[ -f port/gunmod/enttools_dump.cpp && -f port/gunmod/enttools_dump.h ]] || fail "Gunmod ent_dump source/header is missing"
