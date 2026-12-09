@@ -949,7 +949,7 @@ def transform_shockbeam(text: str) -> str:
     text = replace_once(text, anchor, addition, "Shock Beam Gravity Gun redirect hook")
     return replace_once(
         text,
-        "void SendMessages(CBaseEntity* pClient) override {\\n\\t\\tSendProjectileTracer(pClient);\\n\\t}",
+        "void SendMessages(CBaseEntity* pClient) override {\n\t\tSendProjectileTracer(pClient);\n\t}",
         "void SendMessages(CBaseEntity*) override {}",
         "Shock Beam original temporary trail needs no generic tracer resend",
     )
