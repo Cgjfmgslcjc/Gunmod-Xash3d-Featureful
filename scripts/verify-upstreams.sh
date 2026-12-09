@@ -488,7 +488,12 @@ grep -Fq 'viewmodelBeam3.visual = beamVisual;' scripts/apply-gunmod-rules.py || 
 grep -Fq 'params.fire.damageInfo.main.damage = 15.0f;' scripts/apply-gunmod-rules.py || fail "Knife primary slash damage adaptation is missing"
 grep -Fq 'params.fire.damageInfo.Materialize(true).damage = 40.0f;' scripts/apply-gunmod-rules.py || fail "Knife secondary stab damage adaptation is missing"
 grep -Fq 'Knife original single-trace secondary attack timing' scripts/apply-gunmod-rules.py || fail "Knife secondary attack must preserve independent 0.8-second cooldown"
-grep -Fq 'params.fire.hitAnims.alt = WeaponParameters::FireAnimArray{};' scripts/apply-gunmod-rules.py || fail "Knife secondary must rely on its single attack3 event animation without a duplicate hit animation"
+grep -Fq 'params.fire.anims = WeaponParameters::FireAnimArray{};' scripts/apply-gunmod-rules.py || fail "Knife primary slash animation must be sent by the server using the per-weapon swing index"
+grep -Fq 'params.fire.anims.alt = WeaponParameters::FireAnimArray{};' scripts/apply-gunmod-rules.py || fail "Knife stab animation must not advance the generic client swing counter"
+grep -Fq 'params.fire.hitAnims.alt = WeaponParameters::FireAnimArray{};' scripts/apply-gunmod-rules.py || fail "Knife secondary hit animation must not duplicate the original stab animation"
+grep -Fq 'const int swingIndex = m_iSwing++;' scripts/apply-gunmod-rules.py || fail "Knife miss swings must advance the weapon-local alternating animation sequence"
+grep -Fq 'SendWeaponAnim(KNIFE_ATTACK3);' scripts/apply-gunmod-rules.py || fail "Knife secondary must explicitly send the single original stab animation"
+
 grep -Fq 'void PrimaryAttack() override;' scripts/apply-gunmod-rules.py || fail "Knife primary cooldown override is missing"
 grep -Fq 'const float nextSecondaryAttack = m_flNextSecondaryAttack;' scripts/apply-gunmod-rules.py || fail "Knife slash must preserve independent stab cooldown"
 grep -Fq 'void EXPORT SwingAgainGunmod();' scripts/apply-gunmod-rules.py || fail "Knife delayed slash follow-up must preserve independent cooldowns"
@@ -496,7 +501,7 @@ grep -Fq 'SetThink(&CKnife::SwingAgainGunmod);' scripts/apply-gunmod-rules.py ||
 grep -Fq '!Swing(false)' scripts/apply-gunmod-rules.py || fail "Knife delayed follow-up swing is missing"
 grep -Fq 'const int swingIndex = m_iSwing;' scripts/apply-gunmod-rules.py || fail "Knife stab must preserve the slash animation sequence index"
 grep -Fq 'm_iSwing = swingIndex;' scripts/apply-gunmod-rules.py || fail "Knife stab must not advance the slash animation sequence"
-grep -Fq '++m_iSwing;' scripts/apply-gunmod-rules.py || fail "Knife primary miss must advance the server slash animation sequence without sending a duplicate viewmodel animation"
+
 grep -Fq 'PlayWeaponSoundScript(MyParameters().fire.sound.Get(false));' scripts/apply-gunmod-rules.py || fail "Knife delayed miss swing must replay the original miss sound"
 grep -Fq 'M249 server-authoritative prediction' scripts/apply-gunmod-rules.py || fail "M249 prediction parity adapter is missing"
 grep -Fq 'Knife server-authoritative prediction' scripts/apply-gunmod-rules.py || fail "Knife prediction parity adapter is missing"
