@@ -560,7 +560,7 @@ void CBaseTeleportButton::TriggerAndWait()
     activator->pev->angles = VARS(target)->angles;
     if (activator->IsPlayer())
         activator->pev->v_angle = VARS(target)->angles;
-    activator->pev->fixangle = TRUE;
+    activator->pev->fixangle = true;
 }
 '''
     anchor = "LINK_ENTITY_TO_CLASS( func_button, CBaseButton )\n"
