@@ -1089,7 +1089,7 @@ def transform_knife(text: str) -> str:
         ("params.fire.chargeDamage.alt = true;", "params.fire.chargeDamage.alt = false;"),
         ("params.fire.anims.alt = {KNIFE_STAB};", "params.fire.anims.alt = {KNIFE_ATTACK3};"),
         ("params.fire.hitAnims.alt = WeaponParameters::FireAnimArray{};",
-         "params.fire.hitAnims.alt = {KNIFE_ATTACK3};"),
+         "params.fire.hitAnims.alt = WeaponParameters::FireAnimArray{};"),
         ("params.fire.chargeAnims.alt = {KNIFE_CHARGE};",
          "params.fire.chargeAnims.alt = WeaponParameters::FireAnimArray{};"),
         ("params.fire.chargeTime.alt = 0.8f;", "params.fire.chargeTime.alt = 0.0f;"),
@@ -1113,8 +1113,7 @@ void CKnife::PrimaryAttack()
     m_swingIsAltAttack = false;
     if (!Swing(true))
     {
-        const int swingIndex = m_iSwing++;
-        SendWeaponAnim((swingIndex % 2) == 0 ? KNIFE_ATTACK2 : KNIFE_ATTACK3);
+        ++m_iSwing;
 #ifndef CLIENT_DLL
         SetThink(&CKnife::SwingAgainGunmod);
         pev->nextthink = gpGlobals->time + 0.1f;
