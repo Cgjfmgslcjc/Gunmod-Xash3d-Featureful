@@ -1059,6 +1059,8 @@ void CShockrifle::PrimaryAttack()
     if (m_pPlayer->m_rgAmmo[PrimaryAmmoIndex()] <= 0)
         return;
 
+    // Gunmod recharges on its pre-existing 0.6-second schedule; firing does not restart it.
+    const float rechargeTime = m_flRechargeTime;
     if (m_pPlayer->pev->waterlevel != WL_Eyes)
     {
 #ifndef CLIENT_DLL
@@ -1069,6 +1071,7 @@ void CShockrifle::PrimaryAttack()
 #endif
     }
     CConfigurableWeapon::PrimaryAttack();
+    m_flRechargeTime = rechargeTime;
 }
 
 void CShockrifle::SecondaryAttack()
