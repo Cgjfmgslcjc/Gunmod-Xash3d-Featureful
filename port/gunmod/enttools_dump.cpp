@@ -77,6 +77,7 @@ cvar_t mp_enttools_maxfire = {"mp_enttools_maxfire", "5", FCVAR_SERVER};
 cvar_t mp_enttools_players = {"mp_enttools_players", "0", FCVAR_SERVER};
 cvar_t mp_enttools_lockmapentities = {"mp_enttools_lockmapentities", "0", FCVAR_SERVER};
 cvar_t mp_enttools_checkowner = {"mp_enttools_checkowner", "0", FCVAR_SERVER};
+cvar_t mp_enttools_checkmodels = {"mp_enttools_checkmodels", "0", FCVAR_SERVER};
 
 bool ParseStateArgument(const char* text, int& state)
 {
@@ -252,6 +253,297 @@ void EntCreateClientCommand(edict_t* player)
               ENTINDEX(ent), className,
               ent->v.targetname ? STRING(ent->v.targetname) : "(none)",
               ownerId[0] ? ownerId : "(none)");
+}
+
+
+void EntFireHelp(edict_t* player)
+{
+    DumpPrint(player, "ent_fire <index|!index_serial|!cross|pattern> <command> [values]\n");
+    DumpPrint(player, "Commands: health gravity movetype solid rename settarget setmodel set touch use\n");
+    DumpPrint(player, "          movehere moveup move drop2floor becomeowner becomeenemy becomeaiment relink\n");
+    DumpPrint(player, "          hullmin hullmax rendercolor renderamt renderfx rendermode angles\n");
+    DumpPrint(player, "          setflag clearflag setspawnflag clearspawnflag\n");
+}
+
+bool EntToolsModelAllowed(const char* model)
+{
+    if (mp_enttools_checkmodels.value == 0.0f || !model || !*model)
+        return true;
+    if (model[0] == '*')
+        return false; // Brush submodels need engine model-table validation; fail closed.
+    const char* extension = strrchr(model, '.');
+    return extension && (stricmp(extension, ".mdl") == 0 || stricmp(extension, ".spr") == 0);
+}
+
+bool ParseEntFireBit(const char* text, unsigned int& bit)
+{
+    if (!text || !*text)
+        return false;
+    char* end = nullptr;
+    const long value = strtol(text, &end, 10);
+    if (!end || *end != '\0' || value < 0 || value > 31)
+        return false;
+    bit = static_cast<unsigned int>(value);
+    return true;
+}
+
+bool ApplyEntFireAction(edict_t* player, edict_t* target, const char* command)
+{
+    if (!player || !target || target->free || !command)
+        return false;
+
+    const int argc = CMD_ARGC();
+    const char* value = argc > 3 ? CMD_ARGV(3) : "";
+
+    if (stricmp(command, "health") == 0)
+    {
+        if (argc != 4) return false;
+        target->v.health = static_cast<float>(atof(value));
+    }
+    else if (stricmp(command, "gravity") == 0)
+    {
+        if (argc != 4) return false;
+        target->v.gravity = static_cast<float>(atof(value));
+    }
+    else if (stricmp(command, "movetype") == 0)
+    {
+        if (argc != 4) return false;
+        target->v.movetype = atoi(value);
+    }
+    else if (stricmp(command, "solid") == 0)
+    {
+        if (argc != 4) return false;
+        target->v.solid = atoi(value);
+    }
+    else if (stricmp(command, "rename") == 0)
+    {
+        if (argc != 4) return false;
+        target->v.targetname = ALLOC_STRING(value);
+    }
+    else if (stricmp(command, "settarget") == 0)
+    {
+        if (argc != 4) return false;
+        target->v.target = ALLOC_STRING(value);
+    }
+    else if (stricmp(command, "setmodel") == 0)
+    {
+        if (argc != 4) return false;
+        if (!EntToolsModelAllowed(value))
+        {
+            DumpPrint(player, "ent_fire: model rejected by mp_enttools_checkmodels: %s\n", value);
+            return true;
+        }
+        SET_MODEL(target, value);
+    }
+    else if (stricmp(command, "set") == 0)
+    {
+        if (argc != 5) return false;
+        KeyValueData keyValue{};
+        keyValue.szClassName = const_cast<char*>(STRING(target->v.classname));
+        keyValue.szKeyName = const_cast<char*>(CMD_ARGV(3));
+        keyValue.szValue = const_cast<char*>(CMD_ARGV(4));
+        keyValue.fHandled = false;
+        DispatchKeyValue(target, &keyValue);
+        if (keyValue.fHandled)
+            DumpPrint(player, "value set successfully\n");
+    }
+    else if (stricmp(command, "touch") == 0 || stricmp(command, "use") == 0)
+    {
+        if (argc != 3 && argc != 4) return false;
+        edict_t* other = argc == 4 ? nullptr : player;
+        if (argc == 4)
+        {
+            CBaseEntity* otherEntity = FindDumpEntity(CMD_ARGV(3), player);
+            if (!otherEntity)
+            {
+                DumpPrint(player, "ent_fire: other entity '%s' not found\n", CMD_ARGV(3));
+                return true;
+            }
+            other = otherEntity->edict();
+        }
+        if (stricmp(command, "touch") == 0)
+            DispatchTouch(target, other);
+        else
+            DispatchUse(target, other);
+    }
+    else if (stricmp(command, "movehere") == 0)
+    {
+        if (argc != 3) return false;
+        const float yaw = player->v.angles[1] * (3.14159265358979323846f / 180.0f);
+        const Vector origin = player->v.origin + Vector(100.0f * std::cos(yaw),
+                                                           100.0f * std::sin(yaw), 25.0f);
+        UTIL_SetOrigin(&target->v, origin);
+    }
+    else if (stricmp(command, "drop2floor") == 0)
+    {
+        if (argc != 3) return false;
+        g_engfuncs.pfnDropToFloor(target);
+    }
+    else if (stricmp(command, "moveup") == 0 || stricmp(command, "move") == 0)
+    {
+        if (argc < 3 || argc > 5) return false;
+        const float distance = argc >= 4 ? static_cast<float>(atof(CMD_ARGV(3))) : 25.0f;
+        target->v.origin.z += distance;
+        if (argc >= 5)
+        {
+            const float yaw = player->v.angles[1] * (3.14159265358979323846f / 180.0f);
+            const float horizontal = static_cast<float>(atof(CMD_ARGV(4)));
+            target->v.origin = target->v.origin + Vector(std::cos(yaw), std::sin(yaw), 0.0f) * horizontal;
+        }
+    }
+    else if (stricmp(command, "becomeowner") == 0 ||
+             stricmp(command, "becomeenemy") == 0 ||
+             stricmp(command, "becomeaiment") == 0)
+    {
+        if (argc != 3 && argc != 4) return false;
+        edict_t* other = player;
+        if (argc == 4)
+        {
+            CBaseEntity* otherEntity = FindDumpEntity(CMD_ARGV(3), player);
+            if (!otherEntity) return false;
+            other = otherEntity->edict();
+        }
+        if (stricmp(command, "becomeowner") == 0) target->v.owner = other;
+        else if (stricmp(command, "becomeenemy") == 0) target->v.enemy = other;
+        else target->v.aiment = other;
+    }
+    else if (stricmp(command, "relink") == 0)
+    {
+        if (argc != 3) return false;
+        UTIL_SetOrigin(&target->v, target->v.origin);
+    }
+    else if (stricmp(command, "hullmin") == 0 || stricmp(command, "hullmax") == 0 ||
+             stricmp(command, "rendercolor") == 0 || stricmp(command, "angles") == 0)
+    {
+        if (argc != 6) return false;
+        float x = static_cast<float>(atof(CMD_ARGV(3)));
+        float y = static_cast<float>(atof(CMD_ARGV(4)));
+        float z = static_cast<float>(atof(CMD_ARGV(5)));
+        if (stricmp(command, "hullmin") == 0) target->v.mins = Vector(x, y, z);
+        else if (stricmp(command, "hullmax") == 0) target->v.maxs = Vector(x, y, z);
+        else if (stricmp(command, "rendercolor") == 0) target->v.rendercolor = Vector(x, y, z);
+        else target->v.angles = Vector(x, y, z);
+    }
+    else if (stricmp(command, "renderamt") == 0)
+    {
+        if (argc != 4) return false;
+        target->v.renderamt = static_cast<float>(atof(value));
+    }
+    else if (stricmp(command, "renderfx") == 0)
+    {
+        if (argc != 4) return false;
+        target->v.renderfx = atoi(value);
+    }
+    else if (stricmp(command, "rendermode") == 0)
+    {
+        if (argc != 4) return false;
+        target->v.rendermode = atoi(value);
+    }
+    else if (stricmp(command, "setflag") == 0 || stricmp(command, "clearflag") == 0 ||
+             stricmp(command, "setspawnflag") == 0 || stricmp(command, "clearspawnflag") == 0)
+    {
+        unsigned int bit = 0;
+        if (argc != 4 || !ParseEntFireBit(value, bit)) return false;
+        const unsigned int mask = 1U << bit;
+        if (stricmp(command, "setflag") == 0) target->v.flags |= mask;
+        else if (stricmp(command, "clearflag") == 0) target->v.flags &= ~mask;
+        else if (stricmp(command, "setspawnflag") == 0) target->v.spawnflags |= mask;
+        else target->v.spawnflags &= ~mask;
+    }
+    else
+        return false;
+
+    return true;
+}
+
+void EntFireClientCommand(edict_t* player)
+{
+    if (!player || player->free || !player->pvPrivateData)
+        return;
+    if (CMD_ARGC() < 3)
+    {
+        DumpPrint(player, "Usage: ent_fire <index|!index_serial|!cross|pattern> <command> [values]\n");
+        if (CMD_ARGC() == 2 && stricmp(CMD_ARGV(1), "help") == 0)
+            EntFireHelp(player);
+        return;
+    }
+
+    const char* selector = CMD_ARGV(1);
+    const char* action = CMD_ARGV(2);
+    if (stricmp(action, "help") == 0)
+    {
+        EntFireHelp(player);
+        return;
+    }
+
+    char callerOwnerId[33];
+    GetSessionOwnerId(player, callerOwnerId, sizeof(callerOwnerId));
+    const int ownerMode = static_cast<int>(mp_enttools_checkowner.value);
+    const bool lockMapEntities = mp_enttools_lockmapentities.value != 0.0f;
+    const bool allowPlayerTargets = mp_enttools_players.value != 0.0f;
+    const int maxActions = static_cast<int>(mp_enttools_maxfire.value);
+    if (maxActions <= 0)
+    {
+        DumpPrint(player, "ent_fire: mp_enttools_maxfire is zero; no actions allowed\n");
+        return;
+    }
+
+    char* end = nullptr;
+    strtol(selector, &end, 10);
+    const bool numeric = end && *end == '\0' && end != selector;
+    const bool single = numeric || selector[0] == '!';
+    int count = 0;
+
+    if (single)
+    {
+        CBaseEntity* entity = FindDumpEntity(selector, player);
+        if (!entity)
+        {
+            DumpPrint(player, "ent_fire: entity '%s' not found\n", selector);
+            return;
+        }
+
+        const bool ownerOnline = IsSessionOwnerOnline(entity->m_szEntToolsOwner);
+        if (!GunmodEntTools_CanFireEntity(entity, callerOwnerId, ownerOnline, ownerMode,
+                                          lockMapEntities, allowPlayerTargets))
+        {
+            DumpPrint(player, "ent_fire: permission denied for entity %d\n", ENTINDEX(entity->edict()));
+            return;
+        }
+
+        if (!ApplyEntFireAction(player, entity->edict(), action))
+            DumpPrint(player, "ent_fire: invalid arguments or unknown command '%s'\n", action);
+        else
+            DumpPrint(player, "entity %d\n", ENTINDEX(entity->edict()));
+        return;
+    }
+
+    for (int index = gpGlobals->maxClients + 1;
+         index < gpGlobals->maxEntities && count < maxActions; ++index)
+    {
+        edict_t* targetEdict = g_engfuncs.pfnPEntityOfEntIndex(index);
+        if (!targetEdict || targetEdict->free)
+            continue;
+        CBaseEntity* entity = CBaseEntity::Instance(targetEdict);
+        if (!entity || !EntityMatchesPattern(entity, selector))
+            continue;
+
+        const bool ownerOnline = IsSessionOwnerOnline(entity->m_szEntToolsOwner);
+        if (!GunmodEntTools_CanFireEntity(entity, callerOwnerId, ownerOnline, ownerMode,
+                                          lockMapEntities, allowPlayerTargets))
+            continue;
+
+        if (!ApplyEntFireAction(player, targetEdict, action))
+        {
+            DumpPrint(player, "ent_fire: invalid arguments or unknown command '%s'\n", action);
+            return;
+        }
+        DumpPrint(player, "entity %d\n", index);
+        ++count;
+    }
+
+    if (count == 0)
+        DumpPrint(player, "ent_fire: no matching permitted entities\n");
 }
 
 void EntChownServerCommand()
@@ -756,6 +1048,7 @@ void GunmodEntTools_RegisterCVars()
     CVAR_REGISTER(&mp_enttools_players);
     CVAR_REGISTER(&mp_enttools_lockmapentities);
     CVAR_REGISTER(&mp_enttools_checkowner);
+    CVAR_REGISTER(&mp_enttools_checkmodels);
     if (g_engfuncs.pfnAddServerCommand)
     {
         g_engfuncs.pfnAddServerCommand("ent_chown", EntChownServerCommand);
