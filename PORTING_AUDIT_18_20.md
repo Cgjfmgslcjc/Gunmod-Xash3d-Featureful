@@ -74,11 +74,11 @@ Remaining work is to port or explicitly defer `func_megacharge` and `func_telepo
 
 ## 20 — Android build and device validation
 
-The latest ARM64 native-only workflow `Android ARM64 native compile (no APK)` completed successfully for commit `3e1dd7de9b5d8ffe0d293670ebce96ec4ce67a15` (run `48314957310`, run number 235). It compiled both Featureful server and client libraries. The `Collect and verify ARM64 game libraries` step passed for both `libhl_android_arm64.so` and `libclient_android_arm64.so`, including AArch64 ELF-header verification, and the artifact upload step passed.
+The latest ARM64 native-only workflow `Android ARM64 native compile (no APK)` completed successfully for commit `3d18ae58dc41de16d4ade7a9899a6ccb7726a080` (run `48317031510`, run number 248). It compiled both Featureful server and client libraries. The `Collect and verify ARM64 game libraries` step passed for both `libhl_android_arm64.so` and `libclient_android_arm64.so`, including AArch64 ELF-header verification, and the artifact upload step passed.
 
 The build includes the Displacer/Grapple/Gravity Gun/Physics Props and Gate of Babylon changes present at this commit. It also verifies the corrected Displacer Ball Gravity Gun callback against the original Gunmod contract: the ball is triggered at stage 2, not stage 3. The latest Gate of Babylon follow-up also restores moving-brush attachment for bolts using Featureful's `MOVETYPE_COMPOUND` / `pev->aiment` path; this is source/build validated, not yet runtime validated.
 
-The uploaded artifact is named `gunmod-native-arm64-3e1dd7de9b5d8ffe0d293670ebce96ec4ce67a15` (artifact ID `16291323502`, 31,034,041 bytes, archive SHA-256 `b77487da7529edd680f9b5dd6be271465e145cd7188d21ea50d7a174be056a14`). It expires on 2026-12-23. [Download the native ARM64 libraries](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48314957310/artifacts/16291323502).
+The uploaded artifact is named `gunmod-native-arm64-3d18ae58dc41de16d4ade7a9899a6ccb7726a080` (artifact ID `16293235495`, 31,030,462 bytes, archive SHA-256 `89817c4a294953c427eeffad1aa34a7b9b7873f7db94ff911bd21adc082381c7`). It expires on 2026-12-23. [Download the native ARM64 libraries](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48317031510/artifacts/16293235495).
 
 APK packaging remains intentionally paused until the remaining porting/resource coverage and runtime-readiness gates are satisfied. Real-device testing remains pending; no successful on-device launch, weapon, HUD, multiplayer or save/restore test is claimed here.
 
