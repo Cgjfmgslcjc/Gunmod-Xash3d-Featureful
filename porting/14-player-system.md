@@ -92,3 +92,46 @@ The pinned `gravgunmod.h` declaration has these fields in order:
 - `fRegisterInput[32]`: bounded scratch buffer used by the account registration command before calling `GGM_Register`. Preserve it only if the legacy registration flow is included; validate length and termination rather than copying the original unchecked behavior.
 
 This completes the struct-field inventory. It does not imply that the whole GGM account/Co-op subsystem belongs in the current non-Co-op port. Each field is gated by its actual consumer: `flSpawnTime`/`iState`/menu/loading/registration belong to the legacy account and Co-op lifecycle; `pChangeLevel`/`iLocalConfirm` are Co-op transition-specific; Entity Tools counters are owned by task 16; and `pState` requires the separate UID/account persistence subsystem. Do not add a monolithic `GGMData` clone to Featureful just to preserve unused fields.
+
+## Scope expansion: Co-op is now in scope (2026-12-10)
+
+The project owner has explicitly authorized completing the Co-op subsystem when it is a dependency of the player system. Do not leave Co-op deferred merely to keep task 14 small. The target is a working Gunmod-style Co-op mode integrated with Featureful's existing multiplayer framework, not a blind copy of the legacy code.
+
+### Important baseline finding: Featureful already has a Co-op framework
+
+The pinned Featureful baseline is not a deathmatch-only player system. Its `CHalfLifeMultiplay` already branches on `IsCoOp()`, treats players as teammates in Co-op, supports map-config loadouts, and has `BeforeChangeLevel()` / player-state persistence hooks for `keepinventory`. Therefore, first reuse this framework and identify only Gunmod-specific gaps. Do not add a second independent Co-op game-rules implementation or duplicate native cvars/options.
+
+### Gunmod Co-op-specific layers identified
+
+The pinned Gunmod `dlls/coop.cpp` is a 1,186-line feature module. Its behavior groups are:
+
+1. **Co-op state and checkpoints:** global per-campaign map offsets, per-map checkpoint records, save-slot rotation, autosave/start saves, and custom binary `.coop` metadata.
+2. **Cross-map transitions:** landmark tracking, return-map transitions, spawn grace periods, saved player positions, and transition trigger coordination.
+3. **Player lifecycle:** spectator/late-join/spawn state, restoring player position, spawn-point cleanup, default weapon lists, and Co-op death/respawn flow.
+4. **Menus and commands:** Co-op/checkpoint menus, checkpoint selection, save selection, confirmation flows, and player-facing messages.
+5. **Gameplay rules:** friendly-fire policy, NPC anger policy, optional semiclip, checkpoint restrictions, pause/vote behavior.
+
+These features are coupled to `gravgunmod.cpp` / `gravgunmod.h`: `GGMPlayerState` supplies persistent player health/armor/score/inventory/position and registration identity; `GGM_PlayerMenu` drives the menus; voting/changelevel code consumes `iLocalConfirm` and `pChangeLevel`. Co-op also touches `triggers.cpp`, `multiplay_gamerules.cpp`, `player.cpp`, `client.cpp`, and save/restore paths. Copying `coop.cpp` alone will not produce a working mode.
+
+### Port order
+
+- **Phase A — player state foundation:** add only the required lifecycle and menu state to Featureful's player class, with explicit initialization and save/restore rules. Treat raw trigger pointers as transient handles and revalidate them; never persist raw edict pointers.
+- **Phase B — player lifecycle integration:** connect client join/disconnect, spawn, spectator, death/respawn, and player-state restore to Featureful's existing game rules. Keep Featureful inventory APIs; translate saved weapon/ammo data through its registry rather than restoring legacy linked lists.
+- **Phase C — map transitions and checkpoints:** port landmark/position mapping and checkpoint/autosave behavior using Featureful's existing changelevel and save infrastructure where possible.
+- **Phase D — menus, voting and optional extras:** port only after lifecycle and transitions work. Semiclip remains a paired client/server prediction feature and must be implemented as a whole or left disabled.
+
+### First implementation audit
+
+The legacy module's exported entry points include `COOP_PlayerSpawn`, `COOP_PlayerDeath`, `COOP_ServerActivate`, `COOP_GetOrigin`, `COOP_SetDefaultSpawnPosition`, `COOP_ClientCommand`, `COOP_RegisterCVars`, `COOP_SetupLandmarkTransition`, `COOP_ReadState` and `COOP_WriteState`. Its internal helpers also implement checkpoint menus, save rotation, map offsets and landmark transitions. The call graph confirms direct dependencies on the GGM account/player-state subsystem and on changelevel trigger extensions.
+
+Do not implement a placeholder `GGMData` structure and call it done. The next code change must establish the exact player-state lifecycle and save/restore contract needed by Phase A, then build it before adding the larger Co-op module.
+
+### Updated status
+
+- [x] Owner authorized Co-op as part of task 14.
+- [x] Confirmed Featureful already supplies a Co-op game-rules baseline; avoid duplicating it.
+- [x] Mapped major Gunmod Co-op behavior groups and cross-file dependencies.
+- [ ] Implement player-state foundation and compile.
+- [ ] Integrate player lifecycle and verify compile.
+- [ ] Port checkpoint and map-transition behavior.
+- [ ] Port Co-op menus/voting and runtime test.
