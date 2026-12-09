@@ -23,6 +23,8 @@ The server-only port source was previously absent from `CLDLL_SOURCES`, so the c
 
 The old upstream Big Cock implementation called both `events/glock1.sc` and `events/glock2.sc` using legacy Glock parameters. The migrated `CConfigurableWeapon` implementation does not use that legacy call path; it uses Featureful's generic event protocol.
 
+The client audit now also scans the pinned custom server weapon sources for direct event macros. Its latest run (`48317956792`, success) found exactly four call sites, all in the original `big_cock.cpp`: two `PRECACHE_EVENT` references (`events/glock1.sc` / `events/glock2.sc`) and two `PLAYBACK_EVENT_FULL` calls. The other listed custom weapon/entity sources contain no direct event macro calls. This confirms the Big Cock event path is the one requiring the client-side configurable-weapon parameter adapter; the legacy source calls are not copied into the port.
+
 ### Other custom weapon event call sites
 
 A source audit of the pinned Gunmod custom weapon implementations found no direct `PLAYBACK_EVENT` / `PRECACHE_EVENT` calls in AR2, Gate of Babylon, M249, Knife, Shock Rifle, Displacer, Grapple, Gravity Gun, physics props, flying crowbar or bottle. Their current visual behavior is server-side, networked entity/effect driven, or provided by the Featureful configurable-weapon path. Do not add speculative event handlers. Confirm the actual networked animation/effects in-game before declaring parity.
@@ -46,6 +48,8 @@ Gunmod's Gate of Babylon source also precaches `sprites/weapon_gateofbabylon.txt
 New validator `scripts/audit-gunmod-hud.py` checks each manifest's declared entry count, 320/640 resolution entries, seven-field record format, sprite rectangles and every referenced sprite sheet. The pinned manifests currently pass: 9 manifests, 75 entries, no unresolved sprite-sheet references. Gunmod-owned sheets are verified against `android/pak/sprites`; sheets such as `320hud1`, `320hud2`, `640hud1`, `640hud4`, `640hud7` and `crosshairs` are explicitly classified as Half-Life base-game dependencies.
 
 The validator is invoked by `scripts/verify-upstreams.sh`. This is metadata/dependency validation, not proof that every HUD icon renders correctly on device.
+
+The same audit reports four Featureful event paths absent from the pinned Featureful source/Android assets: `events/displacer.sc`, `events/medkit.sc`, `events/penguinfire.sc` and `events/vehicle.sc`. They are external dependencies of the selected Featureful/game-data combination; delivery from the chosen base game or expansion data remains unverified and should be checked before packaging a final runtime set.
 
 ### Remaining runtime checks
 
