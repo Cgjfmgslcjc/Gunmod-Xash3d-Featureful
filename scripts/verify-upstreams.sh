@@ -117,7 +117,7 @@ for check in \
   grep -Fq "$check" port/gunmod/prop.cpp || fail "Physics prop save state is missing: $check"
 done
 
-echo "OK: ordered Featureful Gunmod + Gate patches and Entity Tools source adapters apply cleanly"
+echo "OK: ordered Featureful Gunmod + Gate patches apply cleanly"
 
 
 python3 scripts/apply-ar2-disintegration.py --check || fail "AR2 disintegration source adapter cannot apply cleanly"
@@ -321,6 +321,11 @@ grep -Fq 'LINK_ENTITY_TO_CLASS(func_teleport_button, CBaseTeleportButton)' scrip
 grep -Fq 'UTIL_CleanSpawnPoint(destination, 50.0f);' scripts/apply-gunmod-rules.py || fail "Teleport button spawn-point cleanup is missing"
 grep -Fq 'mp_semclip' scripts/apply-gunmod-rules.py || fail "Player semiclipping behavior transform is missing"
 grep -Fq 'mp_unduck' scripts/apply-gunmod-rules.py || fail "Player stuck-crouch behavior transform is missing"
+grep -Fq 'bool m_bSemclipDisabled;' scripts/apply-gunmod-rules.py || fail "Semiclipping restoration marker is missing"
+grep -Fq 'm_bSemclipDisabled = false;' scripts/apply-gunmod-rules.py || fail "Semiclipping marker is not reset on player spawn"
+grep -Fq 'player->m_bSemclipDisabled = true;' scripts/apply-gunmod-rules.py || fail "Semiclipping does not record which players it made non-solid"
+grep -Fq 'player->pev->solid == SOLID_NOT && player->IsAlive()' scripts/apply-gunmod-rules.py || fail "Semiclipping restoration can incorrectly resurrect dead players"
+grep -Fq 'CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));' scripts/apply-gunmod-rules.py || fail "Semiclipping state accesses must use a typed player pointer"
 grep -Fq 'Touch(CBaseEntity* pOther) override' scripts/apply-gunmod-rules.py || fail "Player semiclipping touch override is missing"
 grep -Fq '#ifndef CLIENT_DLL\n\tvoid Touch(CBaseEntity* pOther) override' scripts/apply-gunmod-rules.py || fail "Player semiclipping Touch override must remain server-only"
 grep -Fq 'case WEAPON_BIG_COCK:' scripts/apply-gunmod-rules.py || fail "mp_gunmod custom weapon availability gate is missing"
