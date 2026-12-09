@@ -364,6 +364,211 @@ def transform_crossbow_cpp(text: str) -> str:
                         implementation + "LINK_ENTITY_TO_CLASS( crossbow_bolt, CCrossbowBolt )\n",
                         "Crossbow bolt Gravity Gun flight reset")
 
+
+def transform_mega_charge(text: str) -> str:
+    implementation = r'''
+class CMegaCharge : public CRecharge
+{
+public:
+    void Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE useType, float value) override;
+};
+
+LINK_ENTITY_TO_CLASS(func_megacharge, CMegaCharge)
+
+void CMegaCharge::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE useType, float value)
+{
+    (void)pCaller;
+    (void)useType;
+    (void)value;
+
+    if (!pActivator || !pActivator->IsPlayer())
+        return;
+
+    if (m_iJuice <= 0)
+    {
+        pev->frame = 1;
+        Off();
+    }
+
+    CBasePlayer* player = static_cast<CBasePlayer*>(pActivator);
+    if (m_iJuice <= 0 || !(player->pev->weapons & (1 << WEAPON_SUIT)))
+    {
+        if (m_flSoundTime <= gpGlobals->time)
+        {
+            m_flSoundTime = gpGlobals->time + 0.62f;
+            EMIT_SOUND(ENT(pev), CHAN_ITEM, "items/suitchargeno1.wav", 0.85f, ATTN_NORM);
+        }
+        return;
+    }
+
+    pev->nextthink = pev->ltime + 0.25f;
+    SetThink(&CWallCharger::Off);
+
+    if (m_flNextCharge >= gpGlobals->time)
+        return;
+
+    if (!m_iOn)
+    {
+        ++m_iOn;
+        EMIT_SOUND(ENT(pev), CHAN_ITEM, "items/suitchargeok1.wav", 0.85f, ATTN_NORM);
+        m_flSoundTime = 0.56f + gpGlobals->time;
+    }
+    if (m_iOn == 1 && m_flSoundTime <= gpGlobals->time)
+    {
+        ++m_iOn;
+        EMIT_SOUND(ENT(pev), CHAN_STATIC, "items/suitcharge1.wav", 0.85f, ATTN_NORM);
+    }
+
+    if (player->pev->health < 100.0f)
+    {
+        player->pev->health += 50.0f;
+        if (player->pev->health > 100.0f)
+            player->pev->health = 100.0f;
+        m_iJuice -= 5;
+    }
+    else if (player->pev->armorvalue < 200.0f)
+    {
+        player->pev->armorvalue += 50.0f;
+        if (player->pev->armorvalue > 200.0f)
+            player->pev->armorvalue = 200.0f;
+        m_iJuice -= 5;
+    }
+
+    m_flNextCharge = gpGlobals->time + 0.1f;
+}
+'''
+    anchor = "LINK_ENTITY_TO_CLASS( func_recharge, CRecharge )\n"
+    return replace_once(text, anchor, anchor + implementation,
+                        "h_battery.cpp Gunmod mega health/armor charger")
+
+
+def transform_teleport_button(text: str) -> str:
+    implementation = r'''
+class CBaseTeleportButton : public CBaseButton
+{
+public:
+    void Spawn() override;
+    void ButtonActivate();
+    void EXPORT TriggerAndWait();
+    void EXPORT ButtonUse(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE useType, float value);
+};
+
+LINK_ENTITY_TO_CLASS(func_teleport_button, CBaseTeleportButton)
+
+void CBaseTeleportButton::Spawn()
+{
+    // Reuse Featureful's button setup, sound precache, movement and keyvalue handling.
+    CBaseButton::Spawn();
+
+    if (FBitSet(pev->spawnflags, SF_BUTTON_TOUCH_ONLY))
+    {
+        SetUse(nullptr);
+        SetTouch(&CBaseButton::ButtonTouch);
+    }
+    else
+    {
+        SetTouch(nullptr);
+        SetUse(&CBaseTeleportButton::ButtonUse);
+    }
+}
+
+void CBaseTeleportButton::ButtonActivate()
+{
+    if (!PrepareActivation(true))
+        return;
+
+    ASSERT(m_toggle_state == TS_AT_BOTTOM);
+    m_toggle_state = TS_GOING_UP;
+
+    if (m_fNonMoving)
+        TriggerAndWait();
+    else
+    {
+        SetMoveDone(&CBaseTeleportButton::TriggerAndWait);
+        if (!m_fRotating)
+            LinearMove(m_vecPosition2, pev->speed);
+        else
+            AngularMove(m_vecAngle2, pev->speed);
+    }
+}
+
+void CBaseTeleportButton::ButtonUse(CBaseEntity* pActivator, CBaseEntity* pCaller,
+                                    USE_TYPE useType, float value)
+{
+    (void)pCaller;
+    (void)useType;
+    (void)value;
+
+    if (!pActivator || m_toggle_state == TS_GOING_UP || m_toggle_state == TS_GOING_DOWN)
+        return;
+
+    m_hActivator = pActivator;
+    if (m_toggle_state == TS_AT_TOP)
+    {
+        if (!m_fStayPushed && FBitSet(pev->spawnflags, SF_BUTTON_TOGGLE))
+        {
+            EMIT_SOUND(ENT(pev), CHAN_VOICE, STRING(pev->noise), 1.0f, ATTN_NORM);
+            ButtonReturn();
+        }
+    }
+    else
+        ButtonActivate();
+}
+
+void CBaseTeleportButton::TriggerAndWait()
+{
+    ASSERT(m_toggle_state == TS_GOING_UP);
+    if (!UTIL_IsMasterTriggered(m_sMaster, m_hActivator))
+        return;
+
+    m_toggle_state = TS_AT_TOP;
+    if (m_fStayPushed || FBitSet(pev->spawnflags, SF_BUTTON_TOGGLE))
+    {
+        if (!FBitSet(pev->spawnflags, SF_BUTTON_TOUCH_ONLY))
+            SetTouch(nullptr);
+        else
+            SetTouch(&CBaseButton::ButtonTouch);
+    }
+    else
+    {
+        pev->nextthink = pev->ltime + m_flWait;
+        SetThink(&CBaseButton::ButtonReturn);
+    }
+
+    pev->frame = 1;
+
+    edict_t* target = FIND_ENTITY_BY_TARGETNAME(nullptr, STRING(pev->target));
+    if (FNullEnt(target))
+    {
+        ALERT(at_console, "func_teleport_button: target '%s' was not found\n", STRING(pev->target));
+        return;
+    }
+
+    Vector destination = VARS(target)->origin;
+    UTIL_CleanSpawnPoint(destination, 50.0f);
+
+    CBaseEntity* activator = m_hActivator;
+    if (!activator || activator->edict()->free)
+        return;
+
+    if (activator->IsPlayer())
+        destination.z -= activator->pev->mins.z;
+    destination.z += 1.0f;
+
+    activator->pev->flags &= ~FL_ONGROUND;
+    UTIL_SetOrigin(activator->pev, destination);
+    activator->pev->angles = VARS(target)->angles;
+    if (activator->IsPlayer())
+        activator->pev->v_angle = VARS(target)->angles;
+    activator->pev->fixangle = TRUE;
+}
+'''
+    anchor = "LINK_ENTITY_TO_CLASS( func_button, CBaseButton )\n"
+    return replace_once(text, anchor, implementation + "\n" + anchor,
+                        "buttons.cpp Gunmod teleport button entity")
+
+
+
 def transform_displacer(text: str) -> str:
     text = replace_once(
         text,
@@ -1018,6 +1223,8 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "shockrifle.cpp", transform_shockrifle),
         (FEATUREFUL / "dlls" / "knife.cpp", transform_knife),
         (FEATUREFUL / "dlls" / "weapons.cpp", transform_weapon_respawn),
+        (FEATUREFUL / "dlls" / "h_battery.cpp", transform_mega_charge),
+        (FEATUREFUL / "dlls" / "buttons.cpp", transform_teleport_button),
     ]
     for path, transform in targets:
         if not path.is_file():
