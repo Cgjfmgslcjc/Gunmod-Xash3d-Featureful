@@ -29,6 +29,67 @@ def strip_cpp_comments(text: str) -> str:
     # runtime dependencies.
     text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
     return re.sub(r"//[^\n]*", " ", text)
+
+CODE_SUFFIXES = {".c", ".cc", ".cpp", ".h", ".hpp", ".inl"}
+ENTITY_LINK = re.compile(
+    r"\bLINK_(?:ENTITY|WEAPON)_TO_CLASS\s*\(\s*([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*\)"
+)
+KEYVALUE_FUNCTION = re.compile(
+    r"(?:void|bool|int)\s+([A-Za-z_]\w*)::KeyValue\s*\([^)]*\)\s*\{"
+)
+KEYVALUE_NAME = re.compile(
+    r'(?:FStrEq|strcmp|stricmp|Q_stricmp)\s*\(\s*pkvd->szKeyName\s*,\s*"([^"]+)"'
+)
+
+def source_files(root: Path):
+    if not root.is_dir():
+        return
+    for path in root.rglob("*"):
+        if path.is_file() and path.suffix.lower() in CODE_SUFFIXES and ".git" not in path.parts:
+            yield path
+
+def extract_braced_body(text: str, open_brace: int) -> str:
+    depth = 0
+    for index in range(open_brace, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[open_brace + 1:index]
+    return text[open_brace + 1:]
+
+def collect_entity_inventory(roots: list[tuple[Path, str]]):
+    registrations = {}
+    keyvalues = {}
+    for root, label in roots:
+        for path in source_files(root):
+            try:
+                source = strip_cpp_comments(path.read_text(encoding="utf-8", errors="ignore"))
+            except OSError:
+                continue
+            relative = path.relative_to(root).as_posix()
+            for classname, cpp_class in ENTITY_LINK.findall(source):
+                registrations.setdefault(classname, []).append({
+                    "class": cpp_class, "source": f"{label}/{relative}"
+                })
+            for match in KEYVALUE_FUNCTION.finditer(source):
+                cpp_class = match.group(1)
+                body = extract_braced_body(source, match.end() - 1)
+                names = sorted(set(KEYVALUE_NAME.findall(body)))
+                if names:
+                    keyvalues.setdefault(cpp_class, set()).update(names)
+    return registrations, keyvalues
+
+def classify_entity(classname: str) -> str:
+    for prefix, category in (
+        ("monster_", "monster"), ("weapon_", "weapon"),
+        ("ammo_", "ammo"), ("item_", "item"),
+    ):
+        if classname.startswith(prefix):
+            return category
+    return "map-or-other"
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
@@ -65,6 +126,35 @@ def main() -> int:
                 key = match.group("path").replace("\\", "/").lower()
                 references.setdefault(key, set()).add(rel)
 
+    gunmod_entities, gunmod_keyvalues = collect_entity_inventory([
+        (GUNMOD / "dlls", "gunmod"),
+    ])
+    target_entities, target_keyvalues = collect_entity_inventory([
+        (ROOT / "upstream" / "halflife-featureful" / "dlls", "featureful"),
+        (ROOT / "port" / "gunmod", "port"),
+    ])
+    entity_inventory = []
+    for classname, definitions in sorted(gunmod_entities.items()):
+        category = classify_entity(classname)
+        source_classes = sorted({item["class"] for item in definitions})
+        target_classes = sorted({item["class"] for item in target_entities.get(classname, [])})
+        source_keys = sorted({key for cpp_class in source_classes for key in gunmod_keyvalues.get(cpp_class, set())})
+        target_keys = sorted({key for cpp_class in target_classes for key in target_keyvalues.get(cpp_class, set())})
+        entity_inventory.append({
+            "classname": classname,
+            "category": category,
+            "source_classes": source_classes,
+            "source_files": sorted({item["source"] for item in definitions}),
+            "registration_found_in_featureful_or_port": classname in target_entities,
+            "target_classes": target_classes,
+            "source_keyvalues": source_keys,
+            "target_keyvalues": target_keys,
+            "keyvalues_not_found_by_same_classname": sorted(set(source_keys) - set(target_keys)) if target_classes else source_keys,
+        })
+    unmatched_map_entities = [
+        item for item in entity_inventory
+        if item["category"] == "map-or-other" and not item["registration_found_in_featureful_or_port"]
+    ]
     report = {
         "pinned_source": "nillerusr/gunmod@efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1",
         "source_files_scanned_for_map_refs": scanned,
@@ -73,12 +163,17 @@ def main() -> int:
             {"path": key, "referenced_by": sorted(value)}
             for key, value in sorted(references.items())
         ],
+        "entity_registrations": entity_inventory,
+        "unmatched_map_or_other_entity_classnames": unmatched_map_entities,
         "summary": {
             "map_and_resource_payloads": sum(x["kind"] == "map-or-map-resource" for x in payloads),
             "config_and_entity_payloads": sum(x["kind"] == "configuration-or-entity-definition" for x in payloads),
             "map_resource_references": len(references),
+            "gunmod_entity_classnames": len(entity_inventory),
+            "entity_classnames_registered_in_featureful_or_port": sum(x["registration_found_in_featureful_or_port"] for x in entity_inventory),
+            "unmatched_map_or_other_entity_classnames": len(unmatched_map_entities),
         },
-        "interpretation": "Comment-only examples and runtime-generated node-graph paths are excluded; absent maps may be supplied separately by an external map pack.",
+        "interpretation": "Comment-only examples and runtime-generated node-graph paths are excluded; entity registration matching is by exact classname only. Unmatched names may be aliases, engine-provided classes, or genuine missing adapters and require manual classification.",
     }
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -89,6 +184,11 @@ def main() -> int:
             print(f"{item['kind']}: {item['path']} ({item['bytes']} bytes)")
         for item in report["map_resource_references"]:
             print(f"map reference: {item['path']} <- {', '.join(item['referenced_by'])}")
+        print("Unmatched map/other entity classnames (exact classname comparison):")
+        for item in unmatched_map_entities:
+            print(f"  {item['classname']} ({', '.join(item['source_classes'])})")
+            if item["source_keyvalues"]:
+                print(f"    keyvalues: {', '.join(item['source_keyvalues'])}")
     return 0
 
 if __name__ == "__main__":
