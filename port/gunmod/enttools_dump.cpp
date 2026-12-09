@@ -79,6 +79,8 @@ cvar_t mp_enttools_lockmapentities = {"mp_enttools_lockmapentities", "0", FCVAR_
 cvar_t mp_enttools_checkowner = {"mp_enttools_checkowner", "0", FCVAR_SERVER};
 cvar_t mp_enttools_checkmodels = {"mp_enttools_checkmodels", "0", FCVAR_SERVER};
 
+void DumpPrint(edict_t* client, const char* format, ...);
+
 bool ParseStateArgument(const char* text, int& state)
 {
     if (!text || !*text)
