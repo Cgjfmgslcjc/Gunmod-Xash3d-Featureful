@@ -195,7 +195,7 @@ def transform_m249(text: str) -> str:
          "params.fire.clientPunchPitch = FloatRange(-1.0f, 1.0f);"),
         ("params.fire.clientPunchYaw = FloatRange(-1.0f, 1.0f);",
          "params.fire.clientPunchYaw = FloatRange(-2.0f, 2.0f);"),
-        ("params.fire.pushbackForce = 35.0f;", "params.fire.pushbackForce = 0.0f"),
+        ("params.fire.pushbackForce = 35.0f;", "params.fire.pushbackForce = 0.0f;"),
         ('params.fire.shellModel = "models/saw_shell.mdl";', "params.fire.shellModel = nullptr;"),
         ('params.fire.shellModelAlternating = "models/saw_link.mdl";',
          "params.fire.shellModelAlternating = nullptr;"),
