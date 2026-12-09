@@ -18,6 +18,7 @@ The Gravity Gun:
 - uses `WeaponId()`, `GetDefaultParameters()`, and `LINK_WEAPON_TO_CLASS`;
 - uses weapon ID `WEAPON_GRAVGUN = 31`;
 - clears the grabbed entity's local-owner marker when holstered.
+- registers `mp_gravgun_players` (default `0`), which controls the existing `CBasePlayer::TouchGravGun` hook from the integration patch; stage-3 release interaction remains available regardless of the cvar, matching Gunmod.
 
 The AR2 weapon:
 - derives from Featureful's `CConfigurableWeapon` for its lifecycle, model setup, ammo binding, and weapon registry integration;
