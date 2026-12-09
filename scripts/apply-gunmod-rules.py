@@ -700,19 +700,6 @@ def transform_displacerball(text: str) -> str:
     )
 
 
-def transform_ggrenade(text: str) -> str:
-    anchor = "\tvoid EXPORT TumbleThink();\n"
-    addition = anchor + """\tfloat TouchGravGun(CBaseEntity* attacker, int) override
-\t{
-\t\tif (!attacker)
-\t\t\treturn 0.0f;
-\t\tpev->owner = attacker->edict();
-\t\treturn 1000.0f;
-\t}
-"""
-    return replace_once(text, anchor, addition, "Gunmod base grenade Gravity Gun owner handoff")
-
-
 def transform_shockbeam(text: str) -> str:
     anchor = "\tvoid Touch(CBaseEntity *pOther) override;\n"
     addition = """\tvoid Touch(CBaseEntity *pOther) override;
@@ -1013,7 +1000,6 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "grapple_tonguetip.h", transform_grapple_tonguetip),
         (FEATUREFUL / "dlls" / "grapple.cpp", transform_grapple),
         (FEATUREFUL / "dlls" / "displacerball.h", transform_displacerball),
-        (FEATUREFUL / "dlls" / "ggrenade.h", transform_ggrenade),
         (FEATUREFUL / "dlls" / "shockbeam.h", transform_shockbeam),
         (FEATUREFUL / "dlls" / "shockbeam.cpp", transform_shockbeam_cpp),
         (FEATUREFUL / "dlls" / "shockrifle.cpp", transform_shockrifle),
