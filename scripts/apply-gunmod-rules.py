@@ -181,6 +181,10 @@ def transform_m249(text: str) -> str:
     text = replace_once(text, "int WeaponId() const override { return WEAPON_M249; }", "int WeaponId() const override { return WEAPON_M249; }\n\tbool UseDecrement() override { return false; }\n\tvoid PrimaryAttack() override\n\t{\n#ifndef CLIENT_DLL\n\t\tconst int clipBefore = m_iClip;\n#endif\n\t\tCConfigurableWeapon::PrimaryAttack();\n#ifndef CLIENT_DLL\n\t\tif (m_iClip < clipBefore)\n\t\t{\n\t\t\tUTIL_MakeVectors(m_pPlayer->pev->v_angle);\n\t\t\tm_pPlayer->pev->velocity -= gpGlobals->v_forward * (50 + RANDOM_LONG(1, 2) * 2);\n\t\t}\n#endif\n\t}", "M249 server-authoritative prediction and exact Gunmod random pushback")
     pairs = [
         ("p->iPosition = 3;", "p->iPosition = 4;"),
+        ("params.priority = 15;", "params.priority = 5;"),
+        ("params.holster.animIndex = M249_HOLSTER;", "params.holster.animIndex = -1;"),
+        ("params.holster.attackDelay = 0.5f;", "params.holster.attackDelay = 0.0f;"),
+        ("params.holster.idleDelay = FloatRange(10.0f, 15.0f);", "params.holster.idleDelay = FloatRange(0.0f, 0.0f);"),
         ("WeaponParameters::IdleAnim{M249_SLOWIDLE, 0.8f, 5.0f}",
          "WeaponParameters::IdleAnim{M249_SLOWIDLE, 0.5f, FloatRange(10.0f, 15.0f)}"),
         ("WeaponParameters::IdleAnim{M249_IDLE2, 0.2f, 155.0f / 25.0f}",
