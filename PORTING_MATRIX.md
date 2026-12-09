@@ -9,7 +9,7 @@ Legend:
 
 ## Latest shared ARM64 validation
 
-The latest complete ARM64 native-only build is run `48317031510` (run number 248, commit `3d18ae58dc41de16d4ade7a9899a6ccb7726a080`). Both `libhl_android_arm64.so` and `libclient_android_arm64.so` compiled, passed the AArch64 library verification step, and were uploaded. Artifact `16293235495` (`gunmod-native-arm64-3d18ae58dc41de16d4ade7a9899a6ccb7726a080`) is 31,030,462 bytes, archive SHA-256 `89817c4a294953c427eeffad1aa34a7b9b7873f7db94ff911bd21adc082381c7`, and expires 2026-12-23. This is a native-library artifact only; no APK was assembled and no device runtime test was performed.
+The latest complete ARM64 native-only build is run `48320320662` (run number 262, commit `7558314b7441facc038a3f7bf07bb4f232bd057d`). Both `libhl_android_arm64.so` and `libclient_android_arm64.so` compiled, passed the AArch64 library verification step, and were uploaded. Artifact `16294456990` (`gunmod-native-arm64-7558314b7441facc038a3f7bf07bb4f232bd057d`) is 31,005,961 bytes and expires 2026-12-23. This is a native-library artifact only; no APK was assembled and no device runtime test was performed.
 
 ## Custom weapons
 
