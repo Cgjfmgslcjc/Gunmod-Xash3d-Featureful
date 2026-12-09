@@ -9,7 +9,7 @@ Behavioral comparison of Gunmod player/gameplay changes against Featureful: inve
 - Gunmod source of truth: `upstream/gunmod/dlls/player.cpp`, `player.h`, `game.cpp`, `gamerules.cpp`, `pm_shared/pm_shared.c` and related shared headers.
 - Featureful baseline: `upstream/halflife-featureful/dlls/player.cpp`, `player.h`, `gamerules.cpp`, inventory/weapon registry and shared movement code.
 - Existing `port/gunmod/gunmod_rules.cpp` owns the initial non-Co-op spawn loadout and allow-list. Do not duplicate or overwrite it; coordinate any required hook.
-- Co-op remains deferred to the final phase.
+- Co-op is in scope by explicit owner authorization; reuse Featureful's native Co-op and `keepinventory` framework, porting only Gunmod-specific behavior.
 
 ## Implementation rules
 Port only demonstrable Gunmod deltas. Preserve Featureful's modern inventory/weapon registry interfaces; do not wholesale replace Featureful player.cpp with legacy Gunmod code. Save/restore fields must be registered and initialized consistently. Shared movement changes must be audited on both server and client sides before editing.
@@ -135,3 +135,16 @@ Do not implement a placeholder `GGMData` structure and call it done. The next co
 - [ ] Integrate player lifecycle and verify compile.
 - [ ] Port checkpoint and map-transition behavior.
 - [ ] Port Co-op menus/voting and runtime test.
+
+
+## Co-op foundation fix — native identity restore
+
+The first Co-op code change is now in `scripts/apply-gunmod-rules.py` (commit `582a9d4b1862febcd9b4b93f5cf4ced902b138a7`).
+
+The pinned Featureful `GetAuthID()` helper built the Steam/authentication or IP fallback identity into its static `uid` buffer, but then returned the literal `"UNKNOWN"` unconditionally. Since native `keepinventory` saves and restores player state by matching both UID and nickname, this collapsed all players without distinct names into the same fallback identity and made the intended identity key ineffective. The integration now returns the computed buffer and explicitly terminates it at byte 32. The no-IP fallback still returns `"UNKNOWN"`.
+
+This deliberately fixes the native persistence foundation rather than introducing Gunmod's separate account/UID subsystem or duplicating Featureful's inventory serializer. The patch is applied by the existing source-aware integration script and is idempotence-checked by its exact anchor.
+
+- [x] Fix Featureful Co-op identity helper used by `keepinventory`.
+- [ ] ARM64 native compile of this change (GitHub Actions run `48355399480` in progress).
+- [ ] Runtime multi-player map-transition / keepinventory test.
