@@ -62,6 +62,7 @@ GunmodAmmoRule g_ammo[] =
 
 cvar_t mp_gunmod = {"mp_gunmod", "1", FCVAR_SERVER};
 cvar_t mp_tolchock = {"mp_tolchock", "0", FCVAR_SERVER};
+cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
 }
 
 static void GM_AllowWeapon()
@@ -197,6 +198,7 @@ void GunmodRules_RegisterCVars()
 {
     CVAR_REGISTER(&mp_gunmod);
     CVAR_REGISTER(&mp_tolchock);
+    CVAR_REGISTER(&mp_gravgun_players);
     // Big Cock uses the shared 9mm ammo pool with the original five-times carry cap.
     g_modFeatures.SetMaxAmmo("9mm", 1250);
     // Gunmod CM249::GetItemInfo sets the 556 carry cap to 250.
