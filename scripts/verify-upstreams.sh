@@ -325,6 +325,7 @@ grep -Fq 'UTIL_CleanSpawnPoint(destination, 50.0f);' scripts/apply-gunmod-rules.
 grep -Fq 'mp_semclip' scripts/apply-gunmod-rules.py || fail "Player semiclipping behavior transform is missing"
 grep -Fq 'mp_unduck' scripts/apply-gunmod-rules.py || fail "Player stuck-crouch behavior transform is missing"
 grep -Fq 'bool m_bSemclipDisabled;' scripts/apply-gunmod-rules.py || fail "Semiclipping restoration marker is missing"
+grep -Fq 'DEFINE_FIELD( CBasePlayer, m_bSemclipDisabled, FIELD_BOOLEAN )' scripts/apply-gunmod-rules.py || fail "Semiclipping state is not preserved across save/restore"
 grep -Fq 'static float g_flSemclipTime = -1.0f;' scripts/apply-gunmod-rules.py || fail "Semiclipping window must start inactive"
 grep -Fq 'g_flSemclipTime >= 0.0f' scripts/apply-gunmod-rules.py || fail "Semiclipping window must be gated by actual contact"
 grep -Fq 'm_bSemclipDisabled = false;' scripts/apply-gunmod-rules.py || fail "Semiclipping marker is not reset on player spawn"
