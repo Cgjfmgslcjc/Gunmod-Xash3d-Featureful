@@ -179,6 +179,8 @@ void EntCreateClientCommand(edict_t* player)
             DumpPrint(player, "value \"%s\" set to \"%s\"\n", keyValue.szKeyName, keyValue.szValue);
     }
 
+    if (arg < CMD_ARGC() && strcmp(CMD_ARGV(arg), "|") == 0)
+        ++arg;
     if (arg < CMD_ARGC() && arg + 1 >= CMD_ARGC())
     {
         ent->v.flags |= FL_KILLME;
@@ -201,8 +203,7 @@ void EntCreateClientCommand(edict_t* player)
         snprintf(generatedName, sizeof(generatedName), "%s_%d_e%d",
                  safeName[0] ? safeName : "player", GETPLAYERUSERID(player), ENTINDEX(ent));
         ent->v.targetname = ALLOC_STRING(generatedName);
-        if (player->pvPrivateData)
-            g_engfuncs.pfnClientPrintf(player, print_console, UTIL_VarArgs("Created targetname %s\n", generatedName));
+        DumpPrint(player, "Created targetname %s\n", generatedName);
     }
 
     DispatchSpawn(ent);
@@ -212,7 +213,8 @@ void EntCreateClientCommand(edict_t* player)
         return;
     }
     g_engfuncs.pfnDropToFloor(ent);
-    DispatchThink(ent);
+    if (!ent->free)
+        DispatchThink(ent);
     if (!ent->free)
         g_engfuncs.pfnDropToFloor(ent);
 
@@ -226,6 +228,12 @@ void EntCreateClientCommand(edict_t* player)
         DispatchKeyValue(ent, &keyValue);
         if (keyValue.fHandled)
             DumpPrint(player, "postspawn value \"%s\" set to \"%s\"\n", keyValue.szKeyName, keyValue.szValue);
+    }
+    if (arg < CMD_ARGC())
+    {
+        ent->v.flags |= FL_KILLME;
+        DumpPrint(player, "ent_create: postspawn key/value arguments must be paired\n");
+        return;
     }
 
     if (ent->free || (ent->v.flags & FL_KILLME))
@@ -764,7 +772,7 @@ bool GunmodEntTools_ClientCommand(edict_t* player)
     if (stricmp(command, "ent_create") == 0)
     {
         if (mp_enttools_enable.value == 0.0f)
-            DumpPrint(player, "Entity Tools are disabled; set mp_enttools_enable 1 to enable them.\\n");
+            DumpPrint(player, "Entity Tools are disabled; set mp_enttools_enable 1 to enable them.\n");
         else
             EntCreateClientCommand(player);
         return true;
