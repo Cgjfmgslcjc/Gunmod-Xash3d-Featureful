@@ -574,7 +574,7 @@ def transform_displacerball(text: str) -> str:
 \t\t\treturn 0.0f;
 \t\tpev->owner = attacker->edict();
 \t\tif (stage == 3)
-\\t\\t\\tBallTouch(attacker);
+\t\t\tBallTouch(attacker);
 \t\treturn 300.0f;
 \t}
 """
