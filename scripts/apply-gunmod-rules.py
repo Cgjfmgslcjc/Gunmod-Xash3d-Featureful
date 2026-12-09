@@ -1027,7 +1027,7 @@ def transform_shockrifle(text: str) -> str:
     text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tbool Deploy() override;\n\tvoid Holster() override;\n\tvoid PrimaryAttack() override;\n\tvoid SecondaryAttack() override;", "Shock Rifle server-authoritative prediction and complete weapon behavior adapters")
     text = replace_once(
         text,
-        "#else\n\tp->iSlot = 3;\n\tp->iPosition = 4;\n#endif",
+        "#if FEATURE_OPFOR_WEAPON_SLOTS\n\tp->iSlot = 6;\n\tp->iPosition = 1;\n#else\n\tp->iSlot = 3;\n\tp->iPosition = 4;\n#endif",
         "p->iSlot = 4;\n\tp->iPosition = 4;\n\tp->iFlags = ITEM_FLAG_NOAUTOSWITCHEMPTY | ITEM_FLAG_NOAUTORELOAD;",
         "Shock Rifle Gunmod inventory slot",
     )
