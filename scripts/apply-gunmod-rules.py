@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Apply the non-Co-op Gunmod spawn-rule integration to pinned Featureful.
+"""Apply Gunmod player/game-rule compatibility patches to pinned Featureful.
 
-Uses exact semantic anchors and is idempotent. Co-op behavior is deliberately
-left to the final porting phase.
+Uses exact semantic anchors and is idempotent. Native Featureful Co-op is
+reused; only the broken player identity key is corrected here.
 """
 from pathlib import Path
 import argparse
