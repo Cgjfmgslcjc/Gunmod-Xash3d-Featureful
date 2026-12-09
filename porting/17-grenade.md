@@ -98,3 +98,7 @@ Workflow run `48119020720` compiled both `port/gunmod/gm_grenade.cpp.o` and the 
 ### Verification after the final launch-physics correction
 
 Workflow run `48314417371` (job `148339930536`, commit `d18b6b8da78d0eeed3a2274583069e9e3d59a6d9`) compiled `gm_grenade.cpp.o` and the modified `handgrenade.cpp.o` without any diagnostics from either file. The build still stops at the unrelated Gate of Babylon `EHANDLE` cast in this task branch. The final launch correction now matches the original Gunmod `ShootTimed()` values (`gravity = 1.0`, `friction = 0.8`, random sequence 3–6, immediate first think); the previous note that removed friction/sequence was incorrect and has been superseded.
+
+### ARM64 rebuild after save/restore classname fix
+
+Workflow run `48353452154` (job `148480046912`, source commit `7eda7fa5a902768145690b7527d9d629fdfbcc31`) compiled `port/gunmod/gm_grenade.cpp.o` successfully after the runtime classname change. The full native build remains blocked at the same unrelated `port/gunmod/gateofbabylon.cpp:450` invalid `const EHANDLE` to `const CBaseEntity*` cast. This confirms the classname fix compiles, but does not substitute for a full library build or a live save/load test.
