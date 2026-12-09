@@ -11,6 +11,7 @@
 #include <cstring>
 #include <cctype>
 #include <cstdarg>
+#include <cmath>
 
 namespace
 {
@@ -72,6 +73,10 @@ bool EntityMatchesPattern(const CBaseEntity* entity, const char* pattern)
 }
 
 cvar_t mp_enttools_enable = {"mp_enttools_enable", "0", FCVAR_SERVER};
+cvar_t mp_enttools_maxfire = {"mp_enttools_maxfire", "5", FCVAR_SERVER};
+cvar_t mp_enttools_players = {"mp_enttools_players", "0", FCVAR_SERVER};
+cvar_t mp_enttools_lockmapentities = {"mp_enttools_lockmapentities", "0", FCVAR_SERVER};
+cvar_t mp_enttools_checkowner = {"mp_enttools_checkowner", "0", FCVAR_SERVER};
 
 bool ParseStateArgument(const char* text, int& state)
 {
@@ -84,6 +89,161 @@ bool ParseStateArgument(const char* text, int& state)
         return false;
     state = static_cast<int>(parsed);
     return true;
+}
+
+
+void GetSessionOwnerId(edict_t* player, char* output, size_t outputSize)
+{
+    if (!output || outputSize == 0)
+        return;
+    output[0] = '\0';
+    if (!player)
+        return;
+
+    const int userId = GETPLAYERUSERID(player);
+    if (userId > 0)
+        snprintf(output, outputSize, "uid:%d", userId);
+    else
+        snprintf(output, outputSize, "client:%d", ENTINDEX(player));
+}
+
+bool IsSessionOwnerOnline(const char* ownerId)
+{
+    if (!IsValidOwnerId(ownerId))
+        return false;
+
+    for (int index = 1; index <= gpGlobals->maxClients; ++index)
+    {
+        edict_t* player = g_engfuncs.pfnPEntityOfEntIndex(index);
+        if (!player || player->free || !player->pvPrivateData)
+            continue;
+
+        char currentOwner[33];
+        GetSessionOwnerId(player, currentOwner, sizeof(currentOwner));
+        if (strcmp(currentOwner, ownerId) == 0)
+            return true;
+    }
+    return false;
+}
+
+void EntCreateClientCommand(edict_t* player)
+{
+    if (!player || player->free || !player->pvPrivateData)
+        return;
+    if (CMD_ARGC() < 2)
+    {
+        DumpPrint(player, "Usage: ent_create <classname> <key> <value> [<key> <value> ...] [| <postspawn key> <value> ...]\n");
+        return;
+    }
+    if (CMD_ARGC() > 96)
+    {
+        DumpPrint(player, "ent_create: too many arguments\n");
+        return;
+    }
+
+    const char* className = CMD_ARGV(1);
+    if (!className || !*className)
+    {
+        DumpPrint(player, "ent_create: classname is empty\n");
+        return;
+    }
+
+    edict_t* ent = CREATE_NAMED_ENTITY(ALLOC_STRING(className));
+    if (!ent || ent->free)
+    {
+        DumpPrint(player, "ent_create: invalid entity '%s'\n", className);
+        return;
+    }
+
+    const float yaw = player->v.angles[1] * (3.14159265358979323846f / 180.0f);
+    const Vector origin = player->v.origin + Vector(100.0f * std::cos(yaw),
+                                                       100.0f * std::sin(yaw), 25.0f);
+    UTIL_SetOrigin(&ent->v, origin);
+
+    int arg = 2;
+    for (; arg + 1 < CMD_ARGC(); arg += 2)
+    {
+        if (strcmp(CMD_ARGV(arg), "|") == 0)
+        {
+            ++arg;
+            break;
+        }
+
+        KeyValueData keyValue{};
+        keyValue.szClassName = const_cast<char*>(STRING(ent->v.classname));
+        keyValue.szKeyName = const_cast<char*>(CMD_ARGV(arg));
+        keyValue.szValue = const_cast<char*>(CMD_ARGV(arg + 1));
+        keyValue.fHandled = false;
+        DispatchKeyValue(ent, &keyValue);
+        if (keyValue.fHandled)
+            DumpPrint(player, "value \"%s\" set to \"%s\"\n", keyValue.szKeyName, keyValue.szValue);
+    }
+
+    if (arg < CMD_ARGC() && arg + 1 >= CMD_ARGC())
+    {
+        ent->v.flags |= FL_KILLME;
+        DumpPrint(player, "ent_create: key/value arguments must be paired\n");
+        return;
+    }
+
+    if (!ent->v.targetname)
+    {
+        char safeName[33]{};
+        const char* playerName = STRING(player->v.netname);
+        for (int i = 0; i < 32 && playerName && playerName[i]; ++i)
+        {
+            const unsigned char ch = static_cast<unsigned char>(playerName[i]);
+            const char lower = static_cast<char>(std::tolower(ch));
+            safeName[i] = (lower >= 'a' && lower <= 'z') ? lower : '_';
+        }
+
+        char generatedName[128];
+        snprintf(generatedName, sizeof(generatedName), "%s_%d_e%d",
+                 safeName[0] ? safeName : "player", GETPLAYERUSERID(player), ENTINDEX(ent));
+        ent->v.targetname = ALLOC_STRING(generatedName);
+        if (player->pvPrivateData)
+            g_engfuncs.pfnClientPrintf(player, print_console, UTIL_VarArgs("Created targetname %s\n", generatedName));
+    }
+
+    DispatchSpawn(ent);
+    if (ent->free)
+    {
+        DumpPrint(player, "ent_create: entity was removed during Spawn\n");
+        return;
+    }
+    g_engfuncs.pfnDropToFloor(ent);
+    DispatchThink(ent);
+    if (!ent->free)
+        g_engfuncs.pfnDropToFloor(ent);
+
+    for (; arg + 1 < CMD_ARGC(); arg += 2)
+    {
+        KeyValueData keyValue{};
+        keyValue.szClassName = const_cast<char*>(STRING(ent->v.classname));
+        keyValue.szKeyName = const_cast<char*>(CMD_ARGV(arg));
+        keyValue.szValue = const_cast<char*>(CMD_ARGV(arg + 1));
+        keyValue.fHandled = false;
+        DispatchKeyValue(ent, &keyValue);
+        if (keyValue.fHandled)
+            DumpPrint(player, "postspawn value \"%s\" set to \"%s\"\n", keyValue.szKeyName, keyValue.szValue);
+    }
+
+    if (ent->free || (ent->v.flags & FL_KILLME))
+    {
+        DumpPrint(player, "ent_create: entity did not survive creation\n");
+        return;
+    }
+
+    CBaseEntity* entity = CBaseEntity::Instance(ent);
+    char ownerId[33];
+    GetSessionOwnerId(player, ownerId, sizeof(ownerId));
+    if (entity && IsValidOwnerId(ownerId))
+        GunmodEntTools_SetOwner(entity, GUNMOD_ENTTOOLS_TEMPORARY, ownerId);
+
+    DumpPrint(player, "Created %d: %s, targetname %s (owner %s)\n",
+              ENTINDEX(ent), className,
+              ent->v.targetname ? STRING(ent->v.targetname) : "(none)",
+              ownerId[0] ? ownerId : "(none)");
 }
 
 void EntChownServerCommand()
@@ -584,6 +744,10 @@ int GunmodEntTools_RunGC(const char* ownerId)
 void GunmodEntTools_RegisterCVars()
 {
     CVAR_REGISTER(&mp_enttools_enable);
+    CVAR_REGISTER(&mp_enttools_maxfire);
+    CVAR_REGISTER(&mp_enttools_players);
+    CVAR_REGISTER(&mp_enttools_lockmapentities);
+    CVAR_REGISTER(&mp_enttools_checkowner);
     if (g_engfuncs.pfnAddServerCommand)
     {
         g_engfuncs.pfnAddServerCommand("ent_chown", EntChownServerCommand);
@@ -593,7 +757,19 @@ void GunmodEntTools_RegisterCVars()
 
 bool GunmodEntTools_ClientCommand(edict_t* player)
 {
-    if (CMD_ARGC() == 0 || stricmp(CMD_ARGV(0), "ent_dump") != 0)
+    if (CMD_ARGC() == 0)
+        return false;
+
+    const char* command = CMD_ARGV(0);
+    if (stricmp(command, "ent_create") == 0)
+    {
+        if (mp_enttools_enable.value == 0.0f)
+            DumpPrint(player, "Entity Tools are disabled; set mp_enttools_enable 1 to enable them.\\n");
+        else
+            EntCreateClientCommand(player);
+        return true;
+    }
+    if (stricmp(command, "ent_dump") != 0)
         return false;
 
     if (mp_enttools_enable.value == 0.0f)
