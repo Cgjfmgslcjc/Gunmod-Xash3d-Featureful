@@ -3,6 +3,7 @@
 #include "cbase.h"
 #include "player.h"
 #include "game.h"
+#include "ammoregistry.h"
 #include "gunmod_rules.h"
 
 namespace
@@ -201,8 +202,9 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_gravgun_players);
     // Big Cock uses the shared 9mm ammo pool with the original five-times carry cap.
     g_modFeatures.SetMaxAmmo("9mm", 1250);
+    // RegisterAmmoTypes() has already run by this point; update the live registry.
     // Gunmod CM249::GetItemInfo sets the 556 carry cap to 250.
-    g_modFeatures.SetMaxAmmo("556", 250);
+    g_AmmoRegistry.SetMaxAmmo("556", 250);
     g_engfuncs.pfnAddServerCommand("mp_allow_weapon", GM_AllowWeapon);
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
     g_engfuncs.pfnAddServerCommand("mp_lightstyle", GM_LightStyle);
