@@ -1024,17 +1024,54 @@ def transform_shockbeam_cpp(text: str) -> str:
 
 
 def transform_shockrifle(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tvoid SecondaryAttack() override;", "Shock Rifle server-authoritative prediction and secondary idle action")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tbool Deploy() override;\n\tvoid Holster() override;\n\tvoid PrimaryAttack() override;\n\tvoid SecondaryAttack() override;", "Shock Rifle server-authoritative prediction and complete weapon behavior adapters")
     text = replace_once(
         text,
         "#else\n\tp->iSlot = 3;\n\tp->iPosition = 4;\n#endif",
-        "#else\n\tp->iSlot = 4;\n\tp->iPosition = 4;\n#endif",
+        "p->iSlot = 4;\n\tp->iPosition = 4;\n\tp->iFlags = ITEM_FLAG_NOAUTOSWITCHEMPTY | ITEM_FLAG_NOAUTORELOAD;",
         "Shock Rifle Gunmod inventory slot",
     )
     text = replace_once(
         text,
         "bool CShockrifle::HandleAttackSubstitution(bool altMode)",
-        """void CShockrifle::SecondaryAttack()
+        """bool CShockrifle::Deploy()
+{
+    const bool result = CConfigurableWeapon::Deploy();
+    if (result)
+        m_flRechargeTime = gpGlobals->time + 1.0f;
+    return result;
+}
+
+void CShockrifle::Holster()
+{
+#ifndef CLIENT_DLL
+    MESSAGE_BEGIN(MSG_ONE, SVC_TEMPENTITY, NULL, m_pPlayer->pev);
+        WRITE_BYTE(TE_KILLBEAM);
+        WRITE_SHORT(m_pPlayer->entindex());
+    MESSAGE_END();
+#endif
+    CConfigurableWeapon::Holster();
+}
+
+void CShockrifle::PrimaryAttack()
+{
+    Reload();
+    if (m_pPlayer->m_rgAmmo[PrimaryAmmoIndex()] <= 0)
+        return;
+
+    if (m_pPlayer->pev->waterlevel != WL_Eyes)
+    {
+#ifndef CLIENT_DLL
+        MESSAGE_BEGIN(MSG_ONE, SVC_TEMPENTITY, NULL, m_pPlayer->pev);
+            WRITE_BYTE(TE_KILLBEAM);
+            WRITE_SHORT(m_pPlayer->entindex());
+        MESSAGE_END();
+#endif
+    }
+    CConfigurableWeapon::PrimaryAttack();
+}
+
+void CShockrifle::SecondaryAttack()
 {
     // Gunmod right-click plays an idle pose and applies a 3.3-second cooldown.
     SendWeaponAnim(SHOCK_IDLE1);
@@ -1047,6 +1084,16 @@ bool CShockrifle::HandleAttackSubstitution(bool altMode)""",
     )
     pairs = [
         ('params.worldModel = "models/w_shock_rifle.mdl";', 'params.worldModel = "models/w_shock.mdl";'),
+        ("params.priority = 15;", "params.priority = 10;"),
+        ("""params.idleAnims.main = WeaponParameters::IdleAnimArray{
+		WeaponParameters::IdleAnim{SHOCK_IDLE3, 0.8f, 3.3f},
+		WeaponParameters::IdleAnim{SHOCK_IDLE1, 0.2f, 3.3f}
+	};""",
+         """params.idleAnims.main = WeaponParameters::IdleAnimArray{
+		WeaponParameters::IdleAnim{SHOCK_IDLE3, 1.0f, 3.3f}
+	};"""),
+        ('const float dmg = GetSkillValue("plr_shockroach_discharge_factor") * m_pPlayer->m_rgAmmo[PrimaryAmmoIndex()];',
+         'const float dmg = 100.0f * m_pPlayer->m_rgAmmo[PrimaryAmmoIndex()];'),
         ("params.fire.projectileOffsetSide = 9.0f;", "params.fire.projectileOffsetSide = 12.0f;"),
         ("params.fire.projectileOffsetUp = -7.0f;", "params.fire.projectileOffsetUp = -12.0f;"),
         ("params.fire.projectileAdjustToCross = true;", "params.fire.projectileAdjustToCross = false;"),
