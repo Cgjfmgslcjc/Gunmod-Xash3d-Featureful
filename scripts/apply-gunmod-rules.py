@@ -1040,6 +1040,12 @@ def transform_shockbeam_cpp(text: str) -> str:
         '\tm_pNoise->pev->spawnflags |= SF_BEAM_TRANSIT;\n\t}\n\tMESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);\n\t\tWRITE_BYTE(TE_BEAMFOLLOW);\n\t\tWRITE_SHORT((entindex() & 0x0FFF) | ((2 & 0xF) << 12));\n\t\tWRITE_SHORT(m_iTrail);\n\t\tWRITE_BYTE(3);\n\t\tWRITE_BYTE(2);\n\t\tWRITE_BYTE(0);\n\t\tWRITE_BYTE(224);\n\t\tWRITE_BYTE(255);\n\t\tWRITE_BYTE(255);\n\tMESSAGE_END();\n}',
         "Shock Beam original TE_BEAMFOLLOW projectile trail",
     )
+    text = replace_once(
+        text,
+        'LaunchAsProjectileImpl(SHOCKBEAM_SPEED, params);\\n\\tSetMyProjectileEffectFlags();',
+        'LaunchAsProjectileImpl(SHOCKBEAM_SPEED, params);\\n\\tentvars_t* projectileOwner = VARS(pev->owner);\\n\\tif (projectileOwner)\\n\\t{\\n\\t\\tVector aimAngles = projectileOwner->v_angle + projectileOwner->punchangle;\\n\\t\\taimAngles.x = -aimAngles.x;\\n\\t\\tpev->angles = aimAngles;\\n\\t}\\n\\tSetMyProjectileEffectFlags();',
+        "Shock Beam original punch-angle projectile orientation",
+    )
     return replace_once(
         text,
         '\tSendProjectileTracer();',
