@@ -80,7 +80,7 @@ def transform_cbase_save(text: str) -> str:
 
 def transform_player_header(text: str) -> str:
     text = replace_once(text, "\tbool m_bunnyhop;\n};", "\tbool m_bunnyhop;\n\t// Gunmod bottle interaction state.\n\tbool m_bSitted;\n};", "player.h bottle-sitting state")
-    return replace_once(text, "\tvirtual void PostThink();\n", "\tvirtual void PostThink();\n\tvoid Touch(CBaseEntity* pOther) override;\n", "player.h semiclipping Touch override")
+    return replace_once(text, "\tvirtual void PostThink();\n", "\tvirtual void PostThink();\n#ifndef CLIENT_DLL\n\tvoid Touch(CBaseEntity* pOther) override;\n#endif\n", "server-only player.h semiclipping Touch override")
 
 
 def transform_player_cpp(text: str) -> str:
