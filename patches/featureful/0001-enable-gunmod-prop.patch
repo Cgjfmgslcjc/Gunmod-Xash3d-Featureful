@@ -3,7 +3,7 @@ diff --git a/dlls/cbase.h b/dlls/cbase.h
 +++ b/dlls/cbase.h
 @@ -349,3 +349,5 @@ class CBaseEntity
  	byte m_EFlags;
-+	// Transient Gunmod interaction state; serialized to restore an active held-entity link.
++	// Transient Gravity Gun held-entity owner index; independent of Entity Tools ownership.
 +	int m_iGravGunOwner{0};
  
  	virtual bool	CalcPosition( CBaseEntity *pLocus, Vector* outResult )	{ *outResult = pev->origin; return true; }
