@@ -64,6 +64,8 @@ GunmodAmmoRule g_ammo[] =
 cvar_t mp_gunmod = {"mp_gunmod", "1", FCVAR_SERVER};
 cvar_t mp_tolchock = {"mp_tolchock", "0", FCVAR_SERVER};
 cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
+cvar_t mp_semclip = {"mp_semclip", "0", FCVAR_SERVER};
+cvar_t mp_unduck = {"mp_unduck", "0", FCVAR_SERVER};
 }
 
 static void GM_AllowWeapon()
@@ -200,6 +202,8 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_gunmod);
     CVAR_REGISTER(&mp_tolchock);
     CVAR_REGISTER(&mp_gravgun_players);
+    CVAR_REGISTER(&mp_semclip);
+    CVAR_REGISTER(&mp_unduck);
     // Big Cock uses the shared 9mm ammo pool with the original five-times carry cap.
     g_modFeatures.SetMaxAmmo("9mm", 1250);
     // RegisterAmmoTypes() has already run by this point; update the live registry.
