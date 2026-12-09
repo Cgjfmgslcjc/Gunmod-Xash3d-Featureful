@@ -262,6 +262,95 @@ def transform_squeakgrenade(text: str) -> str:
     insertion = anchor + "\tfloat TouchGravGun(CBaseEntity* attacker, int stage) override\n\t{\n\t\tif (!attacker)\n\t\t\treturn 0.0f;\n\t\tif (stage == 2)\n\t\t\tpev->sequence = WSQUEAK_IDLE1;\n\t\tm_flDie = gpGlobals->time + 30.0f;\n\t\tm_hOwner = attacker;\n\t\treturn 700.0f;\n\t}\n"
     return replace_once(text, anchor, insertion, "Snark Gravity Gun owner/lifetime interaction")
 
+
+def transform_ggrenade_header(text: str) -> str:
+    anchor = "\tvoid EXPORT TumbleThink();\n"
+    insertion = anchor + "\tfloat TouchGravGun(CBaseEntity* attacker, int stage) override;\n"
+    return replace_once(text, anchor, insertion, "Grenade Gravity Gun ownership hook declaration")
+
+
+def transform_ggrenade_cpp(text: str) -> str:
+    implementation = """float CGrenade::TouchGravGun(CBaseEntity* attacker, int stage)
+{
+\t(void)stage;
+\tif (!attacker)
+\t\treturn 0.0f;
+\tpev->owner = attacker->edict();
+\treturn 1000.0f;
+}
+
+"""
+    return replace_once(text, "void CGrenade::Spawn()\n", implementation + "void CGrenade::Spawn()\n",
+                        "Grenade Gravity Gun owner assignment and throw speed")
+
+
+def transform_rpgrocket_header(text: str) -> str:
+    anchor = "\tvoid Explode(const TraceResult *pTrace) override;\n"
+    insertion = anchor + "\tfloat TouchGravGun(CBaseEntity* attacker, int stage) override;\n"
+    return replace_once(text, anchor, insertion, "RPG rocket Gravity Gun hook declaration")
+
+
+def transform_rpg_cpp(text: str) -> str:
+    implementation = """float CRpgRocket::TouchGravGun(CBaseEntity* attacker, int stage)
+{
+\tif (!attacker)
+\t\treturn 0.0f;
+\tpev->owner = attacker->edict();
+\tif (stage >= 2)
+\t{
+\t\tUTIL_MakeVectors(attacker->pev->v_angle + attacker->pev->punchangle);
+\t\tpev->angles = UTIL_VecToAngles(gpGlobals->v_forward);
+\t}
+\treturn 1000.0f;
+}
+
+"""
+    return replace_once(text, "CConfigurableWeapon *CRpgRocket::GetLauncher()\n",
+                        implementation + "CConfigurableWeapon *CRpgRocket::GetLauncher()\n",
+                        "RPG rocket Gravity Gun owner and release orientation")
+
+
+def transform_weaponbox_header(text: str) -> str:
+    anchor = "\tvoid TouchOrUse( CBaseEntity* other, bool use );\n"
+    insertion = anchor + """\tfloat TouchGravGun(CBaseEntity*, int) override
+\t{
+\t\tpev->framerate = 1;
+\t\tpev->movetype = MOVETYPE_BOUNCE;
+\t\tpev->gravity = 1;
+\t\tif (pev->velocity.z > 20)
+\t\t\tpev->velocity.z = 20;
+\t\treturn 200.0f;
+\t}
+"""
+    return replace_once(text, anchor, insertion, "Weapon box Gravity Gun bounce behavior")
+
+
+def transform_crossbow_cpp(text: str) -> str:
+    anchor = "\tvoid EXPORT ExplodeThink();\n"
+    declaration = anchor + "\tfloat TouchGravGun(CBaseEntity* attacker, int stage) override;\n"
+    text = replace_once(text, anchor, declaration, "Crossbow bolt Gravity Gun hook declaration")
+    implementation = """float CCrossbowBolt::TouchGravGun(CBaseEntity* attacker, int stage)
+{
+\tif (!attacker)
+\t\treturn 0.0f;
+\tif (stage >= 2)
+\t{
+\t\tpev->movetype = MOVETYPE_FLY;
+\t\tpev->solid = SOLID_BBOX;
+\t\tpev->nextthink = gpGlobals->time + 60.0f;
+\t\tSetTouch(&CCrossbowBolt::BoltTouch);
+\t\tUTIL_MakeVectors(attacker->pev->v_angle + attacker->pev->punchangle);
+\t\tpev->angles = UTIL_VecToAngles(gpGlobals->v_forward);
+\t\tSetThink(&CCrossbowBolt::BubbleThink);
+\t}
+\treturn 2000.0f;
+}
+
+"""
+    return replace_once(text, "LINK_ENTITY_TO_CLASS( crossbow_bolt, CCrossbowBolt )\n",
+                        implementation + "LINK_ENTITY_TO_CLASS( crossbow_bolt, CCrossbowBolt )\n",
+                        "Crossbow bolt Gravity Gun flight reset")
+
 def transform_displacer(text: str) -> str:
     text = replace_once(
         text,
@@ -910,6 +999,12 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "cbase.cpp", transform_cbase_save),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
         (FEATUREFUL / "dlls" / "player.cpp", transform_player_cpp),
+        (FEATUREFUL / "dlls" / "ggrenade.h", transform_ggrenade_header),
+        (FEATUREFUL / "dlls" / "ggrenade.cpp", transform_ggrenade_cpp),
+        (FEATUREFUL / "dlls" / "rpgrocket.h", transform_rpgrocket_header),
+        (FEATUREFUL / "dlls" / "rpg.cpp", transform_rpg_cpp),
+        (FEATUREFUL / "dlls" / "weapons.h", transform_weaponbox_header),
+        (FEATUREFUL / "dlls" / "crossbow.cpp", transform_crossbow_cpp),
         (FEATUREFUL / "dlls" / "squeakgrenade.cpp", transform_squeakgrenade),
         (FEATUREFUL / "dlls" / "game.cpp", transform_game),
         (FEATUREFUL / "dlls" / "multiplay_gamerules.cpp", transform_multiplay),
