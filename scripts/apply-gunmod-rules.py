@@ -225,6 +225,21 @@ def transform_m249(text: str) -> str:
         "params.fire.spread.SetStaticSpread(false, VECTOR_CONE_6DEGREES);",
         "M249 static 6-degree spread",
     )
+    # Gunmod's CM249 never changes the viewmodel body when the clip changes.
+    # Keep the original static rounds body instead of Featureful's added belt animation.
+    old_ammo_body = """params.ammoToBody = {
+\t\t{0, 8},
+\t\t{1, 8},
+\t\t{2, 7},
+\t\t{3, 6},
+\t\t{4, 5},
+\t\t{5, 4},
+\t\t{6, 3},
+\t\t{7, 2},
+\t\t{8, 1},
+\t};"""
+    text = replace_once(text, old_ammo_body, "params.ammoToBody.clear();", "M249 original static viewmodel body")
+
     old_sound = """params.fire.sound = {
 \t\tCHAN_WEAPON,
 \t\t{"weapons/saw_fire1.wav"},
