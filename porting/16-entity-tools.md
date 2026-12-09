@@ -107,3 +107,17 @@ The current `main` ARM64 native build (`48117883741`, job `147660330981`, commit
 - Minimal fix: either make the helper accept `CBaseEntity*` (if mutation is not required but the API can be non-const), or obtain the edict from the public `pev` field without calling the non-const member. Keep the API's const semantics if possible.
 
 The build also emits a non-fatal switch warning in the dumper for unhandled `FIELD_*` values; the default case reports unsupported types, so this is not the current build blocker. The main-branch owner should fix the two hard errors before the next ARM64 compile.
+
+## Scope decision (2026-12-09): intentionally not porting the full subsystem
+
+The project owner has clarified that the original Entity Tools feature set does not need wholesale reproduction because most of its useful commands already exist in Xash3D FWGS 0.21. This task is therefore closed as a low-priority compatibility audit rather than an engine-extension project.
+
+Use the engine's native implementations of `ent_create`, `ent_fire`, `ent_info`, `ent_list` and `ent_getvars`. Do not add duplicate DLL commands, do not add an engine-to-DLL callback ABI solely to reproduce the old owner policy, and do not block the Android game-DLL port on this workstream.
+
+Optional extras such as `ent_dump`, `ent_chown`, `ent_rungc`, custom rate limits and owner-aware `ent_fire` policy are out of scope unless a concrete gameplay feature later depends on them. The main-branch DLL helpers may remain if they are already integrated and compile cleanly, but they are not a requirement for completing the Gunmod port. Any unused or compile-breaking helper should be removed rather than defended as mandatory parity.
+
+Status:
+- [x] Confirm native Xash3D command coverage.
+- [x] Confirm DLL cannot intercept engine-owned commands.
+- [x] Reduce scope per project-owner decision.
+- [x] No further 16号 implementation required for the current port.
