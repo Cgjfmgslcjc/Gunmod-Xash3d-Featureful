@@ -379,3 +379,13 @@ Status: optional mp_unduck/mp_semclip behavior is source-implemented and ARM64 c
 - Source verification passed, and the ARM64 native-only workflow for commit ddba6e7a0cf9b2c08362fb087be29534e20fccdd completed successfully (run 48323396602, run number 272). Both game libraries passed AArch64 ELF verification and were uploaded as artifact 16295865533.
 
 Status: Entity dump switch warning cleanup is ARM64 compile-verified; device testing remains pending.
+
+
+## 34 — Port the two remaining active Gunmod map entities
+
+- The exact-classname inventory identified two active Gunmod registrations missing from the Featureful/port tree: `func_megacharge` in `dlls/h_battery.cpp` and `func_teleport_button` in `dlls/buttons.cpp`. Both are now integrated through deterministic Featureful source transforms; no upstream pinned files are modified.
+- `func_megacharge` derives from Featureful's `CRecharge`/`CWallCharger`, preserving the native charger spawn, precache, keyvalue and save infrastructure while overriding Use to match Gunmod's custom behavior: suit-only activation, deny-sound throttling, +50 health to 100 before +50 armor to 200, five juice per successful increment, 0.1-second charge cadence and the original startup/loop sounds.
+- `func_teleport_button` derives from Featureful's in-file `CBaseButton`, reuses its spawn/precache/keyvalue setup, and restores Gunmod's custom button activation and return semantics. At the top position it resolves the target, calls `UTIL_CleanSpawnPoint`, adjusts player origin by hull mins, clears `FL_ONGROUND`, teleports the activator, applies target angles/view angles and sets `fixangle`.
+- Added source-verification assertions for both transforms, their classname registrations and the teleport spawn-point cleanup call. No ARM64 build or runtime map test has yet validated these new transforms.
+
+Status: both previously unmatched active map-entity classes now have source adapters; compile, map keyvalue/spawnflag parity and runtime testing remain pending.
