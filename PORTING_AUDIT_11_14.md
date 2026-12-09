@@ -321,3 +321,14 @@ Status: policy semantics implemented as a standalone helper; engine callback and
 - This is a source-level correction only. No new ARM64 build or runtime test was started, to avoid consuming the repository's limited Actions quota. The previous compile failure is therefore addressed in source but not yet proven by a subsequent compiler run.
 
 Status: const-accessor source error corrected; fresh native compile remains pending.
+
+
+## 28 — Keep transient Gravity Gun grab state out of save data
+
+- Rechecked the pinned Featureful base entity layout and integration patch 0001-enable-gunmod-prop.patch. That patch adds m_iGravGunOwner explicitly as transient Gravity Gun interaction state and labels it "not serialized".
+- The Entity Tools save-data transform had inadvertently added m_iGravGunOwner to CBaseEntity save descriptors while adding the persistent Entity Tools fields. This contradicted the field's declared lifecycle and could restore a stale grab owner after save/load.
+- Corrected transform_cbase_save: only m_iEntToolsState and m_szEntToolsOwner are added to the save descriptors. The Gravity Gun grab owner remains transient and independent.
+- Added a source-verification guard that fails if m_iGravGunOwner is ever added to the save descriptor transform again.
+- The preceding ARM64 native build on commit 3e1dd7d succeeded, but it predates this serialization correction and does not validate the new guard. A fresh source verification and ARM64 native build are triggered by the correction commit.
+
+Status: persistent Entity Tools metadata remains serialized; transient Gravity Gun grab state is excluded.
