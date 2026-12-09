@@ -95,7 +95,7 @@ def transform_player_cpp(text: str) -> str:
     touch_impl = """void CBasePlayer::Touch(CBaseEntity* pOther)\n{\n\tif (!pOther || !pOther->IsPlayer() || CVAR_GET_FLOAT("mp_semclip") == 0.0f)\n\t\treturn;\n\n\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t{\n\t\tCBaseEntity* player = UTIL_PlayerByIndex(i);\n\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_SLIDEBOX)\n\t\t\tplayer->pev->solid = SOLID_NOT;\n\t}\n\tg_flSemclipTime = gpGlobals->time;\n}\n\n"""
     text = replace_once(text, "void CBasePlayer::PostThink()\n", touch_impl + "void CBasePlayer::PostThink()\n", "player.cpp semiclipping player contact handler")
 
-    postthink_anchor = "\tif( !IsAlive() )\n\t\tgoto pt_end;\t// intermission or finale\n"
+    postthink_anchor = "\tif( !IsAlive() )\n\t\tgoto pt_end;\n"
     postthink_addition = postthink_anchor + """\n\tif (CVAR_GET_FLOAT("mp_semclip") != 0.0f)\n\t{\n\t\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t\t{\n\t\t\tCBaseEntity* player = UTIL_PlayerByIndex(i);\n\t\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_NOT)\n\t\t\t{\n\t\t\t\tplayer->pev->solid = SOLID_SLIDEBOX;\n\t\t\t\tUTIL_SetOrigin(player->pev, player->pev->origin);\n\t\t\t}\n\t\t}\n\t}\n"""
     return replace_once(text, postthink_anchor, postthink_addition, "player.cpp semiclipping collision restore")
 
