@@ -165,6 +165,7 @@ CGMGrenade* CGMGrenade::ShootTimed(entvars_t* pevOwner, Vector vecStart, Vector 
     grenade->pev->sequence = RANDOM_LONG(3, 6);
     grenade->pev->framerate = 1.0f;
     grenade->pev->friction = 0.8f;
+    // Preserve CGMGrenade's original full-gravity behavior; the generic CGrenade uses 0.5f.
     grenade->pev->gravity = 1.0f;
     SET_MODEL(ENT(grenade->pev), "models/w_grenade.mdl");
     grenade->pev->dmg = 100.0f;
