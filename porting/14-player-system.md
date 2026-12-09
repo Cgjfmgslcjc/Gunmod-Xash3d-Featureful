@@ -155,3 +155,10 @@ This deliberately fixes the native persistence foundation rather than introducin
 The first CI run for the Co-op identity patch (`48355399480`) reached native compilation but stopped on pre-existing integration-script behavior: `transform_displacer` and `transform_grapple` injected `UseDecrement()` even though the pinned Featureful weapon classes already declared that override, producing duplicate class members in both client translation units.
 
 The same script now checks for the existing override before insertion, so these transforms tolerate the pinned Featureful baseline instead of generating invalid C++. Fix commit: `e21a776286dac5d40779eaee504ae7737f330118`. A fresh ARM64 run is triggered by this script change. The failed run did not reach the Co-op game-rules translation unit, so the UID fix itself is not yet compile-verified.
+
+
+## ARM64 compile pass after integration-script repairs
+
+Run `48356997526` (commit `2e9cff1`) passed the earlier client translation-unit failures: the Shock Rifle, Displacer and Grapple client objects all compiled after the newline-escaping repair and idempotent prediction-override guards.
+
+The overall native build still stops at the already-assigned task 18–20 file `port/gunmod/gateofbabylon.cpp:450` (`const EHANDLE` cannot be cast directly to `const CBaseEntity *`). This branch intentionally does not modify Gate of Babylon. The server build stopped at that object, so this run does **not** establish that `multiplay_gamerules.cpp` or the Co-op UID fix compiled. A full ARM64 native build and runtime Co-op verification remain outstanding.
