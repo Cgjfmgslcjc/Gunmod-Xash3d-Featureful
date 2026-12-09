@@ -58,6 +58,7 @@ for check in \
 done
 grep -Fq 'params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer alternate fire routing is missing"
 grep -Fq '#define DISPLACERBALL_SPEED 300.0f' "$PATCH_CHECK_DIR/dlls/displacerball.h" || fail "Displacer Ball projectile speed does not match Gunmod's 300 units/second"
+grep -Fq 'if (stage == 3)' "$PATCH_CHECK_DIR/dlls/displacerball.h" || fail "Displacer Ball must trigger on Gravity Gun release, not pickup"
 
 # Verify the transformed Grapple lifecycle and physics-prop behavior.
 for check in \
