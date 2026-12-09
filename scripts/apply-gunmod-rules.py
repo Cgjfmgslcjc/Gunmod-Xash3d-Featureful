@@ -1078,7 +1078,7 @@ def transform_knife(text: str) -> str:
         ('params.fire.damageInfo.main.damage = ::GetSkillValueRange("plr_knife");',
          "params.fire.damageInfo.main.damage = 15.0f;"),
         ("params.fire.anims = {KNIFE_ATTACK1MISS, KNIFE_ATTACK2, KNIFE_ATTACK3};",
-         "params.fire.anims = {KNIFE_ATTACK2, KNIFE_ATTACK3};"),
+         "params.fire.anims = WeaponParameters::FireAnimArray{};"),
         ('params.fire.damageInfo.Materialize(true).damage = ::GetSkillValueRange("plr_knife_stab_base");',
          "params.fire.damageInfo.Materialize(true).damage = 40.0f;"),
         ('params.fire.damageChargedFactor.alt = ::GetSkillValueRange("plr_knife_stab_factor");',
@@ -1087,7 +1087,7 @@ def transform_knife(text: str) -> str:
          "params.fire.damageChargedMax.alt = 0.0f;"),
         ("params.fire.chargeEachFire.alt = true;", "params.fire.chargeEachFire.alt = false;"),
         ("params.fire.chargeDamage.alt = true;", "params.fire.chargeDamage.alt = false;"),
-        ("params.fire.anims.alt = {KNIFE_STAB};", "params.fire.anims.alt = {KNIFE_ATTACK3};"),
+        ("params.fire.anims.alt = {KNIFE_STAB};", "params.fire.anims.alt = WeaponParameters::FireAnimArray{};"),
         ("params.fire.hitAnims.alt = WeaponParameters::FireAnimArray{};",
          "params.fire.hitAnims.alt = WeaponParameters::FireAnimArray{};"),
         ("params.fire.chargeAnims.alt = {KNIFE_CHARGE};",
@@ -1113,7 +1113,8 @@ void CKnife::PrimaryAttack()
     m_swingIsAltAttack = false;
     if (!Swing(true))
     {
-        ++m_iSwing;
+        const int swingIndex = m_iSwing++;
+        SendWeaponAnim((swingIndex % 2) == 0 ? KNIFE_ATTACK2 : KNIFE_ATTACK3);
 #ifndef CLIENT_DLL
         SetThink(&CKnife::SwingAgainGunmod);
         pev->nextthink = gpGlobals->time + 0.1f;
@@ -1146,6 +1147,7 @@ void CKnife::SecondaryAttack()
     const int swingIndex = m_iSwing;
     m_swingIsAltAttack = true;
     Swing(true);
+    SendWeaponAnim(KNIFE_ATTACK3);
     m_iSwing = swingIndex;
     m_flNextPrimaryAttack = nextPrimaryAttack;
     m_flTimeWeaponIdle = timeWeaponIdle;
