@@ -19,7 +19,10 @@ void CGMGrenade::Spawn()
     m_isTimed = true;
     CGrenade::Spawn();
 
-    pev->classname = MAKE_STRING("grenade");
+    // Keep the adapter classname at runtime: Xash save/restore recreates the
+    // entity through its saved classname, so changing it to "grenade" would
+    // restore a stock CGrenade and lose this subclass's Think/Touch callbacks.
+    pev->classname = MAKE_STRING("gm_grenade");
     pev->dmg = 100.0f;
     pev->health = 15.0f;
     pev->takedamage = DAMAGE_YES;
@@ -42,7 +45,10 @@ void CGMGrenade::SetProjectileParamsBeforeSpawn(const ProjectileParameters& para
 void CGMGrenade::LaunchAsProjectile(const ProjectileParameters& params)
 {
     CGrenade::LaunchAsProjectile(params);
-    pev->classname = MAKE_STRING("grenade");
+    // Keep the adapter classname at runtime: Xash save/restore recreates the
+    // entity through its saved classname, so changing it to "grenade" would
+    // restore a stock CGrenade and lose this subclass's Think/Touch callbacks.
+    pev->classname = MAKE_STRING("gm_grenade");
     pev->dmg = 100.0f;
     pev->health = 15.0f;
     pev->takedamage = DAMAGE_YES;
