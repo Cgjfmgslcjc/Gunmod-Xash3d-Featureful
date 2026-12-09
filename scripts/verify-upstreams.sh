@@ -476,6 +476,7 @@ grep -Fq 'WRITE_BYTE(TE_BEAMFOLLOW);' scripts/apply-gunmod-rules.py || fail "Sho
 grep -Fq 'WRITE_SHORT(m_iTrail);' scripts/apply-gunmod-rules.py || fail "Shock Beam trail must use the lightning sprite model"
 grep -Fq 'WRITE_BYTE(224);' scripts/apply-gunmod-rules.py || fail "Shock Beam trail cyan color must match Gunmod"
 grep -Fq 'Shock Beam original projectile trail instead of generic tracer packet' scripts/apply-gunmod-rules.py || fail "Shock Beam Featureful generic tracer packet must be replaced by Gunmod's beam-follow trail"
+grep -Fq 'Shock Beam original punch-angle projectile orientation' scripts/apply-gunmod-rules.py || fail "Shock Beam projectile orientation must retain Gunmod's view-angle plus punch-angle rotation"
 grep -Fq 'void SendMessages(CBaseEntity*) override {}' scripts/apply-gunmod-rules.py || fail "Shock Beam must not resend Featureful generic tracer packets to joining clients"
 grep -Fq 'params.fire.cycleTime = 0.33f;' scripts/apply-gunmod-rules.py || fail "Shock Rifle Gunmod fire interval adaptation is missing"
 grep -Fq '"Shock Rifle Gunmod inventory slot"' scripts/apply-gunmod-rules.py || fail "Shock Rifle inventory slot does not match Gunmod's slot 4"
