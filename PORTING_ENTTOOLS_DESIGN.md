@@ -104,12 +104,14 @@ The command has passed source verification and the Android ARM64 native-library 
 
 ### Remaining extensions
 
-- Owner-state semantics: source-audited.
-- Stable identity: blocked on deciding whether to port GGM account registration or define a SteamID/IP-based replacement.
-- Persistent entity metadata: not added; do not alias the Gravity Gun owner field.
-- Per-player quota state and blacklist: semantics audited; no unsafe upstream code copied.
-- `ent_fire` authorization: blocked on the engine/GameDLL integration choice above.
-- `ent_create` ownership marking: blocked on a creation callback or GameDLL-owned wrapper.
-- `GC_ENTTOOLS`, `ent_import`, `ent_chown`: not implemented; their state-transition rules are documented above.
+- Persistent entity metadata: implemented as saved CBaseEntity fields m_iEntToolsState and m_szEntToolsOwner[33], independent of the Gravity Gun's m_iGravGunOwner field.
+- Owner-state primitives: GunmodEntTools_SetOwner and GunmodEntTools_OwnsEntity are implemented; ent_chown supports validated owner/state/pattern transitions.
+- Temporary-entity cleanup: GunmodEntTools_RunGC and ent_rungc are implemented; they remove only state-1 entities and can filter by owner UID.
+- ent_fire authorization: GunmodEntTools_CanFireEntity implements the upstream policy decision tree, but it is not yet wired into the engine's native SV_EntFire_f dispatch. The helper alone is not enforcement.
+- GGM identity and ent_import: still deferred because the Featureful port does not include Gunmod's registered-account store or trusted UID lookup. Do not substitute a client-supplied UID or raw auth ID.
+- Blacklist and per-player creation quota: semantics are audited, but the unsafe upstream parser and quota state have not been ported. No claim of rate-limit enforcement is made.
+- Creation ownership: preserve the original Gunmod Ent_Create_f ownership semantics as part of entity creation; do not add a separate, redundant ownership workflow. No further work on this item is assigned in the current Entity Tools pass.
+
+Native engine command dispatch remains a distinct integration boundary: the policy helper is not a hook into Xash3D's native ent_fire handler. Any future enforcement must be integrated at the actual command dispatch point, rather than advertised as active through unused cvars.
 
 No policy cvars are presented as enforced until the dispatch integration exists.
