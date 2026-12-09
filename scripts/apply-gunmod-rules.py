@@ -427,6 +427,8 @@ public:
     void Spawn() override;
     void ButtonActivate();
     void EXPORT ButtonTouch(CBaseEntity* pOther);
+    void EXPORT ButtonReturn();
+    void EXPORT ButtonBackHome();
     void EXPORT TriggerAndWait();
     void EXPORT ButtonUse(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE useType, float value);
 };
@@ -525,6 +527,33 @@ void CBaseTeleportButton::ButtonUse(CBaseEntity* pActivator, CBaseEntity* pCalle
         ButtonActivate();
 }
 
+void CBaseTeleportButton::ButtonReturn()
+{
+    ASSERT(m_toggle_state == TS_AT_TOP);
+    m_toggle_state = TS_GOING_DOWN;
+
+    if (m_fNonMoving)
+        ButtonBackHome();
+    else
+    {
+        SetMoveDone(&CBaseTeleportButton::ButtonBackHome);
+        if (!m_fRotating)
+            LinearMove(m_vecPosition1, pev->speed);
+        else
+            AngularMove(m_vecAngle1, pev->speed);
+    }
+
+    pev->frame = 0;
+}
+
+void CBaseTeleportButton::ButtonBackHome()
+{
+    // Preserve Featureful's multisource, trigger-on-return and spark handling.
+    CBaseButton::ButtonBackHome();
+    if (FBitSet(pev->spawnflags, SF_BUTTON_TOUCH_ONLY))
+        SetTouch(&CBaseTeleportButton::ButtonTouch);
+}
+
 void CBaseTeleportButton::TriggerAndWait()
 {
     ASSERT(m_toggle_state == TS_GOING_UP);
@@ -542,7 +571,7 @@ void CBaseTeleportButton::TriggerAndWait()
     else
     {
         pev->nextthink = pev->ltime + m_flWait;
-        SetThink(&CBaseButton::ButtonReturn);
+        SetThink(&CBaseTeleportButton::ButtonReturn);
     }
 
     pev->frame = 1;
