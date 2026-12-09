@@ -31,7 +31,7 @@ Added `scripts/apply-gunmod-monster-hooks.py` and wired it into the native build
 - Snark: switch to idle animation on release, extend its remaining lifetime and transfer its owner handle.
 - Crossbow bolt: restore fly/solid/touch/think state and aim the released bolt along the player's view.
 
-The existing Featureful integration patch `0001-enable-gunmod-prop.patch` already implements the Hornet ownership/damage/removal hook, as well as the base monster hook. The existing source-aware adapter also handles Displacer Ball and Shock Beam. Those paths are intentionally not duplicated. The Snark/Crossbow adapter is source-committed and awaits ARM64 compile and runtime checks.
+The existing Featureful integration patch `0001-enable-gunmod-prop.patch` already implements the Hornet ownership/damage/removal hook, as well as the base monster hook. The existing source-aware adapter also handles Displacer Ball and Shock Beam. Those paths are intentionally not duplicated. The Snark/Crossbow adapter is source-committed and has passed ARM64 translation-unit compilation; only in-game runtime/map checks remain.
 
 ## Latest native compile result
 
