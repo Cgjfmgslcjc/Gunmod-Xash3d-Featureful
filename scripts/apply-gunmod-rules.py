@@ -30,31 +30,13 @@ def transform_cmake(text: str) -> str:
     insertion = """set(GUNMOD_PORT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../port/gunmod")
 if(GUNMOD_PORT_ENABLE_GRAVGUN)
 	include_directories("${GUNMOD_PORT_DIR}")
-	list(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp" "${GUNMOD_PORT_DIR}/gateofbabylon.cpp" "${GUNMOD_PORT_DIR}/enttools_dump.cpp" "${GUNMOD_PORT_DIR}/gmgrenade.cpp")
+	list(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp" "${GUNMOD_PORT_DIR}/gateofbabylon.cpp" "${GUNMOD_PORT_DIR}/gmgrenade.cpp")
 endif()
 
 """
     return replace_once(text, anchor, insertion + anchor, "dlls/CMakeLists.txt source registration")
 
 
-
-
-def transform_saverestore(text: str) -> str:
-    old = "\tint\t\tWriteEntVars( const char *pname, entvars_t *pev );\t\t// Save entvars_t (entvars_t)\n\tint\t\tWriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount );"
-    new = "\tvirtual int WriteEntVars( const char *pname, entvars_t *pev );\t\t// Save entvars_t (entvars_t)\n\tvirtual int WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount );"
-    return replace_once(text, old, new, "saverestore.h virtual CSave write methods")
-
-
-def transform_client_enttools_dispatch(text: str) -> str:
-    text = replace_once(
-        text,
-        '#include "error_collector.h"\n',
-        '#include "error_collector.h"\n#include "enttools_dump.h"\n',
-        "client.cpp Entity Tools command include",
-    )
-    anchor = '\tCBasePlayer* pPlayer = GetClassPtr( (CBasePlayer *)pev );\n'
-    replacement = anchor + '\n\t// Gunmod ent_dump is handled as a player console command.\n\tif (GunmodEntTools_ClientCommand(pEntity))\n\t\treturn;\n'
-    return replace_once(text, anchor, replacement, "client.cpp ent_dump player command dispatch")
 
 
 def transform_client_cmake(text: str) -> str:
@@ -66,16 +48,10 @@ list(APPEND CLDLL_SOURCES "${GUNMOD_PORT_DIR}/big_cock.cpp")
 add_library (${CLDLL_LIBRARY} SHARED ${CLDLL_SOURCES})"""
     return replace_once(text, anchor, insertion, "cl_dll/CMakeLists.txt Big Cock client registration")
 
-def transform_cbase_header(text: str) -> str:
-    anchor = "\tint m_iGravGunOwner{0};\n"
-    insertion = anchor + "\t// Persistent Gunmod Entity Tools ownership; deliberately separate from Gravity Gun state.\n\tint m_iEntToolsState{0};\n\tchar m_szEntToolsOwner[33]{};\n"
-    return replace_once(text, anchor, insertion, "cbase.h persistent Entity Tools ownership fields")
-
-
 def transform_cbase_save(text: str) -> str:
     anchor = "\tDEFINE_FIELD( CBaseEntity, m_EFlags, FIELD_CHARACTER ),\n"
-    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER ),\n\tDEFINE_FIELD( CBaseEntity, m_iEntToolsState, FIELD_INTEGER ),\n\tDEFINE_ARRAY( CBaseEntity, m_szEntToolsOwner, FIELD_CHARACTER, 33 ),\n"
-    return replace_once(text, anchor, insertion, "Persist Gunmod Entity Tools ownership metadata")
+    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER ),\n"
+    return replace_once(text, anchor, insertion, "Persist Gravity Gun held-entity owner marker")
 
 
 def transform_player_header(text: str) -> str:
@@ -104,13 +80,13 @@ def transform_game(text: str) -> str:
     text = replace_once(
         text,
         '#include "weapon_ids.h"\n',
-        '#include "weapon_ids.h"\n#include "gunmod_rules.h"\n#include "enttools_dump.h"\n',
+        '#include "weapon_ids.h"\n#include "gunmod_rules.h"\n',
         "game.cpp Gunmod rules include",
     )
     text = replace_once(
         text,
         '\tCVAR_REGISTER( &allow_spectators );\n',
-        '\tCVAR_REGISTER( &allow_spectators );\n\tGunmodRules_RegisterCVars();\n\tGunmodEntTools_RegisterCVars();\n',
+        '\tCVAR_REGISTER( &allow_spectators );\n\tGunmodRules_RegisterCVars();\n',
         "game.cpp Gunmod rules initialization",
     )
     return replace_once(
@@ -1197,12 +1173,9 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     targets = [
-        (FEATUREFUL / "dlls" / "saverestore.h", transform_saverestore),
         (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_cmake),
-        (FEATUREFUL / "dlls" / "client.cpp", transform_client_enttools_dispatch),
         (FEATUREFUL / "cl_dll" / "CMakeLists.txt", transform_client_cmake),
         (FEATUREFUL / "cl_dll" / "ev_hldm.cpp", transform_big_cock_client_tracers),
-        (FEATUREFUL / "dlls" / "cbase.h", transform_cbase_header),
         (FEATUREFUL / "dlls" / "cbase.cpp", transform_cbase_save),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
         (FEATUREFUL / "dlls" / "player.cpp", transform_player_cpp),
