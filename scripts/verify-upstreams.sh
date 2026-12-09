@@ -331,6 +331,7 @@ grep -Fq 'g_flSemclipTime >= 0.0f' scripts/apply-gunmod-rules.py || fail "Semicl
 grep -Fq 'm_bSemclipDisabled = false;' scripts/apply-gunmod-rules.py || fail "Semiclipping marker is not reset on player spawn"
 grep -Fq 'if (g_flSemclipTime > gpGlobals->time) g_flSemclipTime = -1.0f;' scripts/apply-gunmod-rules.py || fail "Semiclipping timer is not reset when map time restarts"
 grep -Fq 'player->m_bSemclipDisabled = true;' scripts/apply-gunmod-rules.py || fail "Semiclipping does not track players it made non-solid"
+grep -Fq 'Always unwind a collision change we made, even if mp_semclip was disabled mid-window.' scripts/apply-gunmod-rules.py || fail "Semiclipping cleanup must run even after its cvar is disabled"
 grep -Fq 'player->pev->solid == SOLID_NOT && player->IsAlive()' scripts/apply-gunmod-rules.py || fail "Semiclipping restoration can incorrectly resurrect dead players"
 grep -Fq 'CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));' scripts/apply-gunmod-rules.py || fail "Semiclipping state accesses must use typed player pointers"
 grep -Fq 'Touch(CBaseEntity* pOther) override' scripts/apply-gunmod-rules.py || fail "Player semiclipping touch override is missing"
