@@ -256,6 +256,12 @@ def transform_m249(text: str) -> str:
 \t};"""
     return replace_once(text, old_sound, new_sound, "M249 randomized three-sound fire set")
 
+
+def transform_squeakgrenade(text: str) -> str:
+    anchor = "\tvoid GibMonster() override;\n\tvoid ReportAIState(ALERT_TYPE level) override;\n"
+    insertion = anchor + "\tfloat TouchGravGun(CBaseEntity* attacker, int stage) override\n\t{\n\t\tif (!attacker)\n\t\t\treturn 0.0f;\n\t\tif (stage == 2)\n\t\t\tpev->sequence = WSQUEAK_IDLE1;\n\t\tm_flDie = gpGlobals->time + 30.0f;\n\t\tm_hOwner = attacker;\n\t\treturn 700.0f;\n\t}\n"
+    return replace_once(text, anchor, insertion, "Snark Gravity Gun owner/lifetime interaction")
+
 def transform_displacer(text: str) -> str:
     text = replace_once(
         text,
@@ -904,6 +910,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "cbase.cpp", transform_cbase_save),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
         (FEATUREFUL / "dlls" / "player.cpp", transform_player_cpp),
+        (FEATUREFUL / "dlls" / "squeakgrenade.cpp", transform_squeakgrenade),
         (FEATUREFUL / "dlls" / "game.cpp", transform_game),
         (FEATUREFUL / "dlls" / "multiplay_gamerules.cpp", transform_multiplay),
         (FEATUREFUL / "dlls" / "m249.cpp", transform_m249),
