@@ -30,31 +30,13 @@ def transform_cmake(text: str) -> str:
     insertion = """set(GUNMOD_PORT_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../port/gunmod")
 if(GUNMOD_PORT_ENABLE_GRAVGUN)
 	include_directories("${GUNMOD_PORT_DIR}")
-	list(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp" "${GUNMOD_PORT_DIR}/gateofbabylon.cpp" "${GUNMOD_PORT_DIR}/enttools_dump.cpp" "${GUNMOD_PORT_DIR}/gmgrenade.cpp")
+	list(APPEND SVDLL_SOURCES "${GUNMOD_PORT_DIR}/gunmod_rules.cpp" "${GUNMOD_PORT_DIR}/big_cock.cpp" "${GUNMOD_PORT_DIR}/flying_crowbar.cpp" "${GUNMOD_PORT_DIR}/bottle.cpp" "${GUNMOD_PORT_DIR}/gateofbabylon.cpp" "${GUNMOD_PORT_DIR}/gmgrenade.cpp")
 endif()
 
 """
     return replace_once(text, anchor, insertion + anchor, "dlls/CMakeLists.txt source registration")
 
 
-
-
-def transform_saverestore(text: str) -> str:
-    old = "\tint\t\tWriteEntVars( const char *pname, entvars_t *pev );\t\t// Save entvars_t (entvars_t)\n\tint\t\tWriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount );"
-    new = "\tvirtual int WriteEntVars( const char *pname, entvars_t *pev );\t\t// Save entvars_t (entvars_t)\n\tvirtual int WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount );"
-    return replace_once(text, old, new, "saverestore.h virtual CSave write methods")
-
-
-def transform_client_enttools_dispatch(text: str) -> str:
-    text = replace_once(
-        text,
-        '#include "error_collector.h"\n',
-        '#include "error_collector.h"\n#include "enttools_dump.h"\n',
-        "client.cpp Entity Tools command include",
-    )
-    anchor = '\tCBasePlayer* pPlayer = GetClassPtr( (CBasePlayer *)pev );\n'
-    replacement = anchor + '\n\t// Gunmod ent_dump is handled as a player console command.\n\tif (GunmodEntTools_ClientCommand(pEntity))\n\t\treturn;\n'
-    return replace_once(text, anchor, replacement, "client.cpp ent_dump player command dispatch")
 
 
 def transform_client_cmake(text: str) -> str:
@@ -66,37 +48,31 @@ list(APPEND CLDLL_SOURCES "${GUNMOD_PORT_DIR}/big_cock.cpp")
 add_library (${CLDLL_LIBRARY} SHARED ${CLDLL_SOURCES})"""
     return replace_once(text, anchor, insertion, "cl_dll/CMakeLists.txt Big Cock client registration")
 
-def transform_cbase_header(text: str) -> str:
-    anchor = "\tint m_iGravGunOwner{0};\n"
-    insertion = anchor + "\t// Persistent Gunmod Entity Tools ownership; deliberately separate from Gravity Gun state.\n\tint m_iEntToolsState{0};\n\tchar m_szEntToolsOwner[33]{};\n"
-    return replace_once(text, anchor, insertion, "cbase.h persistent Entity Tools ownership fields")
-
-
 def transform_cbase_save(text: str) -> str:
     anchor = "\tDEFINE_FIELD( CBaseEntity, m_EFlags, FIELD_CHARACTER ),\n"
-    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER ),\n\tDEFINE_FIELD( CBaseEntity, m_iEntToolsState, FIELD_INTEGER ),\n\tDEFINE_ARRAY( CBaseEntity, m_szEntToolsOwner, FIELD_CHARACTER, 33 ),\n"
-    return replace_once(text, anchor, insertion, "Persist Gunmod Entity Tools ownership metadata")
+    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER ),\n"
+    return replace_once(text, anchor, insertion, "Persist Gravity Gun held-entity owner marker")
 
 
 def transform_player_header(text: str) -> str:
-    text = replace_once(text, "\tbool m_bunnyhop;\n};", "\tbool m_bunnyhop;\n\t// Gunmod bottle interaction state.\n\tbool m_bSitted;\n};", "player.h bottle-sitting state")
+    text = replace_once(text, "\tbool m_bunnyhop;\n};", "\tbool m_bunnyhop;\n\t// Gunmod bottle interaction state.\n\tbool m_bSitted;\n\t// Transient marker for mp_semclip collision restoration.\n\tbool m_bSemclipDisabled;\n};", "player.h bottle-sitting and semiclipping state")
     return replace_once(text, "\tvirtual void PostThink();\n", "\tvirtual void PostThink();\n#ifndef CLIENT_DLL\n\tvoid Touch(CBaseEntity* pOther) override;\n#endif\n", "server-only player.h semiclipping Touch override")
 
 
 def transform_player_cpp(text: str) -> str:
-    text = replace_once(text, '#include "weapon_carry_categories.h"\n', '#include "weapon_carry_categories.h"\n\nstatic float g_flSemclipTime = 0.0f;\n', "player.cpp semiclipping timestamp")
-    text = replace_once(text, '\tpev->classname = MAKE_STRING( "player" );\n', '\tpev->classname = MAKE_STRING( "player" );\n\tm_bSitted = false;\n\tg_flSemclipTime = 0.0f;\n', "player.cpp reset bottle-sitting and semiclipping state")
+    text = replace_once(text, '#include "weapon_carry_categories.h"\n', '#include "weapon_carry_categories.h"\n\nstatic float g_flSemclipTime = -1.0f;\n', "player.cpp semiclipping timestamp")
+    text = replace_once(text, '\tpev->classname = MAKE_STRING( "player" );\n', '\tpev->classname = MAKE_STRING( "player" );\n\tm_bSitted = false;\n\tm_bSemclipDisabled = false;\n', "player.cpp reset bottle-sitting and semiclipping state")
     text = replace_once(text, '\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', '\tDEFINE_FIELD( CBasePlayer, m_bSitted, FIELD_BOOLEAN ),\n\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', "player.cpp save bottle-sitting state")
 
     prethink_anchor = "\tif( m_afPhysicsFlags & PFLAG_ONBARNACLE )\n\t{\n\t\tpev->velocity = g_vecZero;\n\t}\n"
-    prethink_addition = prethink_anchor + """\n\t// Gunmod optional stuck-crouch recovery.\n\tif (CVAR_GET_FLOAT("mp_unduck") != 0.0f && (pev->button & IN_DUCK) && !(pev->button & IN_JUMP))\n\t{\n\t\tTraceResult tr;\n\t\tUTIL_TraceHull(pev->origin, pev->origin, ignore_monsters, human_hull, edict(), &tr);\n\t\tif (tr.fStartSolid)\n\t\t{\n\t\t\tpev->view_ofs.z = 12;\n\t\t\tpev->flags |= FL_DUCKING;\n\t\t\tFixPlayerCrouchStuck(edict());\n\t\t\tUTIL_SetSize(pev, VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX);\n\t\t}\n\t}\n\n\t// Gunmod semiclipping window after player contact.\n\tif (CVAR_GET_FLOAT("mp_semclip") != 0.0f && gpGlobals->time - g_flSemclipTime < 0.5f)\n\t{\n\t\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t\t{\n\t\t\tCBaseEntity* player = UTIL_PlayerByIndex(i);\n\t\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_SLIDEBOX)\n\t\t\t\tplayer->pev->solid = SOLID_NOT;\n\t\t}\n\t}\n"""
+    prethink_addition = prethink_anchor + """\n\t// Gunmod optional stuck-crouch recovery.\n\tif (CVAR_GET_FLOAT("mp_unduck") != 0.0f && (pev->button & IN_DUCK) && !(pev->button & IN_JUMP))\n\t{\n\t\tTraceResult tr;\n\t\tUTIL_TraceHull(pev->origin, pev->origin, ignore_monsters, human_hull, edict(), &tr);\n\t\tif (tr.fStartSolid)\n\t\t{\n\t\t\tpev->view_ofs.z = 12;\n\t\t\tpev->flags |= FL_DUCKING;\n\t\t\tFixPlayerCrouchStuck(edict());\n\t\t\tUTIL_SetSize(pev, VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX);\n\t\t}\n\t}\n\n\t// Gunmod semiclipping window after player contact.\n\tif (CVAR_GET_FLOAT("mp_semclip") != 0.0f && g_flSemclipTime >= 0.0f && gpGlobals->time - g_flSemclipTime < 0.5f)\n\t{\n\t\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t\t{\n\t\t\tCBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));\n\t\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_SLIDEBOX)\n\t\t\t{\n\t\t\t\tplayer->pev->solid = SOLID_NOT;\n\t\t\t\tplayer->m_bSemclipDisabled = true;\n\t\t\t}\n\t\t}\n\t}\n"""
     text = replace_once(text, prethink_anchor, prethink_addition, "player.cpp mp_unduck and mp_semclip PreThink behavior")
 
-    touch_impl = """void CBasePlayer::Touch(CBaseEntity* pOther)\n{\n\tif (!pOther || !pOther->IsPlayer() || CVAR_GET_FLOAT("mp_semclip") == 0.0f)\n\t\treturn;\n\n\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t{\n\t\tCBaseEntity* player = UTIL_PlayerByIndex(i);\n\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_SLIDEBOX)\n\t\t\tplayer->pev->solid = SOLID_NOT;\n\t}\n\tg_flSemclipTime = gpGlobals->time;\n}\n\n"""
+    touch_impl = """void CBasePlayer::Touch(CBaseEntity* pOther)\n{\n\tif (!pOther || !pOther->IsPlayer() || CVAR_GET_FLOAT("mp_semclip") == 0.0f)\n\t\treturn;\n\n\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t{\n\t\tCBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));\n\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_SLIDEBOX)\n\t\t{\n\t\t\tplayer->pev->solid = SOLID_NOT;\n\t\t\tplayer->m_bSemclipDisabled = true;\n\t\t}\n\t}\n\tg_flSemclipTime = gpGlobals->time;\n}\n\n"""
     text = replace_once(text, "void CBasePlayer::PostThink()\n", touch_impl + "void CBasePlayer::PostThink()\n", "player.cpp semiclipping player contact handler")
 
     postthink_anchor = "\tif( !IsAlive() )\n\t\tgoto pt_end;\n"
-    postthink_addition = postthink_anchor + """\n\tif (CVAR_GET_FLOAT("mp_semclip") != 0.0f)\n\t{\n\t\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t\t{\n\t\t\tCBaseEntity* player = UTIL_PlayerByIndex(i);\n\t\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_NOT)\n\t\t\t{\n\t\t\t\tplayer->pev->solid = SOLID_SLIDEBOX;\n\t\t\t\tUTIL_SetOrigin(player->pev, player->pev->origin);\n\t\t\t}\n\t\t}\n\t}\n"""
+    postthink_addition = postthink_anchor + """\n\tif (CVAR_GET_FLOAT("mp_semclip") != 0.0f)\n\t{\n\t\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t\t{\n\t\t\tCBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));\n\t\t\tif (player && player->IsPlayer() && player->m_bSemclipDisabled)\n\t\t\t{\n\t\t\t\t// Restore only collision we disabled; do not resurrect dead players\n\t\t\t\t// or entities whose solid mode changed independently.\n\t\t\t\tif (player->pev->solid == SOLID_NOT && player->IsAlive())\n\t\t\t\t{\n\t\t\t\t\tplayer->pev->solid = SOLID_SLIDEBOX;\n\t\t\t\t\tUTIL_SetOrigin(player->pev, player->pev->origin);\n\t\t\t\t}\n\t\t\t\tplayer->m_bSemclipDisabled = false;\n\t\t\t}\n\t\t}\n\t}\n"""
     return replace_once(text, postthink_anchor, postthink_addition, "player.cpp semiclipping collision restore")
 
 
@@ -104,13 +80,13 @@ def transform_game(text: str) -> str:
     text = replace_once(
         text,
         '#include "weapon_ids.h"\n',
-        '#include "weapon_ids.h"\n#include "gunmod_rules.h"\n#include "enttools_dump.h"\n',
+        '#include "weapon_ids.h"\n#include "gunmod_rules.h"\n',
         "game.cpp Gunmod rules include",
     )
     text = replace_once(
         text,
         '\tCVAR_REGISTER( &allow_spectators );\n',
-        '\tCVAR_REGISTER( &allow_spectators );\n\tGunmodRules_RegisterCVars();\n\tGunmodEntTools_RegisterCVars();\n',
+        '\tCVAR_REGISTER( &allow_spectators );\n\tGunmodRules_RegisterCVars();\n',
         "game.cpp Gunmod rules initialization",
     )
     return replace_once(
@@ -450,6 +426,7 @@ class CBaseTeleportButton : public CBaseButton
 public:
     void Spawn() override;
     void ButtonActivate();
+    void EXPORT ButtonTouch(CBaseEntity* pOther);
     void EXPORT TriggerAndWait();
     void EXPORT ButtonUse(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE useType, float value);
 };
@@ -464,7 +441,9 @@ void CBaseTeleportButton::Spawn()
     if (FBitSet(pev->spawnflags, SF_BUTTON_TOUCH_ONLY))
     {
         SetUse(nullptr);
-        SetTouch(&CBaseButton::ButtonTouch);
+        // The base callback statically calls CBaseButton::ButtonActivate.
+        // Dispatch through this derived callback to reach the teleport behavior.
+        SetTouch(&CBaseTeleportButton::ButtonTouch);
     }
     else
     {
@@ -490,6 +469,36 @@ void CBaseTeleportButton::ButtonActivate()
             LinearMove(m_vecPosition2, pev->speed);
         else
             AngularMove(m_vecAngle2, pev->speed);
+    }
+}
+
+void CBaseTeleportButton::ButtonTouch(CBaseEntity* pOther)
+{
+    if (!pOther || !pOther->IsPlayer())
+        return;
+
+    m_hActivator = pOther;
+    if (m_toggle_state == TS_GOING_UP || m_toggle_state == TS_GOING_DOWN ||
+        (m_toggle_state == TS_AT_TOP &&
+         (m_fStayPushed || !FBitSet(pev->spawnflags, SF_BUTTON_TOGGLE))))
+        return;
+
+    if (!UTIL_IsMasterTriggered(m_sMaster, pOther))
+    {
+        PlayLockSounds(pev, &m_ls, true, true);
+        return;
+    }
+
+    if (m_toggle_state == TS_AT_TOP)
+    {
+        EMIT_SOUND(ENT(pev), CHAN_VOICE, STRING(pev->noise), 1.0f, ATTN_NORM);
+        SUB_UseTargets(m_hActivator, USE_TOGGLE, 0);
+        ButtonReturn();
+    }
+    else
+    {
+        SetTouch(nullptr);
+        ButtonActivate();
     }
 }
 
@@ -528,7 +537,7 @@ void CBaseTeleportButton::TriggerAndWait()
         if (!FBitSet(pev->spawnflags, SF_BUTTON_TOUCH_ONLY))
             SetTouch(nullptr);
         else
-            SetTouch(&CBaseButton::ButtonTouch);
+            SetTouch(&CBaseTeleportButton::ButtonTouch);
     }
     else
     {
@@ -1272,12 +1281,9 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     targets = [
-        (FEATUREFUL / "dlls" / "saverestore.h", transform_saverestore),
         (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_cmake),
-        (FEATUREFUL / "dlls" / "client.cpp", transform_client_enttools_dispatch),
         (FEATUREFUL / "cl_dll" / "CMakeLists.txt", transform_client_cmake),
         (FEATUREFUL / "cl_dll" / "ev_hldm.cpp", transform_big_cock_client_tracers),
-        (FEATUREFUL / "dlls" / "cbase.h", transform_cbase_header),
         (FEATUREFUL / "dlls" / "cbase.cpp", transform_cbase_save),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
         (FEATUREFUL / "dlls" / "player.cpp", transform_player_cpp),
