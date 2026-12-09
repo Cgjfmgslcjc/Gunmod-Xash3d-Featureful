@@ -54,7 +54,7 @@ The Featureful entity integration now has independent persistent fields:
 - m_iEntToolsState: 0 = ordinary/map entity, 1 = temporary Entity Tools entity, 2 = imported/persistent entity.
 - m_szEntToolsOwner[33]: bounded 32-character owner ID plus terminator.
 
-Both fields are added to CBaseEntity::m_SaveData by scripts/apply-gunmod-rules.py. They are deliberately separate from m_iGravGunOwner, which remains transient Gravity Gun interaction state and is not part of the save descriptor.
+Both fields are added to CBaseEntity::m_SaveData by scripts/apply-gunmod-rules.py. They are separate from m_iGravGunOwner: that field tracks the currently held entity during gameplay and is also serialized so an in-progress Gravity Gun hold can be restored consistently with CGravGun's saved held-entity EHANDLE and grab stage.
 
 The server-side port exposes:
 - GunmodEntTools_SetOwner and GunmodEntTools_OwnsEntity;
