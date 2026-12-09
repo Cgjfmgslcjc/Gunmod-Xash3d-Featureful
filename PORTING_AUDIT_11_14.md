@@ -341,3 +341,13 @@ Status: Gravity Gun held-entity owner and persistent Entity Tools metadata are b
 - Added source-verification checks for the cvar declaration, registration, and the patched player hook's CVAR_GET_FLOAT lookup.
 
 Status: player-grab permission cvar is now registered; default behavior remains unable to grab players, while stage-3 release interaction remains enabled as in Gunmod.
+
+
+## 30 — Restore Snark Gravity Gun owner/lifetime interaction
+
+- The pinned Gunmod CSqueakGrenade::TouchGravGun override does more than inherit the small-monster grab speed: on stage 2 it switches to WSQUEAK_IDLE1, refreshes m_flDie to current time + 30 seconds, assigns m_hOwner to the Gravity Gun attacker, and returns 700.
+- Featureful's CSqueakGrenade inherits CBaseMonster's generic size-gated hook, which returns 700 for the Snark but does not reproduce the stage-2 sequence, owner assignment, or lifetime reset.
+- Added an idempotent source transform for Featureful dlls/squeakgrenade.cpp that restores those Snark-specific effects and safely rejects a null attacker.
+- Added static verification for the transform registration and owner/lifetime reset. The next source-verification and ARM64 native build will validate the adapter; runtime Snark behavior remains untested.
+
+Status: Snark Gravity Gun interaction now preserves Gunmod's owner, stage-2 idle sequence and 30-second lifetime refresh in source.
