@@ -11,7 +11,7 @@ The current adapted server-side sources are:
 
 ## Integration
 
-The Featureful integration patch adds a default no-op `CBaseEntity::TouchGravGun` hook and transient `m_iGravGunOwner` state. Only entities that override the hook can be grabbed. The current overrides cover the prop, AR2 energy sphere and Snark owner/lifetime interaction, in addition to selected native Featureful entity classes patched in the same integration.
+The Featureful integration patch adds a default no-op `CBaseEntity::TouchGravGun` hook and transient `m_iGravGunOwner` state. Only entities that override the hook can be grabbed. The adapted hooks now cover the physics prop, AR2 energy sphere, Snark owner/lifetime interaction, generic grenades, RPG rockets, weapon boxes, crossbow bolts and the Shock Rifle projectile, in addition to selected native Featureful classes patched in the same integration.
 
 The Gravity Gun:
 - derives from Featureful's `CBasePlayerWeapon`;
