@@ -90,3 +90,7 @@ The pinned `CGrenade::LaunchAsProjectile()` applies gravity `0.5`, friction `0.8
 ### Latest ARM64 build after physics correction
 
 Workflow run `48119020720` compiled both `port/gunmod/gm_grenade.cpp.o` and the modified client/server hand-grenade source without grenade-related diagnostics. The overall build still fails only at the unrelated `port/gunmod/gateofbabylon.cpp:450` `EHANDLE` cast. Subsequent source-only corrections restored Gunmod's thrown-grenade `friction = 0.8` and random sequence `3..6`, and removed an extra frame reset; these newest edits require one more build pass.
+
+### Verification after the final launch-physics correction
+
+Workflow run `48314417371` (job `148339930536`, commit `d18b6b8da78d0eeed3a2274583069e9e3d59a6d9`) compiled `gm_grenade.cpp.o` and the modified `handgrenade.cpp.o` without any diagnostics from either file. The build still stops at the unrelated Gate of Babylon `EHANDLE` cast in this task branch. The final launch correction now matches the original Gunmod `ShootTimed()` values (`gravity = 1.0`, `friction = 0.8`, random sequence 3–6, immediate first think); the previous note that removed friction/sequence was incorrect and has been superseded.
