@@ -324,7 +324,7 @@ CGateOfBabylonSpawner* CGateOfBabylonSpawner::Create(CGateOfBabylon* weapon, int
 		spawner->m_vecOffset.y = RANDOM_FLOAT(10.0f, 60.0f);
 		++attempts;
 	}
-	while (weapon->IntersectsOtherSpawner(spawner) && attempts < 10);
+	while (weapon->IntersectsOtherSpawner(spawner) && attempts <= 10);
 
 	spawner->Spawn();
 	return spawner;
@@ -347,7 +347,7 @@ void CGateOfBabylonSpawner::Spawn()
 	pev->renderamt = 255;
 	pev->framerate = 10.0f;
 	m_flNextFire = 0.0f;
-	m_flLastAnimation = gpGlobals->time;
+	m_flLastAnimation = 0.0f;
 	UTIL_SetSize(pev, g_vecZero, g_vecZero);
 	SetTouch(nullptr);
 	SetThink(&CGateOfBabylonSpawner::FollowPlayerThink);
@@ -382,7 +382,7 @@ void CGateOfBabylonSpawner::FollowPlayerThink()
 {
 	pev->nextthink = gpGlobals->time + 0.01f;
 	CGateOfBabylon* weapon = static_cast<CGateOfBabylon*>(static_cast<CBaseEntity*>(m_hWeapon));
-	if (!weapon || !weapon->m_pPlayer ||
+	if (!weapon || !weapon->m_pPlayer || !weapon->m_pPlayer->m_pActiveItem ||
 		weapon->m_pPlayer->pev->deadflag > DEAD_NO)
 	{
 		UTIL_Remove(this);
@@ -502,10 +502,13 @@ WeaponParameters CGateOfBabylon::GetDefaultParameters() const
 
 bool CGateOfBabylon::AddToPlayer(CBasePlayer* player)
 {
+	if (!AddToPlayerDefault(player))
+		return false;
+
 	// A dropped/reacquired weapon must not inherit portals attached to its
 	// previous owner.
 	RemoveSpawners();
-	return AddToPlayerDefault(player);
+	return true;
 }
 
 bool CGateOfBabylon::Deploy()
@@ -578,11 +581,14 @@ void CGateOfBabylon::SecondaryAttack()
 	else if (m_iSpawnerCount < MAX_GOB_SPAWNERS)
 	{
 		const int index = m_iSpawnerCount;
+		if (m_hSpawners[index])
+			UTIL_Remove(m_hSpawners[index]);
 		m_hSpawners[index] = CGateOfBabylonSpawner::Create(this, index);
 		if (m_hSpawners[index])
 			++m_iSpawnerCount;
 	}
 
+	pev->nextthink = UTIL_WeaponTimeBase() + 1.0f;
 	m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 1.0f;
 }
 
