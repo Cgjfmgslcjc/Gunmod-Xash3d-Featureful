@@ -331,3 +331,13 @@ Status: const-accessor source error corrected; fresh native compile remains pend
 - Removed the incorrect negative verification guard added during the latest review; the existing positive assertion that m_iGravGunOwner is serialized remains authoritative.
 
 Status: Gravity Gun held-entity owner and persistent Entity Tools metadata are both included in CBaseEntity save data; temporary beam/sprite pointers remain excluded and are recreated after restore.
+
+
+## 29 — Restore mp_gravgun_players cvar registration
+
+- The pinned Gunmod player implementation overrides CBasePlayer::TouchGravGun: stage 3 always returns the release/push speed (200), while earlier grab stages return 200 only when mp_gravgun_players is nonzero.
+- The coordinated Featureful patch 0001 already contains the matching CBasePlayer override and the monster/item/weapon TouchGravGun hooks. No duplicate player method or new override was necessary.
+- The original cvar was registered by GGM_RegisterCVars, which is not part of the current port. Added mp_gravgun_players with the original default 0 to port/gunmod/gunmod_rules.cpp and registered it in GunmodRules_RegisterCVars, restoring the control without importing the unrelated GGM subsystem.
+- Added source-verification checks for the cvar declaration, registration, and the patched player hook's CVAR_GET_FLOAT lookup.
+
+Status: player-grab permission cvar is now registered; default behavior remains unable to grab players, while stage-3 release interaction remains enabled as in Gunmod.
