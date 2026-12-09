@@ -318,9 +318,9 @@ Status: policy semantics implemented as a standalone helper; engine callback and
 - The shared ARM64 native build recorded in the latest weapon compilation review stopped in `port/gunmod/enttools_dump.cpp` because `GunmodEntTools_CanFireEntity(const CBaseEntity*)` called Featureful's non-const `CBaseEntity::edict()` accessor.
 - Updated the helper to obtain the accessor through a local non-const view after receiving the const policy input. The helper still performs read-only policy evaluation; no entity fields are modified.
 - The changed source was fetched again after the GitHub commit and the replacement was confirmed in the default branch.
-- This is a source-level correction only. No new ARM64 build or runtime test was started, to avoid consuming the repository's limited Actions quota. The previous compile failure is therefore addressed in source but not yet proven by a subsequent compiler run.
+- The subsequent ARM64 native-only workflow for commit e11f62221caf7df955ae94d06ffb423908571fef completed successfully (run 48317726094). Both libhl_android_arm64.so and libclient_android_arm64.so compiled, passed AArch64 ELF verification and were uploaded as artifact 16292009018. No device runtime test was performed.
 
-Status: const-accessor source error corrected; fresh native compile remains pending.
+Status: const-accessor source error corrected and ARM64 compile-verified.
 
 
 ## 28 — Gravity Gun held-entity owner save-state lifecycle
@@ -348,9 +348,9 @@ Status: player-grab permission cvar is now registered; default behavior remains 
 - The pinned Gunmod CSqueakGrenade::TouchGravGun override does more than inherit the small-monster grab speed: on stage 2 it switches to WSQUEAK_IDLE1, refreshes m_flDie to current time + 30 seconds, assigns m_hOwner to the Gravity Gun attacker, and returns 700.
 - Featureful's CSqueakGrenade inherits CBaseMonster's generic size-gated hook, which returns 700 for the Snark but does not reproduce the stage-2 sequence, owner assignment, or lifetime reset.
 - Added an idempotent source transform for Featureful dlls/squeakgrenade.cpp that restores those Snark-specific effects and safely rejects a null attacker.
-- Added static verification for the transform registration and owner/lifetime reset. The next source-verification and ARM64 native build will validate the adapter; runtime Snark behavior remains untested.
+- Added static verification for the transform registration and owner/lifetime reset. The ARM64 native-only workflow for commit 8852be916cb2c2769937688b317aa8e3c9beb3c1 completed successfully (run 48318643861); both game libraries were uploaded as artifact 16294250563. Runtime Snark behavior remains untested.
 
-Status: Snark Gravity Gun interaction now preserves Gunmod's owner, stage-2 idle sequence and 30-second lifetime refresh in source.
+Status: Snark Gravity Gun interaction is source-implemented and ARM64 compile-verified; device interaction remains untested.
 
 
 ## 31 — Complete additional native Gravity Gun entity hooks
