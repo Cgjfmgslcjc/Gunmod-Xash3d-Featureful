@@ -491,10 +491,13 @@ bool GunmodEntTools_CanFireEntity(const CBaseEntity* target, const char* callerO
                                   bool ownerOnline, int checkOwnerMode,
                                   bool lockMapEntities, bool allowPlayerTargets)
 {
-    if (!target || !target->edict() || !target->pev)
+    // Featureful's edict() accessor is not const-qualified even though this
+    // policy helper only reads the entity. Keep the public policy input const.
+    CBaseEntity* readableTarget = const_cast<CBaseEntity*>(target);
+    if (!readableTarget || !readableTarget->edict() || !readableTarget->pev)
         return false;
 
-    const int entityIndex = ENTINDEX(target->edict());
+    const int entityIndex = ENTINDEX(readableTarget->edict());
     if (!allowPlayerTargets && entityIndex > 0 && entityIndex <= gpGlobals->maxClients)
         return false;
 
