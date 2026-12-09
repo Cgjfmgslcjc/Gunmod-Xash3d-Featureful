@@ -482,6 +482,8 @@ grep -Fq 'p->iFlags = ITEM_FLAG_NOAUTOSWITCHEMPTY | ITEM_FLAG_NOAUTORELOAD;' scr
 grep -Fq 'params.priority = 10;' scripts/apply-gunmod-rules.py || fail "Shock Rifle weapon weight must match Gunmod's 10"
 grep -Fq 'WeaponParameters::IdleAnim{SHOCK_IDLE3, 1.0f, 3.3f}' scripts/apply-gunmod-rules.py || fail "Shock Rifle normal idle must always use SHOCK_IDLE3"
 grep -Fq 'm_flRechargeTime = gpGlobals->time + 1.0f;' scripts/apply-gunmod-rules.py || fail "Shock Rifle deploy must delay first recharge by one second"
+grep -Fq 'const float rechargeTime = m_flRechargeTime;' scripts/apply-gunmod-rules.py || fail "Shock Rifle shot must preserve its existing recharge schedule"
+grep -Fq 'm_flRechargeTime = rechargeTime;' scripts/apply-gunmod-rules.py || fail "Shock Rifle shot must not restart the 0.6-second recharge timer"
 grep -Fq 'CConfigurableWeapon::Deploy()' scripts/apply-gunmod-rules.py || fail "Shock Rifle deploy override must preserve configurable base deploy behavior"
 grep -Fq 'CConfigurableWeapon::Holster();' scripts/apply-gunmod-rules.py || fail "Shock Rifle holster override must retain Featureful ammo preservation and animation"
 grep -Fq 'CConfigurableWeapon::PrimaryAttack();' scripts/apply-gunmod-rules.py || fail "Shock Rifle primary override must retain configurable projectile handling"
