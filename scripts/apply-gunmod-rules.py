@@ -178,7 +178,7 @@ def transform_big_cock_client_tracers(text: str) -> str:
 
 
 def transform_m249(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_M249; }", "int WeaponId() const override { return WEAPON_M249; }\n\tbool UseDecrement() override { return false; }", "M249 server-authoritative prediction")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_M249; }", "int WeaponId() const override { return WEAPON_M249; }\n\tbool UseDecrement() override { return false; }\n\tvoid PrimaryAttack() override\n\t{\n#ifndef CLIENT_DLL\n\t\tconst int clipBefore = m_iClip;\n#endif\n\t\tCConfigurableWeapon::PrimaryAttack();\n#ifndef CLIENT_DLL\n\t\tif (m_iClip < clipBefore)\n\t\t{\n\t\t\tUTIL_MakeVectors(m_pPlayer->pev->v_angle);\n\t\t\tm_pPlayer->pev->velocity -= gpGlobals->v_forward * (50 + RANDOM_LONG(1, 2) * 2);\n\t\t}\n#endif\n\t}", "M249 server-authoritative prediction and exact Gunmod random pushback")
     pairs = [
         ("p->iPosition = 3;", "p->iPosition = 4;"),
         ("WeaponParameters::IdleAnim{M249_SLOWIDLE, 0.8f, 5.0f}",
@@ -195,8 +195,7 @@ def transform_m249(text: str) -> str:
          "params.fire.clientPunchPitch = FloatRange(-1.0f, 1.0f);"),
         ("params.fire.clientPunchYaw = FloatRange(-1.0f, 1.0f);",
          "params.fire.clientPunchYaw = FloatRange(-2.0f, 2.0f);"),
-        ("params.fire.pushbackForce = 35.0f;", "params.fire.pushbackForce = 53.0f;"),
-        ("params.fire.pushbackVertical = bIsMultiplayer();", "params.fire.pushbackVertical = true;"),
+        ("params.fire.pushbackForce = 35.0f;", "params.fire.pushbackForce = 0.0f"),
         ('params.fire.shellModel = "models/saw_shell.mdl";', "params.fire.shellModel = nullptr;"),
         ('params.fire.shellModelAlternating = "models/saw_link.mdl";',
          "params.fire.shellModelAlternating = nullptr;"),
