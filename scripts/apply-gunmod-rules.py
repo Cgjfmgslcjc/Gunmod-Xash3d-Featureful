@@ -391,7 +391,7 @@ void CMegaCharge::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE us
     }
 
     CBasePlayer* player = static_cast<CBasePlayer*>(pActivator);
-    if (m_iJuice <= 0 || !(player->pev->weapons & (1 << WEAPON_SUIT)))
+    if (m_iJuice <= 0 || !player->HasSuit())
     {
         if (m_flSoundTime <= gpGlobals->time)
         {
