@@ -706,6 +706,15 @@ def transform_displacerball(text: str) -> str:
 """
     text = replace_once(text, anchor, addition, "Displacer Ball Gravity Gun interaction hook")
 
+    return replace_once(
+        text,
+        "#define DISPLACERBALL_SPEED 500.0f",
+        "#define DISPLACERBALL_SPEED 300.0f",
+        "Displacer Ball projectile speed matches Gunmod",
+    )
+
+
+def transform_displacerball_cpp(text: str) -> str:
     # Restore Gunmod's green smoke BeamFollow trail on the projectile.
     text = replace_once(
         text,
@@ -713,7 +722,7 @@ def transform_displacerball(text: str) -> str:
         'PrecacheEntityResourcesWithOwnVisual(spriteVisual);\n\tPRECACHE_MODEL("sprites/smoke.spr");',
         "Displacer Ball Gunmod smoke trail precache",
     )
-    text = replace_once(
+    return replace_once(
         text,
         "\tm_iBeams = 0;\n}",
         """\tm_iBeams = 0;
@@ -731,12 +740,6 @@ def transform_displacerball(text: str) -> str:
 \tMESSAGE_END();
 }""",
         "Displacer Ball Gunmod green smoke trail",
-    )
-    return replace_once(
-        text,
-        "#define DISPLACERBALL_SPEED 500.0f",
-        "#define DISPLACERBALL_SPEED 300.0f",
-        "Displacer Ball projectile speed matches Gunmod",
     )
 
 
@@ -1037,6 +1040,7 @@ def main() -> int:
         (FEATUREFUL / "dlls" / "multiplay_gamerules.cpp", transform_multiplay),
         (FEATUREFUL / "dlls" / "m249.cpp", transform_m249),
         (FEATUREFUL / "dlls" / "displacer.cpp", transform_displacer),
+        (FEATUREFUL / "dlls" / "displacerball.cpp", transform_displacerball_cpp),
         (FEATUREFUL / "dlls" / "grapple_tonguetip.h", transform_grapple_tonguetip),
         (FEATUREFUL / "dlls" / "grapple.cpp", transform_grapple),
         (FEATUREFUL / "dlls" / "displacerball.h", transform_displacerball),
