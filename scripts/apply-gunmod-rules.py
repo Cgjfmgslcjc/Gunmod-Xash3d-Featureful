@@ -239,7 +239,7 @@ def transform_shockbeam(text: str) -> str:
 
 
 def transform_shockrifle(text: str) -> str:
-    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\\n\\tbool UseDecrement() override { return false; }\\n\\tvoid Holster() override;", "Shock Rifle server-authoritative prediction and holster ammo safeguard")
+    text = replace_once(text, "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }", "int WeaponId() const override { return WEAPON_SHOCKRIFLE; }\n\tbool UseDecrement() override { return false; }\n\tvoid Holster() override;", "Shock Rifle server-authoritative prediction and holster ammo safeguard")
     text = replace_once(
         text,
         "bool CShockrifle::HandleAttackSubstitution(bool altMode)",
