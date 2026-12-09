@@ -40,6 +40,9 @@ KEYVALUE_FUNCTION = re.compile(
 KEYVALUE_NAME = re.compile(
     r'(?:FStrEq|strcmp|stricmp|Q_stricmp)\s*\(\s*pkvd->szKeyName\s*,\s*"([^"]+)"'
 )
+CLASS_INHERITANCE = re.compile(
+    r"\bclass\s+([A-Za-z_]\w*)\s*:\s*(?:public|protected|private)\s+([A-Za-z_]\w*)"
+)
 
 def source_files(root: Path):
     if not root.is_dir():
@@ -62,6 +65,7 @@ def extract_braced_body(text: str, open_brace: int) -> str:
 def collect_entity_inventory(roots: list[tuple[Path, str]]):
     registrations = {}
     keyvalues = {}
+    inheritance = {}
     for root, label in roots:
         for path in source_files(root):
             try:
@@ -73,13 +77,28 @@ def collect_entity_inventory(roots: list[tuple[Path, str]]):
                 registrations.setdefault(classname, []).append({
                     "class": cpp_class, "source": f"{label}/{relative}"
                 })
+            for derived, base in CLASS_INHERITANCE.findall(source):
+                inheritance.setdefault(derived, set()).add(base)
             for match in KEYVALUE_FUNCTION.finditer(source):
                 cpp_class = match.group(1)
                 body = extract_braced_body(source, match.end() - 1)
                 names = sorted(set(KEYVALUE_NAME.findall(body)))
                 if names:
                     keyvalues.setdefault(cpp_class, set()).update(names)
-    return registrations, keyvalues
+    return registrations, keyvalues, inheritance
+
+def inherited_keyvalues(classes, keyvalues, inheritance):
+    found = set()
+    pending = list(classes)
+    visited = set()
+    while pending:
+        cpp_class = pending.pop()
+        if cpp_class in visited:
+            continue
+        visited.add(cpp_class)
+        found.update(keyvalues.get(cpp_class, set()))
+        pending.extend(inheritance.get(cpp_class, set()))
+    return found
 
 def classify_entity(classname: str) -> str:
     for prefix, category in (
@@ -126,10 +145,10 @@ def main() -> int:
                 key = match.group("path").replace("\\", "/").lower()
                 references.setdefault(key, set()).add(rel)
 
-    gunmod_entities, gunmod_keyvalues = collect_entity_inventory([
+    gunmod_entities, gunmod_keyvalues, gunmod_inheritance = collect_entity_inventory([
         (GUNMOD / "dlls", "gunmod"),
     ])
-    target_entities, target_keyvalues = collect_entity_inventory([
+    target_entities, target_keyvalues, target_inheritance = collect_entity_inventory([
         (ROOT / "upstream" / "halflife-featureful" / "dlls", "featureful"),
         (ROOT / "port" / "gunmod", "port"),
     ])
@@ -138,8 +157,8 @@ def main() -> int:
         category = classify_entity(classname)
         source_classes = sorted({item["class"] for item in definitions})
         target_classes = sorted({item["class"] for item in target_entities.get(classname, [])})
-        source_keys = sorted({key for cpp_class in source_classes for key in gunmod_keyvalues.get(cpp_class, set())})
-        target_keys = sorted({key for cpp_class in target_classes for key in target_keyvalues.get(cpp_class, set())})
+        source_keys = sorted(inherited_keyvalues(source_classes, gunmod_keyvalues, gunmod_inheritance))
+        target_keys = sorted(inherited_keyvalues(target_classes, target_keyvalues, target_inheritance))
         entity_inventory.append({
             "classname": classname,
             "category": category,
