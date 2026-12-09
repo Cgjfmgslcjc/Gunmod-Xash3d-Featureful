@@ -351,3 +351,13 @@ Status: player-grab permission cvar is now registered; default behavior remains 
 - Added static verification for the transform registration and owner/lifetime reset. The next source-verification and ARM64 native build will validate the adapter; runtime Snark behavior remains untested.
 
 Status: Snark Gravity Gun interaction now preserves Gunmod's owner, stage-2 idle sequence and 30-second lifetime refresh in source.
+
+
+## 31 — Complete additional native Gravity Gun entity hooks
+
+- The pinned Gunmod sources define distinct TouchGravGun behavior for CGrenade, CRpgRocket, CWeaponBox and CCrossbowBolt. Featureful previously inherited only CBaseMonster's generic 700-speed hook for grenades/rockets, while weapon boxes and crossbow bolts inherited the no-op CBaseEntity hook.
+- Added CGrenade owner assignment and 1000 throw speed; CRpgRocket owner assignment plus attacker-view orientation on release; CWeaponBox bounce/gravity/framerate setup and 200 speed; and CCrossbowBolt flight/touch/think reset plus attacker-view orientation on release and 2000 speed.
+- The existing Shock Beam transform already restores the Shock Rifle projectile's owner assignment, release angular velocity and 2000 speed. The existing CBaseMonster, player, item, weapon/ammo, breakable, hornet and prop hooks remain in place; the Snark-specific owner/lifetime hook was added in section 30.
+- Added static checks for all four new transform functions and their source registration. ARM64 native compile and runtime interaction tests for this new set are pending.
+
+Status: source adapters added for grenade, RPG rocket, weapon box and crossbow bolt Gravity Gun interactions; compilation and device behavior remain to be verified.
