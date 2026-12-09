@@ -1070,6 +1070,14 @@ bool GunmodEntTools_ClientCommand(edict_t* player)
             EntCreateClientCommand(player);
         return true;
     }
+    if (stricmp(command, "ent_fire") == 0)
+    {
+        if (mp_enttools_enable.value == 0.0f)
+            DumpPrint(player, "Entity Tools are disabled; set mp_enttools_enable 1 to enable them.\n");
+        else
+            EntFireClientCommand(player);
+        return true;
+    }
     if (stricmp(command, "ent_dump") != 0)
         return false;
 
