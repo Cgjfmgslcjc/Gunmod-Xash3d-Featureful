@@ -433,6 +433,7 @@ public:
                     case FIELD_EDICT: entity = CBaseEntity::Instance(static_cast<edict_t**>(value)[j]); break;
                     case FIELD_ENTITY: entity = CBaseEntity::Instance(static_cast<EOFFSET*>(value)[j]); break;
                     case FIELD_EHANDLE: entity = static_cast<CBaseEntity*>(static_cast<EHANDLE*>(value)[j]); break;
+                    default: break;
                     }
                     if (entity && entity->edict())
                         DumpPrint(m_client, "%d %s\n", ENTINDEX(entity->edict()), STRING(entity->pev->classname));
