@@ -20,6 +20,8 @@ The Gravity Gun:
 - clears the grabbed entity's local-owner marker when holstered.
 - registers `mp_gravgun_players` (default `0`), which controls the existing `CBasePlayer::TouchGravGun` hook from the integration patch; stage-3 release interaction remains available regardless of the cvar, matching Gunmod.
 
+The player compatibility layer also registers `mp_unduck` and `mp_semclip` (both default `0`). The former enables Gunmod's stuck-crouch recovery; the latter enables a 0.5-second player semiclipping window after player contact. Both remain opt-in.
+
 The AR2 weapon:
 - derives from Featureful's `CConfigurableWeapon` for its lifecycle, model setup, ammo binding, and weapon registry integration;
 - uses weapon ID `WEAPON_AR2 = 32`, with the feature name `ar2` enabled by default;
