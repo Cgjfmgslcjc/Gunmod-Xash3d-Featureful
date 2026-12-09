@@ -148,3 +148,10 @@ This deliberately fixes the native persistence foundation rather than introducin
 - [x] Fix Featureful Co-op identity helper used by `keepinventory`.
 - [ ] ARM64 native compile of this change (GitHub Actions run `48355399480` in progress).
 - [ ] Runtime multi-player map-transition / keepinventory test.
+
+
+## ARM64 build feedback and integration-script correction
+
+The first CI run for the Co-op identity patch (`48355399480`) reached native compilation but stopped on pre-existing integration-script behavior: `transform_displacer` and `transform_grapple` injected `UseDecrement()` even though the pinned Featureful weapon classes already declared that override, producing duplicate class members in both client translation units.
+
+The same script now checks for the existing override before insertion, so these transforms tolerate the pinned Featureful baseline instead of generating invalid C++. Fix commit: `e21a776286dac5d40779eaee504ae7737f330118`. A fresh ARM64 run is triggered by this script change. The failed run did not reach the Co-op game-rules translation unit, so the UID fix itself is not yet compile-verified.
