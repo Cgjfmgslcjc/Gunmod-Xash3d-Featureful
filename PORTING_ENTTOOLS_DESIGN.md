@@ -1,5 +1,7 @@
 # Gunmod Entity Tools ownership and policy port design
 
+> **Historical audit only — not an active port specification.** The current integration reuses Xash3D FWGS 0.21 native Entity Tools and does not build the duplicate GameDLL ownership/command layer described below. `enttools_dump.cpp` and `enttools_dump.h` have been removed.
+
 Pinned sources:
 - Gunmod: `nillerusr/gunmod@efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1`
 - Xash3D FWGS: `FWGS/xash3d-fwgs@3372becffbaa5ed0cf004c153a3b8f3eca9f3f42`
