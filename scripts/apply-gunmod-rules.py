@@ -949,8 +949,8 @@ def transform_shockbeam(text: str) -> str:
     text = replace_once(text, anchor, addition, "Shock Beam Gravity Gun redirect hook")
     return replace_once(
         text,
-        "void SendMessages(CBaseEntity* pClient) override {",
-        "void SendMessages(CBaseEntity*) override {",
+        "void SendMessages(CBaseEntity* pClient) override {\\n\\t\\tSendProjectileTracer(pClient);\\n\\t}",
+        "void SendMessages(CBaseEntity*) override {}",
         "Shock Beam original temporary trail needs no generic tracer resend",
     )
 
@@ -965,7 +965,7 @@ def transform_shockbeam_cpp(text: str) -> str:
     text = replace_once(
         text,
         'PRECACHE_MODEL("models/shock_effect.mdl");',
-        'PRECACHE_MODEL("models/shock_effect.mdl");\\n\\tm_iTrail = PRECACHE_MODEL("sprites/lgtning.spr");',
+        'PRECACHE_MODEL("models/shock_effect.mdl");\n\tm_iTrail = PRECACHE_MODEL("sprites/lgtning.spr");',
         "Shock Beam original trail sprite precache",
     )
     text = replace_once(
@@ -1036,14 +1036,14 @@ def transform_shockbeam_cpp(text: str) -> str:
     )
     text = replace_once(
         text,
-        '\\tm_pNoise->pev->spawnflags |= SF_BEAM_TRANSIT;\\n\\t}\\n}',
-        '\\tm_pNoise->pev->spawnflags |= SF_BEAM_TRANSIT;\\n\\t}\\n\\tMESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);\\n\\t\\tWRITE_BYTE(TE_BEAMFOLLOW);\\n\\t\\tWRITE_SHORT((entindex() & 0x0FFF) | ((2 & 0xF) << 12));\\n\\t\\tWRITE_SHORT(m_iTrail);\\n\\t\\tWRITE_BYTE(3);\\n\\t\\tWRITE_BYTE(2);\\n\\t\\tWRITE_BYTE(0);\\n\\t\\tWRITE_BYTE(224);\\n\\t\\tWRITE_BYTE(255);\\n\\t\\tWRITE_BYTE(255);\\n\\tMESSAGE_END();\\n}',
+        '\tm_pNoise->pev->spawnflags |= SF_BEAM_TRANSIT;\n\t}\n}',
+        '\tm_pNoise->pev->spawnflags |= SF_BEAM_TRANSIT;\n\t}\n\tMESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);\n\t\tWRITE_BYTE(TE_BEAMFOLLOW);\n\t\tWRITE_SHORT((entindex() & 0x0FFF) | ((2 & 0xF) << 12));\n\t\tWRITE_SHORT(m_iTrail);\n\t\tWRITE_BYTE(3);\n\t\tWRITE_BYTE(2);\n\t\tWRITE_BYTE(0);\n\t\tWRITE_BYTE(224);\n\t\tWRITE_BYTE(255);\n\t\tWRITE_BYTE(255);\n\tMESSAGE_END();\n}',
         "Shock Beam original TE_BEAMFOLLOW projectile trail",
     )
     return replace_once(
         text,
-        '\\tSendProjectileTracer();',
-        '\\t// Gunmod uses its original TE_BEAMFOLLOW trail instead of Featureful generic tracer packet.',
+        '\tSendProjectileTracer();',
+        '\t// Gunmod uses its original TE_BEAMFOLLOW trail instead of Featureful generic tracer packet.',
         "Shock Beam original projectile trail instead of generic tracer packet",
     )
 
