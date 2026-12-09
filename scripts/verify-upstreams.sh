@@ -128,6 +128,7 @@ grep -Fq 'mp_enttools_enable' port/gunmod/enttools_dump.cpp || fail "ent_dump en
 grep -Fq 'transform_cbase_header' scripts/apply-gunmod-rules.py || fail "CBaseEntity Entity Tools metadata transform is missing"
 grep -Fq 'm_iEntToolsState' scripts/apply-gunmod-rules.py || fail "Entity Tools state field is missing"
 grep -Fq 'm_szEntToolsOwner' scripts/apply-gunmod-rules.py || fail "Entity Tools owner ID field is missing"
+if grep -Fq 'DEFINE_FIELD( CBaseEntity, m_iGravGunOwner' scripts/apply-gunmod-rules.py; then fail "Transient Gravity Gun grab owner must not be serialized"; fi
 grep -Fq 'GunmodEntTools_ChangeOwner' port/gunmod/enttools_dump.cpp || fail "Entity Tools owner transfer helper is missing"
 grep -Fq 'GunmodEntTools_RunGC' port/gunmod/enttools_dump.cpp || fail "Entity Tools temporary GC helper is missing"
 grep -Fq 'GunmodEntTools_CanFireEntity' port/gunmod/enttools_dump.cpp || fail "Entity Tools ent_fire authorization policy helper is missing"
