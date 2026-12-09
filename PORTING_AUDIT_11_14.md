@@ -323,12 +323,11 @@ Status: policy semantics implemented as a standalone helper; engine callback and
 Status: const-accessor source error corrected; fresh native compile remains pending.
 
 
-## 28 — Keep transient Gravity Gun grab state out of save data
+## 28 — Gravity Gun held-entity owner save-state lifecycle
 
-- Rechecked the pinned Featureful base entity layout and integration patch 0001-enable-gunmod-prop.patch. That patch adds m_iGravGunOwner explicitly as transient Gravity Gun interaction state and labels it "not serialized".
-- The Entity Tools save-data transform had inadvertently added m_iGravGunOwner to CBaseEntity save descriptors while adding the persistent Entity Tools fields. This contradicted the field's declared lifecycle and could restore a stale grab owner after save/load.
-- Corrected transform_cbase_save: only m_iEntToolsState and m_szEntToolsOwner are added to the save descriptors. The Gravity Gun grab owner remains transient and independent.
-- Added a source-verification guard that fails if m_iGravGunOwner is ever added to the save descriptor transform again.
-- The preceding ARM64 native build on commit 3e1dd7d succeeded, but it predates this serialization correction and does not validate the new guard. A fresh source verification and ARM64 native build are triggered by the correction commit.
+- Rechecked the coordinated save-state work in commit 738d29ea26 and the Gravity Gun implementation. CGravGun saves its held-entity EHANDLE and active grab stage; m_iGravGunOwner on the held CBaseEntity must be saved with them so the restored held-entity relationship remains coherent.
+- The field is transient during ordinary gameplay, but it is intentionally serialized as part of an in-progress save/restore transaction. The integration patch comment now describes that lifecycle accurately.
+- The CBaseEntity save transform must therefore include m_iGravGunOwner, m_iEntToolsState and m_szEntToolsOwner. Removing m_iGravGunOwner would break the existing Gravity Gun save-state contract and fail the established source-verification assertion.
+- Removed the incorrect negative verification guard added during the latest review; the existing positive assertion that m_iGravGunOwner is serialized remains authoritative.
 
-Status: persistent Entity Tools metadata remains serialized; transient Gravity Gun grab state is excluded.
+Status: Gravity Gun held-entity owner and persistent Entity Tools metadata are both included in CBaseEntity save data; temporary beam/sprite pointers remain excluded and are recreated after restore.
