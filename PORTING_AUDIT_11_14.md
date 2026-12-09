@@ -311,3 +311,13 @@ Status: native-command boundary confirmed; full policy parity requires coordinat
 - No compile, CI, engine rebuild, or runtime test has been performed for this addition.
 
 Status: policy semantics implemented as a standalone helper; engine callback and trusted identity integration remain pending.
+
+
+## 27 — Entity Tools policy helper ARM64 compile follow-up
+
+- The shared ARM64 native build recorded in the latest weapon compilation review stopped in `port/gunmod/enttools_dump.cpp` because `GunmodEntTools_CanFireEntity(const CBaseEntity*)` called Featureful's non-const `CBaseEntity::edict()` accessor.
+- Updated the helper to obtain the accessor through a local non-const view after receiving the const policy input. The helper still performs read-only policy evaluation; no entity fields are modified.
+- The changed source was fetched again after the GitHub commit and the replacement was confirmed in the default branch.
+- This is a source-level correction only. No new ARM64 build or runtime test was started, to avoid consuming the repository's limited Actions quota. The previous compile failure is therefore addressed in source but not yet proven by a subsequent compiler run.
+
+Status: const-accessor source error corrected; fresh native compile remains pending.
