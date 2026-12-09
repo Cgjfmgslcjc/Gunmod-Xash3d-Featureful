@@ -9,7 +9,7 @@ Legend:
 
 ## Latest shared ARM64 validation
 
-Run `48122417914` compiled the current `gateofbabylon.cpp`, `big_cock.cpp`, `m249.cpp`, `knife.cpp`, `shockrifle.cpp` and client `ev_hldm.cpp` translation units. The full native build then stopped at the unrelated Entity Tools source error in `port/gunmod/enttools_dump.cpp:497`: `target->edict()` is called on a `const CBaseEntity`, but `edict()` is not const-qualified. The five weapon units and Big Cock client event unit emitted no compile errors; the overall build did not reach library collection/upload, so this run produced no native artifact.
+The latest complete ARM64 native-only build is run `48314957310` (run number 235, commit `3e1dd7de9b5d8ffe0d293670ebce96ec4ce67a15`). Both `libhl_android_arm64.so` and `libclient_android_arm64.so` compiled, passed the AArch64 library verification step, and were uploaded. Artifact `16291323502` (`gunmod-native-arm64-3e1dd7de9b5d8ffe0d293670ebce96ec4ce67a15`) is 31,034,041 bytes, archive SHA-256 `b77487da7529edd680f9b5dd6be271465e145cd7188d21ea50d7a174be056a14`, and expires 2026-12-23. This is a native-library artifact only; no APK was assembled and no device runtime test was performed.
 
 ## Custom weapons
 
