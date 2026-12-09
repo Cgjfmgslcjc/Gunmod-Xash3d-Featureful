@@ -421,7 +421,7 @@ grep -Fq 'params.fire.damageInfo.main.damage = 3.0f;' scripts/apply-gunmod-rules
 grep -Fq 'void PrimaryAttack() override' scripts/apply-gunmod-rules.py || fail "M249 exact recoil adapter is missing"
 grep -Fq 'RANDOM_LONG(1, 2) * 2' scripts/apply-gunmod-rules.py || fail "M249 52/54 randomized pushback must match Gunmod"
 grep -Fq 'params.fire.pushbackForce = 0.0f' scripts/apply-gunmod-rules.py || fail "M249 generic fixed pushback must be disabled when exact recoil adapter is active"
-grep -Fq 'g_modFeatures.SetMaxAmmo("556", 250);' port/gunmod/gunmod_rules.cpp || fail "M249 556 ammo carry cap must match Gunmod's 250 rounds"
+grep -Fq 'g_AmmoRegistry.SetMaxAmmo("556", 250);' port/gunmod/gunmod_rules.cpp || fail "M249 556 ammo carry cap must be applied to the live ammo registry"
 grep -Fq 'WeaponParameters::IdleAnim{M249_SLOWIDLE, 0.5f, FloatRange(10.0f, 15.0f)}' scripts/apply-gunmod-rules.py || fail "M249 slow-idle animation probability and delay must match Gunmod"
 grep -Fq 'WeaponParameters::IdleAnim{M249_IDLE2, 0.5f, FloatRange(10.0f, 15.0f)}' scripts/apply-gunmod-rules.py || fail "M249 alternate idle animation probability and delay must match Gunmod"
 grep -Fq 'params.reload.duration = 3.85f;' scripts/apply-gunmod-rules.py || fail "M249 reload duration must match Gunmod's 3.85-second reload"
