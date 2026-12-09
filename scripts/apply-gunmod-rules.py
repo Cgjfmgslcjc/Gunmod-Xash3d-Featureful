@@ -1042,8 +1042,8 @@ def transform_shockbeam_cpp(text: str) -> str:
     )
     text = replace_once(
         text,
-        'LaunchAsProjectileImpl(SHOCKBEAM_SPEED, params);\\n\\tSetMyProjectileEffectFlags();',
-        'LaunchAsProjectileImpl(SHOCKBEAM_SPEED, params);\\n\\tentvars_t* projectileOwner = VARS(pev->owner);\\n\\tif (projectileOwner)\\n\\t{\\n\\t\\tVector aimAngles = projectileOwner->v_angle + projectileOwner->punchangle;\\n\\t\\taimAngles.x = -aimAngles.x;\\n\\t\\tpev->angles = aimAngles;\\n\\t}\\n\\tSetMyProjectileEffectFlags();',
+        'LaunchAsProjectileImpl(SHOCKBEAM_SPEED, params);\n\tSetMyProjectileEffectFlags();',
+        'LaunchAsProjectileImpl(SHOCKBEAM_SPEED, params);\n\tentvars_t* projectileOwner = VARS(pev->owner);\n\tif (projectileOwner)\n\t{\n\t\tVector aimAngles = projectileOwner->v_angle + projectileOwner->punchangle;\n\t\taimAngles.x = -aimAngles.x;\n\t\tpev->angles = aimAngles;\n\t}\n\tSetMyProjectileEffectFlags();',
         "Shock Beam original punch-angle projectile orientation",
     )
     return replace_once(
