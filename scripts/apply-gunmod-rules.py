@@ -79,12 +79,25 @@ def transform_cbase_save(text: str) -> str:
 
 
 def transform_player_header(text: str) -> str:
-    return replace_once(text, "\tbool m_bunnyhop;\n};", "\tbool m_bunnyhop;\n\t// Gunmod bottle interaction state.\n\tbool m_bSitted;\n};", "player.h bottle-sitting state")
+    text = replace_once(text, "\tbool m_bunnyhop;\n};", "\tbool m_bunnyhop;\n\t// Gunmod bottle interaction state.\n\tbool m_bSitted;\n};", "player.h bottle-sitting state")
+    return replace_once(text, "\tvirtual void PostThink();\n", "\tvirtual void PostThink();\n\tvoid Touch(CBaseEntity* pOther) override;\n", "player.h semiclipping Touch override")
 
 
 def transform_player_cpp(text: str) -> str:
+    text = replace_once(text, '#include "weapon_carry_categories.h"\n', '#include "weapon_carry_categories.h"\n\nstatic float g_flSemclipTime = 0.0f;\n', "player.cpp semiclipping timestamp")
     text = replace_once(text, '\tpev->classname = MAKE_STRING( "player" );\n', '\tpev->classname = MAKE_STRING( "player" );\n\tm_bSitted = false;\n', "player.cpp reset bottle-sitting state")
-    return replace_once(text, '\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', '\tDEFINE_FIELD( CBasePlayer, m_bSitted, FIELD_BOOLEAN ),\n\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', "player.cpp save bottle-sitting state")
+    text = replace_once(text, '\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', '\tDEFINE_FIELD( CBasePlayer, m_bSitted, FIELD_BOOLEAN ),\n\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', "player.cpp save bottle-sitting state")
+
+    prethink_anchor = "\tif( m_afPhysicsFlags & PFLAG_ONBARNACLE )\n\t{\n\t\tpev->velocity = g_vecZero;\n\t}\n"
+    prethink_addition = prethink_anchor + """\n\t// Gunmod optional stuck-crouch recovery.\n\tif (CVAR_GET_FLOAT("mp_unduck") != 0.0f && (pev->button & IN_DUCK) && !(pev->button & IN_JUMP))\n\t{\n\t\tTraceResult tr;\n\t\tUTIL_TraceHull(pev->origin, pev->origin, ignore_monsters, human_hull, edict(), &tr);\n\t\tif (tr.fStartSolid)\n\t\t{\n\t\t\tpev->view_ofs.z = 12;\n\t\t\tpev->flags |= FL_DUCKING;\n\t\t\tFixPlayerCrouchStuck(edict());\n\t\t\tUTIL_SetSize(pev, VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX);\n\t\t}\n\t}\n\n\t// Gunmod semiclipping window after player contact.\n\tif (CVAR_GET_FLOAT("mp_semclip") != 0.0f && gpGlobals->time - g_flSemclipTime < 0.5f)\n\t{\n\t\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t\t{\n\t\t\tCBaseEntity* player = UTIL_PlayerByIndex(i);\n\t\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_SLIDEBOX)\n\t\t\t\tplayer->pev->solid = SOLID_NOT;\n\t\t}\n\t}\n"""
+    text = replace_once(text, prethink_anchor, prethink_addition, "player.cpp mp_unduck and mp_semclip PreThink behavior")
+
+    touch_impl = """void CBasePlayer::Touch(CBaseEntity* pOther)\n{\n\tif (!pOther || !pOther->IsPlayer() || CVAR_GET_FLOAT("mp_semclip") == 0.0f)\n\t\treturn;\n\n\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t{\n\t\tCBaseEntity* player = UTIL_PlayerByIndex(i);\n\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_SLIDEBOX)\n\t\t\tplayer->pev->solid = SOLID_NOT;\n\t}\n\tg_flSemclipTime = gpGlobals->time;\n}\n\n"""
+    text = replace_once(text, "void CBasePlayer::PostThink()\n", touch_impl + "void CBasePlayer::PostThink()\n", "player.cpp semiclipping player contact handler")
+
+    postthink_anchor = "\tif( !IsAlive() )\n\t\tgoto pt_end;\t// intermission or finale\n"
+    postthink_addition = postthink_anchor + """\n\tif (CVAR_GET_FLOAT("mp_semclip") != 0.0f)\n\t{\n\t\tfor (int i = 1; i <= gpGlobals->maxClients; ++i)\n\t\t{\n\t\t\tCBaseEntity* player = UTIL_PlayerByIndex(i);\n\t\t\tif (player && player->IsPlayer() && player->pev->solid == SOLID_NOT)\n\t\t\t{\n\t\t\t\tplayer->pev->solid = SOLID_SLIDEBOX;\n\t\t\t\tUTIL_SetOrigin(player->pev, player->pev->origin);\n\t\t\t}\n\t\t}\n\t}\n"""
+    return replace_once(text, postthink_anchor, postthink_addition, "player.cpp semiclipping collision restore")
 
 
 def transform_game(text: str) -> str:
