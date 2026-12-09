@@ -573,8 +573,8 @@ def transform_displacerball(text: str) -> str:
 \t\tif (!attacker)
 \t\t\treturn 0.0f;
 \t\tpev->owner = attacker->edict();
-\t\t// Gravity Gun stage 2 is held/grabbed; stage 3 is release/throw.\n\\t\\tif (stage == 3)
-\t\t\tBallTouch(attacker);
+\t\tif (stage == 3)
+\\t\\t\\tBallTouch(attacker);
 \t\treturn 300.0f;
 \t}
 """
