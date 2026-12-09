@@ -337,6 +337,7 @@ grep -Fq 'CVAR_REGISTER(&mp_unduck);' port/gunmod/gunmod_rules.cpp || fail "Play
 grep -Fq 'mp_semclip' scripts/apply-gunmod-rules.py || fail "Player semiclipping behavior transform is missing"
 grep -Fq 'mp_unduck' scripts/apply-gunmod-rules.py || fail "Player stuck-crouch behavior transform is missing"
 grep -Fq 'Touch(CBaseEntity* pOther) override' scripts/apply-gunmod-rules.py || fail "Player semiclipping touch override is missing"
+grep -Fq '#ifndef CLIENT_DLL\\n\\tvoid Touch(CBaseEntity* pOther) override' scripts/apply-gunmod-rules.py || fail "Player semiclipping Touch override must remain server-only"
 grep -Fq 'case WEAPON_BIG_COCK:' scripts/apply-gunmod-rules.py || fail "mp_gunmod custom weapon availability gate is missing"
 grep -Fq 'case WEAPON_GATEOFBABYLON:' scripts/apply-gunmod-rules.py || fail "Gate of Babylon is not controlled by mp_gunmod"
 grep -Fq '#define WEAPON_GATEOFBABYLON' patches/featureful/0003-gate-of-babylon.patch || fail "Gate of Babylon weapon ID patch is missing"
