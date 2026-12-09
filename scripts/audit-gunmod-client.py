@@ -12,6 +12,14 @@ FEATUREFUL = ROOT / "upstream" / "halflife-featureful"
 
 HUD_MESSAGES = ("WeaponList", "CurWeapon", "AmmoX", "AmmoPickup", "WeapPickup", "ItemPickup")
 SECONDARY_MESSAGES = ("SecAmmoVal", "SecAmmoIcon")
+CUSTOM_SERVER_SOURCES = (
+    "gravgun.cpp", "ar2.cpp", "ar2ball.cpp", "big_cock.cpp",
+    "gateofbabylon.cpp", "shock.cpp", "shockrifle.cpp", "displacer.cpp",
+    "m249.cpp", "knife.cpp", "grapple.cpp", "prop.cpp",
+    "BMOD_flyingcrowbar.cpp", "bottle.cpp",
+)
+EVENT_MACRO = re.compile(r"\b(?:PLAYBACK_EVENT(?:_FULL)?|PRECACHE_EVENT)\s*\(")
+
 WEAPON_IDS = {
     "WEAPON_GRAVGUN": (17, 31),
     "WEAPON_BIG_COCK": (18, 33),
@@ -57,6 +65,20 @@ def check_message_contract(tree: Path, label: str) -> list[str]:
     if "MAX_SEC_AMMO_VALUES" not in secondary:
         failures.append(f"{label}: secondary ammo display capacity is not declared")
     return failures
+
+def collect_custom_weapon_event_calls(tree: Path) -> list[str]:
+    calls = []
+    for filename in CUSTOM_SERVER_SOURCES:
+        path = tree / "dlls" / filename
+        if not path.is_file():
+            continue
+        source = path.read_text(encoding="utf-8", errors="ignore")
+        source = re.sub(r"/\*.*?\*/", " ", source, flags=re.S)
+        source = re.sub(r"//[^\n]*", " ", source)
+        for line_number, line in enumerate(source.splitlines(), 1):
+            if EVENT_MACRO.search(line):
+                calls.append(f"{filename}:{line_number}: {line.strip()}")
+    return calls
 
 def event_asset_exists(tree: Path, event: str) -> bool:
     candidates = (
@@ -117,6 +139,11 @@ def main() -> int:
             failures.append(f"Gunmod: {name} expected {gunmod_expected}, got {gunmod_ids.get(name)!r}")
         if featureful_ids.get(name) != featureful_expected:
             failures.append(f"Featureful integration: {name} expected {featureful_expected}, got {featureful_ids.get(name)!r}")
+
+    custom_event_calls = collect_custom_weapon_event_calls(GUNMOD)
+    print(f"Gunmod custom server weapon event macro call sites: {len(custom_event_calls)}")
+    for call in custom_event_calls:
+        print(f"CUSTOM WEAPON EVENT: {call}")
 
     manifest = require_file(GUNMOD / "cl_dll" / "Android.mk")
     for forbidden in ("../dlls/gravgun.cpp", "../dlls/ar2.cpp",
