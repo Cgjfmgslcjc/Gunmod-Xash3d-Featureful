@@ -51,6 +51,25 @@ def source_files(root: Path):
         if path.is_file() and path.suffix.lower() in CODE_SUFFIXES and ".git" not in path.parts:
             yield path
 
+def strip_disabled_cpp_blocks(text: str) -> str:
+    # Exclude sample/test code wrapped in #if 0 (for example Gunmod's
+    # unused my_monster SDK template) from runtime registration inventories.
+    output = []
+    disabled_depth = 0
+    for line in text.splitlines(keepends=True):
+        directive = line.strip()
+        if disabled_depth:
+            if re.match(r"#\s*(if|ifdef|ifndef)\b", directive):
+                disabled_depth += 1
+            elif re.match(r"#\s*endif\b", directive):
+                disabled_depth -= 1
+            continue
+        if re.match(r"#\s*if\s+0(?:\s|$)", directive):
+            disabled_depth = 1
+            continue
+        output.append(line)
+    return "".join(output)
+
 def extract_braced_body(text: str, open_brace: int) -> str:
     depth = 0
     for index in range(open_brace, len(text)):
@@ -69,7 +88,9 @@ def collect_entity_inventory(roots: list[tuple[Path, str]]):
     for root, label in roots:
         for path in source_files(root):
             try:
-                source = strip_cpp_comments(path.read_text(encoding="utf-8", errors="ignore"))
+                source = strip_disabled_cpp_blocks(
+                    strip_cpp_comments(path.read_text(encoding="utf-8", errors="ignore"))
+                )
             except OSError:
                 continue
             relative = path.relative_to(root).as_posix()
