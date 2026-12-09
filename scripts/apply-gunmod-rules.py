@@ -705,6 +705,33 @@ def transform_displacerball(text: str) -> str:
 \t}
 """
     text = replace_once(text, anchor, addition, "Displacer Ball Gravity Gun interaction hook")
+
+    # Restore Gunmod's green smoke BeamFollow trail on the projectile.
+    text = replace_once(
+        text,
+        "PrecacheEntityResourcesWithOwnVisual(spriteVisual);",
+        'PrecacheEntityResourcesWithOwnVisual(spriteVisual);\n\tPRECACHE_MODEL("sprites/smoke.spr");',
+        "Displacer Ball Gunmod smoke trail precache",
+    )
+    text = replace_once(
+        text,
+        "\tm_iBeams = 0;\n}",
+        """\tm_iBeams = 0;
+
+\tMESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);
+\t\tWRITE_BYTE(TE_BEAMFOLLOW);
+\t\tWRITE_SHORT(entindex());
+\t\tWRITE_SHORT(g_engfuncs.pfnModelIndex("sprites/smoke.spr"));
+\t\tWRITE_BYTE(6);
+\t\tWRITE_BYTE(4);
+\t\tWRITE_BYTE(0);
+\t\tWRITE_BYTE(224);
+\t\tWRITE_BYTE(155);
+\t\tWRITE_BYTE(255);
+\tMESSAGE_END();
+}""",
+        "Displacer Ball Gunmod green smoke trail",
+    )
     return replace_once(
         text,
         "#define DISPLACERBALL_SPEED 500.0f",
