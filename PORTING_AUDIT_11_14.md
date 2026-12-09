@@ -361,3 +361,13 @@ Status: Snark Gravity Gun interaction is source-implemented and ARM64 compile-ve
 - Added static checks for all four new transform functions and their source registration. The ARM64 native-only workflow for commit 7558314b7441facc038a3f7bf07bb4f232bd057d completed successfully (run 48320320662). Both libhl_android_arm64.so and libclient_android_arm64.so compiled, passed AArch64 ELF verification and were uploaded as artifact 16294456990. Device interaction behavior remains untested.
 
 Status: grenade, RPG rocket, weapon box and crossbow bolt Gravity Gun hooks are source-implemented and ARM64 compile-verified; runtime interaction tests remain.
+
+
+## 32 — Restore optional player semiclipping and stuck-crouch behavior
+
+- The pinned Gunmod player code uses mp_unduck to detect a blocked standing hull while the player requests duck without jumping, then restores the duck view offset/hull and invokes FixPlayerCrouchStuck.
+- Gunmod mp_semclip temporarily changes all player SOLID_SLIDEBOX entities to SOLID_NOT after player contact, keeps the window open for 0.5 seconds, and restores collision boxes in PostThink. The upstream PostThink loop excludes the last client index; the port uses an inclusive maxClients bound.
+- Added mp_unduck and mp_semclip as server cvars with original default 0, added the server-only CBasePlayer::Touch override, and transformed Featureful PreThink/PostThink to restore the optional behavior. The Touch declaration is guarded by CLIENT_DLL because the client library does not link the server player.cpp implementation.
+- The ARM64 native-only workflow for commit 32f8993a616a6824c22790a2d9ff2b30d1572749 completed successfully (run 48322552592, run number 270). Both game libraries passed AArch64 ELF verification and were uploaded as artifact 16296380488. Runtime collision and crouch tests remain pending.
+
+Status: optional mp_unduck/mp_semclip behavior is source-implemented and ARM64 compile-verified; device gameplay behavior remains untested.
