@@ -567,7 +567,7 @@ def transform_grapple_tonguetip(text: str) -> str:
 def transform_displacerball(text: str) -> str:
     anchor = "\tvoid EXPORT BallTouch(CBaseEntity *pOther);\n"
     addition = """\tvoid EXPORT BallTouch(CBaseEntity *pOther);
-\t// Gunmod allows the Gravity Gun to trigger the displacer ball on release.
+\t// Gunmod triggers the Displacer Ball during the Gravity Gun stage-2 hold interaction.
 \tfloat TouchGravGun(CBaseEntity* attacker, int stage) override
 \t{
 \t\tif (!attacker)
