@@ -371,3 +371,11 @@ Status: grenade, RPG rocket, weapon box and crossbow bolt Gravity Gun hooks are 
 - The ARM64 native-only workflow for commit 32f8993a616a6824c22790a2d9ff2b30d1572749 completed successfully (run 48322552592, run number 270). Both game libraries passed AArch64 ELF verification and were uploaded as artifact 16296380488. Runtime collision and crouch tests remain pending.
 
 Status: optional mp_unduck/mp_semclip behavior is source-implemented and ARM64 compile-verified; device gameplay behavior remains untested.
+
+
+## 33 — Entity dump field-type switch warning cleanup
+
+- The ARM64 compiler warned that the inner FIELD_CLASSPTR/FIELD_EVARS/FIELD_EDICT/FIELD_ENTITY/FIELD_EHANDLE switch did not enumerate unrelated FIELD_TYPE values. Added an explicit default branch; unsupported pointer-like field kinds remain safely ignored rather than being interpreted with the wrong layout.
+- Source verification passed, and the ARM64 native-only workflow for commit ddba6e7a0cf9b2c08362fb087be29534e20fccdd completed successfully (run 48323396602, run number 272). Both game libraries passed AArch64 ELF verification and were uploaded as artifact 16295865533.
+
+Status: Entity dump switch warning cleanup is ARM64 compile-verified; device testing remains pending.
