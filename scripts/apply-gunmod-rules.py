@@ -61,7 +61,7 @@ def transform_player_header(text: str) -> str:
 
 def transform_player_cpp(text: str) -> str:
     text = replace_once(text, '#include "weapon_carry_categories.h"\n', '#include "weapon_carry_categories.h"\n\nstatic float g_flSemclipTime = -1.0f;\n', "player.cpp semiclipping timestamp")
-    text = replace_once(text, '\tpev->classname = MAKE_STRING( "player" );\n', '\tpev->classname = MAKE_STRING( "player" );\n\tm_bSitted = false;\n\tm_bSemclipDisabled = false;\n', "player.cpp reset bottle-sitting and semiclipping state")
+    text = replace_once(text, '\tpev->classname = MAKE_STRING( "player" );\n', '\tpev->classname = MAKE_STRING( "player" );\n\tm_bSitted = false;\n\tm_bSemclipDisabled = false;\n\tif (g_flSemclipTime > gpGlobals->time) g_flSemclipTime = -1.0f;\n', "player.cpp reset bottle-sitting and semiclipping state")
     text = replace_once(text, '\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', '\tDEFINE_FIELD( CBasePlayer, m_bSitted, FIELD_BOOLEAN ),\n\tDEFINE_FIELD( CBasePlayer, m_bSemclipDisabled, FIELD_BOOLEAN ),\n\t//DEFINE_FIELD( CBasePlayer, m_fOnTarget, FIELD_BOOLEAN ), // Don\'t need to restore\n', "player.cpp save bottle-sitting state")
 
     prethink_anchor = "\tif( m_afPhysicsFlags & PFLAG_ONBARNACLE )\n\t{\n\t\tpev->velocity = g_vecZero;\n\t}\n"
