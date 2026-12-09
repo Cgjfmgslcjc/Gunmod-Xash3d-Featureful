@@ -85,6 +85,15 @@ def transform_game(text: str) -> str:
 
 
 def transform_multiplay(text: str) -> str:
+    # Featureful's native Co-op keepinventory matches players by auth ID + name.
+    # The pinned upstream helper computes uid but accidentally returns UNKNOWN
+    # unconditionally, so every player matches the same fallback identity.
+    text = replace_once(
+        text,
+        '\telse strncpy( uid, authid, 32 );\n\n\treturn "UNKNOWN";',
+        '\telse strncpy( uid, authid, 32 );\n\tuid[32] = \'\\0\';\n\n\treturn uid;',
+        "multiplay_gamerules.cpp return computed Co-op player auth ID",
+    )
     text = replace_once(
         text,
         '#include\t"trains.h"\n',
