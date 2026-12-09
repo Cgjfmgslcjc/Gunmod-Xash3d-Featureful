@@ -74,7 +74,7 @@ def transform_cbase_header(text: str) -> str:
 
 def transform_cbase_save(text: str) -> str:
     anchor = "\tDEFINE_FIELD( CBaseEntity, m_EFlags, FIELD_CHARACTER ),\n"
-    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iGravGunOwner, FIELD_INTEGER ),\n\tDEFINE_FIELD( CBaseEntity, m_iEntToolsState, FIELD_INTEGER ),\n\tDEFINE_ARRAY( CBaseEntity, m_szEntToolsOwner, FIELD_CHARACTER, 33 ),\n"
+    insertion = anchor + "\tDEFINE_FIELD( CBaseEntity, m_iEntToolsState, FIELD_INTEGER ),\n\tDEFINE_ARRAY( CBaseEntity, m_szEntToolsOwner, FIELD_CHARACTER, 33 ),\n"
     return replace_once(text, anchor, insertion, "Persist Gunmod Entity Tools ownership metadata")
 
 
