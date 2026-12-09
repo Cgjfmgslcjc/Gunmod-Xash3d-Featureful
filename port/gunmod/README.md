@@ -63,7 +63,7 @@ The server-side port exposes:
 
 When mp_enttools_enable 1 is set, server-console commands ent_chown and ent_rungc are registered. ent_chown <oldowner|*> <pattern|*> <newowner|-> <oldstate> <newstate> supports explicit clearing to state 0 with -; ent_rungc [owner_uid] only collects temporary state-1 entities. Neither command removes state-2 imported entities.
 
-This does not yet recreate GGM account registration or the original ent_import workflow. No automatic owner assignment is claimed for engine-native ent_create, because its creator identity is not currently exposed to this game-DLL integration. The ownership policy hooks for ent_fire (checkowner, lockmapentities, and player-target filtering) are also not yet wired into the engine command implementation.
+This does not yet recreate GGM account registration or the original ent_import workflow. Preserve the original Gunmod ent_create ownership behavior as part of the creation path; do not add a second, redundant owner-assignment mechanism. The standalone ownership-policy helper for ent_fire (checkowner, lockmapentities, and player-target filtering) is implemented, but is not yet wired into the engine's native command implementation.
 
 
 ### GGM account identity dependency
