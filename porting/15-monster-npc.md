@@ -39,9 +39,9 @@ The ARM64 build passed compilation of the new Snark/Crossbow interaction changes
 
 ## Status
 - [x] Dedicated branch created from `main`.
-- [ ] Build a classname and function-level delta inventory.
-- [ ] Implement only missing Gunmod-specific hooks/entities.
-- [ ] Android ARM64 compile.
+- [x] Build a classname and function-level delta inventory for the implemented Gravity Gun interaction slice.
+- [x] Implement missing Snark and Crossbow Bolt hooks; reuse existing Hornet, base-monster, Displacer and Shock hooks.
+- [x] ARM64 translation-unit compilation of the changed monster sources (full build remains blocked by unrelated Gate of Babylon error in the recorded run).
 - [ ] Runtime/map verification.
 
 ## Coordination
