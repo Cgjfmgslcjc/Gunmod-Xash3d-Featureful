@@ -9,7 +9,7 @@ Legend:
 
 ## Latest shared ARM64 validation
 
-The latest complete ARM64 native-only build is run `48323396602` (run number 272, commit `ddba6e7a0cf9b2c08362fb087be29534e20fccdd`). Both `libhl_android_arm64.so` and `libclient_android_arm64.so` compiled, passed the AArch64 library verification step, and were uploaded. Artifact `16295865533` (`gunmod-native-arm64-ddba6e7a0cf9b2c08362fb087be29534e20fccdd`) is 31,012,415 bytes and expires 2026-12-23. This is a native-library artifact only; no APK was assembled and no device runtime test was performed.
+The latest complete ARM64 native-only build is run `48556913668` (run number 345, commit `c3dfeae727d50d4c4d980a3428684b024e53bccc`). Both `libhl_android_arm64.so` and `libclient_android_arm64.so` compiled, passed the AArch64 ELF verification step, and were uploaded. Artifact `16409649023` (`gunmod-native-arm64-c3dfeae727d50d4c4d980a3428684b024e53bccc`) is 30,925,115 bytes and expires 2026-12-24. The GameDLL exports `GiveFnptrsToDll`, `GetEntityAPI`, `GetEntityAPI2` and `GetNewDLLFunctions`; symbol/string inspection confirms the Gravity Gun, AR2 weapon/energy sphere, physics prop (`CProp`), bottle (`CBottle`) and flying crowbar code is present. The Chinese launcher APK packaging also passed in run `48556913547` (artifact `16410418411`), and its APK contains both ARM64 game libraries plus a 104-entry, 9.90 MB Gunmod `extras.pak`. This verifies compilation and package contents; device runtime/gameplay testing remains pending.
 
 ## Custom weapons
 

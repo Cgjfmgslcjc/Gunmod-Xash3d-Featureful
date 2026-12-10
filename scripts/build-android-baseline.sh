@@ -80,6 +80,8 @@ done
 python3 "$ROOT/scripts/apply-ar2-disintegration.py"
 python3 "$ROOT/scripts/apply-gunmod-rules.py"
 if [[ "$NATIVE_ONLY" == false ]]; then
+  # Replace Featureful's minimal English launcher with the Chinese Gunmod UI.
+  python3 "$ROOT/scripts/apply-gunmod-launcher.py"
   python3 "$ROOT/scripts/apply-gunmod-assets.py"
 
   # Build the exact original Gunmod Android extras.pak from the pinned submodule.

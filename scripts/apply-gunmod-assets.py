@@ -37,7 +37,13 @@ def transform(text: str) -> str:
     }
 
 """
-    text = replace_once(text, "    private void startGame(String argv) {\n", helper + "    private void startGame(String argv) {\n", "MainActivity PAK extraction helper")
+    if "private java.io.File installGunmodPak()" not in text:
+        text = replace_once(
+            text,
+            "    private void startGame(String argv) {\n",
+            helper + "    private void startGame(String argv) {\n",
+            "MainActivity PAK extraction helper",
+        )
     launch = """        java.io.File gunmodPak;
         try {
             gunmodPak = installGunmodPak();
@@ -51,13 +57,20 @@ def transform(text: str) -> str:
         }
 
 """
-    text = replace_once(text, "    private void startGame(String argv) {\n", "    private void startGame(String argv) {\n" + launch, "MainActivity launch-time PAK extraction")
-    text = replace_once(
-        text,
-        '        intent.putExtra("package", getPackageName());\n',
-        '        intent.putExtra("package", getPackageName());\n        intent.putExtra("pakfile", gunmodPak.getAbsolutePath());\n',
-        "MainActivity Xash3D extras.pak intent",
-    )
+    if "gunmodPak = installGunmodPak();" not in text:
+        text = replace_once(
+            text,
+            "    private void startGame(String argv) {\n",
+            "    private void startGame(String argv) {\n" + launch,
+            "MainActivity launch-time PAK extraction",
+        )
+    if 'intent.putExtra("pakfile", gunmodPak.getAbsolutePath());' not in text:
+        text = replace_once(
+            text,
+            '        intent.putExtra("package", getPackageName());\n',
+            '        intent.putExtra("package", getPackageName());\n        intent.putExtra("pakfile", gunmodPak.getAbsolutePath());\n',
+            "MainActivity Xash3D extras.pak intent",
+        )
     return text
 
 def main() -> int:

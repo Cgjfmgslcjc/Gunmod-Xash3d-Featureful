@@ -1,8 +1,15 @@
-name: Android ARM64 packaging (manual only while port is incomplete)
+name: Gunmod Android ARM64 APK packaging (manual)
 
-# Deliberately manual-only: this package is not a playable/full Gunmod build.
-# Do not run until the porting matrix is complete and runtime checks are ready.
+# Manual build: produces an installable launcher + mod APK for device testing.
 on:
+  push:
+    branches:
+      - feature/chinese-gunmod-launcher
+    paths:
+      - "scripts/**"
+      - "patches/featureful/**"
+      - "port/gunmod/**"
+      - ".github/workflows/android-baseline.yml"
   workflow_dispatch:
 
 permissions:
