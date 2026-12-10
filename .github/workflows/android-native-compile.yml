@@ -9,6 +9,7 @@ on:
       - "scripts/apply-gunmod-crowbar.py"
       - "scripts/apply-gunmod-launcher.py"
       - "scripts/apply-ar2-disintegration.py"
+      - "scripts/apply-ar2-ammo.py"
       - "scripts/build-android-baseline.sh"
       - "scripts/verify-upstreams.sh"
       - "scripts/audit-gunmod-hud.py"
