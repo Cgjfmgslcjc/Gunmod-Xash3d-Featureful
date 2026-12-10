@@ -2,6 +2,14 @@ name: Gunmod Android ARM64 APK packaging (manual)
 
 # Manual build: produces an installable launcher + mod APK for device testing.
 on:
+  push:
+    branches:
+      - feature/chinese-gunmod-launcher
+    paths:
+      - "scripts/**"
+      - "patches/featureful/**"
+      - "port/gunmod/**"
+      - ".github/workflows/android-baseline.yml"
   workflow_dispatch:
 
 permissions:
