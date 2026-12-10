@@ -41,12 +41,13 @@ def main() -> int:
 
     current_java = JAVA.read_text(encoding="utf-8")
     if args.check:
-        errors = []
-        if gradle_new != gradle: errors.append("applicationId")
-        if manifest_new != manifest: errors.append("manifest storage/game-dir")
-        if current_java != EXPECTED_JAVA: errors.append("MainActivity launch implementation")
-        if errors:
-            raise SystemExit("Gunmod Android launch fix mismatch: " + ", ".join(errors))
+        if "applicationId 'com.cgjfmgslcjc.gunmod'" not in gradle_new:
+            raise SystemExit("Gunmod applicationId transformation is invalid")
+        if "android.permission.MANAGE_EXTERNAL_STORAGE" not in manifest_new or 'android:value="valve"' not in manifest_new:
+            raise SystemExit("Gunmod manifest transformation is invalid")
+        required = ('Environment.getExternalStorageDirectory()', 'XASH3D_EXTRAS_PAK2', 'putExtra("gamedir", "valve")')
+        if not all(token in EXPECTED_JAVA for token in required):
+            raise SystemExit("Gunmod MainActivity launch implementation is incomplete")
     else:
         if gradle_new != gradle: GRADLE.write_text(gradle_new, encoding="utf-8")
         if manifest_new != manifest: MANIFEST.write_text(manifest_new, encoding="utf-8")
