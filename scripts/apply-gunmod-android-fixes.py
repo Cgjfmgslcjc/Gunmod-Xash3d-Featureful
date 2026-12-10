@@ -45,7 +45,7 @@ def main() -> int:
             raise SystemExit("Gunmod applicationId transformation is invalid")
         if "android.permission.MANAGE_EXTERNAL_STORAGE" not in manifest_new or 'android:value="valve"' not in manifest_new:
             raise SystemExit("Gunmod manifest transformation is invalid")
-        required = ('Environment.getExternalStorageDirectory()', 'XASH3D_EXTRAS_PAK2', 'putExtra("gamedir", "valve")')
+        required = ('Environment.getExternalStorageDirectory()', 'putExtra(\"pakfile\", gunmodPak.getAbsolutePath())', 'putExtra("gamedir", "valve")')
         if not all(token in EXPECTED_JAVA for token in required):
             raise SystemExit("Gunmod MainActivity launch implementation is incomplete")
     else:
