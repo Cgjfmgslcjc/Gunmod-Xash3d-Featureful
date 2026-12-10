@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feature/chinese-gunmod-launcher
+      - fix/android-launch-crash-throw-crowbar
     paths:
       - "scripts/**"
       - "patches/featureful/**"
