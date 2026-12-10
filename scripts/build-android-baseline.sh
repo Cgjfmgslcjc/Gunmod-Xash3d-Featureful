@@ -79,6 +79,8 @@ done
 
 python3 "$ROOT/scripts/apply-ar2-disintegration.py"
 python3 "$ROOT/scripts/apply-gunmod-rules.py"
+# Register the custom AR2 ammo pools and precache both pickup entities.
+python3 "$ROOT/scripts/apply-ar2-ammo.py"
 # Add the original Gunmod/BubbleMod secondary-attack crowbar throw.
 python3 "$ROOT/scripts/apply-gunmod-crowbar.py"
 if [[ "$NATIVE_ONLY" == false ]]; then

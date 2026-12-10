@@ -1317,8 +1317,6 @@ def main() -> int:
     args = parser.parse_args()
     targets = [
         (FEATUREFUL / "dlls" / "CMakeLists.txt", transform_cmake),
-        (FEATUREFUL / "cl_dll" / "CMakeLists.txt", transform_client_cmake),
-        (FEATUREFUL / "cl_dll" / "ev_hldm.cpp", transform_big_cock_client_tracers),
         (FEATUREFUL / "dlls" / "cbase.cpp", transform_cbase_save),
         (FEATUREFUL / "dlls" / "player.h", transform_player_header),
         (FEATUREFUL / "dlls" / "player.cpp", transform_player_cpp),

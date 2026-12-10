@@ -43,6 +43,8 @@ git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0001-enable-gunmod-pro
 git -C "$PATCH_CHECK_DIR" apply "$ROOT/patches/featureful/0003-gate-of-babylon.patch" || fail "Gate of Babylon weapon registry patch failed in disposable patch check"
 GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-gunmod-rules.py" --check >/dev/null || fail "Featureful Gunmod source adapters, including Entity Tools save hooks, do not apply cleanly"
 GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-gunmod-rules.py" >/dev/null || fail "Featureful source adapters failed on the disposable patched SDK checkout"
+GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-ar2-ammo.py" --check || fail "AR2 ammo registration adapter cannot apply cleanly"
+GUNMOD_FEATUREFUL_DIR="$PATCH_CHECK_DIR" python3 "$ROOT/scripts/apply-ar2-ammo.py" || fail "AR2 ammo registration adapter failed on the disposable patched SDK checkout"
 # Verify the transformed Displacer values against the original Gunmod contract.
 for check in \
   'p->iSlot = 3;' \
@@ -130,6 +132,7 @@ echo "OK: Featureful Android launcher can mount the Gunmod extras.pak through Xa
 
 python3 scripts/apply-gunmod-android-fixes.py --check || fail "Gunmod Android package ID or shared-storage launch adapter is invalid"
 python3 scripts/apply-gunmod-crowbar.py --check || fail "Gunmod thrown-crowbar adapter cannot apply cleanly"
+python3 scripts/apply-ar2-ammo.py --check || fail "Gunmod AR2 ammo registration or pickup precache is incomplete"
 echo "OK: Gunmod Android launch fixes and thrown crowbar adapters are source-valid"
 
 python3 scripts/package-gunmod-assets.py --check || fail "Pinned Gunmod Android asset archive is incomplete"
