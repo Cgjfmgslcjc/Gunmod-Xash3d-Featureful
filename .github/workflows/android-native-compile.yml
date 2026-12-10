@@ -6,6 +6,7 @@ on:
       - "port/gunmod/**"
       - "patches/featureful/**"
       - "scripts/apply-gunmod-rules.py"
+      - "scripts/apply-gunmod-crowbar.py"
       - "scripts/apply-gunmod-launcher.py"
       - "scripts/apply-ar2-disintegration.py"
       - "scripts/build-android-baseline.sh"
