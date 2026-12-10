@@ -79,10 +79,15 @@ done
 
 python3 "$ROOT/scripts/apply-ar2-disintegration.py"
 python3 "$ROOT/scripts/apply-gunmod-rules.py"
+# Add the original Gunmod/BubbleMod secondary-attack crowbar throw.
+python3 "$ROOT/scripts/apply-gunmod-crowbar.py"
 if [[ "$NATIVE_ONLY" == false ]]; then
   # Replace Featureful's minimal English launcher with the Chinese Gunmod UI.
   python3 "$ROOT/scripts/apply-gunmod-launcher.py"
   python3 "$ROOT/scripts/apply-gunmod-assets.py"
+  # Give Gunmod a distinct applicationId and place extras.pak where the
+  # separately installed Xash3D engine process can actually read it.
+  python3 "$ROOT/scripts/apply-gunmod-android-fixes.py"
 
   # Build the exact original Gunmod Android extras.pak from the pinned submodule.
   # The generated binary stays in the Featureful build worktree and is not committed.

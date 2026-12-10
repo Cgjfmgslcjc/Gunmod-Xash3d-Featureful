@@ -128,6 +128,10 @@ echo "OK: Gunmod non-Co-op spawn-rule adapter is compatible with the pinned Feat
 python3 scripts/apply-gunmod-assets.py --check || fail "Gunmod Android launcher PAK integration cannot apply cleanly"
 echo "OK: Featureful Android launcher can mount the Gunmod extras.pak through Xash3D 0.21"
 
+python3 scripts/apply-gunmod-android-fixes.py --check || fail "Gunmod Android package ID or shared-storage launch adapter is invalid"
+python3 scripts/apply-gunmod-crowbar.py --check || fail "Gunmod thrown-crowbar adapter cannot apply cleanly"
+echo "OK: Gunmod Android launch fixes and thrown crowbar adapters are source-valid"
+
 python3 scripts/package-gunmod-assets.py --check || fail "Pinned Gunmod Android asset archive is incomplete"
 echo "OK: pinned Gunmod Android PAK source assets are complete"
 
