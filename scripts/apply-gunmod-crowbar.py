@@ -44,9 +44,9 @@ void CCrowbar::Precache()
 #endif
 }
 
-#ifndef CLIENT_DLL
 void CCrowbar::SecondaryAttack()
 {
+#ifndef CLIENT_DLL
 \t// Gunmod's thrown crowbar cannot be detached while fully submerged.
 \tif (!m_pPlayer || m_pPlayer->pev->waterlevel == 3)
 \t\treturn;
@@ -58,8 +58,10 @@ void CCrowbar::SecondaryAttack()
 \t\t"weapons/cbar_miss1.wav", 1.0f, ATTN_NORM, 0, 94 + RANDOM_LONG(0, 15));
 \tSendWeaponAnim(CROWBAR_ATTACK1MISS);
 \tm_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.25f;
+#endif
 }
 
+#ifndef CLIENT_DLL
 void CCrowbar::CreateThink()
 {
 \tCBasePlayer* player = m_pPlayer;
