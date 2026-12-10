@@ -33,7 +33,7 @@ def transform(text: str) -> str:
     text = replace_once(text,
 '''LINK_WEAPON_TO_CLASS( weapon_crowbar, CCrowbar )
 
-bool CCrowbar::GetItemInfo(ItemInfo *p)''',
+bool CCrowbar::GetItemInfo( ItemInfo *p )''',
 '''LINK_WEAPON_TO_CLASS( weapon_crowbar, CCrowbar )
 
 void CCrowbar::Precache()
