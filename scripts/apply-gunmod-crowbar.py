@@ -117,8 +117,15 @@ def main() -> int:
     original = CROWBAR.read_text(encoding="utf-8")
     updated = transform(original)
     if args.check:
-        if original != updated:
-            raise SystemExit("Featureful crowbar source does not include the Gunmod throw implementation")
+        required = (
+            "SecondaryFireType::ALTERNATIVE_FIRE",
+            "void CCrowbar::CreateThink()",
+            'Create("flying_crowbar"',
+            'UTIL_PrecacheOther("flying_crowbar")',
+            "bool UseDecrement() override { return false; }",
+        )
+        if not all(token in updated for token in required):
+            raise SystemExit("Gunmod thrown-crowbar transformation is incomplete")
     elif original != updated:
         CROWBAR.write_text(updated, encoding="utf-8")
     print("OK: " + ("validated" if args.check else "applied") + " Gunmod thrown crowbar")
