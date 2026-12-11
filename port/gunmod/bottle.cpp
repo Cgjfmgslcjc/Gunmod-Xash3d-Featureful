@@ -71,10 +71,10 @@ public:
         if (!other || !other->IsPlayer())
             return;
         CBasePlayer* player = static_cast<CBasePlayer*>(other);
-        if (!player->m_bSitted && (player->pev->button & IN_DUCK) &&
+        if (!player->pev->iuser3 && (player->pev->button & IN_DUCK) &&
             other->pev->absmin.z >= (pev->origin.z + pev->maxs.z - 1.0f))
         {
-            player->m_bSitted = true;
+            player->pev->iuser3 = true;
             UTIL_ShowMessage("Congratulations!\nYou sat down on the bottle", player);
             char message[256] = {};
             if (player->pev->netname)
