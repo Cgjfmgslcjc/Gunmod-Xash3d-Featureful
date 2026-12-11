@@ -55,7 +55,7 @@ jobs:
           if mirror not in settings_text:
               if settings_text.count("mavenCentral()") != 2:
                   raise SystemExit("Unexpected Xash3D Gradle repository layout")
-              settings_text = settings_text.replace("mavenCentral()", mirror + "\\n\\t\\t" + "mavenCentral()")
+              settings_text = settings_text.replace("mavenCentral()", mirror + "\n\t\t" + "mavenCentral()")
               settings.write_text(settings_text)
           PY
           chmod +x upstream/xash3d-fwgs/android/gradlew
