@@ -69,9 +69,13 @@ Gunmod-exclusive weapons are compiled as extension sources: Gravity Gun, AR2, Bi
 
 ## Source-list finding
 
-The pinned Gunmod Android server build explicitly includes additional sources beyond the stock Half-Life/Featureful baseline, including `gravgun.cpp`, `ar2.cpp`, `big_cock.cpp`, `gateofbabylon.cpp`, `shock.cpp`, `shockrifle.cpp`, `displacer.cpp`, `m249.cpp`, `knife.cpp`, `gunmod.cpp`, `BMOD_flyingcrowbar.cpp`, `bottle.cpp`, `grapple.cpp`, `unpredictedweapon.cpp`, `coop.cpp`, `gravgunmod.cpp`, `enttools.cpp` and `prop.cpp`. Featureful already contains server implementations for several Gunmod-compatible weapons (M249, Knife, Shock Rifle, Displacer and Grapple). The integration patch enables these existing implementations in the mod feature registry; M249, Knife and Shock Rifle have received initial Gunmod parity adapters, while Displacer and Grapple still need deeper behavior audits. Featureful's Shock Beam entity already implements most of the original shock projectile/effect behavior; this port restores its Gravity Gun redirect hook. The current integration adds the Gunmod rules module, adapted prop/Gravity Gun/AR2/AR2 energy-ball sources, initial Big Cock/Flying Crowbar/Bottle sources, and the initial Gate of Babylon weapon/portal/bolt implementation to the Featureful **server** target. Big Cock's configurable weapon class is also compiled into the Featureful **client** target so the generic client event handler can resolve its weapon parameters; its ammo pickup entity remains server-only. Therefore the current port is demonstrably incomplete even before runtime testing.
+The pinned Gunmod Android source includes both weapons and gameplay systems that are already implemented by Featureful. The integration now classifies the shared weapons as upstream-native rather than porting them a second time:
 
-The original Gunmod Android client build also contains its own client DLL/HUD implementation; simply reusing Featureful's client library does not establish HUD or visual parity. However, the custom weapon source files are not in the original client Android source list, so their server-authoritative design must be preserved rather than inventing client-side prediction for all weapons.
+- Featureful-native and reused unchanged: M249, Knife, Shock Rifle, Displacer and Grapple.
+- Gunmod-exclusive weapons retained in the extension layer: Gravity Gun, AR2, Big Cock and Gate of Babylon.
+- Gunmod-exclusive entities/systems retained in the extension layer: physics prop, bottle, flying-crowbar projectile and timed Gunmod grenade.
+
+The old build-time patch series and Python source-rewriting adapters have been removed. The only integration path for server/client code is the external CMake overlay. The Featureful submodule must remain clean at its pinned commit before and after the native build. Differences between Gunmod and Featureful implementations of shared weapons are deliberately left to upstream Featureful rather than patched into SDK source.
 
 ## Completion criteria
 
