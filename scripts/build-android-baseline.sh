@@ -28,20 +28,24 @@ APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 # Gradle arguments, mirror ordering and ABI selection are temporary build
 # settings. Restore the pinned Featureful Android build file on every exit.
 GRADLE_FILE="$ANDROID_DIR/app/build.gradle"
+ROOT_GRADLE_FILE="$ANDROID_DIR/build.gradle"
 GRADLE_BACKUP="$(mktemp)"
+ROOT_GRADLE_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
+cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
-  rm -f "$GRADLE_BACKUP"
+  cp "$ROOT_GRADLE_BACKUP" "$ROOT_GRADLE_FILE"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
 verify_featureful_sdk_clean() {
-  git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake || {
+  git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
     echo "Featureful SDK C++/CMake source was modified by the Gunmod build" >&2
     exit 7
   }
-  git -C "$FEATUREFUL" diff --cached --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake || {
+  git -C "$FEATUREFUL" diff --cached --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
     echo "Featureful SDK C++/CMake source has staged modifications" >&2
     exit 8
   }
