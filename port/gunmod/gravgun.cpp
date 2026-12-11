@@ -12,6 +12,7 @@ Created by Solexid
 #include "monsters.h"
 #include "soundent.h"
 #include "weapons.h"
+#include "gunmod_weapon_ids.h"
 #include "nodes.h"
 #include "effects.h"
 #include "customentity.h"
