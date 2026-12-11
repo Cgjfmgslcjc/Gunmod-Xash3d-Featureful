@@ -2,6 +2,8 @@
 #include "util.h"
 #include "cbase.h"
 #include "weapons.h"
+#include "gunmod_rules.h"
+#include "gunmod_weapon_ids.h"
 #include "player.h"
 #include "gamerules.h"
 #include "soundent.h"
@@ -39,7 +41,7 @@ public:
 	void EXPORT BubbleThink();
 	void EXPORT BoltTouch(CBaseEntity* other);
 	void EXPORT RemoveThink();
-	float TouchGravGun(CBaseEntity* attacker, int stage) override;
+	float TouchGravGun(CBaseEntity* attacker, int stage);
 
 #ifndef CLIENT_DLL
 	int Save(CSave& save) override;
@@ -89,6 +91,7 @@ public:
 	void Spawn() override;
 	void Precache() override;
 	int WeaponId() const override { return WEAPON_GATEOFBABYLON; }
+	bool IsEnabledInMod() override { return true; }
 	int ObjectCaps() override { return FCAP_ACROSS_TRANSITION; }
 	bool UseDecrement() override { return false; }
 	bool GetItemInfo(ItemInfo* info) override;
@@ -472,6 +475,7 @@ void CGateOfBabylon::Spawn()
 
 void CGateOfBabylon::Precache()
 {
+	GunmodRules_RegisterCVars();
 	PRECACHE_MODEL("models/w_crowbar.mdl");
 	PRECACHE_MODEL("models/v_crowbar.mdl");
 	PRECACHE_MODEL("models/p_crowbar.mdl");

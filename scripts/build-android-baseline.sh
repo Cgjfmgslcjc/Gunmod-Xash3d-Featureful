@@ -25,6 +25,37 @@ APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
   exit 2
 }
 
+# Gradle arguments, mirror ordering and ABI selection are temporary build
+# settings. Restore the pinned Featureful Android build file on every exit.
+GRADLE_FILE="$ANDROID_DIR/app/build.gradle"
+ROOT_GRADLE_FILE="$ANDROID_DIR/build.gradle"
+GRADLE_BACKUP="$(mktemp)"
+ROOT_GRADLE_BACKUP="$(mktemp)"
+cp "$GRADLE_FILE" "$GRADLE_BACKUP"
+cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
+restore_featureful_gradle() {
+  cp "$GRADLE_BACKUP" "$GRADLE_FILE"
+  cp "$ROOT_GRADLE_BACKUP" "$ROOT_GRADLE_FILE"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP"
+}
+trap restore_featureful_gradle EXIT
+
+verify_featureful_sdk_clean() {
+  git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
+    echo "Featureful SDK C++/CMake source was modified by the Gunmod build" >&2
+    exit 7
+  }
+  git -C "$FEATUREFUL" diff --cached --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
+    echo "Featureful SDK C++/CMake source has staged modifications" >&2
+    exit 8
+  }
+}
+finish_featureful_build() {
+  restore_featureful_gradle
+  trap - EXIT
+  verify_featureful_sdk_clean
+}
+
 # Maven Central was rate-limiting the GitHub runner (HTTP 429). Put Google's
 # Maven Central mirror and repo1 ahead of the Apache endpoint for this build
 # worktree only; the pinned upstream Gradle files remain unchanged.
@@ -62,27 +93,8 @@ elif new not in text:
 path.write_text(text)
 PY
 
-# Apply the ordered integration patches to the pinned Featureful worktree.
-# The submodule commit remains pinned; these patches exist only in the CI/build worktree.
-for patch in "$ROOT"/patches/featureful/*.patch; do
-  # AR2 disintegration is applied by the source-aware adapter below; the
-  # historical patch remains in-tree for review but its old hunk offsets are stale.
-  if [[ "$(basename "$patch")" == "0002-ar2-disintegration.patch" ]]; then
-    continue
-  fi
-  if git -C "$FEATUREFUL" apply --reverse --check "$patch" >/dev/null 2>&1; then
-    echo "Already applied: $(basename "$patch")"
-  else
-    git -C "$FEATUREFUL" apply "$patch"
-  fi
-done
-
-python3 "$ROOT/scripts/apply-ar2-disintegration.py"
-python3 "$ROOT/scripts/apply-gunmod-rules.py"
-# Register the custom AR2 ammo pools and precache both pickup entities.
-python3 "$ROOT/scripts/apply-ar2-ammo.py"
-# Add the original Gunmod/BubbleMod secondary-attack crowbar throw.
-python3 "$ROOT/scripts/apply-gunmod-crowbar.py"
+# Attach Gunmod sources through an external CMake overlay. The pinned
+# Featureful SDK source tree is never patched or rewritten.
 if [[ "$NATIVE_ONLY" == false ]]; then
   # Replace Featureful's minimal English launcher with the Chinese Gunmod UI.
   python3 "$ROOT/scripts/apply-gunmod-launcher.py"
@@ -98,15 +110,17 @@ else
   echo "Native-only mode: skip launcher asset patching and APK extras.pak packaging."
 fi
 
-# Enable the currently staged Gunmod server-side port sources in the server .so target.
-python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
+# Inject extension-only target_sources() after Featureful has created its
+# server/client targets. This adds files to the build without editing SDK CMake.
+python3 - "$ANDROID_DIR/app/build.gradle" "$ROOT/cmake/GunmodProjectInclude.cmake" <<'PY'
 from pathlib import Path
 import sys
 
 path = Path(sys.argv[1])
+include = Path(sys.argv[2]).resolve()
 text = path.read_text()
 old = "arguments '-DPOLLY=ON'"
-new = "arguments '-DPOLLY=ON', '-DGUNMOD_PORT_ENABLE_GRAVGUN=ON'"
+new = "arguments '-DPOLLY=ON', '-DCMAKE_PROJECT_INCLUDE=" + str(include) + "'"
 if old in text:
     text = text.replace(old, new, 1)
 elif new not in text:
@@ -121,6 +135,7 @@ if [[ "$NATIVE_ONLY" == true ]]; then
     cd "$ANDROID_DIR"
     ./gradlew --no-daemon --stacktrace :app:externalNativeBuildDebug
   )
+  finish_featureful_build
   echo "Gunmod ARM64 native libraries compiled; APK packaging was intentionally skipped."
   exit 0
 fi
@@ -153,4 +168,5 @@ grep -Fxq 'assets/extras.pak' "$ROOT/dist/apk-entries.txt" || {
   exit 6
 }
 
+finish_featureful_build
 echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries and Gunmod extras.pak verified."

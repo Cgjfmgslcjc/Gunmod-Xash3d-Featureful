@@ -2,8 +2,11 @@
 #include "util.h"
 #include "cbase.h"
 #include "weapons.h"
+#include "gunmod_rules.h"
+#include "gunmod_weapon_ids.h"
 #include "player.h"
 #include "ammunition.h"
+#include "ammoregistry.h"
 #include "soundent_bits.h"
 #include "ar2ball.h"
 
@@ -32,6 +35,7 @@ public:
 	void Spawn() override;
 	void PrecacheDefaultModelSounds() override;
 	int WeaponId() const override { return WEAPON_AR2; }
+	bool IsEnabledInMod() override { return true; }
 	bool UseDecrement() override { return false; }
 	bool GetItemInfo(ItemInfo* info) override;
 	WeaponParameters GetDefaultParameters() const override;
@@ -50,6 +54,20 @@ void CAR2::Spawn()
 
 void CAR2::PrecacheDefaultModelSounds()
 {
+#ifndef CLIENT_DLL
+	GunmodRules_RegisterCVars();
+	// Register extension-owned ammo types here; no edits to Featureful's
+	// global RegisterAmmoTypes() implementation are required.
+	static bool registered = false;
+	if (!registered)
+	{
+		g_AmmoRegistry.Register("AR2", 120);
+		g_AmmoRegistry.Register("AR2grenades", 3);
+		UTIL_PrecacheOther("ammo_ar2");
+		UTIL_PrecacheOther("ammo_ar2_altfire");
+		registered = true;
+	}
+#endif
 	PRECACHE_GENERIC("sprites/weapon_ar2.txt");
 	PRECACHE_MODEL(AR2_BEAM_SPRITE);
 	PRECACHE_SOUND("items/9mmclip1.wav");

@@ -97,7 +97,7 @@ public:
         UTIL_BubbleTrail(pev->origin - pev->velocity * 0.1f, pev->origin, 1);
     }
 
-    float TouchGravGun(CBaseEntity* attacker, int stage) override
+    float TouchGravGun(CBaseEntity* attacker, int stage)
     {
         if (!attacker)
             return 0.0f;

@@ -3,6 +3,7 @@
 #define GUNMOD_AR2BALL_H
 
 #include "cbase.h"
+#include "gunmod_weapon_ids.h"
 
 // Gunmod's Combine-style energy sphere. Its movement and blast behavior are
 // intentionally distinct from Featureful's hand grenade and shock projectile.
@@ -12,7 +13,7 @@ public:
 	void Spawn() override;
 	void Precache() override;
 	TakeDamageResult TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, const DamageInfo& damageInfo) override;
-	float TouchGravGun(CBaseEntity* attacker, int stage) override;
+	float TouchGravGun(CBaseEntity* attacker, int stage);
 
 	void EXPORT AR2Touch(CBaseEntity* pOther);
 	void EXPORT AR2Think();

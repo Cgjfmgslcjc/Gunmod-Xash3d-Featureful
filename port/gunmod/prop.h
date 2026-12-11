@@ -69,7 +69,7 @@ public:
 	// Gunmod's Grapple explicitly accepts the custom physics prop as a small target.
 	int SizeForGrapple() override { return GRAPPLE_SMALL; }
 
-	float TouchGravGun(CBaseEntity *attacker, int stage) override
+	float TouchGravGun(CBaseEntity *attacker, int stage)
 	{
 		float speed = 2500;
 		if( pev->deadflag || (pev->spawnflags & SF_PROP_FIXED))

@@ -2,11 +2,12 @@
 #include "util.h"
 #include "cbase.h"
 #include "weapons.h"
+#include "gunmod_rules.h"
+#include "ammoregistry.h"
+#include "gunmod_weapon_ids.h"
 #include "player.h"
 #if !defined(CLIENT_DLL)
 #include "ammunition.h"
-#include "mod_features.h"
-#include "game.h"
 #endif
 
 namespace
@@ -37,6 +38,10 @@ public:
 
     void PrecacheDefaultModelSounds() override
     {
+#ifndef CLIENT_DLL
+        GunmodRules_RegisterCVars();
+        g_AmmoRegistry.SetMaxAmmo("9mm", 1250);
+#endif
         PRECACHE_SOUND("items/9mmclip1.wav");
         PRECACHE_SOUND("items/9mmclip2.wav");
         PRECACHE_SOUND("weapons/pl_gun1.wav");
@@ -46,6 +51,7 @@ public:
     }
 
     int WeaponId() const override { return WEAPON_BIG_COCK; }
+	bool IsEnabledInMod() override { return true; }
     bool UseDecrement() override { return false; }
 
     // Gunmod's glock1/glock2 client events always play fire animations with
@@ -165,7 +171,7 @@ class CBigCockAmmoClip : public CBasePlayerAmmo
 public:
     bool IsEnabledInMod() override
     {
-        return g_modFeatures.IsWeaponEnabled(WEAPON_BIG_COCK);
+        return true;
     }
 
     const char* DefaultModel() override
