@@ -45,6 +45,7 @@ REQUIRED = (
     "models/v_knife.mdl",
     "models/p_knife.mdl",
     "models/w_gravcannon.mdl",
+    "models/w_gravcannonT.mdl",
     "models/v_gravcannon.mdl",
     "models/p_gravcannon.mdl",
     "models/w_ar2.mdl",
@@ -108,6 +109,44 @@ REQUIRED = (
     "sound/weapons/knife_hit_wall2.wav",
 )
 
+def ensure_gravgun_world_texture_companion() -> None:
+    """Create the external texture model required by w_gravcannon.mdl.
+
+    The pinned Android PAK's world model has zero embedded textures. Xash3D
+    therefore looks for models/w_gravcannonT.mdl. The third-person model
+    carries the matching world/physics-cannon texture set, so use its valid
+    StudioMDL texture lump as the companion. The engine only consumes the
+    texture and skin tables from this companion.
+    """
+    source = SOURCE / "models" / "p_gravcannon.mdl"
+    target = INTEGRATION_ASSETS / "models" / "w_gravcannonT.mdl"
+    if not source.is_file():
+        raise SystemExit(f"Cannot generate gravcannon world textures: source model missing: {source}")
+    data = source.read_bytes()
+    if len(data) < 244 or data[:4] != b"IDST":
+        raise SystemExit("p_gravcannon.mdl is not a valid GoldSrc StudioMDL file")
+    version, declared_length = struct.unpack_from("<ii", data, 4)
+    if version != 10 or declared_length != len(data):
+        raise SystemExit(
+            f"p_gravcannon.mdl header mismatch: version={version}, length={declared_length}, bytes={len(data)}"
+        )
+    num_textures, texture_index, texture_data_index = struct.unpack_from("<iii", data, 180)
+    num_skin_refs, num_skin_families, skin_index = struct.unpack_from("<iii", data, 192)
+    if num_textures <= 0 or texture_index < 244 or texture_index + num_textures * 80 > len(data):
+        raise SystemExit("p_gravcannon.mdl has no valid embedded texture table")
+    if num_skin_refs <= 0 or num_skin_families <= 0 or skin_index < 244:
+        raise SystemExit("p_gravcannon.mdl has no valid skin-reference table")
+    for index in range(num_textures):
+        offset = texture_index + index * 80
+        width, height, pixel_index = struct.unpack_from("<iii", data, offset + 68)
+        if width <= 0 or height <= 0 or pixel_index < texture_data_index:
+            raise SystemExit(f"Invalid gravcannon texture entry {index}")
+        if pixel_index + width * height + 768 > len(data):
+            raise SystemExit(f"Gravcannon texture entry {index} exceeds the source model")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+
+
 def verify_ar2_hud_metadata() -> None:
     """Validate the stock GoldSrc weapon sprite manifest used by Featureful's HUD."""
     metadata = SOURCE / "sprites" / "weapon_ar2.txt"
@@ -163,6 +202,7 @@ def verify_ar2_hud_metadata() -> None:
 def collect_files() -> list[tuple[str, Path, int]]:
     if not SOURCE.is_dir():
         raise SystemExit(f"Original Gunmod asset directory is missing: {SOURCE}")
+    ensure_gravgun_world_texture_companion()
     entries: list[tuple[str, Path, int]] = []
     for path in sorted(SOURCE.rglob("*")):
         if not path.is_file():
