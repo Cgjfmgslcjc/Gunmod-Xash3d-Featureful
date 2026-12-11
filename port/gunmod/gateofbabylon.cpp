@@ -2,6 +2,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "weapons.h"
+#include "gunmod_rules.h"
 #include "gunmod_weapon_ids.h"
 #include "player.h"
 #include "gamerules.h"
@@ -474,6 +475,7 @@ void CGateOfBabylon::Spawn()
 
 void CGateOfBabylon::Precache()
 {
+	GunmodRules_RegisterCVars();
 	PRECACHE_MODEL("models/w_crowbar.mdl");
 	PRECACHE_MODEL("models/v_crowbar.mdl");
 	PRECACHE_MODEL("models/p_crowbar.mdl");
