@@ -90,6 +90,6 @@ Older partial-slice APK artifacts are historical only and are not suitable for g
 
 ## Featureful SDK immutability
 
-The pinned Featureful submodule is an upstream dependency, not a patch target. The Android build injects Gunmod source files into Featureful's already-created CMake targets using an external CMAKE_PROJECT_INCLUDE overlay. No Featureful C++ headers, source files, weapon registries, or CMakeLists are rewritten.
+The pinned Featureful submodule is an upstream dependency, not a patch target. The Android build injects Gunmod source files into Featureful's already-created CMake targets using an external CMAKE_PROJECT_INCLUDE overlay. No Featureful C++ headers, source files, weapon registries, or CMakeLists are rewritten. The Android Gradle files are temporarily adjusted for the build toolchain and extension include path, then restored; the post-build gate verifies those files and the SDK C++/CMake directories are clean.
 
 Weapons already implemented by Featureful are reused directly: M249, Knife, Shock Rifle, Displacer and Grapple. They are not copied into port/gunmod/, and their upstream gameplay values are not overridden. Only Gunmod-exclusive weapons and systems belong in the extension directory. Any behavior that requires changing a Featureful class or adding a new SDK virtual hook must instead be implemented through an extension-owned dispatcher or left explicitly unsupported.
