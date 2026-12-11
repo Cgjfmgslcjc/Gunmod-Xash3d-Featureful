@@ -13,7 +13,7 @@ public:
 	void Spawn() override;
 	void Precache() override;
 	TakeDamageResult TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, const DamageInfo& damageInfo) override;
-	float TouchGravGun(CBaseEntity* attacker, int stage) override;
+	float TouchGravGun(CBaseEntity* attacker, int stage);
 
 	void EXPORT AR2Touch(CBaseEntity* pOther);
 	void EXPORT AR2Think();
