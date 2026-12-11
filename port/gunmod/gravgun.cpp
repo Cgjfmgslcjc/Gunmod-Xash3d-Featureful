@@ -17,6 +17,7 @@ Created by Solexid
 #include "effects.h"
 #include "customentity.h"
 #include "gamerules.h"
+#include "gunmod_rules.h"
 #include "prop.h"
 #include "ar2ball.h"
 
@@ -28,8 +29,6 @@ Created by Solexid
 #define GRAV_SOUND_FAILRUN		"houndeye/he_die3.wav"
 #define GRAV_SOUND_STARTUP		"weapons/gauss2.wav"
 #define EGON_SWITCH_NARROW_TIME			0.75			// Time it takes to switch fire modes
-
-static cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
 
 static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
 {
@@ -245,7 +244,7 @@ Vector CGravGun::PredictTarget(float length)
 
 void CGravGun::Precache(void)
 {
-	CVAR_REGISTER(&mp_gravgun_players);
+	GunmodRules_RegisterCVars();
 	PRECACHE_MODEL("models/w_gravcannon.mdl");
 	PRECACHE_MODEL("models/v_gravcannon.mdl");
 	PRECACHE_MODEL("models/p_gravcannon.mdl");
