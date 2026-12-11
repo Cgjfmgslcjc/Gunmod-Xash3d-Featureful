@@ -47,6 +47,7 @@ public:
     }
 
     int WeaponId() const override { return WEAPON_BIG_COCK; }
+	bool IsEnabledInMod() override { return true; }
     bool UseDecrement() override { return false; }
 
     // Gunmod's glock1/glock2 client events always play fire animations with
@@ -166,7 +167,7 @@ class CBigCockAmmoClip : public CBasePlayerAmmo
 public:
     bool IsEnabledInMod() override
     {
-        return g_modFeatures.IsWeaponEnabled(WEAPON_BIG_COCK);
+        return true;
     }
 
     const char* DefaultModel() override
