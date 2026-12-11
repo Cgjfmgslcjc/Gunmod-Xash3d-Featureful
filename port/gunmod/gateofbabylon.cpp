@@ -2,6 +2,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "weapons.h"
+#include "gunmod_weapon_ids.h"
 #include "player.h"
 #include "gamerules.h"
 #include "soundent.h"
