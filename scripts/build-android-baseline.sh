@@ -25,6 +25,17 @@ APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
   exit 2
 }
 
+# Gradle arguments, mirror ordering and ABI selection are temporary build
+# settings. Restore the pinned Featureful Android build file on every exit.
+GRADLE_FILE="$ANDROID_DIR/app/build.gradle"
+GRADLE_BACKUP="$(mktemp)"
+cp "$GRADLE_FILE" "$GRADLE_BACKUP"
+restore_featureful_gradle() {
+  cp "$GRADLE_BACKUP" "$GRADLE_FILE"
+  rm -f "$GRADLE_BACKUP"
+}
+trap restore_featureful_gradle EXIT
+
 # Maven Central was rate-limiting the GitHub runner (HTTP 429). Put Google's
 # Maven Central mirror and repo1 ahead of the Apache endpoint for this build
 # worktree only; the pinned upstream Gradle files remain unchanged.
