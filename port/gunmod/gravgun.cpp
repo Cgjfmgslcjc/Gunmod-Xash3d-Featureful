@@ -44,6 +44,7 @@ class CGravGun : public CBasePlayerWeapon
 {
 public:
 	int WeaponId() const override { return WEAPON_GRAVGUN; }
+	bool IsEnabledInMod() override { return true; }
 	bool UseDecrement() override { return false; }
 	WeaponParameters GetDefaultParameters() const override
 	{
