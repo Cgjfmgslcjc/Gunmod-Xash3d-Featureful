@@ -974,7 +974,7 @@ def transform_displacerball_cpp(text: str) -> str:
         'PrecacheEntityResourcesWithOwnVisual(spriteVisual);\n\tPRECACHE_MODEL("sprites/smoke.spr");',
         "Displacer Ball Gunmod smoke trail precache",
     )
-    return replace_once(
+    text = replace_once(
         text,
         "\tm_iBeams = 0;\n}",
         """\tm_iBeams = 0;
@@ -1007,6 +1007,8 @@ def transform_displacerball_cpp(text: str) -> str:
 \tpev->velocity = g_vecZero;""",
         "Displacer Ball owner collision and Gravity Gun handoff",
     )
+    return text
+
 
 
 def transform_shockbeam(text: str) -> str:
