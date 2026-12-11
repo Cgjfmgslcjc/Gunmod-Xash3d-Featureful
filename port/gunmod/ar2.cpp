@@ -5,6 +5,7 @@
 #include "gunmod_weapon_ids.h"
 #include "player.h"
 #include "ammunition.h"
+#include "ammoregistry.h"
 #include "soundent_bits.h"
 #include "ar2ball.h"
 
@@ -52,6 +53,19 @@ void CAR2::Spawn()
 
 void CAR2::PrecacheDefaultModelSounds()
 {
+#ifndef CLIENT_DLL
+	// Register extension-owned ammo types here; no edits to Featureful's
+	// global RegisterAmmoTypes() implementation are required.
+	static bool registered = false;
+	if (!registered)
+	{
+		g_AmmoRegistry.Register("AR2", 120);
+		g_AmmoRegistry.Register("AR2grenades", 3);
+		UTIL_PrecacheOther("ammo_ar2");
+		UTIL_PrecacheOther("ammo_ar2_altfire");
+		registered = true;
+	}
+#endif
 	PRECACHE_GENERIC("sprites/weapon_ar2.txt");
 	PRECACHE_MODEL(AR2_BEAM_SPRITE);
 	PRECACHE_SOUND("items/9mmclip1.wav");
