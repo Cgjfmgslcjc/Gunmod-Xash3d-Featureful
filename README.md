@@ -59,7 +59,7 @@ The integration patch registers the gravity gun with Featureful's weapon-feature
 
 ## Port coverage
 
-See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of Gunmod weapons, gameplay systems, client DLL/HUD, prediction, events and assets. The current implementation is a partial server-side port, not a complete Gunmod migration.
+See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of Gunmod weapons, gameplay systems, client DLL/HUD, prediction, events and assets. The current implementation is a partial server-side port. Featureful is treated as an immutable dependency: Gunmod code is compiled from port/gunmod/ through cmake/GunmodProjectInclude.cmake, and no source patching or rewriting of the pinned Featureful SDK is permitted.
 
 ## Current status
 
@@ -68,12 +68,12 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Verify the pinned Xash3D commit identifies itself as version 0.21 in its Android build configuration.
 - [x] Diff Gunmod against Featureful and classify server/client/shared changes.
 - [x] Add the first partial Gunmod weapon/ammo rules adapter for non-Co-op spawn loadouts and allow-list server commands.
-- [x] Enable Featureful's existing Gunmod-compatible M249, Knife, Shock Rifle, Displacer and Grapple implementations for the mod.
-- [x] Adapt Featureful's M249 firing, ammo, recoil, animation and sound parameters toward Gunmod.
-- [x] Restore Gunmod Gravity Gun interactions with Featureful's Displacer Ball and Shock Beam projectiles.
-- [x] Adapt Featureful Knife slash/stab damage and secondary-attack timing toward Gunmod.
-- [x] Adapt Featureful Shock Rifle fire/recharge timing and projectile spawn offsets toward Gunmod.
-- [x] Preserve Gunmod's unpredicted/server-authoritative behavior for the migrated custom weapons through explicit Featureful `UseDecrement() == false` overrides.
+- [x] Reuse Featureful's existing M249, Knife, Shock Rifle, Displacer and Grapple implementations directly; do not duplicate or patch those weapons.
+- [x] Keep the pinned Featureful weapon sources unchanged; Gunmod-specific balance differences for these shared weapons are intentionally not overlaid.
+- [ ] Complete Gravity Gun interaction with native Featureful projectiles through extension-owned dispatch, without adding SDK virtual hooks.
+- [x] Reuse Featureful Knife without copying its source or injecting Gunmod-specific behavior into the SDK.
+- [x] Reuse Featureful Shock Rifle and its projectile implementation unchanged.
+- [x] Keep unique Gunmod weapons server-authoritative from their extension classes; shared Featureful weapons retain upstream prediction behavior.
 - [x] Add an initial server-authoritative Big Cock weapon implementation, legacy classname/ammo aliases, and the expanded 9mm carry cap.
 - [x] Connect `mp_gunmod` to Featureful's custom-weapon availability/precache gate and implement `mp_tolchock`'s optional toilet prop on weapon respawn.
 - [x] Add an initial BMOD flying crowbar entity port, including Gravity Gun interaction and return-to-weapon behavior.
@@ -86,3 +86,10 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [ ] Complete server/client/resource/map integration, then package and validate the complete mod in Xash3D FWGS 0.21 on-device.
 
 Older partial-slice APK artifacts are historical only and are not suitable for gameplay testing. APK packaging is currently paused (workflow is manual-only) until the port and runtime checks are ready. Full Gunmod feature parity remains in progress.
+
+
+## Featureful SDK immutability
+
+The pinned Featureful submodule is an upstream dependency, not a patch target. The Android build injects Gunmod source files into Featureful's already-created CMake targets using an external CMAKE_PROJECT_INCLUDE overlay. No Featureful C++ headers, source files, weapon registries, or CMakeLists are rewritten.
+
+Weapons already implemented by Featureful are reused directly: M249, Knife, Shock Rifle, Displacer and Grapple. They are not copied into port/gunmod/, and their upstream gameplay values are not overridden. Only Gunmod-exclusive weapons and systems belong in the extension directory. Any behavior that requires changing a Featureful class or adding a new SDK virtual hook must instead be implemented through an extension-owned dispatcher or left explicitly unsupported.
