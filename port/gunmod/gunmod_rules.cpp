@@ -199,6 +199,10 @@ static void GM_RunGarbageCollector_f()
 
 void GunmodRules_RegisterCVars()
 {
+    static bool registered = false;
+    if (registered)
+        return;
+    registered = true;
     CVAR_REGISTER(&mp_gunmod);
     CVAR_REGISTER(&mp_tolchock);
     CVAR_REGISTER(&mp_gravgun_players);
