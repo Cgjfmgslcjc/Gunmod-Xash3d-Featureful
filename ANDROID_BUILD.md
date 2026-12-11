@@ -45,7 +45,7 @@ The new packaging scripts reproduce the original Gunmod Android packaging design
 - `scripts/apply-gunmod-assets.py` adapts Featureful's launcher to extract `assets/extras.pak` into its private files directory and pass the absolute path as the `pakfile` launch extra.
 - Xash3D FWGS 0.21's existing Android activity maps that extra to `XASH3D_EXTRAS_PAK2`, and the pinned engine mounts that archive in its virtual filesystem.
 
-The PAK is generated from the exact pinned Gunmod submodule at build time. It is not stored in the public integration repository. The archive contains only the mod-owned files under Gunmod's Android PAK; base Half-Life/Valve assets remain external dependencies supplied by the installed base game. Maps, configs and any resources outside the Android PAK still require a separate inventory.
+The PAK is generated from the exact pinned Gunmod submodule at build time. It is not stored in the public integration repository. The archive contains only the mod-owned files under Gunmod's Android PAK; base Half-Life/Valve assets remain external dependencies supplied by the installed base game. Maps, configs and any resources outside the Android PAK still require a separate inventory. The Android PAK source's `models/w_gravcannon.mdl` has no embedded textures, while the Xash3D loader expects the companion `models/w_gravcannonT.mdl`. The asset packager now generates that companion from the embedded texture and skin tables in `p_gravcannon.mdl`, validates the StudioMDL v10 header and texture bounds, and includes it in `extras.pak`.
 
 This path is source-checked but **not yet APK-built or runtime-tested**. The missing-resource errors in the supplied engine log are consistent with the earlier build not having this archive installed.
 
