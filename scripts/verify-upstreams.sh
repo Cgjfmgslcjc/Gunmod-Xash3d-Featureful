@@ -61,6 +61,10 @@ done
 grep -Fq 'params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;' "$PATCH_CHECK_DIR/dlls/displacer.cpp" || fail "Displacer alternate fire routing is missing"
 grep -Fq '#define DISPLACERBALL_SPEED 300.0f' "$PATCH_CHECK_DIR/dlls/displacerball.h" || fail "Displacer Ball projectile speed does not match Gunmod's 300 units/second"
 grep -Fq 'if (stage == 2)' "$PATCH_CHECK_DIR/dlls/displacerball.h" || fail "Displacer Ball must match Gunmod's stage-2 held interaction"
+grep -Fq 'PRECACHE_MODEL("sprites/smoke.spr")' "$PATCH_CHECK_DIR/dlls/displacerball.cpp" || fail "Displacer Ball smoke sprite is not precached"
+grep -Fq 'WRITE_BYTE(TE_BEAMFOLLOW)' "$PATCH_CHECK_DIR/dlls/displacerball.cpp" || fail "Gunmod Displacer Ball BeamFollow trail is missing"
+grep -Fq 'WRITE_BYTE(224)' "$PATCH_CHECK_DIR/dlls/displacerball.cpp" || fail "Displacer Ball trail green channel is missing"
+grep -Fq 'WRITE_BYTE(155)' "$PATCH_CHECK_DIR/dlls/displacerball.cpp" || fail "Displacer Ball trail blue channel is missing"
 
 # Verify the transformed Grapple lifecycle and physics-prop behavior.
 for check in \
