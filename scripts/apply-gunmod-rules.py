@@ -962,25 +962,25 @@ def transform_displacerball_cpp(text: str) -> str:
     text = replace_once(
         text,
         "PrecacheEntityResourcesWithOwnVisual(spriteVisual);",
-        'PrecacheEntityResourcesWithOwnVisual(spriteVisual);\\n\\tPRECACHE_MODEL("sprites/smoke.spr");',
+        'PrecacheEntityResourcesWithOwnVisual(spriteVisual);\n\tPRECACHE_MODEL("sprites/smoke.spr");',
         "Displacer Ball Gunmod smoke trail precache",
     )
     return replace_once(
         text,
-        "\\tm_iBeams = 0;\\n}",
-        """\\tm_iBeams = 0;
+        "\tm_iBeams = 0;\n}",
+        """\tm_iBeams = 0;
 
-\\tMESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);
-\\t\\tWRITE_BYTE(TE_BEAMFOLLOW);
-\\t\\tWRITE_SHORT(entindex());
-\\t\\tWRITE_SHORT(g_engfuncs.pfnModelIndex("sprites/smoke.spr"));
-\\t\\tWRITE_BYTE(6);
-\\t\\tWRITE_BYTE(4);
-\\t\\tWRITE_BYTE(0);
-\\t\\tWRITE_BYTE(224);
-\\t\\tWRITE_BYTE(155);
-\\t\\tWRITE_BYTE(255);
-\\tMESSAGE_END();
+\tMESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);
+\t\tWRITE_BYTE(TE_BEAMFOLLOW);
+\t\tWRITE_SHORT(entindex());
+\t\tWRITE_SHORT(g_engfuncs.pfnModelIndex("sprites/smoke.spr"));
+\t\tWRITE_BYTE(6);
+\t\tWRITE_BYTE(4);
+\t\tWRITE_BYTE(0);
+\t\tWRITE_BYTE(224);
+\t\tWRITE_BYTE(155);
+\t\tWRITE_BYTE(255);
+\tMESSAGE_END();
 }""",
         "Displacer Ball Gunmod green smoke trail",
     )
