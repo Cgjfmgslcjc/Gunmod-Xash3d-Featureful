@@ -62,27 +62,8 @@ elif new not in text:
 path.write_text(text)
 PY
 
-# Apply the ordered integration patches to the pinned Featureful worktree.
-# The submodule commit remains pinned; these patches exist only in the CI/build worktree.
-for patch in "$ROOT"/patches/featureful/*.patch; do
-  # AR2 disintegration is applied by the source-aware adapter below; the
-  # historical patch remains in-tree for review but its old hunk offsets are stale.
-  if [[ "$(basename "$patch")" == "0002-ar2-disintegration.patch" ]]; then
-    continue
-  fi
-  if git -C "$FEATUREFUL" apply --reverse --check "$patch" >/dev/null 2>&1; then
-    echo "Already applied: $(basename "$patch")"
-  else
-    git -C "$FEATUREFUL" apply "$patch"
-  fi
-done
-
-python3 "$ROOT/scripts/apply-ar2-disintegration.py"
-python3 "$ROOT/scripts/apply-gunmod-rules.py"
-# Register the custom AR2 ammo pools and precache both pickup entities.
-python3 "$ROOT/scripts/apply-ar2-ammo.py"
-# Add the original Gunmod/BubbleMod secondary-attack crowbar throw.
-python3 "$ROOT/scripts/apply-gunmod-crowbar.py"
+# Attach Gunmod sources through an external CMake overlay. The pinned
+# Featureful SDK source tree is never patched or rewritten.
 if [[ "$NATIVE_ONLY" == false ]]; then
   # Replace Featureful's minimal English launcher with the Chinese Gunmod UI.
   python3 "$ROOT/scripts/apply-gunmod-launcher.py"
@@ -98,15 +79,17 @@ else
   echo "Native-only mode: skip launcher asset patching and APK extras.pak packaging."
 fi
 
-# Enable the currently staged Gunmod server-side port sources in the server .so target.
-python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
+# Inject extension-only target_sources() after Featureful has created its
+# server/client targets. This adds files to the build without editing SDK CMake.
+python3 - "$ANDROID_DIR/app/build.gradle" "$ROOT/cmake/GunmodProjectInclude.cmake" <<'PY'
 from pathlib import Path
 import sys
 
 path = Path(sys.argv[1])
+include = Path(sys.argv[2]).resolve()
 text = path.read_text()
 old = "arguments '-DPOLLY=ON'"
-new = "arguments '-DPOLLY=ON', '-DGUNMOD_PORT_ENABLE_GRAVGUN=ON'"
+new = "arguments '-DPOLLY=ON', '-DCMAKE_PROJECT_INCLUDE=" + str(include) + "'"
 if old in text:
     text = text.replace(old, new, 1)
 elif new not in text:
