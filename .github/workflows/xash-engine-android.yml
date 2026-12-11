@@ -48,6 +48,15 @@ jobs:
           elif new not in text:
               raise SystemExit("Could not find the Xash3D Android ABI filter")
           path.write_text(text)
+
+          settings = Path("upstream/xash3d-fwgs/android/settings.gradle.kts")
+          settings_text = settings.read_text()
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          if mirror not in settings_text:
+              if settings_text.count("mavenCentral()") != 2:
+                  raise SystemExit("Unexpected Xash3D Gradle repository layout")
+              settings_text = settings_text.replace("mavenCentral()", mirror + "\\n\\t\\t" + "mavenCentral()")
+              settings.write_text(settings_text)
           PY
           chmod +x upstream/xash3d-fwgs/android/gradlew
 
