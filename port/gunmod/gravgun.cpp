@@ -17,6 +17,8 @@ Created by Solexid
 #include "effects.h"
 #include "customentity.h"
 #include "gamerules.h"
+#include "prop.h"
+#include "ar2ball.h"
 
 #define	GRAV_BEAM_SPRITE_PRIMARY_VOLUME		30
 #define GRAV_BEAM_SPRITE		"sprites/xbeam3.spr"
@@ -26,6 +28,53 @@ Created by Solexid
 #define GRAV_SOUND_FAILRUN		"houndeye/he_die3.wav"
 #define GRAV_SOUND_STARTUP		"weapons/gauss2.wav"
 #define EGON_SWITCH_NARROW_TIME			0.75			// Time it takes to switch fire modes
+
+static cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
+
+static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
+{
+	if (!target || !target->pev || !attacker || !attacker->pev)
+		return 0.0f;
+	const char* classname = STRING(target->pev->classname);
+	if (classname && !strcmp(classname, "prop"))
+		return static_cast<CProp*>(target)->TouchGravGun(attacker, stage);
+	if (classname && !strcmp(classname, "ar2grenade"))
+		return static_cast<CAR2Ball*>(target)->TouchGravGun(attacker, stage);
+	if (target->IsPlayer())
+		return (stage == 3 || CVAR_GET_FLOAT("mp_gravgun_players") != 0.0f) ? 200.0f : 0.0f;
+	if (target->IsMonster())
+		return (target->pev->maxs - target->pev->mins).Length() > 200.0f ? 0.0f : 700.0f;
+	if (FBitSet(target->pev->flags, FL_KILLME) ||
+		target->pev->movetype == MOVETYPE_FOLLOW ||
+		target->pev->movetype == MOVETYPE_NONE ||
+		FBitSet(target->pev->effects, EF_NODRAW))
+		return 0.0f;
+	if (target->pev->movetype == MOVETYPE_PUSHSTEP)
+	{
+		target->pev->framerate = 1.0f;
+		return 200.0f;
+	}
+	if (stage > 1 && target->pev->movetype == MOVETYPE_TOSS)
+	{
+		target->pev->movetype = MOVETYPE_BOUNCE;
+		target->pev->velocity = g_vecZero;
+	}
+	if (stage == 2 && (attacker->pev->origin - target->pev->origin).Length() < 90.0f)
+		target->Touch(attacker);
+	if (FBitSet(target->pev->flags, FL_KILLME))
+		return 0.0f;
+	if (stage == 2)
+	{
+		UTIL_MakeVectors(attacker->pev->v_angle + attacker->pev->punchangle);
+		Vector angles = UTIL_VecToAngles(gpGlobals->v_forward);
+		target->pev->avelocity.x = UTIL_AngleDiff(UTIL_AngleMod(angles.x), UTIL_AngleMod(target->pev->angles.x)) * 10.0f;
+		target->pev->avelocity.y = UTIL_AngleDiff(UTIL_AngleMod(angles.y), UTIL_AngleMod(target->pev->angles.y)) * 10.0f;
+		target->pev->avelocity.z = UTIL_AngleDiff(UTIL_AngleMod(angles.z), UTIL_AngleMod(target->pev->angles.z)) * 10.0f;
+	}
+	if (stage == 3)
+		target->pev->avelocity.y = target->pev->avelocity.y * 1.5f + RANDOM_FLOAT(-100.0f, 100.0f);
+	return 400.0f;
+}
 
 enum gravgun_anim_e {
 	GRAV_ANIM_IDLE = 0,
@@ -196,6 +245,7 @@ Vector CGravGun::PredictTarget(float length)
 
 void CGravGun::Precache(void)
 {
+	CVAR_REGISTER(&mp_gravgun_players);
 	PRECACHE_MODEL("models/w_gravcannon.mdl");
 	PRECACHE_MODEL("models/v_gravcannon.mdl");
 	PRECACHE_MODEL("models/p_gravcannon.mdl");
@@ -240,7 +290,7 @@ void CGravGun::Holster()
 	if (m_hAimentEntity)
 	{
 		m_hAimentEntity->pev->velocity = Vector(0, 0, 0);
-		m_hAimentEntity->m_iGravGunOwner = 0;
+		m_hAimentEntity->pev->iuser4 = 0;
 	}
 	m_hAimentEntity = NULL;
 	EndAttack();
@@ -308,13 +358,13 @@ void CGravGun::Attack(void)
 		//CBaseEntity* crosent = TraceForward(m_pPlayer, 1000);
 		CBaseEntity* crossent = m_hAimentEntity;
 		if( m_hAimentEntity )
-			m_hAimentEntity->m_iGravGunOwner = 0;
+			m_hAimentEntity->pev->iuser4 = 0;
 		m_hAimentEntity = NULL;
 		if( !crossent )
 			crossent = GetCrossEnt(vecSrc, gpGlobals->v_forward, dist + 30);
-		if( !crossent || !( m_fPushSpeed = crossent->TouchGravGun(m_pPlayer,3) ) )
+		if( !crossent || !( m_fPushSpeed = GunmodTouchGravGun(crossent, m_pPlayer, 3) ) )
 			crossent = TraceForward(m_pPlayer, 1000);
-		if(crossent && (m_fPushSpeed = crossent->TouchGravGun(m_pPlayer,3) ) )
+		if(crossent && (m_fPushSpeed = GunmodTouchGravGun(crossent, m_pPlayer, 3) ) )
 		{
 			m_flNextGravgunAttack = gpGlobals->time + 0.8;
 			DestroyEffect();
@@ -329,7 +379,7 @@ void CGravGun::Attack(void)
 
 			//if (crosent->pev->flags& FL_ONGROUND) { pev->velocity = pev->velocity * 0.95; };
 
-			//crossent->TouchGravGun(m_pPlayer,3);
+			//GunmodTouchGravGun(crossent, m_pPlayer, 3);
 			Vector pusher = vecAiming;
 			pusher.x = pusher.x * m_fPushSpeed;
 			pusher.y = pusher.y * m_fPushSpeed;
@@ -406,12 +456,12 @@ void CGravGun::Attack2(void)
 			}
 			//CBaseEntity* crossent = TraceForward(m_pPlayer,500);
 			CBaseEntity* crossent = GetCrossEnt(vecSrc, gpGlobals->v_forward, dist );
-			if( !crossent || !(m_fPushSpeed = crossent->TouchGravGun(m_pPlayer,0)) )
+			if( !crossent || !(m_fPushSpeed = GunmodTouchGravGun(crossent, m_pPlayer, 0)) )
 			{
 				crossent = TraceForward(m_pPlayer, 1000);
 				if( !crossent )
 					EMIT_SOUND(ENT(pev), CHAN_WEAPON, "gravgun/dry.wav", 0.3, ATTN_NORM);
-				else if( !(m_fPushSpeed = crossent->TouchGravGun(m_pPlayer,0)) )
+				else if( !(m_fPushSpeed = GunmodTouchGravGun(crossent, m_pPlayer, 0)) )
 				{
 					EMIT_SOUND(ENT(pev), CHAN_WEAPON, GRAV_SOUND_FAILRUN, 0.3, ATTN_NORM);
 					crossent = NULL;
@@ -426,7 +476,7 @@ void CGravGun::Attack2(void)
 					origin = VecBModelOrigin( crossent->pev );
 				UpdateEffect( vecSrc, origin, 1 );
 				EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, "gravgun/pickup.wav", 0.6, ATTN_NORM, 0, 70 + RANDOM_LONG(0, 34));
-				if(crossent->TouchGravGun(m_pPlayer, 0))
+				if(GunmodTouchGravGun(crossent, m_pPlayer, 0))
 				{
 					m_hAimentEntity = crossent;
 					GravAnim(GRAV_ANIM_SPIN, 0, 0);
@@ -539,7 +589,7 @@ void CGravGun::GrabThink()
 
 		if(m_hAimentEntity)
 		{
-			m_hAimentEntity->m_iGravGunOwner = 0;
+			m_hAimentEntity->pev->iuser4 = 0;
 			m_hAimentEntity->pev->velocity = Vector(0,0,0);
 			m_hAimentEntity = NULL;
 		}
@@ -593,7 +643,7 @@ void CGravGun::Pull(CBaseEntity* ent)
 
 				SetThink( &CGravGun::GrabThink );
 				pev->nextthink = gpGlobals->time + 0.001;
-				ent->TouchGravGun(m_pPlayer, 1);
+				GunmodTouchGravGun(ent, m_pPlayer, 1);
 			}
 		}
 		else
@@ -622,10 +672,10 @@ void CGravGun::Pull(CBaseEntity* ent)
 		/////
 		//ALERT(at_console, "%s 2: %f\n", STRING(ent->pev->classname), m_iStage, ent->pev->velocity.Length());
 	}
-	else if( ent->TouchGravGun(m_pPlayer, 2) )
+	else if( GunmodTouchGravGun(ent, m_pPlayer, 2) )
 	{	
 		ent->pev->velocity = (target - origin)* 80;
-		ent->m_iGravGunOwner = ENTINDEX( m_pPlayer->edict() );
+		ent->pev->iuser4 = ENTINDEX( m_pPlayer->edict() );
 		if(ent->pev->velocity.Length()>900)
 			ent->pev->velocity = (target - origin).Normalize() * 900;
 		ent->pev->velocity = ent->pev->velocity + m_pPlayer->pev->velocity;
@@ -638,7 +688,7 @@ void CGravGun::Pull(CBaseEntity* ent)
 		SetThink(NULL);
 		if( m_hAimentEntity )
 		{
-			m_hAimentEntity->m_iGravGunOwner = 0;
+			m_hAimentEntity->pev->iuser4 = 0;
 			m_hAimentEntity = NULL;
 		}
 		EndAttack();
@@ -686,7 +736,7 @@ void CGravGun::SecondaryAttack(void)
 			if( m_hAimentEntity )
 			{
 				m_hAimentEntity->pev->velocity = Vector(0,0,0);
-				m_hAimentEntity->m_iGravGunOwner = 0;
+				m_hAimentEntity->pev->iuser4 = 0;
 				EMIT_SOUND( ENT( m_hAimentEntity->pev ), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM );
 				m_hAimentEntity = NULL;
 			}
