@@ -3,6 +3,7 @@
 #define GUNMOD_AR2BALL_H
 
 #include "cbase.h"
+#include "gunmod_weapon_ids.h"
 
 // Gunmod's Combine-style energy sphere. Its movement and blast behavior are
 // intentionally distinct from Featureful's hand grenade and shock projectile.
