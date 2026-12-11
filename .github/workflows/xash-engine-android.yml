@@ -46,7 +46,7 @@ jobs:
           text = path.read_text()
           start = text.index('echo "Download FFmpeg"')
           end = text.index('echo "Download Android SDK"', start)
-          text = text[:start] + 'echo "Skipping optional FFmpeg for this ARM64 runtime build"\\n\\n' + text[end:]
+          text = text[:start] + 'echo "Skipping optional FFmpeg for this ARM64 runtime build"\n\n' + text[end:]
           path.write_text(text)
           PY
           export GITHUB_WORKSPACE="$PWD"
