@@ -944,11 +944,20 @@ def transform_displacerball(text: str) -> str:
 \t\t\treturn 0.0f;
 \t\tpev->owner = attacker->edict();
 \t\tif (stage == 2)
+\t\t{
+\t\t\tm_iGravUse = 1;
 \t\t\tBallTouch(attacker);
+\t\t}
 \t\treturn 300.0f;
 \t}
 """
     text = replace_once(text, anchor, addition, "Displacer Ball Gravity Gun interaction hook")
+    text = replace_once(
+        text,
+        "int m_iBeams;",
+        "int m_iBeams;\n\tint m_iGravUse;",
+        "Displacer Ball Gravity Gun touch state",
+    )
     return replace_once(
         text,
         "#define DISPLACERBALL_SPEED 500.0f",
@@ -965,7 +974,7 @@ def transform_displacerball_cpp(text: str) -> str:
         'PrecacheEntityResourcesWithOwnVisual(spriteVisual);\n\tPRECACHE_MODEL("sprites/smoke.spr");',
         "Displacer Ball Gunmod smoke trail precache",
     )
-    return replace_once(
+    text = replace_once(
         text,
         "\tm_iBeams = 0;\n}",
         """\tm_iBeams = 0;
@@ -984,6 +993,22 @@ def transform_displacerball_cpp(text: str) -> str:
 }""",
         "Displacer Ball Gunmod green smoke trail",
     )
+    text = replace_once(
+        text,
+        "void CDisplacerBall::BallTouch(CBaseEntity *pOther)\n{\n\tpev->velocity = g_vecZero;",
+        """void CDisplacerBall::BallTouch(CBaseEntity *pOther)
+{
+    // Do not collide with the launcher/owner unless this is the explicit
+    // Gravity Gun stage-2 handoff.
+    if (pev->owner && !m_iGravUse &&
+        (ENT(pOther->pev) == pev->owner || ENT(pOther->pev) == VARS(pev->owner)->owner))
+        return;
+    m_iGravUse = 0;
+\tpev->velocity = g_vecZero;""",
+        "Displacer Ball owner collision and Gravity Gun handoff",
+    )
+    return text
+
 
 
 def transform_shockbeam(text: str) -> str:
