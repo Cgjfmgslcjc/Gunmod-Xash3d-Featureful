@@ -64,7 +64,7 @@ jobs:
           if mirror not in text:
               if text.count("mavenCentral()") != 2:
                   raise SystemExit("Unexpected Xash3D Gradle repository layout")
-              text = text.replace("mavenCentral()", mirror + "\\n\\t\\t" + "mavenCentral()")
+              text = text.replace("mavenCentral()", mirror + "\n\t\t" + "mavenCentral()")
               settings.write_text(text)
           PY
 
