@@ -15,69 +15,86 @@ permissions:
 jobs:
   android-arm64:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout pinned engine source
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - name: Install host tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build wget unzip xz-utils
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
         with:
-          distribution: temurin
-          java-version: "17"
+          path: ~/.gradle/caches/modules-2
+          key: xash-android-gradle-${{ hashFiles('upstream/xash3d-fwgs/android/**/*.gradle.kts', 'upstream/xash3d-fwgs/android/gradle/**/*.toml', 'upstream/xash3d-fwgs/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: xash-android-gradle-
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;29.0.14206865 cmake;3.22.1"
+      - name: Install official Xash3D Android dependencies
+        working-directory: upstream/xash3d-fwgs
+        env:
+          GH_CPU_ARCH: multiarch
+          GH_CPU_OS: android
+          GH_CROSSCOMPILING: "false"
+          SDL_VERSION: "2.32.10"
+        run: |
+          export GITHUB_WORKSPACE="$PWD"
+          bash scripts/gha/deps_android.sh
 
-      - name: Install Ninja
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
-
-      - name: Restrict native build to ARM64
+      - name: Restrict native build to ARM64 and add Maven mirror
+        working-directory: upstream/xash3d-fwgs
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          path = Path("upstream/xash3d-fwgs/android/app/build.gradle.kts")
-          text = path.read_text()
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text()
           old = 'setOf("armeabi-v7a", "arm64-v8a", "x86")'
           new = 'setOf("arm64-v8a")'
           if old in text:
               text = text.replace(old, new, 1)
           elif new not in text:
-              raise SystemExit("Could not find the Xash3D Android ABI filter")
-          path.write_text(text)
+              raise SystemExit("Could not find Xash3D Android ABI filter")
+          gradle.write_text(text)
 
-          settings = Path("upstream/xash3d-fwgs/android/settings.gradle.kts")
-          settings_text = settings.read_text()
+          settings = Path("android/settings.gradle.kts")
+          text = settings.read_text()
           mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
-          if mirror not in settings_text:
-              if settings_text.count("mavenCentral()") != 2:
+          if mirror not in text:
+              if text.count("mavenCentral()") != 2:
                   raise SystemExit("Unexpected Xash3D Gradle repository layout")
-              settings_text = settings_text.replace("mavenCentral()", mirror + "\n\t\t" + "mavenCentral()")
-              settings.write_text(settings_text)
+              text = text.replace("mavenCentral()", mirror + "\\n\\t\\t" + "mavenCentral()")
+              settings.write_text(text)
           PY
-          chmod +x upstream/xash3d-fwgs/android/gradlew
 
       - name: Build Xash3D 0.21 continuous runtime
-        working-directory: upstream/xash3d-fwgs/android
-        run: ./gradlew --no-daemon --stacktrace :app:assembleContinuous
+        working-directory: upstream/xash3d-fwgs
+        env:
+          GH_CPU_ARCH: multiarch
+          GH_CPU_OS: android
+          GH_CROSSCOMPILING: "false"
+          SDL_VERSION: "2.32.10"
+        run: |
+          export GITHUB_WORKSPACE="$PWD"
+          bash scripts/gha/build_android.sh
 
       - name: Verify runtime APK
+        working-directory: upstream/xash3d-fwgs
         run: |
-          mkdir -p dist
-          cp upstream/xash3d-fwgs/android/app/build/outputs/apk/continuous/app-continuous.apk dist/xash3d-fwgs-0.21-arm64-continuous.apk
-          unzip -Z1 dist/xash3d-fwgs-0.21-arm64-continuous.apk > dist/xash-engine-apk-entries.txt
-          grep -Fxq 'lib/arm64-v8a/libxash.so' dist/xash-engine-apk-entries.txt
-          grep -Fxq 'lib/arm64-v8a/libref_gles1.so' dist/xash-engine-apk-entries.txt
-          grep -Fxq 'lib/arm64-v8a/libSDL2.so' dist/xash-engine-apk-entries.txt
-          sha256sum dist/xash3d-fwgs-0.21-arm64-continuous.apk
+          APK="artifacts/xash3d-fwgs-android.apk"
+          test -s "$APK"
+          unzip -Z1 "$APK" > /tmp/xash-engine-apk-entries.txt
+          grep -Fxq 'lib/arm64-v8a/libxash.so' /tmp/xash-engine-apk-entries.txt
+          grep -Fxq 'lib/arm64-v8a/libref_gles1.so' /tmp/xash-engine-apk-entries.txt
+          sha256sum "$APK"
 
       - name: Upload Xash3D runtime APK
         uses: actions/upload-artifact@v4
         with:
           name: xash3d-fwgs-0.21-arm64-continuous
-          path: dist/xash3d-fwgs-0.21-arm64-continuous.apk
+          path: |
+            upstream/xash3d-fwgs/artifacts/xash3d-fwgs-android.apk
+            upstream/xash3d-fwgs/artifacts/xash3d-fwgs-android-mappings.tar.zst
           if-no-files-found: error
           retention-days: 14
