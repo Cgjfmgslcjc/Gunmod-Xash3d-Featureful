@@ -46,7 +46,7 @@ See [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md) for the pinned Featureful/Xash3D 
 
 ## Gravity-gun availability
 
-The integration patch registers the gravity gun with Featureful's weapon-feature system and enables it by default. Its grab/push interaction now covers weapons, ammo, items, monsters, props and pushable breakables and hornet projectiles; player dragging is controlled separately by `mp_gravgun_players` and defaults to off. It can be disabled by adding `-gravgun` to `features/featureful_weapons.cfg` in the mod configuration.
+The Gravity Gun is a Gunmod-owned weapon compiled by the external CMake overlay. Its current extension-owned dispatcher has explicit handlers for the Gunmod prop and AR2 sphere plus generic physics handling; parity for native Featureful projectiles and all entity categories remains incomplete. No virtual hook is added to Featureful base classes.
 
 ## Porting principles
 
@@ -67,7 +67,7 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Pin Xash3D FWGS 0.21, Featureful SDK and Gunmod source snapshots.
 - [x] Verify the pinned Xash3D commit identifies itself as version 0.21 in its Android build configuration.
 - [x] Diff Gunmod against Featureful and classify server/client/shared changes.
-- [x] Add the first partial Gunmod weapon/ammo rules adapter for non-Co-op spawn loadouts and allow-list server commands.
+- [ ] Complete the Gunmod weapon/ammo rules adapter; the extension helper exists but automatic spawn-loadout integration still needs an extension-only entry point.
 - [x] Reuse Featureful's existing M249, Knife, Shock Rifle, Displacer and Grapple implementations directly; do not duplicate or patch those weapons.
 - [x] Keep the pinned Featureful weapon sources unchanged; Gunmod-specific balance differences for these shared weapons are intentionally not overlaid.
 - [ ] Complete Gravity Gun interaction with native Featureful projectiles through extension-owned dispatch, without adding SDK virtual hooks.
@@ -75,10 +75,10 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Reuse Featureful Shock Rifle and its projectile implementation unchanged.
 - [x] Keep unique Gunmod weapons server-authoritative from their extension classes; shared Featureful weapons retain upstream prediction behavior.
 - [x] Add an initial server-authoritative Big Cock weapon implementation, legacy classname/ammo aliases, and the expanded 9mm carry cap.
-- [x] Connect `mp_gunmod` to Featureful's custom-weapon availability/precache gate and implement `mp_tolchock`'s optional toilet prop on weapon respawn.
-- [x] Add an initial BMOD flying crowbar entity port, including Gravity Gun interaction and return-to-weapon behavior.
+- [ ] Restore `mp_gunmod`, `mp_tolchock` and related optional behavior without modifying Featureful's game initialization or weapon-respawn code.
+- [x] Add the Gunmod flying-crowbar projectile entity; the native Featureful crowbar's secondary-attack trigger is not modified and remains pending.
 - [x] Add the Gunmod bottle prop and persistent player sitting state.
-- [x] Adapt prop and gravity-gun server code plus common grab/push interaction hooks (ARM64 native compile passed).
+- [x] Keep prop and Gravity Gun interactions inside the extension layer; no Featureful base-class hooks or player-class fields are added.
 - [ ] Port remaining custom weapons and Gunmod-specific server/shared gameplay systems (see [PORTING_MATRIX.md](PORTING_MATRIX.md)).
 - [ ] Port or behaviorally replace the Gunmod client DLL, weapon prediction, events, HUD and input/view effects.
 - [x] Inventory the pinned Gunmod Android PAK and implement deterministic build-time extras.pak packaging plus launcher extraction (runtime verification pending).
