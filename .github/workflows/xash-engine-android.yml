@@ -1,0 +1,75 @@
+name: Xash3D FWGS 0.21 Android runtime
+
+on:
+  push:
+    branches:
+      - fix/android-renderer-map-init-null-guards
+    paths:
+      - ".github/workflows/xash-engine-android.yml"
+      - "upstream/xash3d-fwgs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned engine source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" "cmake;3.22.1"
+
+      - name: Restrict native build to ARM64
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("upstream/xash3d-fwgs/android/app/build.gradle.kts")
+          text = path.read_text()
+          old = 'setOf("armeabi-v7a", "arm64-v8a", "x86")'
+          new = 'setOf("arm64-v8a")'
+          if old in text:
+              text = text.replace(old, new, 1)
+          elif new not in text:
+              raise SystemExit("Could not find the Xash3D Android ABI filter")
+          path.write_text(text)
+          PY
+          chmod +x upstream/xash3d-fwgs/android/gradlew
+
+      - name: Build Xash3D 0.21 continuous runtime
+        working-directory: upstream/xash3d-fwgs/android
+        run: ./gradlew --no-daemon --stacktrace :app:assembleContinuous
+
+      - name: Verify runtime APK
+        run: |
+          mkdir -p dist
+          cp upstream/xash3d-fwgs/android/app/build/outputs/apk/continuous/app-continuous.apk dist/xash3d-fwgs-0.21-arm64-continuous.apk
+          unzip -Z1 dist/xash3d-fwgs-0.21-arm64-continuous.apk > dist/xash-engine-apk-entries.txt
+          grep -Fxq 'lib/arm64-v8a/libxash.so' dist/xash-engine-apk-entries.txt
+          grep -Fxq 'lib/arm64-v8a/libref_gles1.so' dist/xash-engine-apk-entries.txt
+          grep -Fxq 'lib/arm64-v8a/libSDL2.so' dist/xash-engine-apk-entries.txt
+          sha256sum dist/xash3d-fwgs-0.21-arm64-continuous.apk
+
+      - name: Upload Xash3D runtime APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: xash3d-fwgs-0.21-arm64-continuous
+          path: dist/xash3d-fwgs-0.21-arm64-continuous.apk
+          if-no-files-found: error
+          retention-days: 14
