@@ -41,7 +41,7 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		return static_cast<CAR2Ball*>(target)->TouchGravGun(attacker, stage);
 	if (target->IsPlayer())
 		return (stage == 3 || CVAR_GET_FLOAT("mp_gravgun_players") != 0.0f) ? 200.0f : 0.0f;
-	if (target->IsMonster())
+	if (FBitSet(target->pev->flags, FL_MONSTER))
 		return (target->pev->maxs - target->pev->mins).Length() > 200.0f ? 0.0f : 700.0f;
 	if (FBitSet(target->pev->flags, FL_KILLME) ||
 		target->pev->movetype == MOVETYPE_FOLLOW ||
