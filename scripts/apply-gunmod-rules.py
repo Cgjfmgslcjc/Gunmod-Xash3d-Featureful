@@ -954,8 +954,8 @@ def transform_displacerball(text: str) -> str:
     text = replace_once(text, anchor, addition, "Displacer Ball Gravity Gun interaction hook")
     text = replace_once(
         text,
-        "\tm_iBeams;",
-        "\tm_iBeams;\n\tint m_iGravUse;",
+        "int m_iBeams;",
+        "int m_iBeams;\n\tint m_iGravUse;",
         "Displacer Ball Gravity Gun touch state",
     )
     return replace_once(
