@@ -125,7 +125,8 @@ def ensure_gravgun_world_texture_companion() -> None:
     data = source.read_bytes()
     if len(data) < 244 or data[:4] != b"IDST":
         raise SystemExit("p_gravcannon.mdl is not a valid GoldSrc StudioMDL file")
-    version, declared_length = struct.unpack_from("<ii", data, 4)
+    version = struct.unpack_from("<i", data, 4)[0]
+    declared_length = struct.unpack_from("<i", data, 72)[0]
     if version != 10 or declared_length != len(data):
         raise SystemExit(
             f"p_gravcannon.mdl header mismatch: version={version}, length={declared_length}, bytes={len(data)}"
