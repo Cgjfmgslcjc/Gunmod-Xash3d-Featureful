@@ -1,29 +1,30 @@
 # Gunmod extension overlay.
 #
-# Loaded by CMAKE_PROJECT_INCLUDE from the Android build invocation. The
-# deferred callback runs after Featureful has created its native targets.
-# No file under upstream/halflife-featureful is patched or rewritten.
+# Loaded through CMAKE_PROJECT_INCLUDE. A deferred callback attaches extension
+# sources after Featureful has created its server/client targets. The pinned
+# Featureful source tree is never patched or rewritten.
 
-set(GUNMOD_EXTENSION_ROOT "${CMAKE_CURRENT_LIST_DIR}/../port/gunmod")
+set_property(GLOBAL PROPERTY GUNMOD_EXTENSION_ROOT "${CMAKE_CURRENT_LIST_DIR}/../port/gunmod")
 
 function(_gunmod_attach_extension_targets)
-    set(_gunmod_common_sources
-        "${GUNMOD_EXTENSION_ROOT}/gunmod_rules.cpp"
-        "${GUNMOD_EXTENSION_ROOT}/prop.cpp"
-        "${GUNMOD_EXTENSION_ROOT}/gravgun.cpp"
-        "${GUNMOD_EXTENSION_ROOT}/ar2ball.cpp"
-        "${GUNMOD_EXTENSION_ROOT}/ar2.cpp"
-        "${GUNMOD_EXTENSION_ROOT}/big_cock.cpp"
-        "${GUNMOD_EXTENSION_ROOT}/flying_crowbar.cpp"
-        "${GUNMOD_EXTENSION_ROOT}/bottle.cpp"
-        "${GUNMOD_EXTENSION_ROOT}/gateofbabylon.cpp"
-        "${GUNMOD_EXTENSION_ROOT}/gmgrenade.cpp"
+    get_property(_gunmod_root GLOBAL PROPERTY GUNMOD_EXTENSION_ROOT)
+    set(_gunmod_server_sources
+        "${_gunmod_root}/gunmod_rules.cpp"
+        "${_gunmod_root}/prop.cpp"
+        "${_gunmod_root}/gravgun.cpp"
+        "${_gunmod_root}/ar2ball.cpp"
+        "${_gunmod_root}/ar2.cpp"
+        "${_gunmod_root}/big_cock.cpp"
+        "${_gunmod_root}/flying_crowbar.cpp"
+        "${_gunmod_root}/bottle.cpp"
+        "${_gunmod_root}/gateofbabylon.cpp"
+        "${_gunmod_root}/gmgrenade.cpp"
     )
 
     if(TARGET server)
-        target_sources(server PRIVATE ${_gunmod_common_sources})
+        target_sources(server PRIVATE ${_gunmod_server_sources})
         target_include_directories(server PRIVATE
-            "${GUNMOD_EXTENSION_ROOT}"
+            "${_gunmod_root}"
             "${CMAKE_SOURCE_DIR}/dlls"
             "${CMAKE_SOURCE_DIR}/dlls/wpn_shared"
             "${CMAKE_SOURCE_DIR}/common"
@@ -36,9 +37,9 @@ function(_gunmod_attach_extension_targets)
     endif()
 
     if(TARGET client)
-        target_sources(client PRIVATE "${GUNMOD_EXTENSION_ROOT}/big_cock.cpp")
+        target_sources(client PRIVATE "${_gunmod_root}/big_cock.cpp")
         target_include_directories(client PRIVATE
-            "${GUNMOD_EXTENSION_ROOT}"
+            "${_gunmod_root}"
             "${CMAKE_SOURCE_DIR}/cl_dll"
             "${CMAKE_SOURCE_DIR}/dlls"
             "${CMAKE_SOURCE_DIR}/dlls/wpn_shared"
@@ -52,4 +53,8 @@ function(_gunmod_attach_extension_targets)
     endif()
 endfunction()
 
-cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _gunmod_attach_extension_targets)
+get_property(_gunmod_deferred GLOBAL PROPERTY GUNMOD_EXTENSION_DEFERRED)
+if(NOT _gunmod_deferred)
+    set_property(GLOBAL PROPERTY GUNMOD_EXTENSION_DEFERRED TRUE)
+    cmake_language(DEFER DIRECTORY "${CMAKE_SOURCE_DIR}" CALL _gunmod_attach_extension_targets)
+endif()
