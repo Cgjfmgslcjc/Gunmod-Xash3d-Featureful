@@ -2,6 +2,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "weapons.h"
+#include "gunmod_rules.h"
 #include "gunmod_weapon_ids.h"
 #include "player.h"
 #include "ammunition.h"
@@ -54,6 +55,7 @@ void CAR2::Spawn()
 void CAR2::PrecacheDefaultModelSounds()
 {
 #ifndef CLIENT_DLL
+	GunmodRules_RegisterCVars();
 	// Register extension-owned ammo types here; no edits to Featureful's
 	// global RegisterAmmoTypes() implementation are required.
 	static bool registered = false;
