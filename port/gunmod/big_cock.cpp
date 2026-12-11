@@ -6,8 +6,6 @@
 #include "player.h"
 #if !defined(CLIENT_DLL)
 #include "ammunition.h"
-#include "mod_features.h"
-#include "game.h"
 #endif
 
 namespace
