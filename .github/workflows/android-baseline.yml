@@ -6,6 +6,7 @@ on:
     branches:
       - feature/chinese-gunmod-launcher
       - fix/android-launch-crash-throw-crowbar
+      - main
     paths:
       - "scripts/**"
       - "patches/featureful/**"
