@@ -30,7 +30,7 @@ Custom weapon IDs are declared in `gunmod_weapon_ids.h`, not added to Featureful
 
 ## Build boundary
 
-The Android build passes `CMAKE_PROJECT_INCLUDE` pointing at `cmake/GunmodProjectInclude.cmake`. That file defers `target_sources()` until Featureful has created its server/client targets. It only attaches extension-owned translation units and include paths.
+The Android build passes `CMAKE_PROJECT_INCLUDE` pointing at `cmake/GunmodProjectInclude.cmake`. That file defers `target_sources()` until Featureful has created its server/client targets. It only attaches extension-owned translation units and include paths. Temporary Android Gradle arguments are restored at build exit, and the build verifies the Featureful C++/CMake directories and Gradle build files are clean.
 
 The build is considered invalid if it:
 - applies a patch to the Featureful submodule;
