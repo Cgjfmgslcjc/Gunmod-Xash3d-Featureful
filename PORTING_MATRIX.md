@@ -9,7 +9,11 @@ Legend:
 
 ## Latest shared ARM64 validation
 
-The latest complete ARM64 native-only build is run [`48795234966`](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48795234966) (run number 364, source commit `fbd2fa96b5aa449bc8468ba8055db3cfb2e49d43`). Both `libhl_android_arm64.so` and `libclient_android_arm64.so` compiled, passed AArch64 ELF verification, and were uploaded. Artifact `16528380071` (`gunmod-native-arm64-fbd2fa96b5aa449bc8468ba8055db3cfb2e49d43`) is 30,778,540 bytes and expires 2026-12-25. This build includes the Displacer Ball green BeamFollow trail and owner-collision / Gravity Gun stage-2 handoff corrections. The latest fixed Chinese launcher APK packaging and source-verification workflows also passed on main commit `8ed693729dadac09af597197fee39135b545c451` (runs `48775107183` and `48775107158`); device runtime/gameplay testing remains pending.
+<badge color="success">ARM64 native build passed</badge>
+
+Run [48801235607](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48801235607) (run number 403, source commit `1fb5f77bba131ca3bb7fc5c5800ba068dd2a216d`) compiled both `libhl_android_arm64.so` and `libclient_android_arm64.so`, verified both as AArch64 ELF libraries, and uploaded artifact [16530592665](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48801235607). The source-integrity checks passed, including duplicate-weapon exclusion, immutable Featureful C++/CMake sources, and the post-build check that restores and verifies the temporary Featureful Gradle build configuration. Artifact size: 30,890,471 bytes; expiry: 2026-12-25.
+
+This is a native-library build only. No APK was produced, and no on-device gameplay test is claimed.
 
 ## Custom weapons
 
