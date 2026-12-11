@@ -2,6 +2,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "weapons.h"
+#include "ammoregistry.h"
 #include "gunmod_weapon_ids.h"
 #include "player.h"
 #if !defined(CLIENT_DLL)
@@ -36,6 +37,9 @@ public:
 
     void PrecacheDefaultModelSounds() override
     {
+#ifndef CLIENT_DLL
+        g_AmmoRegistry.SetMaxAmmo("9mm", 1250);
+#endif
         PRECACHE_SOUND("items/9mmclip1.wav");
         PRECACHE_SOUND("items/9mmclip2.wav");
         PRECACHE_SOUND("weapons/pl_gun1.wav");
