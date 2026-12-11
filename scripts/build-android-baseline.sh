@@ -36,6 +36,22 @@ restore_featureful_gradle() {
 }
 trap restore_featureful_gradle EXIT
 
+verify_featureful_sdk_clean() {
+  git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake || {
+    echo "Featureful SDK C++/CMake source was modified by the Gunmod build" >&2
+    exit 7
+  }
+  git -C "$FEATUREFUL" diff --cached --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake || {
+    echo "Featureful SDK C++/CMake source has staged modifications" >&2
+    exit 8
+  }
+}
+finish_featureful_build() {
+  restore_featureful_gradle
+  trap - EXIT
+  verify_featureful_sdk_clean
+}
+
 # Maven Central was rate-limiting the GitHub runner (HTTP 429). Put Google's
 # Maven Central mirror and repo1 ahead of the Apache endpoint for this build
 # worktree only; the pinned upstream Gradle files remain unchanged.
@@ -115,6 +131,7 @@ if [[ "$NATIVE_ONLY" == true ]]; then
     cd "$ANDROID_DIR"
     ./gradlew --no-daemon --stacktrace :app:externalNativeBuildDebug
   )
+  finish_featureful_build
   echo "Gunmod ARM64 native libraries compiled; APK packaging was intentionally skipped."
   exit 0
 fi
@@ -147,4 +164,5 @@ grep -Fxq 'assets/extras.pak' "$ROOT/dist/apk-entries.txt" || {
   exit 6
 }
 
+finish_featureful_build
 echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries and Gunmod extras.pak verified."
