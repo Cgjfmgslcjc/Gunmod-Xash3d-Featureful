@@ -40,7 +40,7 @@ public:
 	void EXPORT BubbleThink();
 	void EXPORT BoltTouch(CBaseEntity* other);
 	void EXPORT RemoveThink();
-	float TouchGravGun(CBaseEntity* attacker, int stage) override;
+	float TouchGravGun(CBaseEntity* attacker, int stage);
 
 #ifndef CLIENT_DLL
 	int Save(CSave& save) override;
