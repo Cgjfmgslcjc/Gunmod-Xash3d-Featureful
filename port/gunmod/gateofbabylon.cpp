@@ -169,6 +169,7 @@ CGateOfBabylonBolt* CGateOfBabylonBolt::Create(CBasePlayer* owner,
     bolt->pev->velocity = direction * speed;
     bolt->pev->speed = speed;
     bolt->pev->avelocity.z = 10.0f;
+    bolt->CreateTrail();
     return bolt;
 }
 
@@ -187,7 +188,6 @@ void CGateOfBabylonBolt::Spawn()
     SetThink(&CGateOfBabylonBolt::BubbleThink);
     m_flExpireTime = gpGlobals->time + 20.0f;
     pev->nextthink = gpGlobals->time + 0.1f;
-    CreateTrail();
 }
 
 void CGateOfBabylonBolt::Precache()
