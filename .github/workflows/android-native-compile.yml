@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "port/gunmod/**"
+      - "cmake/**"
       - "patches/featureful/**"
       - "scripts/apply-gunmod-rules.py"
       - "scripts/apply-gunmod-crowbar.py"

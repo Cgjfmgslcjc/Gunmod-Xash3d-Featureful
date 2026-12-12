@@ -7,6 +7,7 @@ on:
       - feature/chinese-gunmod-launcher
       - fix/android-launch-crash-throw-crowbar
       - main
+      - rewrite/gunmod-runtime-layer
     paths:
       - "scripts/**"
       - "patches/featureful/**"

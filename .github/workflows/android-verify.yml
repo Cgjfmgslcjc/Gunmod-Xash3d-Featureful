@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - 'work/**'
+      - 'rewrite/gunmod-runtime-layer'
   pull_request:
   workflow_dispatch:
 
