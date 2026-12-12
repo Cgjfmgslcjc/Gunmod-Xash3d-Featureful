@@ -443,7 +443,7 @@ void CGateOfBabylonSpawner::Animate()
 
 bool CGateOfBabylonSpawner::FindAimPoint(Vector& direction)
 {
-    CGateOfBabylon* weapon = static_cast<CGateOfBabylon*>((CBaseEntity*)m_hWeapon);
+    CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
     CBasePlayer* player = weapon ? weapon->GetOwnerPlayer() : nullptr;
     if (!player || !player->pev)
         return false;
@@ -470,7 +470,7 @@ bool CGateOfBabylonSpawner::FireBolt(bool ignoreCooldown)
     if (!ignoreCooldown && gpGlobals->time < m_flNextBoltTime)
         return false;
 
-    CGateOfBabylon* weapon = static_cast<CGateOfBabylon*>((CBaseEntity*)m_hWeapon);
+    CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
     CBasePlayer* player = weapon ? weapon->GetOwnerPlayer() : nullptr;
     if (!player || !player->pev || !weapon->IsActiveForPlayer())
         return false;
@@ -491,7 +491,7 @@ void CGateOfBabylonSpawner::FollowPlayerThink()
 {
     pev->nextthink = gpGlobals->time + 0.01f;
 
-    CGateOfBabylon* weapon = static_cast<CGateOfBabylon*>((CBaseEntity*)m_hWeapon);
+    CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
     CBasePlayer* player = weapon ? weapon->GetOwnerPlayer() : nullptr;
     if (!weapon || !player || !player->pev || player->pev->deadflag != DEAD_NO ||
         FBitSet(weapon->pev->flags, FL_KILLME))
@@ -657,7 +657,7 @@ void CGateOfBabylon::PrimaryAttack()
         {
             const int index = (start + attempt) % m_iSpawnerCount;
             CGateOfBabylonSpawner* spawner =
-                static_cast<CGateOfBabylonSpawner*>((CBaseEntity*)m_hSpawners[index]);
+                m_hSpawners[index].Entity<CGateOfBabylonSpawner>();
             if (spawner && spawner->FireBolt(true))
             {
                 fired = true;
