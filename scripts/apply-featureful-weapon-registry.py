@@ -42,6 +42,7 @@ ENABLED_NEW = """bool ModFeatures::IsWeaponEnabled(int weaponId) const
 \t\tcase WEAPON_GRAVGUN:
 \t\tcase WEAPON_AR2:
 \t\tcase WEAPON_BIG_COCK:
+\t\tcase WEAPON_GATEOFBABYLON:
 \t\t\treturn false;
 \t\t}
 \t}
