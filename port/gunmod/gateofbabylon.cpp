@@ -110,6 +110,16 @@ public:
     int Restore(CRestore& restore) override;
 
     bool IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner);
+    void ResetAfterMapTransition()
+    {
+        // The weapon itself crosses levels, but its portal entities do not.
+        // Clear all stale EHANDLEs so secondary fire can create fresh portals.
+        RemoveAllSpawners();
+        m_iSpawnerCount = 0;
+        m_flNextPrimaryAttack = 0.0f;
+        m_flNextSecondaryAttack = 0.0f;
+        m_flTimeWeaponIdle = 0.0f;
+    }
     CBasePlayer* GetOwnerPlayer() const { return m_pPlayer; }
     bool IsActiveForPlayer() const;
 
@@ -741,6 +751,24 @@ int CGateOfBabylon::Restore(CRestore& restore)
     return result;
 }
 } // namespace
+
+void GunmodGateOfBabylon_OnMapTransition()
+{
+    if (!gpGlobals)
+        return;
+
+    for (int index = 1; index < gpGlobals->maxEntities; ++index)
+    {
+        edict_t* edict = g_engfuncs.pfnPEntityOfEntIndex(index);
+        if (!edict || edict->free || !edict->v.classname ||
+            strcmp(STRING(edict->v.classname), "weapon_gateofbabylon") != 0)
+            continue;
+
+        CBaseEntity* entity = CBaseEntity::Instance(edict);
+        if (entity)
+            static_cast<CGateOfBabylon*>(entity)->ResetAfterMapTransition();
+    }
+}
 
 float GunmodGateBoltTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
 {
