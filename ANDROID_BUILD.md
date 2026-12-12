@@ -97,7 +97,7 @@ The APK uses Featureful's existing `useLegacyPackaging = true` setting, which pr
 The launcher now defaults to the pinned Featureful SDK's native basic co-op mode:
 
 ```
--console -log +deathmatch 1 +coop 1 +friendlyfire 0
+-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0
 ```
 
 This selects Featureful multiplayer rules with co-op enabled. The SDK already handles `info_player_coop` spawn selection, teammate relationships, monster allowance and its native respawn path. Friendly fire is disabled for teammates. This is deliberately a minimal compatibility mode; Gunmod's extended checkpoint menus, persistent cross-map player positions/inventory, reconnect state, pause voting and special transition handling are not included. The launcher argument editor can be used to remove these flags for a single-player test.
