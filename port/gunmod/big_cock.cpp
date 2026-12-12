@@ -45,7 +45,7 @@ public:
         PRECACHE_SOUND("items/9mmclip2.wav");
         PRECACHE_SOUND("weapons/pl_gun1.wav");
         PRECACHE_SOUND("weapons/pl_gun2.wav");
-        PRECACHE_SOUND("weapons/pl_gun3.wav");
+        PRECACHE_SOUND("weapons/ck_gun3.wav");
         PRECACHE_GENERIC("sprites/weapon_big_cock.txt");
     }
 
@@ -126,7 +126,7 @@ public:
 
         params.fire.sound = {
             CHAN_WEAPON,
-            {"weapons/pl_gun3.wav"},
+            {"weapons/ck_gun3.wav"},
             FloatRange(0.92f, 1.0f),
             ATTN_NORM,
             IntRange(98, 101)
