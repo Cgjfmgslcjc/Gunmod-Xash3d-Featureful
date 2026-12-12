@@ -229,7 +229,14 @@ void CGravGun::Spawn()
     m_hAimentEntity = nullptr;
     m_iStage = 0;
     m_iGrabFailures = 0;
+    m_flLastCmd = gpGlobals->time;
+    m_flNextGravgunAttack = 0.0f;
+    m_flAmmoUseTime = 0.0f;
+    m_shootTime = 0.0f;
+    m_shakeTime = 0.0f;
     m_fPushSpeed = 0.0f;
+    m_fireMode = FIRE_WIDE;
+    m_fireState = FIRE_OFF;
     m_deployed = false;
 
 	pev->classname = MAKE_STRING("weapon_gravgun");
