@@ -77,20 +77,10 @@ void GunmodApplyPhysicsFriction()
     const float dt = gpGlobals->frametime > 0.1f ? 0.1f : gpGlobals->frametime;
     if (dt <= 0.0f) return;
 
-    // Register ordinary dropped weapons and map entities as well as Gunmod props.
-    // The previous touch-only registration missed most stock MOVETYPE_TOSS items.
-    edict_t* edict = g_engfuncs.pfnPEntityOfEntIndex(1);
-    if (edict)
-    {
-        for (int index = 1; index < gpGlobals->maxEntities; ++index, ++edict)
-        {
-            if (edict->free)
-                continue;
-            CBaseEntity* entity = CBaseEntity::Instance(edict);
-            if (entity)
-                GunmodRegisterPhysicsEntity(entity);
-        }
-    }
+    // Do not register every MOVETYPE_TOSS/BOUNCE entity here.
+    // Projectiles (MP5 grenades, hand grenades, etc.) must retain engine physics.
+    // Gunmod props and entities explicitly handled by the Gravity Gun register
+    // themselves through their own touch/interaction paths.
 
     for (auto it = g_GunmodPhysicsEntities.begin(); it != g_GunmodPhysicsEntities.end(); )
     {
@@ -123,11 +113,9 @@ void GunmodApplyPhysicsFriction()
         pev->velocity.x *= damping;
         pev->velocity.y *= damping;
 
-        // Apply continuous vertical energy loss while airborne. This also
-        // damps stock dropped weapons whose touch callbacks we do not own.
-        // ar2grenade is excluded at registration to preserve its energy-ball arc.
-        if (!onGround)
-            pev->velocity.z *= (float)std::exp(-4.0f * dt);
+        // Never apply continuous vertical damping: it counteracts engine gravity
+        // and breaks projectile trajectories. Bounce restitution is handled only
+        // by the explicit impact marker above for Gunmod props.
         if (onGround)
         {
             pev->avelocity = pev->avelocity * (float)std::exp(-7.0f * dt);
