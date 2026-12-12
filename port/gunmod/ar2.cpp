@@ -5,15 +5,9 @@
 #include "gunmod_rules.h"
 #include "gunmod_weapon_ids.h"
 #include "player.h"
-#include "ammunition.h"
-#include "ammoregistry.h"
 #include "soundent_bits.h"
-#include "ar2ball.h"
-
-#define AR2_BEAM_SPRITE "sprites/xbeam1.spr"
 #ifndef CLIENT_DLL
-// GoldSrc beam render-mode flag: sine wave (CBeam::SetFlags stores flags in 0xF0).
-static constexpr int AR2_BEAM_FLAG_SINE = 0x10;
+#include "ar2_server.h"
 #endif
 
 namespace
@@ -71,17 +65,7 @@ void CAR2::PrecacheDefaultModelSounds()
 {
 #ifndef CLIENT_DLL
 	GunmodRules_RegisterCVars();
-	// Register extension-owned ammo types here; no edits to Featureful's
-	// global RegisterAmmoTypes() implementation are required.
-	static bool registered = false;
-	if (!registered)
-	{
-		g_AmmoRegistry.Register("AR2", 120);
-		g_AmmoRegistry.Register("AR2grenades", 3);
-		UTIL_PrecacheOther("ammo_ar2");
-		UTIL_PrecacheOther("ammo_ar2_altfire");
-		registered = true;
-	}
+	GunmodAR2_RegisterServerAmmo();
 #endif
 	PRECACHE_GENERIC("sprites/weapon_ar2.txt");
 	PRECACHE_MODEL(AR2_BEAM_SPRITE);
@@ -171,22 +155,8 @@ void CAR2::PrimaryAttack()
 	SendWeaponAnim(RANDOM_LONG(AR2_FIRE1, AR2_FIRE3));
 
 #ifndef CLIENT_DLL
-	// Recreate Gunmod's short-lived attachment beam. CBeam is server-created
-	// and replicated, so all clients see the same impact-to-muzzle effect.
-	CBeam* beam = CBeam::BeamCreate(AR2_BEAM_SPRITE, 40);
-	if (beam)
-	{
-		beam->PointEntInit(pev->origin, m_pPlayer->entindex());
-		beam->SetFlags(AR2_BEAM_FLAG_SINE);
-		beam->pev->spawnflags |= SF_BEAM_TEMPORARY;
-		beam->pev->owner = m_pPlayer->edict();
-		beam->SetEndAttachment(1);
-		beam->SetStartPos(gpGlobals->trace_endpos);
-		beam->SetWidth(15);
-		beam->SetBrightness(255);
-		beam->LiveForTime(0.05f);
-	}
-#endif
+	GunmodAR2_CreateFireBeam(pev, m_pPlayer);
+
 	EMIT_SOUND(ENT(pev), CHAN_WEAPON, "ar2s1.wav", 1.0f, ATTN_NORM);
 
 	if (m_iClip == 0 && m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] <= 0)
@@ -224,14 +194,13 @@ void CAR2::SecondaryAttack()
 		source = trace.vecEndPos + trace.vecPlaneNormal * 15.0f;
 
 #ifndef CLIENT_DLL
-	CAR2Ball* ball = CAR2Ball::Shoot(m_pPlayer, source, forward * 1600.0f, 5.0f);
-	if (!ball)
+	if (!GunmodAR2_LaunchEnergyBall(m_pPlayer, source, forward * 1600.0f, 5.0f))
 	{
 		m_flNextPrimaryAttack = gpGlobals->time + 0.2f;
 		m_flNextSecondaryAttack = gpGlobals->time + 0.2f;
 		return;
 	}
-#endif
+
 
 	--m_pPlayer->m_rgAmmo[m_iSecondaryAmmoType];
 	m_pPlayer->m_iWeaponVolume = NORMAL_GUN_VOLUME;
