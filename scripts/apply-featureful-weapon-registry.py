@@ -11,7 +11,7 @@ import argparse
 from pathlib import Path
 
 INCLUDE_ANCHOR = '#include "weapon_ids.h"\n'
-INCLUDE_ADD = '#include "gunmod_weapon_ids.h"\n'
+INCLUDE_ADD = '#include "gunmod_weapon_ids.h"\n#include "gunmod_rules.h"\n'
 NAME_ANCHOR = '\t\tWeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),\n'
 NAME_ADD = (
     '\t\tWeaponNameAndId("gravgun", WEAPON_GRAVGUN),\n'
@@ -41,6 +41,10 @@ def transform(source: str) -> str:
                           "Gunmod weapon-name mapping")
     source = replace_once(source, DEFAULT_ANCHOR, DEFAULT_ANCHOR + DEFAULT_ADD,
                           "Gunmod default weapon enablement")
+    source = replace_once(source, CVAR_ANCHOR, CVAR_ANCHOR + CVAR_ADD,
+                          "Gunmod CVar registration")
+    source = replace_once(source, ENABLED_OLD, ENABLED_NEW,
+                          "Gunmod weapon availability gate")
     return source
 
 def main() -> int:
