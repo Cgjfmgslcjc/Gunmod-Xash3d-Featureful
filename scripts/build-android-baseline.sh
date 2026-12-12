@@ -99,18 +99,12 @@ python3 "$ROOT/scripts/audit-gunmod-build-boundary.py"
 # Attach Gunmod sources through an external CMake overlay. The pinned
 # Featureful SDK source tree is never patched or rewritten.
 if [[ "$NATIVE_ONLY" == false ]]; then
-  # Replace Featureful's minimal English launcher with the Chinese Gunmod UI.
+  # Replace Featureful's minimal English launcher with the Chinese direct-launch Gunmod UI.
   python3 "$ROOT/scripts/apply-gunmod-launcher.py"
-  python3 "$ROOT/scripts/apply-gunmod-assets.py"
-  # Give Gunmod a distinct applicationId and place extras.pak where the
-  # separately installed Xash3D engine process can actually read it.
+  # Assign the Gunmod package ID without changing Xash3D's saved data directory.
   python3 "$ROOT/scripts/apply-gunmod-android-fixes.py"
-
-  # Build the exact original Gunmod Android extras.pak from the pinned submodule.
-  # The generated binary stays in the Featureful build worktree and is not committed.
-  python3 "$ROOT/scripts/package-gunmod-assets.py"
 else
-  echo "Native-only mode: skip launcher asset patching and APK extras.pak packaging."
+  echo "Native-only mode: skip launcher patching and APK packaging."
 fi
 
 # Inject extension-only target_sources() after Featureful has created its
@@ -172,4 +166,4 @@ grep -Fxq 'assets/extras.pak' "$ROOT/dist/apk-entries.txt" || {
 }
 
 finish_featureful_build
-echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries and Gunmod extras.pak verified."
+echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries verified; no resource archive bundled."
