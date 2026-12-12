@@ -49,6 +49,7 @@ restore_featureful_gradle() {
 trap restore_featureful_gradle EXIT
 
 # Register Gunmod-only IDs in Featureful native weapon registry; impulse 101
+# uses Featureful's own weapon-info table, so its standard ammo collection is retained.
 # will then discover them through AccessWeaponInfo, as in the original build.
 python3 "$ROOT/scripts/apply-featureful-weapon-registry.py" "$GAME_FILE"
 python3 - "$GAME_FILE" <<'PY'
