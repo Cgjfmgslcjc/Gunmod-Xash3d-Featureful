@@ -267,52 +267,6 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 }
 
 
-// Called by Featureful's optional game-DLL extension hook from impulse 101.
-// Native weapons remain handled by Featureful's own weapon-enable registry;
-// this function only supplies Gunmod-owned weapons and their ammunition.
-static void GM_GiveImpulse101Ammo(CBasePlayer* player, const char* ammoName)
-{
-    if (!player || !ammoName || !ammoName[0])
-        return;
-
-    const int ammoIndex = g_AmmoRegistry.IndexOf(ammoName);
-    if (ammoIndex <= 0)
-        return;
-
-    const AmmoType* ammoType = g_AmmoRegistry.GetByIndex(ammoIndex);
-    if (!ammoType)
-        return;
-
-    // Match Featureful's impulse-101 policy: give one fifth of the carry cap,
-    // but do not add a second copy when a native weapon already granted it.
-    const int targetAmount = Q_max(ammoType->maxAmmo / 5, 1);
-    const int currentAmount = player->AmmoInventory(ammoIndex);
-    if (currentAmount < targetAmount)
-        player->GiveAmmo(targetAmount - currentAmount, ammoName);
-}
-
-void GameDLL_ExtensionImpulse101(CBasePlayer* player)
-{
-    if (!player)
-        return;
-
-    GunmodRules_RegisterCVars();
-    if (!GunmodRules_CustomWeaponsEnabled())
-        return;
-
-    // These are Gunmod-exclusive weapons. M249, Knife, Shock Rifle,
-    // Displacer and Grapple are deliberately left to Featureful.
-    player->GiveNamedItem("weapon_gravgun");
-    player->GiveNamedItem("weapon_ar2");
-    player->GiveNamedItem("weapon_big_cock");
-
-    GM_GiveImpulse101Ammo(player, "AR2");
-    GM_GiveImpulse101Ammo(player,
-        GunmodRules_AR2UsesMP5Ammo() ? "ARgrenades" : "AR2grenades");
-    GM_GiveImpulse101Ammo(player, "9mm");
-}
-
-
 void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
 {
     if (!player)
