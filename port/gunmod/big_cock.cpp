@@ -2,8 +2,10 @@
 #include "util.h"
 #include "cbase.h"
 #include "weapons.h"
+#ifndef CLIENT_DLL
 #include "gunmod_rules.h"
 #include "ammoregistry.h"
+#endif
 #include "gunmod_weapon_ids.h"
 #include "player.h"
 
