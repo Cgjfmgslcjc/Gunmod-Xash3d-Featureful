@@ -8,6 +8,8 @@
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 
+bool UTIL_PrecacheOtherWeapon(const char* szClassname);
+
 namespace
 {
 struct GunmodWeaponRule
@@ -297,7 +299,7 @@ bool GunmodRules_PrecacheWeapons()
     {
         if (weapon.weaponId <= 0 || weapon.weaponId >= MAX_WEAPONS)
         {
-            ALERT(at_error, "Gunmod: invalid weapon ID %d for %s during map precache\\n",
+            ALERT(at_error, "Gunmod: invalid weapon ID %d for %s during map precache\n",
                 weapon.weaponId, weapon.classname);
             success = false;
             continue;
@@ -309,7 +311,7 @@ bool GunmodRules_PrecacheWeapons()
         if (!UTIL_PrecacheOtherWeapon(weapon.classname) ||
             !CBasePlayerWeapon::ItemInfoArray[weapon.weaponId].pszName)
         {
-            ALERT(at_error, "Gunmod: failed to initialize %s during map precache\\n",
+            ALERT(at_error, "Gunmod: failed to initialize %s during map precache\n",
                 weapon.classname);
             success = false;
         }
