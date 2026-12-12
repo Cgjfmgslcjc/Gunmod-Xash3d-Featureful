@@ -96,15 +96,11 @@ PY
 # Validate source ownership before configuring either native target.
 python3 "$ROOT/scripts/audit-gunmod-build-boundary.py"
 
-# Attach Gunmod sources through an external CMake overlay. The pinned
-# Featureful SDK source tree is never patched or rewritten.
-if [[ "$NATIVE_ONLY" == false ]]; then
-  # Replace Featureful's minimal English launcher with the Chinese direct-launch Gunmod UI.
-  python3 "$ROOT/scripts/apply-gunmod-launcher.py"
-  # Assign the Gunmod package ID without changing Xash3D's saved data directory.
-  python3 "$ROOT/scripts/apply-gunmod-android-fixes.py"
-else
-  echo "Native-only mode: skip launcher patching and APK packaging."
+# The original Featureful SDK launcher and Android package configuration are
+# intentionally preserved. This build only injects Gunmod game-DLL sources;
+# it never installs a replacement launcher or rewrites the Android manifest.
+if [[ "$NATIVE_ONLY" == true ]]; then
+  echo "Native-only mode: skip APK packaging."
 fi
 
 # Inject extension-only target_sources() after Featureful has created its
