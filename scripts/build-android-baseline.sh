@@ -118,15 +118,13 @@ for name in sys.argv[1:]:
     path.write_text(text)
 PY
 
-# Install the Gunmod launcher and package the pinned Android resource set.
-# These transformations are build-worktree-only; upstream submodule commits stay pinned.
+# Install the black Gunmod launcher. It intentionally performs no resource
+# extraction and does not make successful resource extraction a launch condition.
 if [[ "$NATIVE_ONLY" == false ]]; then
   python3 "$ROOT/scripts/apply-gunmod-launcher.py"
-  python3 "$ROOT/scripts/apply-gunmod-assets.py"
   python3 "$ROOT/scripts/apply-gunmod-android-fixes.py"
-  python3 "$ROOT/scripts/package-gunmod-assets.py"
 else
-  echo "Native-only mode: skip launcher and Gunmod resource archive packaging."
+  echo "Native-only mode: skip launcher installation."
 fi
 
 # Build only the primary Android ABI for the first toolchain gate.
@@ -209,13 +207,8 @@ grep -Fxq 'lib/arm64-v8a/libclient_android_arm64.so' "$ROOT/dist/apk-entries.txt
   echo "Missing client library libclient_android_arm64.so in APK" >&2
   exit 5
 }
-grep -Fxq 'assets/extras.pak' "$ROOT/dist/apk-entries.txt" || {
-  echo "Missing Gunmod extras.pak resource archive in APK" >&2
-  exit 6
-}
-# This is intentionally a partial launcher APK: the native game libraries are
-# included, while Gunmod's Android resource PAK is not bundled by this baseline.
-# Keep the artifact label honest and let runtime asset packaging be a separate gate.
+# Resource archives are intentionally not bundled or extracted by the launcher.
+# The launcher starts Xash3D directly; missing game resources do not block startup.
 
 finish_featureful_build
-echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries and Gunmod extras.pak verified."
+echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries verified."

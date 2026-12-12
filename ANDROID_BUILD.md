@@ -34,20 +34,9 @@ On Android, Xash3D's library naming scheme requires the OS and architecture suff
 
 These are actual ELF shared objects. A Windows `.dll` is not renamed or loaded on Android.
 
-## Gunmod Android asset archive
+## Runtime assets
 
-The pinned Gunmod revision contains its Android mod-owned resources under `upstream/gunmod/android/pak/`. The source snapshot has 103 files (about 9.89 MB), covering custom weapon models, weapon sounds, sprites and weapon HUD metadata.
-
-The new packaging scripts reproduce the original Gunmod Android packaging design without committing binary assets to this repository:
-
-- `scripts/package-gunmod-assets.py --check` validates the pinned source asset set and required weapon files.
-- `scripts/package-gunmod-assets.py` writes a GoldSrc `PACK` archive named `extras.pak` into Featureful's build-only `android/app/src/main/assets/` directory.
-- `scripts/apply-gunmod-assets.py` adapts Featureful's launcher to extract `assets/extras.pak` into its private files directory and pass the absolute path as the `pakfile` launch extra.
-- Xash3D FWGS 0.21's existing Android activity maps that extra to `XASH3D_EXTRAS_PAK2`, and the pinned engine mounts that archive in its virtual filesystem.
-
-The PAK is generated from the exact pinned Gunmod submodule at build time. It is not stored in the public integration repository. The archive contains only the mod-owned files under Gunmod's Android PAK; base Half-Life/Valve assets remain external dependencies supplied by the installed base game. Maps, configs and any resources outside the Android PAK still require a separate inventory. The Android PAK source's `models/w_gravcannon.mdl` has no embedded textures, while the Xash3D loader expects the companion `models/w_gravcannonT.mdl`. The asset packager now generates that companion from the embedded texture and skin tables in `p_gravcannon.mdl`, validates the StudioMDL v10 header and texture bounds, and includes it in `extras.pak`.
-
-This path is source-checked but **not yet APK-built or runtime-tested**. The missing-resource errors in the supplied engine log are consistent with the earlier build not having this archive installed.
+The launcher does not copy, extract, mount or validate `extras.pak`. It also does not request shared-storage permissions for resource installation, and resource availability is not a condition for starting Xash3D. Gunmod models, sounds, sprites and HUD metadata must be provided separately in the game data directory. Missing files may cause missing in-game assets, but the launcher itself will still start the engine.
 
 ## Gravity-gun and AR2 availability
 
