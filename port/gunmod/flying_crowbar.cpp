@@ -184,14 +184,18 @@ public:
                 continue;
             }
 
+            CBasePlayerWeapon* weapon = player->m_pActiveItem;
+            if (!weapon || !weapon->pev || !FClassnameIs(weapon->pev, "weapon_crowbar"))
+            {
+                // Do not consume attack2 presses made while another weapon is active.
+                m_wasAttack2Down[index] = false;
+                continue;
+            }
+
             const bool attack2Down = (player->pev->button & IN_ATTACK2) != 0;
             const bool pressedThisFrame = attack2Down && !m_wasAttack2Down[index];
             m_wasAttack2Down[index] = attack2Down;
             if (!pressedThisFrame || player->pev->waterlevel == 3)
-                continue;
-
-            CBasePlayerWeapon* weapon = player->m_pActiveItem;
-            if (!weapon || !weapon->pev || !FClassnameIs(weapon->pev, "weapon_crowbar"))
                 continue;
 
             UTIL_MakeVectors(player->pev->v_angle);

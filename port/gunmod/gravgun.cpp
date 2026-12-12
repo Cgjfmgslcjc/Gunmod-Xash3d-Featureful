@@ -76,6 +76,22 @@ void GunmodApplyPhysicsFriction()
     if (!gpGlobals) return;
     const float dt = gpGlobals->frametime > 0.1f ? 0.1f : gpGlobals->frametime;
     if (dt <= 0.0f) return;
+
+    // Register ordinary dropped weapons and map entities as well as Gunmod props.
+    // The previous touch-only registration missed most stock MOVETYPE_TOSS items.
+    edict_t* edict = g_engfuncs.pfnPEntityOfEntIndex(1);
+    if (edict)
+    {
+        for (int index = 1; index < gpGlobals->maxEntities; ++index, ++edict)
+        {
+            if (edict->free)
+                continue;
+            CBaseEntity* entity = CBaseEntity::Instance(edict);
+            if (entity)
+                GunmodRegisterPhysicsEntity(entity);
+        }
+    }
+
     for (auto it = g_GunmodPhysicsEntities.begin(); it != g_GunmodPhysicsEntities.end(); )
     {
         CBaseEntity* entity = it->handle;
@@ -106,6 +122,12 @@ void GunmodApplyPhysicsFriction()
         const float damping = (float)std::exp(-(onGround ? 5.0f : 0.15f) * dt);
         pev->velocity.x *= damping;
         pev->velocity.y *= damping;
+
+        // Apply continuous vertical energy loss while airborne. This also
+        // damps stock dropped weapons whose touch callbacks we do not own.
+        // ar2grenade is excluded at registration to preserve its energy-ball arc.
+        if (!onGround)
+            pev->velocity.z *= (float)std::exp(-4.0f * dt);
         if (onGround)
         {
             pev->avelocity = pev->avelocity * (float)std::exp(-7.0f * dt);
@@ -475,7 +497,7 @@ void CGravGun::Attack(void)
 		m_iStage = 0;
 		m_fireState = FIRE_CHARGE;
 	}
-	break;
+	[[fallthrough]];
 
 	case FIRE_CHARGE:
 	{
@@ -704,7 +726,7 @@ CBaseEntity*  CGravGun::TraceForward(CBaseEntity *pMe,float radius)
 void CGravGun::GrabThink()
 {
 	if (m_pPlayer && m_pPlayer->pev && m_pPlayer->pev->deadflag == DEAD_NO &&
-		m_iGrabFailures < 50 && m_hAimentEntity &&
+		m_iGrabFailures < 500 && m_hAimentEntity &&
 		!FBitSet(m_hAimentEntity->pev->flags, FL_KILLME))
 	{
 			Vector origin = m_hAimentEntity->pev->origin;
@@ -851,6 +873,11 @@ void CGravGun::PrimaryAttack(void)
 void CGravGun::SecondaryAttack(void)
 {
 	m_flLastCmd = gpGlobals->time;
+
+	// Secondary fire is a press action, not an auto-repeating hold action.
+	if (!m_pPlayer || !(m_pPlayer->m_afButtonPressed & IN_ATTACK2))
+		return;
+
 	if (m_flNextGravgunAttack < gpGlobals->time)
 	{
 		// The target is assigned before it reaches the held stage. Allow the
