@@ -25,6 +25,9 @@ void GunmodAR2_RegisterServerAmmo()
     g_AmmoRegistry.Register("AR2grenades", 3);
     UTIL_PrecacheOther("ammo_ar2");
     UTIL_PrecacheOther("ammo_ar2_altfire");
+    // CAR2Ball::Spawn precaches the sphere model, shockwave sprite and all
+    // impact/gravgun sounds. Force that work into map precache, not first fire.
+    UTIL_PrecacheOther("ar2grenade");
     registered = true;
 }
 

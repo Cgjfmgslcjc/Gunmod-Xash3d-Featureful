@@ -73,6 +73,9 @@ void CAR2::PrecacheDefaultModelSounds()
 #endif
 	PRECACHE_GENERIC("sprites/weapon_ar2.txt");
 	PRECACHE_MODEL(AR2_BEAM_SPRITE);
+	// The original AR2 precaches its shell model up front. The energy-ball
+	// entity is precached separately by GunmodAR2_RegisterServerAmmo().
+	PRECACHE_MODEL("models/shell.mdl");
 	PRECACHE_SOUND("items/9mmclip1.wav");
 	PRECACHE_SOUND("items/clipinsert1.wav");
 	PRECACHE_SOUND("items/cliprelease1.wav");
