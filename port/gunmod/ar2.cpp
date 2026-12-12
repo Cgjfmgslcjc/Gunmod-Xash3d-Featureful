@@ -37,7 +37,20 @@ public:
 	void Spawn() override;
 	void PrecacheDefaultModelSounds() override;
 	int WeaponId() const override { return WEAPON_AR2; }
-	bool IsEnabledInMod() override { return true; }
+	bool IsEnabledInMod() override
+	{
+#ifndef CLIENT_DLL
+		// UTIL_PrecacheOtherWeapon checks this before calling Precache(), so
+		// register the extension CVar here rather than waiting for the weapon's
+		// precache callback.
+		GunmodRules_RegisterCVars();
+		return GunmodRules_CustomWeaponsEnabled();
+#else
+		// The client keeps the weapon class registered for shared weapon
+		// metadata; the server decides whether the classname is precached.
+		return true;
+#endif
+	}
 	bool UseDecrement() override { return false; }
 	bool GetItemInfo(ItemInfo* info) override;
 	WeaponParameters GetDefaultParameters() const override;
