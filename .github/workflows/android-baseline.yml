@@ -1,18 +1,7 @@
 name: Gunmod Android ARM64 APK packaging (manual)
 
-# Manual build: produces an installable launcher + mod APK for device testing.
+# Optional manual APK packaging. The original Featureful SDK launcher is preserved.
 on:
-  push:
-    branches:
-      - feature/chinese-gunmod-launcher
-      - fix/android-launch-crash-throw-crowbar
-      - main
-      - rewrite/gunmod-runtime-layer
-    paths:
-      - "scripts/**"
-      - "patches/featureful/**"
-      - "port/gunmod/**"
-      - ".github/workflows/android-baseline.yml"
   workflow_dispatch:
 
 permissions:
