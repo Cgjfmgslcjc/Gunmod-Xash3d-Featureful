@@ -49,8 +49,7 @@ grep -Fq 'versionName = "0.21-" + getGitHash()' "$ENGINE_GRADLE" || fail "Pinned
 python3 scripts/audit-gunmod-source-parity.py || fail "Gunmod full-source parity inventory failed"
 python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset reference audit failed"
 python3 scripts/audit-gunmod-hud.py || fail "Gunmod HUD manifest audit failed"
-python3 scripts/apply-gunmod-launcher.py --check || fail "Direct-launch launcher source is not up to date"
-python3 scripts/apply-gunmod-android-fixes.py --check || fail "Direct-launch Android package/manifest settings are not up to date"
 
-echo "OK: upstream pins, immutable Featureful source, extension overlay, direct engine launch, and source audits passed."
+echo "OK: upstream pins, immutable Featureful source, extension overlay, and Gunmod source audits passed."
+echo "Launcher and Android package configuration are intentionally left to the original Featureful SDK launcher."
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
