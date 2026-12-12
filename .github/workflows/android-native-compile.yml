@@ -105,7 +105,7 @@ jobs:
           grep -Fxq 'lib/arm64-v8a/libhl_android_arm64.so' "$GITHUB_WORKSPACE/dist/apk-entries.txt"
           grep -Fxq 'lib/arm64-v8a/libclient_android_arm64.so' "$GITHUB_WORKSPACE/dist/apk-entries.txt"
 
-      - name: Upload ARM64 native libraries (no APK)
+      - name: Upload partial APK and extracted ARM64 native libraries
         uses: actions/upload-artifact@v4
         with:
           name: gunmod-partial-arm64-apk-and-libs-${{ github.sha }}
