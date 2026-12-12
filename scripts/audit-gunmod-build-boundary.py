@@ -71,7 +71,7 @@ def main() -> int:
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "#ifndef CLIENT_DLL" not in source or "#error" not in source:
             failures.append(f"{name} lacks a compile-time server-only guard")
-    for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "big_cock.cpp",
+    for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp", "big_cock.cpp",
                  "big_cock_ammo.cpp", "gravgun_client.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
@@ -97,6 +97,49 @@ def main() -> int:
     ar2 = (GUNMOD / "ar2.cpp").read_text(encoding="utf-8")
     if '#include "ar2_server.h"' not in ar2:
         failures.append("shared ar2.cpp does not use isolated AR2 server service API")
+    # Keep the AR2 implementation contract visible to CI: the weapon must be
+    # shared, while the energy sphere, ammo pickups and spawn services remain
+    # server-owned. These checks are structural, not runtime claims.
+    if "ar2ball.cpp" not in lists["server"] or "ar2ball.cpp" in lists["shared"] | lists["client"]:
+        failures.append("AR2 energy-ball implementation must be server-only")
+    ar2ball = (GUNMOD / "ar2ball.cpp").read_text(encoding="utf-8")
+    for token in (
+        "LINK_ENTITY_TO_CLASS(ar2grenade, CAR2Ball)",
+        "m_flFuseTime",
+        "TouchGravGun",
+        "DMG_DISINTEGRATE",
+        "RadiusDamageInfo(DamageInfo(30.0f, DMG_SHOCK), 200.0f)",
+        "RadiusDamageInfo(DamageInfo(200.0f, DMG_SHOCK), 30.0f)",
+        "DEFINE_FIELD(CAR2Ball, m_flFuseTime, FIELD_TIME)",
+    ):
+        if token not in ar2ball:
+            failures.append(f"AR2 energy-ball implementation is missing: {token}")
+    for token in (
+        "LINK_WEAPON_TO_CLASS(weapon_ar2, CAR2)",
+        "WeaponId() const override { return WEAPON_AR2; }",
+        "void CAR2::PrimaryAttack()",
+        "void CAR2::SecondaryAttack()",
+        "FireBulletsPlayer(",
+        "GunmodAR2_LaunchEnergyBall(",
+        "m_flNextSecondaryAttack = gpGlobals->time + 2.0f",
+    ):
+        if token not in ar2:
+            failures.append(f"AR2 weapon implementation is missing: {token}")
+    ar2_server = (GUNMOD / "ar2_server.cpp").read_text(encoding="utf-8")
+    if 'UTIL_PrecacheOther("ar2grenade")' not in ar2_server:
+        failures.append("AR2 server precache does not register the energy-ball entity")
+    packager = (ROOT / "scripts" / "package-gunmod-assets.py").read_text(encoding="utf-8")
+    for token in (
+        '"models/ar2grenade.mdl"',
+        '"models/w_ar2.mdl"',
+        '"models/v_ar2.mdl"',
+        '"models/p_ar2.mdl"',
+        '"sprites/weapon_ar2.txt"',
+        '"sound/ar2/ar2explosion.wav"',
+        '"sound/ar2/ar2launch1.wav"',
+    ):
+        if token not in packager:
+            failures.append(f"AR2 resource packaging requirement is missing: {token}")
     for name in ("gravgun_client.cpp",):
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "LINK_WEAPON_TO_CLASS" not in source or "GetDefaultParameters" not in source:
