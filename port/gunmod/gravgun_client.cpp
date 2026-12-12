@@ -1,0 +1,36 @@
+#include "extdll.h"
+#include "cbase.h"
+#include "weapons.h"
+#include "gunmod_weapon_ids.h"
+
+// Client-side registry mirror for the server-owned Gravity Gun.
+// The authoritative weapon implementation and all world interaction remain
+// in gravgun.cpp, which is compiled only into the server DLL.
+class CGravGunClient final : public CBasePlayerWeapon
+{
+public:
+    int WeaponId() const override { return WEAPON_GRAVGUN; }
+
+    bool GetItemInfo(ItemInfo* info) override
+    {
+        if (!info)
+            return false;
+        info->iSlot = 0;
+        info->iPosition = 3;
+        return true;
+    }
+
+    WeaponParameters GetDefaultParameters() const override
+    {
+        WeaponParameters params;
+        params.maxClip = WEAPON_NOCLIP;
+        params.viewModel = "models/v_gravcannon.mdl";
+        params.playerModel = "models/p_gravcannon.mdl";
+        params.worldModel = "models/w_gravcannon.mdl";
+        params.playerAnimExt = "gauss";
+        params.priority = 20;
+        return params;
+    }
+};
+
+LINK_WEAPON_TO_CLASS(weapon_gravgun, CGravGunClient)
