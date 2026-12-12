@@ -1,4 +1,4 @@
-name: Gunmod Android ARM64 APK and native compile
+name: Gunmod ARM64 native libraries (launcher-independent)
 
 on:
   push:
@@ -9,10 +9,6 @@ on:
       - "patches/featureful/**"
       - "scripts/apply-gunmod-rules.py"
       - "scripts/apply-gunmod-crowbar.py"
-      - "scripts/apply-gunmod-launcher.py"
-      - "scripts/apply-gunmod-assets.py"
-      - "scripts/apply-gunmod-android-fixes.py"
-      - "scripts/package-gunmod-assets.py"
       - "scripts/apply-ar2-disintegration.py"
       - "scripts/apply-ar2-ammo.py"
       - "scripts/apply-featureful-extension-hook.py"
@@ -20,6 +16,8 @@ on:
       - "scripts/build-android-baseline.sh"
       - "scripts/verify-upstreams.sh"
       - "scripts/audit-gunmod-hud.py"
+      - "scripts/apply-gunmod-rules.py"
+      - "scripts/apply-gunmod-crowbar.py"
       - ".github/workflows/android-native-compile.yml"
       - "upstream/**"
 
@@ -27,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gunmod-android-apk-${{ github.ref }}
+  group: gunmod-android-native-libs-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -84,38 +82,33 @@ jobs:
           yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
           set -o pipefail
 
-      - name: Build partial ARM64 APK
-        run: bash scripts/build-android-baseline.sh
+      - name: Compile ARM64 native libraries (no APK)
+        run: bash scripts/build-android-baseline.sh --native-only
 
       - name: Collect and verify ARM64 game libraries
         shell: bash
         run: |
           set -euo pipefail
-          APK="$GITHUB_WORKSPACE/dist/gunmod-featureful-partial-arm64-debug.apk"
+          ANDROID_DIR="$GITHUB_WORKSPACE/upstream/halflife-featureful/android"
           OUT="$GITHUB_WORKSPACE/dist/native/arm64-v8a"
           mkdir -p "$OUT"
-          [[ -f "$APK" ]] || { echo "Missing APK: $APK" >&2; exit 1; }
 
           for library in libhl_android_arm64.so libclient_android_arm64.so; do
-            unzip -p "$APK" "lib/arm64-v8a/$library" > "$OUT/$library"
+            source="$(find "$ANDROID_DIR/app" -type f -name "$library" -print -quit)"
+            [[ -n "$source" ]] || { echo "Missing native output: $library" >&2; exit 1; }
+            cp "$source" "$OUT/$library"
             readelf -h "$OUT/$library" | grep -q 'Machine:.*AArch64' || {
               echo "Wrong ELF architecture for $library" >&2
               exit 1
             }
-            echo "Verified APK contains $library"
+            echo "Verified $library"
             sha256sum "$OUT/$library"
           done
-          unzip -Z1 "$APK" > "$GITHUB_WORKSPACE/dist/apk-entries.txt"
-          grep -Fxq 'lib/arm64-v8a/libhl_android_arm64.so' "$GITHUB_WORKSPACE/dist/apk-entries.txt"
-          grep -Fxq 'lib/arm64-v8a/libclient_android_arm64.so' "$GITHUB_WORKSPACE/dist/apk-entries.txt"
 
-      - name: Upload partial APK and extracted ARM64 native libraries
+      - name: Upload ARM64 native libraries (no APK)
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-partial-arm64-apk-and-libs-${{ github.sha }}
-          path: |
-            dist/gunmod-featureful-partial-arm64-debug.apk
-            dist/apk-entries.txt
-            dist/native/arm64-v8a/*.so
+          name: gunmod-native-arm64-${{ github.sha }}
+          path: dist/native/arm64-v8a/*.so
           if-no-files-found: error
           retention-days: 14
