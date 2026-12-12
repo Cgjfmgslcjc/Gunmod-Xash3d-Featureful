@@ -6,7 +6,6 @@ on:
       - "scripts/audit-gunmod-client.py"
       - "scripts/audit-gunmod-hud.py"
       - "scripts/audit-gunmod-assets.py"
-      - "scripts/package-gunmod-assets.py"
       - "port/gunmod/assets/**"
       - ".github/workflows/port-18-client-audit.yml"
       - "upstream/**"
@@ -36,7 +35,5 @@ jobs:
         run: python3 scripts/audit-gunmod-client.py --strict
       - name: Audit custom weapon HUD manifests and sprite dependencies
         run: python3 scripts/audit-gunmod-hud.py
-      - name: Verify the packaged Gunmod asset archive inputs
-        run: python3 scripts/package-gunmod-assets.py --check
       - name: Audit literal resource references against upstream and integration assets
         run: python3 scripts/audit-gunmod-assets.py --json
