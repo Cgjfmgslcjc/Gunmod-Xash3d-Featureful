@@ -24,7 +24,7 @@ There are no copies of these weapon implementations in this directory. Their Fea
 - `bottle.cpp`: Gunmod bottle prop and sitting interaction state, stored in an entity user field rather than adding a member to Featureful's player class.
 - `flying_crowbar.cpp`: Gunmod thrown-crowbar projectile entity. The native Featureful crowbar is not patched to add the original secondary-attack trigger; that input integration remains pending.
 - `gmgrenade.cpp`, `gmgrenade.h`: Gunmod grenade-specific entity behavior.
-- `gunmod_rules.cpp`, `gunmod_rules.h`: extension-owned CVar, ammo-capacity and server-command helpers. They do not patch Featureful's game initialization or multiplayer spawn code.
+- `gunmod_rules.cpp`, `gunmod_rules.h`: extension-owned CVar, ammo-capacity and server-command helpers. `mp_gunmod` gates the four Gunmod-exclusive weapons during server precaching; Featureful-native weapons reused by the port are not affected. They do not patch Featureful's game initialization or multiplayer spawn code.
 
 Original Gunmod entity and weapon classnames are preserved (for example, `weapon_gravgun`, `weapon_ar2`, `ar2grenade`, `ammo_ar2`, and `ammo_ar2_altfire`). Do not invent replacement classnames when an upstream classname exists. The numeric weapon-info slots are an internal compatibility detail: original Gunmod IDs 17-20 collide with Featureful's native Eagle, Pipewrench, M249, and Displacer, and slot 31 is reserved for the suit. Therefore the four Gunmod-only weapons use free Featureful slots 32-35, declared only in `gunmod_weapon_ids.h`; Featureful's shared `weapon_ids.h` remains untouched.
 
