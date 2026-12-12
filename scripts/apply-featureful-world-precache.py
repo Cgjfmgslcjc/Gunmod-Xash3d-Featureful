@@ -5,17 +5,17 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-DECL_ANCHOR = 'extern void W_Precache( CBaseEntity* pWorld );\\n'
+DECL_ANCHOR = 'extern void W_Precache( CBaseEntity* pWorld );\n'
 DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
 bool GunmodRules_PrecacheWeapons();
 #endif
 """
-CALL_ANCHOR = '\\tW_Precache(this);\\t\\t\\t\\t// get weapon precaches\\n'
+CALL_ANCHOR = '\tW_Precache(this);\t\t\t\t// get weapon precaches\n'
 HOOK = """#ifdef GUNMOD_EXTENSION_BUILD
-\\t// W_Precache rebuilds Featureful's weapon table for every worldspawn.
-\\t// Restore Gunmod-only weapon metadata without granting weapons or ammo.
-\\tif (!GunmodRules_PrecacheWeapons())
-\\t\\tALERT(at_error, "Gunmod: one or more extension weapons failed map initialization\\\\n");
+\t// W_Precache rebuilds Featureful's weapon table for every worldspawn.
+\t// Restore Gunmod-only weapon metadata without granting weapons or ammo.
+\tif (!GunmodRules_PrecacheWeapons())
+\t\tALERT(at_error, "Gunmod: one or more extension weapons failed map initialization\\n");
 #endif
 """
 
