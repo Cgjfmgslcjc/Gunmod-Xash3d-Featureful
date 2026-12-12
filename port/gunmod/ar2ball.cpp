@@ -94,7 +94,8 @@ void CAR2Ball::Precache()
 
 void CAR2Ball::Spawn()
 {
-	Precache();
+	// Precache is performed by UTIL_PrecacheOther("ar2grenade") during
+	// weapon precache. Do not call PRECACHE_* again when a sphere is fired.
 
 	pev->classname = MAKE_STRING("ar2grenade");
 	pev->movetype = MOVETYPE_BOUNCE;
