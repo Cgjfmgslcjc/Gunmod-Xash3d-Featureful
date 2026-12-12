@@ -168,9 +168,8 @@ public:
         pev->movetype = MOVETYPE_NONE;
         pev->solid = SOLID_NOT;
         pev->effects |= EF_NODRAW;
-        memset(m_wasAttack2Down, 0, sizeof(m_wasAttack2Down));
         SetThink(&CGunmodCrowbarInputMonitor::MonitorThink);
-        pev->nextthink = gpGlobals->time + 0.02f;
+        pev->nextthink = gpGlobals->time + 0.001f;
     }
 
     void EXPORT MonitorThink()
@@ -179,22 +178,15 @@ public:
         {
             CBasePlayer* player = (CBasePlayer*)UTIL_PlayerByIndex(index);
             if (!player || !player->pev || player->pev->deadflag != DEAD_NO)
-            {
-                m_wasAttack2Down[index] = false;
                 continue;
-            }
 
             CBasePlayerWeapon* weapon = player->m_pActiveItem;
             if (!weapon || !weapon->pev || !FClassnameIs(weapon->pev, "weapon_crowbar"))
-            {
-                // Do not consume attack2 presses made while another weapon is active.
-                m_wasAttack2Down[index] = false;
                 continue;
-            }
 
-            const bool attack2Down = (player->pev->button & IN_ATTACK2) != 0;
-            const bool pressedThisFrame = attack2Down && !m_wasAttack2Down[index];
-            m_wasAttack2Down[index] = attack2Down;
+            // Use the engine's debounced press edge. This works after the draw
+            // animation too, and does not depend on a monitor-local held-button latch.
+            const bool pressedThisFrame = (player->m_afButtonPressed & IN_ATTACK2) != 0;
             if (!pressedThisFrame || player->pev->waterlevel == 3)
                 continue;
 
@@ -243,11 +235,8 @@ public:
             }
         }
 
-        pev->nextthink = gpGlobals->time + 0.02f;
+        pev->nextthink = gpGlobals->time + 0.001f;
     }
-
-private:
-    bool m_wasAttack2Down[33];
 };
 
 LINK_ENTITY_TO_CLASS(gunmod_crowbar_input_monitor, CGunmodCrowbarInputMonitor);
