@@ -46,7 +46,7 @@ See [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md) for the pinned Featureful/Xash3D 
 
 ## Gravity-gun availability
 
-The Gravity Gun is a Gunmod-owned weapon compiled by the external CMake overlay. Its current extension-owned dispatcher has explicit handlers for the Gunmod prop and AR2 sphere plus generic physics handling; parity for native Featureful projectiles and all entity categories remains incomplete. No virtual hook is added to Featureful base classes.
+The Gravity Gun is a Gunmod-owned weapon compiled by the external CMake overlay. Its current extension-owned dispatcher has explicit handlers for the Gunmod prop, AR2 sphere and Gate of Babylon bolt plus generic physics handling; parity for native Featureful projectiles and all entity categories remains incomplete. No virtual hook is added to Featureful base classes.
 
 ## Porting principles
 

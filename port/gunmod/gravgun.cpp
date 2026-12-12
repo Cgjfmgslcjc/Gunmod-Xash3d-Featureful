@@ -20,6 +20,8 @@ Created by Solexid
 #include "gunmod_rules.h"
 #include "prop.h"
 #include "ar2ball.h"
+#include "gateofbabylon_gravgun.h"
+#include "flying_crowbar.h"
 
 #define	GRAV_BEAM_SPRITE_PRIMARY_VOLUME		30
 #define GRAV_BEAM_SPRITE		"sprites/xbeam3.spr"
@@ -30,23 +32,49 @@ Created by Solexid
 #define GRAV_SOUND_STARTUP		"weapons/gauss2.wav"
 #define EGON_SWITCH_NARROW_TIME			0.75			// Time it takes to switch fire modes
 
+static void GunmodClearGravGunOwnerMarker(CBaseEntity* target, CBaseEntity* player)
+{
+	if (!target || !target->pev || !player || !player->pev)
+		return;
+
+	// iuser4 is shared engine state. Clear it only when it still identifies
+	// this player's Gravity Gun, never when ownership has changed.
+	if (target->pev->iuser4 == ENTINDEX(player->edict()))
+		target->pev->iuser4 = 0;
+}
+
 static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
 {
 	if (!target || !target->pev || !attacker || !attacker->pev)
 		return 0.0f;
+
+	// Reject removed or invisible targets before special-case dispatch. In
+	// particular, players/monsters must not bypass these checks.
+	if (FBitSet(target->pev->flags, FL_KILLME) ||
+		FBitSet(target->pev->effects, EF_NODRAW))
+		return 0.0f;
+
 	const char* classname = STRING(target->pev->classname);
 	if (classname && !strcmp(classname, "prop"))
 		return static_cast<CProp*>(target)->TouchGravGun(attacker, stage);
 	if (classname && !strcmp(classname, "ar2grenade"))
 		return static_cast<CAR2Ball*>(target)->TouchGravGun(attacker, stage);
+	if (classname && !strcmp(classname, "gateofbabylon_bolt"))
+		return GunmodGateOfBabylon_TouchGravGun(target, attacker, stage);
 	if (target->IsPlayer())
+	{
+		if (target->pev->deadflag != DEAD_NO)
+			return 0.0f;
 		return (stage == 3 || CVAR_GET_FLOAT("mp_gravgun_players") != 0.0f) ? 200.0f : 0.0f;
+	}
 	if (FBitSet(target->pev->flags, FL_MONSTER))
+	{
+		if (target->pev->deadflag != DEAD_NO)
+			return 0.0f;
 		return (target->pev->maxs - target->pev->mins).Length() > 200.0f ? 0.0f : 700.0f;
-	if (FBitSet(target->pev->flags, FL_KILLME) ||
-		target->pev->movetype == MOVETYPE_FOLLOW ||
-		target->pev->movetype == MOVETYPE_NONE ||
-		FBitSet(target->pev->effects, EF_NODRAW))
+	}
+	if (target->pev->movetype == MOVETYPE_FOLLOW ||
+		target->pev->movetype == MOVETYPE_NONE)
 		return 0.0f;
 	if (target->pev->movetype == MOVETYPE_PUSHSTEP)
 	{
@@ -130,6 +158,7 @@ public:
 	void CreateEffect(void);
 	void DestroyEffect(void);
 	void EndAttack(void);
+	void StopGrab(bool stopVelocity);
 	void Attack(void);
 	void Attack2(void);
 	void PrimaryAttack(void) override;
@@ -212,7 +241,14 @@ void CGravGun::Spawn()
     m_hAimentEntity = nullptr;
     m_iStage = 0;
     m_iGrabFailures = 0;
+    m_flLastCmd = gpGlobals->time;
+    m_flNextGravgunAttack = 0.0f;
+    m_flAmmoUseTime = 0.0f;
+    m_shootTime = 0.0f;
+    m_shakeTime = 0.0f;
     m_fPushSpeed = 0.0f;
+    m_fireMode = FIRE_WIDE;
+    m_fireState = FIRE_OFF;
     m_deployed = false;
 
 	pev->classname = MAKE_STRING("weapon_gravgun");
@@ -253,6 +289,9 @@ Vector CGravGun::PredictTarget(float length)
 void CGravGun::Precache(void)
 {
 	GunmodRules_RegisterCVars();
+#ifndef CLIENT_DLL
+	GunmodStartFlyingCrowbarInputMonitor();
+#endif
 	PRECACHE_MODEL("models/w_gravcannon.mdl");
 	PRECACHE_MODEL("models/v_gravcannon.mdl");
 	PRECACHE_MODEL("models/p_gravcannon.mdl");
@@ -292,18 +331,10 @@ bool CGravGun::AddToPlayer(CBasePlayer *pPlayer)
 
 void CGravGun::Holster()
 {
-	
-	SetThink(NULL);
-	if (m_hAimentEntity)
-	{
-		m_hAimentEntity->pev->velocity = Vector(0, 0, 0);
-		m_hAimentEntity->pev->iuser4 = 0;
-	}
-	m_hAimentEntity = NULL;
-	EndAttack();
-	m_iStage = 0;
+	StopGrab(true);
 	m_flNextGravgunAttack = gpGlobals->time + 0.5;
-	m_pPlayer->m_flNextAttack = gpGlobals->time + 0.5;
+	if (m_pPlayer)
+		m_pPlayer->m_flNextAttack = gpGlobals->time + 0.5;
 	GravAnim(GRAV_ANIM_HOLSTER,0,0);
 	SetThink(NULL);
 }
@@ -364,8 +395,8 @@ void CGravGun::Attack(void)
 
 		//CBaseEntity* crosent = TraceForward(m_pPlayer, 1000);
 		CBaseEntity* crossent = m_hAimentEntity;
-		if( m_hAimentEntity )
-			m_hAimentEntity->pev->iuser4 = 0;
+		if (m_hAimentEntity)
+			GunmodClearGravGunOwnerMarker(m_hAimentEntity, m_pPlayer);
 		m_hAimentEntity = NULL;
 		if( !crossent )
 			crossent = GetCrossEnt(vecSrc, gpGlobals->v_forward, dist + 30);
@@ -485,6 +516,7 @@ void CGravGun::Attack2(void)
 				EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, "gravgun/pickup.wav", 0.6, ATTN_NORM, 0, 70 + RANDOM_LONG(0, 34));
 				if(GunmodTouchGravGun(crossent, m_pPlayer, 0))
 				{
+					m_iGrabFailures = 0;
 					m_hAimentEntity = crossent;
 					GravAnim(GRAV_ANIM_SPIN, 0, 0);
 					SetThink( &CGravGun::PullThink );
@@ -574,7 +606,9 @@ CBaseEntity*  CGravGun::TraceForward(CBaseEntity *pMe,float radius)
 //Used for prop grab and 
 void CGravGun::GrabThink()
 {
-	if (( m_iGrabFailures < 50 )&& m_hAimentEntity )
+	if (m_pPlayer && m_pPlayer->pev && m_pPlayer->pev->deadflag == DEAD_NO &&
+		m_iGrabFailures < 50 && m_hAimentEntity &&
+		!FBitSet(m_hAimentEntity->pev->flags, FL_KILLME))
 	{
 			Vector origin = m_hAimentEntity->pev->origin;
 			if( m_hAimentEntity->IsBSPModel() )
@@ -589,34 +623,29 @@ void CGravGun::GrabThink()
 			Pull(m_hAimentEntity);
 			pev->nextthink = gpGlobals->time + 0.001;
 	}
-	else{
-		EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, GRAV_SOUND_OFF, 1, ATTN_NORM, 0, 70 + RANDOM_LONG(0, 34));
-		m_iGrabFailures = 0;
-		SetThink( NULL );
-
-		if(m_hAimentEntity)
-		{
-			m_hAimentEntity->pev->iuser4 = 0;
-			m_hAimentEntity->pev->velocity = Vector(0,0,0);
-			m_hAimentEntity = NULL;
-		}
-		EndAttack();
-		m_iStage = 0;
+	else
+	{
+		if (m_pPlayer && m_pPlayer->pev && m_pPlayer->pev->deadflag == DEAD_NO)
+			EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, GRAV_SOUND_OFF, 1, ATTN_NORM, 0, 70 + RANDOM_LONG(0, 34));
+		StopGrab(true);
 	}
 }
 
 void CGravGun::PullThink()
 {
-	if( m_hAimentEntity )
+	if (!m_pPlayer || !m_pPlayer->pev || m_pPlayer->pev->deadflag != DEAD_NO ||
+		!m_hAimentEntity || FBitSet(m_hAimentEntity->pev->flags, FL_KILLME))
 	{
-		Vector origin = m_hAimentEntity->pev->origin;
-		if( m_hAimentEntity->IsBSPModel() )
-			origin = VecBModelOrigin(m_hAimentEntity->pev);
-		UpdateEffect(pev->origin, origin, 1);
-		Pull( m_hAimentEntity );
-		pev->nextthink = gpGlobals->time + 0.05;
+		StopGrab(true);
+		return;
 	}
-	else SetThink( NULL );
+
+	Vector origin = m_hAimentEntity->pev->origin;
+	if (m_hAimentEntity->IsBSPModel())
+		origin = VecBModelOrigin(m_hAimentEntity->pev);
+	UpdateEffect(pev->origin, origin, 1);
+	Pull(m_hAimentEntity);
+	pev->nextthink = gpGlobals->time + 0.05;
 }
 
 void CGravGun::Pull(CBaseEntity* ent)
@@ -695,7 +724,7 @@ void CGravGun::Pull(CBaseEntity* ent)
 		SetThink(NULL);
 		if( m_hAimentEntity )
 		{
-			m_hAimentEntity->pev->iuser4 = 0;
+			GunmodClearGravGunOwnerMarker(m_hAimentEntity, m_pPlayer);
 			m_hAimentEntity = NULL;
 		}
 		EndAttack();
@@ -727,26 +756,21 @@ void CGravGun::SecondaryAttack(void)
 	m_flLastCmd = gpGlobals->time;
 	if (m_flNextGravgunAttack < gpGlobals->time)
 	{
-		if (m_iStage)
+		// The target is assigned before it reaches the held stage. Allow the
+		// player to cancel the pull-in phase as well as a fully established hold.
+		if (m_iStage || m_hAimentEntity)
 		{
-			if( m_fireState != FIRE_OFF )
+			// A held target must be releasable even while the weapon's
+			// charge state is still active. Keep the old guard only for a
+			// stage-only state with no tracked entity.
+			if( m_fireState != FIRE_OFF && !m_hAimentEntity )
 			{
 				return;
 			}
-			//m_fireMode = FIRE_WIDE;
-			EndAttack();
-			SetThink(NULL);
+			if (m_hAimentEntity)
+				EMIT_SOUND(ENT(m_hAimentEntity->pev), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM);
+			StopGrab(true);
 			m_flNextGravgunAttack = gpGlobals->time + 0.6;
-			//m_flTimeWeaponIdle = gpGlobals->time + 0.1;
-
-			m_iStage = 0;
-			if( m_hAimentEntity )
-			{
-				m_hAimentEntity->pev->velocity = Vector(0,0,0);
-				m_hAimentEntity->pev->iuser4 = 0;
-				EMIT_SOUND( ENT( m_hAimentEntity->pev ), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM );
-				m_hAimentEntity = NULL;
-			}
 		}
 		else {
 			Attack2();
@@ -788,10 +812,8 @@ void CGravGun::UpdateEffect(const Vector &startPoint, const Vector &endPoint, fl
 		m_pBeam->SetColor(100 + (25 * timeBlend),  104 + 80 * fabs(sin(gpGlobals->time * 10)),10 );
 	else
 		m_pBeam->SetColor(90 + (25 * timeBlend), 100 + 80 * fabs(sin(gpGlobals->time * 10)), 10+(30 * timeBlend));
-	Vector& lel=pev->origin;
-	lel[0] = 30;
-	lel[1] = 30;
-	lel[2] = 30;
+	// Do not mutate the weapon entity origin while updating beam effects.
+	// The old debug coordinates teleported the weapon entity to (30,30,30).
 
 	//Vector& ar= m_pPlayer->pev-> origin+ m_pPlayer->pev->view_ofs;
 	//Vector& al = pev->angles;
@@ -905,6 +927,25 @@ void CGravGun::WeaponIdle(void)
 }
 
 
+
+void CGravGun::StopGrab(bool stopVelocity)
+{
+	if (m_hAimentEntity)
+	{
+		// iuser4 is shared with other engine systems; only clear our own
+		// player index rather than erasing another holder's marker.
+		if (m_pPlayer && m_hAimentEntity->pev->iuser4 == ENTINDEX(m_pPlayer->edict()))
+			m_hAimentEntity->pev->iuser4 = 0;
+		if (stopVelocity && !FBitSet(m_hAimentEntity->pev->flags, FL_KILLME))
+			m_hAimentEntity->pev->velocity = g_vecZero;
+		m_hAimentEntity = nullptr;
+	}
+
+	m_iStage = 0;
+	m_iGrabFailures = 0;
+	SetThink(NULL);
+	EndAttack();
+}
 
 void CGravGun::EndAttack(void)
 {

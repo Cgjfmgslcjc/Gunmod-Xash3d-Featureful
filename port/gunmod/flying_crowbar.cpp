@@ -154,3 +154,106 @@ int CFlyingCrowbar::Restore(CRestore& restore)
 }
 
 LINK_ENTITY_TO_CLASS(flying_crowbar, CFlyingCrowbar)
+
+
+// Featureful's native crowbar deliberately has no secondary fire. Keep its
+// implementation untouched and observe the server-side attack button from an
+// extension-owned thinker. This recreates Gunmod's secondary-attack throw
+// without adding a virtual hook or editing the SDK weapon class.
+class CGunmodCrowbarInputMonitor : public CBaseEntity
+{
+public:
+    void Spawn() override
+    {
+        pev->movetype = MOVETYPE_NONE;
+        pev->solid = SOLID_NOT;
+        pev->effects |= EF_NODRAW;
+        memset(m_wasAttack2Down, 0, sizeof(m_wasAttack2Down));
+        SetThink(&CGunmodCrowbarInputMonitor::MonitorThink);
+        pev->nextthink = gpGlobals->time + 0.02f;
+    }
+
+    void EXPORT MonitorThink()
+    {
+        for (int index = 1; index <= gpGlobals->maxClients && index < 33; ++index)
+        {
+            CBasePlayer* player = (CBasePlayer*)UTIL_PlayerByIndex(index);
+            if (!player || !player->pev || player->pev->deadflag != DEAD_NO)
+            {
+                m_wasAttack2Down[index] = false;
+                continue;
+            }
+
+            const bool attack2Down = (player->pev->button & IN_ATTACK2) != 0;
+            const bool pressedThisFrame = attack2Down && !m_wasAttack2Down[index];
+            m_wasAttack2Down[index] = attack2Down;
+            if (!pressedThisFrame || player->pev->waterlevel == 3)
+                continue;
+
+            CBasePlayerWeapon* weapon = player->m_pActiveItem;
+            if (!weapon || !weapon->pev || !FClassnameIs(weapon->pev, "weapon_crowbar"))
+                continue;
+
+            UTIL_MakeVectors(player->pev->v_angle);
+            Vector angles = player->pev->v_angle + player->pev->punchangle;
+            angles.z = -90.0f;
+            const Vector origin = player->GetGunPosition() +
+                gpGlobals->v_right * 8.0f + gpGlobals->v_forward * 16.0f;
+
+            const int spin = RANDOM_LONG(-1000, -500);
+            CBaseEntity* projectile = CBaseEntity::Create(
+                "flying_crowbar", origin, g_vecZero, player->edict());
+            if (!projectile)
+                continue;
+
+            projectile->pev->velocity =
+                gpGlobals->v_forward * static_cast<float>(-(spin / 2)) + player->pev->velocity;
+            projectile->pev->angles = angles;
+            projectile->pev->avelocity = Vector(
+                static_cast<float>(spin),
+                static_cast<float>(RANDOM_LONG(-50, 50)),
+                static_cast<float>(RANDOM_LONG(-25, 25)));
+            projectile->pev->gravity = 0.5f;
+            projectile->pev->dmg = static_cast<float>(-(spin / 10));
+
+            player->SetAnimation(PLAYER_ATTACK1);
+            player->pev->weaponanim = 4; // Featureful crowbar's CROWBAR_ATTACK1MISS
+            MESSAGE_BEGIN(MSG_ONE, SVC_WEAPONANIM, NULL, player->pev);
+            WRITE_BYTE(4);
+            WRITE_BYTE(0);
+            MESSAGE_END();
+            EMIT_SOUND_DYN(ENT(player->pev), CHAN_WEAPON, "weapons/cbar_miss1.wav",
+                1.0f, ATTN_NORM, 0, 94 + RANDOM_LONG(0, 15));
+
+            // Match Gunmod: remove the weapon from inventory and HUD; the
+            // projectile recreates a pickup when it hits something.
+            if (player->RemovePlayerItem(weapon, false))
+            {
+                player->pev->weapons &= ~(1 << weapon->WeaponId());
+                weapon->DestroyItem();
+                player->m_flNextAttack = gpGlobals->time + 0.25f;
+            }
+            else
+            {
+                UTIL_Remove(projectile);
+            }
+        }
+
+        pev->nextthink = gpGlobals->time + 0.02f;
+    }
+
+private:
+    bool m_wasAttack2Down[33];
+};
+
+LINK_ENTITY_TO_CLASS(gunmod_crowbar_input_monitor, CGunmodCrowbarInputMonitor);
+
+void GunmodStartFlyingCrowbarInputMonitor()
+{
+    static bool started = false;
+    if (started)
+        return;
+
+    if (CBaseEntity::Create("gunmod_crowbar_input_monitor", g_vecZero, g_vecZero))
+        started = true;
+}

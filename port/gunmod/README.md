@@ -40,3 +40,10 @@ The build is considered invalid if it:
 - duplicates an existing Featureful weapon implementation under `port/gunmod/`.
 
 The verification script checks the upstream submodule's tracked worktree is clean and checks the duplicate-weapon exclusions. ARM64 compilation and in-game behavior are separate validation gates.
+
+
+### Co-op and flying crowbar test support
+
+The test launcher defaults to Featureful's native co-op mode using `+deathmatch 1 +coop 1 +mp_friendlyfire 0`. This reuses the pinned SDK's existing `info_player_coop` spawn selection, teammate relationship, monster and respawn behavior. It does not port Gunmod's separate checkpoint, cross-map persistence, reconnect, pause or vote systems.
+
+The flying-crowbar entity is now paired with an extension-owned input monitor. The monitor watches the active player's secondary-attack button while `weapon_crowbar` is selected, creates the projectile and removes the crowbar from inventory. This is intentionally implemented without changing the native Featureful crowbar class or adding SDK virtual hooks. Verify the input monitor activation and projectile behavior on-device.
