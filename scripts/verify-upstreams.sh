@@ -39,7 +39,6 @@ grep -Fq '#define WEAPON_GRAVGUN 32' port/gunmod/gunmod_weapon_ids.h || fail "Gu
 grep -Fq '#define WEAPON_BIG_COCK 33' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Big Cock extension slot is missing"
 grep -Fq '#define WEAPON_AR2 34' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod AR2 extension slot is missing"
 grep -Fq '#define WEAPON_GATEOFBABYLON 35' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Gate of Babylon extension slot is missing"
-if grep -Eq '^#define WEAPON_(GRAVGUN|BIG_COCK|AR2|GATEOFBABYLON) 31
 
 grep -Fq 'cmake_language(DEFER' cmake/GunmodProjectInclude.cmake || fail "Extension-only deferred CMake integration is missing"
 grep -Fq 'CMAKE_PROJECT_INCLUDE=' scripts/build-android-baseline.sh || fail "Android build does not load the external extension overlay"
