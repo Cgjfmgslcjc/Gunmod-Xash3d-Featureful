@@ -31,6 +31,17 @@ Created by Solexid
 #define GRAV_SOUND_STARTUP		"weapons/gauss2.wav"
 #define EGON_SWITCH_NARROW_TIME			0.75			// Time it takes to switch fire modes
 
+static void GunmodClearGravGunOwnerMarker(CBaseEntity* target, CBaseEntity* player)
+{
+	if (!target || !target->pev || !player || !player->pev)
+		return;
+
+	// iuser4 is shared engine state. Clear it only when it still identifies
+	// this player's Gravity Gun, never when ownership has changed.
+	if (target->pev->iuser4 == ENTINDEX(player->edict()))
+		target->pev->iuser4 = 0;
+}
+
 static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
 {
 	if (!target || !target->pev || !attacker || !attacker->pev)
@@ -380,8 +391,8 @@ void CGravGun::Attack(void)
 
 		//CBaseEntity* crosent = TraceForward(m_pPlayer, 1000);
 		CBaseEntity* crossent = m_hAimentEntity;
-		if( m_hAimentEntity )
-			m_hAimentEntity->pev->iuser4 = 0;
+		if (m_hAimentEntity)
+			GunmodClearGravGunOwnerMarker(m_hAimentEntity, m_pPlayer);
 		m_hAimentEntity = NULL;
 		if( !crossent )
 			crossent = GetCrossEnt(vecSrc, gpGlobals->v_forward, dist + 30);
@@ -709,7 +720,7 @@ void CGravGun::Pull(CBaseEntity* ent)
 		SetThink(NULL);
 		if( m_hAimentEntity )
 		{
-			m_hAimentEntity->pev->iuser4 = 0;
+			GunmodClearGravGunOwnerMarker(m_hAimentEntity, m_pPlayer);
 			m_hAimentEntity = NULL;
 		}
 		EndAttack();
