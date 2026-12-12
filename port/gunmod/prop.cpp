@@ -32,6 +32,8 @@
 #include "shake.h"
 #include "prop.h"
 
+extern void GunmodRegisterPhysicsEntity(CBaseEntity* entity);
+
 extern void respawn( entvars_t *pev, bool fCopyCorpse );
 
 Vector UTIL_AngleVectorsF(const Vector &angles)
@@ -979,6 +981,8 @@ void CProp::PropRespawn()
 		SetTouch( &CProp::TolchokTouch );
 	pev->framerate = 1.0f;
 	UTIL_SetOrigin( pev, spawnOrigin );
+	if (!(pev->spawnflags & SF_PROP_FIXED))
+		GunmodRegisterPhysicsEntity(this);
 	m_owner2 = NULL;
 	m_attacker = NULL;
 }
