@@ -6,6 +6,8 @@
 #include "gunmod_weapon_ids.h"
 #include "player.h"
 #include "soundent_bits.h"
+
+#define AR2_BEAM_SPRITE "sprites/xbeam1.spr"
 #ifndef CLIENT_DLL
 #include "ar2_server.h"
 #endif
