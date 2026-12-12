@@ -92,7 +92,15 @@ class CGravGun : public CBasePlayerWeapon
 {
 public:
 	int WeaponId() const override { return WEAPON_GRAVGUN; }
-	bool IsEnabledInMod() override { return true; }
+	bool IsEnabledInMod() override
+	{
+#ifndef CLIENT_DLL
+		GunmodRules_RegisterCVars();
+		return GunmodRules_CustomWeaponsEnabled();
+#else
+		return true;
+#endif
+	}
 	bool UseDecrement() override { return false; }
 	WeaponParameters GetDefaultParameters() const override
 	{
