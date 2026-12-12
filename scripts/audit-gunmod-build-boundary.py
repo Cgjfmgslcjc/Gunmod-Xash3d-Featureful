@@ -75,18 +75,25 @@ def main() -> int:
                  "big_cock_ammo.cpp", "gravgun_client.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
-    if "void GameDLL_ExtensionImpulse101(CBasePlayer* player)" not in rules:
-        failures.append("Gunmod impulse-101 extension callback is missing")
+    if "GameDLL_ExtensionImpulse101" in rules:
+        failures.append("obsolete direct impulse-101 callback remains; use Featureful's native weapon registry")
     if "void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)" not in rules:
         failures.append("Gunmod non-Co-op spawn-loadout callback is missing")
     if "GunmodRules_GiveSpawnLoadout(player);" not in rules:
         failures.append("Gunmod spawn callback does not invoke its configured loadout helper")
-    for classname in ("weapon_gravgun", "weapon_ar2", "weapon_big_cock"):
-        if f'GiveNamedItem("{classname}")' not in rules:
-            failures.append(f"impulse-101 callback does not give {classname}")
-    for ammo_name in ('"AR2"', '"AR2grenades"', '"ARgrenades"', '"9mm"'):
-        if ammo_name not in rules:
-            failures.append(f"impulse-101 callback lacks ammo support for {ammo_name}")
+    registry = (ROOT / "scripts" / "apply-featureful-weapon-registry.py").read_text(encoding="utf-8")
+    for token in (
+        'WeaponNameAndId("gravgun", WEAPON_GRAVGUN)',
+        'WeaponNameAndId("ar2", WEAPON_AR2)',
+        'WeaponNameAndId("big_cock", WEAPON_BIG_COCK)',
+        "weapons[WEAPON_GRAVGUN] = true;",
+        "weapons[WEAPON_AR2] = true;",
+        "weapons[WEAPON_BIG_COCK] = true;",
+        "GunmodRules_RegisterCVars();",
+        "GunmodRules_CustomWeaponsEnabled()",
+    ):
+        if token not in registry:
+            failures.append(f"Featureful native weapon-registry adapter is missing: {token}")
     ar2 = (GUNMOD / "ar2.cpp").read_text(encoding="utf-8")
     if '#include "ar2_server.h"' not in ar2:
         failures.append("shared ar2.cpp does not use isolated AR2 server service API")
