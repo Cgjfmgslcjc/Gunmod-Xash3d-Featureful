@@ -133,6 +133,7 @@ public:
 	void CreateEffect(void);
 	void DestroyEffect(void);
 	void EndAttack(void);
+	void StopGrab(bool stopVelocity);
 	void Attack(void);
 	void Attack2(void);
 	void PrimaryAttack(void) override;
@@ -295,18 +296,10 @@ bool CGravGun::AddToPlayer(CBasePlayer *pPlayer)
 
 void CGravGun::Holster()
 {
-	
-	SetThink(NULL);
-	if (m_hAimentEntity)
-	{
-		m_hAimentEntity->pev->velocity = Vector(0, 0, 0);
-		m_hAimentEntity->pev->iuser4 = 0;
-	}
-	m_hAimentEntity = NULL;
-	EndAttack();
-	m_iStage = 0;
+	StopGrab(true);
 	m_flNextGravgunAttack = gpGlobals->time + 0.5;
-	m_pPlayer->m_flNextAttack = gpGlobals->time + 0.5;
+	if (m_pPlayer)
+		m_pPlayer->m_flNextAttack = gpGlobals->time + 0.5;
 	GravAnim(GRAV_ANIM_HOLSTER,0,0);
 	SetThink(NULL);
 }
@@ -578,7 +571,9 @@ CBaseEntity*  CGravGun::TraceForward(CBaseEntity *pMe,float radius)
 //Used for prop grab and 
 void CGravGun::GrabThink()
 {
-	if (( m_iGrabFailures < 50 )&& m_hAimentEntity )
+	if (m_pPlayer && m_pPlayer->pev && m_pPlayer->pev->deadflag == DEAD_NO &&
+		m_iGrabFailures < 50 && m_hAimentEntity &&
+		!FBitSet(m_hAimentEntity->pev->flags, FL_KILLME))
 	{
 			Vector origin = m_hAimentEntity->pev->origin;
 			if( m_hAimentEntity->IsBSPModel() )
@@ -593,34 +588,29 @@ void CGravGun::GrabThink()
 			Pull(m_hAimentEntity);
 			pev->nextthink = gpGlobals->time + 0.001;
 	}
-	else{
-		EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, GRAV_SOUND_OFF, 1, ATTN_NORM, 0, 70 + RANDOM_LONG(0, 34));
-		m_iGrabFailures = 0;
-		SetThink( NULL );
-
-		if(m_hAimentEntity)
-		{
-			m_hAimentEntity->pev->iuser4 = 0;
-			m_hAimentEntity->pev->velocity = Vector(0,0,0);
-			m_hAimentEntity = NULL;
-		}
-		EndAttack();
-		m_iStage = 0;
+	else
+	{
+		if (m_pPlayer && m_pPlayer->pev && m_pPlayer->pev->deadflag == DEAD_NO)
+			EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, GRAV_SOUND_OFF, 1, ATTN_NORM, 0, 70 + RANDOM_LONG(0, 34));
+		StopGrab(true);
 	}
 }
 
 void CGravGun::PullThink()
 {
-	if( m_hAimentEntity )
+	if (!m_pPlayer || !m_pPlayer->pev || m_pPlayer->pev->deadflag != DEAD_NO ||
+		!m_hAimentEntity || FBitSet(m_hAimentEntity->pev->flags, FL_KILLME))
 	{
-		Vector origin = m_hAimentEntity->pev->origin;
-		if( m_hAimentEntity->IsBSPModel() )
-			origin = VecBModelOrigin(m_hAimentEntity->pev);
-		UpdateEffect(pev->origin, origin, 1);
-		Pull( m_hAimentEntity );
-		pev->nextthink = gpGlobals->time + 0.05;
+		StopGrab(true);
+		return;
 	}
-	else SetThink( NULL );
+
+	Vector origin = m_hAimentEntity->pev->origin;
+	if (m_hAimentEntity->IsBSPModel())
+		origin = VecBModelOrigin(m_hAimentEntity->pev);
+	UpdateEffect(pev->origin, origin, 1);
+	Pull(m_hAimentEntity);
+	pev->nextthink = gpGlobals->time + 0.05;
 }
 
 void CGravGun::Pull(CBaseEntity* ent)
@@ -742,20 +732,10 @@ void CGravGun::SecondaryAttack(void)
 			{
 				return;
 			}
-			SetThink(NULL);
-			EndAttack();
+			if (m_hAimentEntity)
+				EMIT_SOUND(ENT(m_hAimentEntity->pev), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM);
+			StopGrab(true);
 			m_flNextGravgunAttack = gpGlobals->time + 0.6;
-			m_iStage = 0;
-			m_iGrabFailures = 0;
-			if( m_hAimentEntity )
-			{
-				m_hAimentEntity->pev->velocity = Vector(0,0,0);
-				// Only clear a marker owned by this Gravity Gun's player.
-				if (m_pPlayer && m_hAimentEntity->pev->iuser4 == ENTINDEX(m_pPlayer->edict()))
-					m_hAimentEntity->pev->iuser4 = 0;
-				EMIT_SOUND( ENT( m_hAimentEntity->pev ), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM );
-				m_hAimentEntity = NULL;
-			}
 		}
 		else {
 			Attack2();
@@ -912,6 +892,25 @@ void CGravGun::WeaponIdle(void)
 }
 
 
+
+void CGravGun::StopGrab(bool stopVelocity)
+{
+	if (m_hAimentEntity)
+	{
+		// iuser4 is shared with other engine systems; only clear our own
+		// player index rather than erasing another holder's marker.
+		if (m_pPlayer && m_hAimentEntity->pev->iuser4 == ENTINDEX(m_pPlayer->edict()))
+			m_hAimentEntity->pev->iuser4 = 0;
+		if (stopVelocity && !FBitSet(m_hAimentEntity->pev->flags, FL_KILLME))
+			m_hAimentEntity->pev->velocity = g_vecZero;
+		m_hAimentEntity = nullptr;
+	}
+
+	m_iStage = 0;
+	m_iGrabFailures = 0;
+	SetThink(NULL);
+	EndAttack();
+}
 
 void CGravGun::EndAttack(void)
 {
