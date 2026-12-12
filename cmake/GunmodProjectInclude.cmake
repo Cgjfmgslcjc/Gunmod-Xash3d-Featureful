@@ -37,7 +37,10 @@ function(_gunmod_attach_extension_targets)
     endif()
 
     if(TARGET client)
-        target_sources(client PRIVATE "${_gunmod_root}/big_cock.cpp")
+        target_sources(client PRIVATE
+            "${_gunmod_root}/big_cock.cpp"
+            "${_gunmod_root}/ar2.cpp"
+        )
         target_include_directories(client PRIVATE
             "${_gunmod_root}"
             "${CMAKE_SOURCE_DIR}/cl_dll"
