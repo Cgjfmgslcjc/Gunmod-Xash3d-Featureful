@@ -163,6 +163,8 @@ LINK_ENTITY_TO_CLASS(flying_crowbar, CFlyingCrowbar)
 class CGunmodCrowbarInputMonitor : public CBaseEntity
 {
 public:
+    int ObjectCaps() override { return FCAP_ACROSS_TRANSITION; }
+
     void Spawn() override
     {
         pev->movetype = MOVETYPE_NONE;
@@ -233,6 +235,11 @@ public:
             if (player->RemovePlayerItem(weapon, false))
             {
                 player->pev->weapons &= ~(1 << weapon->WeaponId());
+                // The original Gunmod clears the active-item pointer before
+                // destroying the inventory entity. Leaving it dangling makes
+                // the native weapon state inconsistent after the throw.
+                if (player->m_pActiveItem == weapon)
+                    player->m_pActiveItem = nullptr;
                 weapon->DestroyItem();
                 player->m_flNextAttack = gpGlobals->time + 0.25f;
             }
@@ -253,10 +260,11 @@ LINK_ENTITY_TO_CLASS(gunmod_crowbar_input_monitor, CGunmodCrowbarInputMonitor);
 
 void GunmodStartFlyingCrowbarInputMonitor()
 {
-    static bool started = false;
-    if (started)
+    // EHANDLE becomes null if the monitor is removed during a map transition.
+    // Unlike a static bool, this lets the next worldspawn recreate it safely.
+    static EHANDLE monitor;
+    if (monitor)
         return;
 
-    if (CBaseEntity::Create("gunmod_crowbar_input_monitor", g_vecZero, g_vecZero))
-        started = true;
+    monitor = CBaseEntity::Create("gunmod_crowbar_input_monitor", g_vecZero, g_vecZero);
 }
