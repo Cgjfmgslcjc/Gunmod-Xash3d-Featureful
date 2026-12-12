@@ -22,7 +22,7 @@ There are no copies of these weapon implementations in this directory. Their Fea
 - `gateofbabylon.cpp`: Gunmod-exclusive Gate of Babylon weapon, portals and bolt projectiles.
 - `prop.cpp`, `prop.h`: Gunmod physics prop entity and its custom impact/respawn behavior.
 - `bottle.cpp`: Gunmod bottle prop and sitting interaction state, stored in an entity user field rather than adding a member to Featureful's player class.
-- `flying_crowbar.cpp`: Gunmod thrown-crowbar projectile entity. The native Featureful crowbar is not patched to add the original secondary-attack trigger; that input integration remains pending.
+- `flying_crowbar.cpp`: Gunmod thrown-crowbar projectile entity. The native Featureful crowbar remains unchanged; an extension-owned server thinker observes secondary attack and creates the flying projectile. Device input detection and pickup behavior still require verification.
 - `gmgrenade.cpp`, `gmgrenade.h`: Gunmod grenade-specific entity behavior.
 - `gunmod_rules.cpp`, `gunmod_rules.h`: extension-owned CVar, ammo-capacity and server-command helpers. `mp_gunmod` gates the four Gunmod-exclusive weapons during server precaching; Featureful-native weapons reused by the port are not affected. They do not patch Featureful's game initialization or multiplayer spawn code.
 
