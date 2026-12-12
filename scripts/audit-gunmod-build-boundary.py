@@ -13,7 +13,7 @@ EXPECTED = {
     "server": {
         "gunmod_rules.cpp", "prop.cpp", "gravgun.cpp", "ar2ball.cpp",
         "ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp",
-        "flying_crowbar.cpp", "bottle.cpp", "gmgrenade.cpp",
+        "flying_crowbar.cpp", "bottle.cpp", "gmgrenade.cpp", "gateofbabylon.cpp",
     },
     "client": {"gunmod_client_weapons.cpp"},
 }
@@ -102,9 +102,11 @@ def main() -> int:
         'WeaponNameAndId("gravgun", WEAPON_GRAVGUN)',
         'WeaponNameAndId("ar2", WEAPON_AR2)',
         'WeaponNameAndId("big_cock", WEAPON_BIG_COCK)',
+        'WeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON)',
         "weapons[WEAPON_GRAVGUN] = true;",
         "weapons[WEAPON_AR2] = true;",
         "weapons[WEAPON_BIG_COCK] = true;",
+        "weapons[WEAPON_GATEOFBABYLON] = true;",
         "GunmodRules_RegisterCVars();",
         "GunmodRules_CustomWeaponsEnabled()",
     ):
@@ -120,6 +122,27 @@ def main() -> int:
         failures.append("Big Cock weapon implementation must be shared between client and server")
     if "ar2ball.cpp" not in lists["server"] or "ar2ball.cpp" in lists["client"] | lists["shared_weapon"]:
         failures.append("AR2 energy-ball implementation must be server-only")
+
+    gate = (GUNMOD / "gateofbabylon.cpp").read_text(encoding="utf-8")
+    for token in (
+        "LINK_WEAPON_TO_CLASS(weapon_gateofbabylon, CGateOfBabylon)",
+        "LINK_ENTITY_TO_CLASS(gateofbabylon_spawner, CGateOfBabylonSpawner)",
+        "LINK_ENTITY_TO_CLASS(gateofbabylon_bolt, CGateOfBabylonBolt)",
+        "MAX_GATE_SPAWNERS = 7",
+        "SecondaryFireType::ALTERNATIVE_FIRE",
+        "FireBolt(false)",
+        "GATE_BOLT_AIR_SPEED = 2700.0f",
+        "GATE_BOLT_WATER_SPEED = 2000.0f",
+        "GunmodGateBoltTouchGravGun",
+        "DEFINE_ARRAY(CGateOfBabylon, m_hSpawners, FIELD_EHANDLE, MAX_GATE_SPAWNERS)",
+    ):
+        if token not in gate:
+            failures.append(f"Gate of Babylon implementation is missing: {token}")
+    if "gateofbabylon.cpp" not in lists["server"]:
+        failures.append("Gate of Babylon weapon must be server-only")
+    gravgun = (GUNMOD / "gravgun.cpp").read_text(encoding="utf-8")
+    if "GunmodGateBoltTouchGravGun(target, attacker, stage)" not in gravgun:
+        failures.append("Gravity Gun does not dispatch Gate of Babylon bolt interaction")
 
     ar2ball = (GUNMOD / "ar2ball.cpp").read_text(encoding="utf-8")
     for token in (

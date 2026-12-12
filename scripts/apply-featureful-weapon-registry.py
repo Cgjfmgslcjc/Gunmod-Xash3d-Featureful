@@ -17,6 +17,7 @@ NAME_ADD = (
     '\t\tWeaponNameAndId("gravgun", WEAPON_GRAVGUN),\n'
     '\t\tWeaponNameAndId("ar2", WEAPON_AR2),\n'
     '\t\tWeaponNameAndId("big_cock", WEAPON_BIG_COCK),\n'
+    '\t\tWeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON),\n'
 )
 DEFAULT_ANCHOR = '\tweapons[WEAPON_SNARK] = true;\n'
 DEFAULT_ADD = (
@@ -24,6 +25,7 @@ DEFAULT_ADD = (
     '\tweapons[WEAPON_GRAVGUN] = true;\n'
     '\tweapons[WEAPON_AR2] = true;\n'
     '\tweapons[WEAPON_BIG_COCK] = true;\n'
+    '\tweapons[WEAPON_GATEOFBABYLON] = true;\n'
 )
 CVAR_ANCHOR = '\tCVAR_REGISTER( &allow_spectators );\n'
 CVAR_ADD = '\tGunmodRules_RegisterCVars();\n'
@@ -78,7 +80,7 @@ def main() -> int:
         print("OK: Featureful game.cpp accepts the Gunmod weapon-registry adapter")
     else:
         args.game_cpp.write_text(updated, encoding="utf-8")
-        print("Applied Gunmod weapon registry: gravgun, ar2, big_cock")
+        print("Applied Gunmod weapon registry: gravgun, ar2, big_cock, gateofbabylon")
     return 0
 
 if __name__ == "__main__":

@@ -64,9 +64,11 @@ required = (
     'WeaponNameAndId("gravgun", WEAPON_GRAVGUN)',
     'WeaponNameAndId("ar2", WEAPON_AR2)',
     'WeaponNameAndId("big_cock", WEAPON_BIG_COCK)',
+    'WeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON)',
     'weapons[WEAPON_GRAVGUN] = true;',
     'weapons[WEAPON_AR2] = true;',
     'weapons[WEAPON_BIG_COCK] = true;',
+    'weapons[WEAPON_GATEOFBABYLON] = true;',
     'GunmodRules_RegisterCVars();',
     'GunmodRules_CustomWeaponsEnabled()',
 )
