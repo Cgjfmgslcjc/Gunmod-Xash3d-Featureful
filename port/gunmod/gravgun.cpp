@@ -735,7 +735,10 @@ void CGravGun::SecondaryAttack(void)
 		// player to cancel the pull-in phase as well as a fully established hold.
 		if (m_iStage || m_hAimentEntity)
 		{
-			if( m_fireState != FIRE_OFF )
+			// A held target must be releasable even while the weapon's
+			// charge state is still active. Keep the old guard only for a
+			// stage-only state with no tracked entity.
+			if( m_fireState != FIRE_OFF && !m_hAimentEntity )
 			{
 				return;
 			}
