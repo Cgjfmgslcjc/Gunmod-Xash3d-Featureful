@@ -2,8 +2,66 @@
 #include "util.h"
 #include "cbase.h"
 #include "combat.h"
+#include "monsters.h"
 #include "soundent.h"
+
+#include <vector>
 #include "ar2ball.h"
+
+
+namespace
+{
+std::vector<edict_t*> SnapshotExistingGibs()
+{
+	std::vector<edict_t*> existing;
+	for (int index = 1; index < gpGlobals->maxEntities; ++index)
+	{
+		edict_t* entity = g_engfuncs.pfnPEntityOfEntIndex(index);
+		if (!entity || entity->free || !entity->v.classname)
+			continue;
+		if (strcmp(STRING(entity->v.classname), "gib") == 0)
+			existing.push_back(entity);
+	}
+	return existing;
+}
+
+bool WasExistingGib(edict_t* entity, const std::vector<edict_t*>& existing)
+{
+	for (edict_t* previous : existing)
+	{
+		if (previous == entity)
+			return true;
+	}
+	return false;
+}
+
+// Featureful intentionally has no DMG_DISINTEGRATE handling in its shared
+// monster death path. Reproduce Gunmod's short-lived glowing-gib treatment
+// only for gibs created synchronously by this AR2 impact.
+void ApplyAR2DisintegrationGibVisuals(const std::vector<edict_t*>& existing)
+{
+	for (int index = 1; index < gpGlobals->maxEntities; ++index)
+	{
+		edict_t* entity = g_engfuncs.pfnPEntityOfEntIndex(index);
+		if (!entity || entity->free || !entity->v.classname ||
+			strcmp(STRING(entity->v.classname), "gib") != 0 ||
+			WasExistingGib(entity, existing))
+			continue;
+
+		CGib* gib = static_cast<CGib*>(CBaseEntity::Instance(entity));
+		if (!gib || !gib->pev)
+			continue;
+
+		gib->m_lifeTime = 0.3f;
+		gib->pev->renderfx = kRenderFxGlowShell;
+		gib->pev->renderamt = 100;
+		gib->pev->rendermode = kRenderTransTexture;
+		gib->pev->solid = SOLID_NOT;
+		gib->pev->nextthink = gpGlobals->time + 0.1f;
+		gib->SetThink(&CBaseEntity::SUB_FadeOut);
+	}
+}
+}
 
 LINK_ENTITY_TO_CLASS(ar2grenade, CAR2Ball)
 
@@ -170,10 +228,21 @@ void CAR2Ball::AR2Touch(CBaseEntity* other)
 	{
 		entvars_t* ownerVars = FNullEnt(pev->owner) ? pev : VARS(pev->owner);
 		TraceResult trace = UTIL_GetGlobalTrace();
+		CBaseMonster* hitMonster = other->MyMonsterPointer();
+		const bool wasLivingMonster = hitMonster &&
+			hitMonster->pev->deadflag == DEAD_NO && hitMonster->pev->health > 0.0f;
+		const std::vector<edict_t*> existingGibs =
+			wasLivingMonster ? SnapshotExistingGibs() : std::vector<edict_t*>();
 
 		other->ApplyTraceAttack(pev, ownerVars,
 			DamageInfo(2500.0f, DMG_CLUB | DMG_DISINTEGRATE),
 			gpGlobals->v_forward, &trace);
+
+		if (wasLivingMonster &&
+			(hitMonster->pev->deadflag != DEAD_NO || hitMonster->pev->health <= 0.0f))
+		{
+			ApplyAR2DisintegrationGibVisuals(existingGibs);
+		}
 
 		if (other->IsPlayer() || other->IsMoving())
 		{
