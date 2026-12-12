@@ -79,7 +79,7 @@ The pinned Gunmod Android source includes both weapons and gameplay systems that
 - Gunmod-exclusive weapons retained in the extension layer: Gravity Gun, AR2, Big Cock and Gate of Babylon.
 - Gunmod-exclusive entities/systems retained in the extension layer: physics prop, bottle, flying-crowbar projectile and timed Gunmod grenade.
 
-The old build-time patch series and Python source-rewriting adapters have been removed. The only integration path for server/client code is the external CMake overlay. The Featureful submodule must remain clean at its pinned commit before and after the native build. Differences between Gunmod and Featureful implementations of shared weapons are deliberately left to upstream Featureful rather than patched into SDK source.
+The old broad build-time patch series and weapon-specific source-rewriting adapters have been removed. Gunmod server/client translation units are attached through the external CMake overlay. The one required impulse-101 integration point is a generic callback inserted temporarily into Featureful dlls/player.cpp during the native build; the exact file is restored before the SDK cleanliness check. No persistent Featureful submodule change, new base-class field, or virtual hook is introduced. Differences between Gunmod and Featureful implementations of shared weapons are deliberately left to upstream Featureful.
 
 ## Completion criteria
 
