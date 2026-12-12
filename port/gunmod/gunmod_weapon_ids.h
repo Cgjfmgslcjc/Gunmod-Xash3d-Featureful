@@ -3,7 +3,7 @@
 // Runtime weapon-info slots for Gunmod-only weapons.
 //
 // Keep the original Gunmod entity classnames unchanged:
-//   weapon_gravgun, weapon_big_cock, weapon_ar2, weapon_gateofbabylon
+//   weapon_gravgun, weapon_big_cock, weapon_ar2
 //
 // The original numeric IDs (17-20) cannot be reused in this combined build:
 // Featureful assigns those slots to native weapons (Eagle, Pipewrench, M249,
@@ -14,7 +14,6 @@
 #define WEAPON_GRAVGUN 32
 #define WEAPON_BIG_COCK 33
 #define WEAPON_AR2 34
-#define WEAPON_GATEOFBABYLON 35
 
 // Gunmod AR2-only damage classification. Featureful's existing damage bits
 // are left untouched; this private bit is consumed only by Gunmod extension

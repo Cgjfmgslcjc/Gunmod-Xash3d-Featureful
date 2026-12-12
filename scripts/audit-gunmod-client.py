@@ -14,7 +14,7 @@ HUD_MESSAGES = ("WeaponList", "CurWeapon", "AmmoX", "AmmoPickup", "WeapPickup", 
 SECONDARY_MESSAGES = ("SecAmmoVal", "SecAmmoIcon")
 CUSTOM_SERVER_SOURCES = (
     "gravgun.cpp", "ar2.cpp", "ar2ball.cpp", "big_cock.cpp",
-    "gateofbabylon.cpp", "shock.cpp", "shockrifle.cpp", "displacer.cpp",
+    "shock.cpp", "shockrifle.cpp", "displacer.cpp",
     "m249.cpp", "knife.cpp", "grapple.cpp", "prop.cpp",
     "BMOD_flyingcrowbar.cpp", "bottle.cpp",
 )
@@ -23,8 +23,7 @@ EVENT_MACRO = re.compile(r"\b(?:PLAYBACK_EVENT(?:_FULL)?|PRECACHE_EVENT)\s*\(")
 WEAPON_IDS = {
     "WEAPON_GRAVGUN": (17, 31),
     "WEAPON_BIG_COCK": (18, 33),
-    "WEAPON_AR2": (19, 32),
-    "WEAPON_GATEOFBABYLON": (20, 34),
+    "WEAPON_AR2": (19, 34),
 }
 # Standard Half-Life event scripts supplied by the installed base game.
 BASE_GAME_EVENTS = {
@@ -147,7 +146,7 @@ def main() -> int:
 
     manifest = require_file(GUNMOD / "cl_dll" / "Android.mk")
     for forbidden in ("../dlls/gravgun.cpp", "../dlls/ar2.cpp",
-                      "../dlls/big_cock.cpp", "../dlls/gateofbabylon.cpp"):
+                      "../dlls/big_cock.cpp"):
         if forbidden in manifest:
             failures.append(f"Gunmod Android client unexpectedly compiles {forbidden}")
 
@@ -157,7 +156,7 @@ def main() -> int:
     print("OK: standard weapon/ammo HUD messages and secondary ammo metadata exist in both clients")
     print("OK: all server-precached event paths have corresponding client hook registrations")
     print("OK: custom event assets outside the pinned source are reported as external dependencies")
-    print("OK: Gunmod IDs 17-20 map to Featureful integration IDs 31-34")
+    print("OK: active Gunmod weapon IDs map to dedicated Featureful extension slots")
     print("OK: server-authoritative weapon classes remain out of Gunmod's Android client target")
     print("NOTE: external event delivery, visual rendering, input/viewmodel parity and runtime networking remain unverified")
     return 0

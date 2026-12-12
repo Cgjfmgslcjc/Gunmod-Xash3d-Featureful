@@ -28,7 +28,6 @@ MANIFESTS = (
     "weapon_knife.txt",
     "weapon_m249.txt",
     "weapon_shockrifle.txt",
-    "weapon_gateofbabylon.txt",
 )
 
 # These sheets are not shipped in Gunmod's Android PAK; they are standard
