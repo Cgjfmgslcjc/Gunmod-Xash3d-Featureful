@@ -709,7 +709,7 @@ CBaseEntity*  CGravGun::TraceForward(CBaseEntity *pMe,float radius)
 void CGravGun::GrabThink()
 {
 	if (m_pPlayer && m_pPlayer->pev && m_pPlayer->pev->deadflag == DEAD_NO &&
-		m_iGrabFailures < 500 && m_hAimentEntity &&
+		m_iGrabFailures < 5000 && m_hAimentEntity &&
 		!FBitSet(m_hAimentEntity->pev->flags, FL_KILLME))
 	{
 			Vector origin = m_hAimentEntity->pev->origin;
