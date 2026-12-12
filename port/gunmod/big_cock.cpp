@@ -65,15 +65,19 @@ public:
     // viewmodel body 2, while deploy/reload/idle use the default body.
     void PrimaryAttack() override
     {
+        const int clipBefore = m_iClip;
         m_bFiring = true;
         CConfigurableWeapon::PrimaryAttack();
+        FinishGunmodAttack(clipBefore);
         m_bFiring = false;
     }
 
     void SecondaryAttack() override
     {
+        const int clipBefore = m_iClip;
         m_bFiring = true;
         CConfigurableWeapon::SecondaryAttack();
+        FinishGunmodAttack(clipBefore);
         m_bFiring = false;
     }
 
@@ -166,6 +170,28 @@ public:
     }
 
 private:
+    void FinishGunmodAttack(int clipBefore)
+    {
+        // Match the original Gunmod Glock implementation: both attack buttons
+        // share the cycle timer, regardless of which fire mode was used.
+        if (m_iClip >= clipBefore)
+            return;
+
+        m_flNextSecondaryAttack = m_flNextPrimaryAttack;
+
+        // The custom viewmodel stores its firing sequences in body 2. The
+        // generic configurable-weapon event does not reliably deliver that
+        // body state on every client/server prediction path, so explicitly
+        // send the selected firing sequence with the correct bodygroup.
+        const int savedBody = pev->body;
+        const bool savedForceAnimations = m_ForceSendAnimations;
+        pev->body = 2;
+        m_ForceSendAnimations = true;
+        SendWeaponAnim(m_iClip == 0 ? BIGCOCK_SHOOT_EMPTY : BIGCOCK_SHOOT);
+        m_ForceSendAnimations = savedForceAnimations;
+        pev->body = savedBody;
+    }
+
     bool m_bFiring{false};
 };
 
