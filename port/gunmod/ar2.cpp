@@ -10,9 +10,11 @@
 #include "soundent_bits.h"
 #include "ar2ball.h"
 
+#ifndef CLIENT_DLL
 #define AR2_BEAM_SPRITE "sprites/xbeam1.spr"
 // GoldSrc beam render-mode flag: sine wave (CBeam::SetFlags stores flags in 0xF0).
 static constexpr int AR2_BEAM_FLAG_SINE = 0x10;
+#endif
 
 namespace
 {
@@ -155,6 +157,7 @@ void CAR2::PrimaryAttack()
 
 	SendWeaponAnim(RANDOM_LONG(AR2_FIRE1, AR2_FIRE3));
 
+#ifndef CLIENT_DLL
 	// Recreate Gunmod's short-lived attachment beam. CBeam is server-created
 	// and replicated, so all clients see the same impact-to-muzzle effect.
 	CBeam* beam = CBeam::BeamCreate(AR2_BEAM_SPRITE, 40);
@@ -170,6 +173,7 @@ void CAR2::PrimaryAttack()
 		beam->SetBrightness(255);
 		beam->LiveForTime(0.05f);
 	}
+#endif
 	EMIT_SOUND(ENT(pev), CHAN_WEAPON, "ar2s1.wav", 1.0f, ATTN_NORM);
 
 	if (m_iClip == 0 && m_pPlayer->m_rgAmmo[m_iPrimaryAmmoType] <= 0)
@@ -206,6 +210,7 @@ void CAR2::SecondaryAttack()
 	if (trace.flFraction != 1.0f)
 		source = trace.vecEndPos + trace.vecPlaneNormal * 15.0f;
 
+#ifndef CLIENT_DLL
 	CAR2Ball* ball = CAR2Ball::Shoot(m_pPlayer, source, forward * 1600.0f, 5.0f);
 	if (!ball)
 	{
@@ -213,6 +218,7 @@ void CAR2::SecondaryAttack()
 		m_flNextSecondaryAttack = gpGlobals->time + 0.2f;
 		return;
 	}
+#endif
 
 	--m_pPlayer->m_rgAmmo[m_iSecondaryAmmoType];
 	m_pPlayer->m_iWeaponVolume = NORMAL_GUN_VOLUME;
@@ -258,6 +264,7 @@ void CAR2::WeaponIdle()
 		UTIL_SharedRandomFloat(m_pPlayer->random_seed, 10.0f, 15.0f);
 }
 
+#ifndef CLIENT_DLL
 class CAR2Ammo : public CBasePlayerAmmo
 {
 public:
@@ -313,3 +320,5 @@ public:
 };
 
 LINK_ENTITY_TO_CLASS(ammo_ar2_altfire, CAR2AltAmmo)
+
+#endif // CLIENT_DLL
