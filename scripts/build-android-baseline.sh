@@ -93,6 +93,9 @@ elif new not in text:
 path.write_text(text)
 PY
 
+# Validate source ownership before configuring either native target.
+python3 "$ROOT/scripts/audit-gunmod-build-boundary.py"
+
 # Attach Gunmod sources through an external CMake overlay. The pinned
 # Featureful SDK source tree is never patched or rewritten.
 if [[ "$NATIVE_ONLY" == false ]]; then

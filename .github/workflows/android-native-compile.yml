@@ -5,6 +5,7 @@ on:
     paths:
       - "port/gunmod/**"
       - "cmake/**"
+      - "scripts/audit-gunmod-build-boundary.py"
       - "patches/featureful/**"
       - "scripts/apply-gunmod-rules.py"
       - "scripts/apply-gunmod-crowbar.py"
