@@ -1033,11 +1033,14 @@ void CGravGun::WeaponIdle(void)
 	if (m_pPlayer && m_pPlayer->pev && !(m_pPlayer->pev->button & IN_ATTACK2))
 		m_bAttack2Latched = false;
 
+	// Keep the hold animation/effect alive while the object is attached.
+	if (m_hAimentEntity)
+		return;
+
 	if (m_flTimeWeaponIdle > gpGlobals->time)
 		return;
 
-	// A successful grab remains active after the initial click is released.
-	if (m_fireState != FIRE_OFF && !m_hAimentEntity)
+	if (m_fireState != FIRE_OFF)
 		EndAttack();
 
 	GravAnim(GRAV_ANIM_IDLE, 0, 0);
