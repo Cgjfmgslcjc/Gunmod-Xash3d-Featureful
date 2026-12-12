@@ -9,13 +9,12 @@ CMAKE = ROOT / "cmake" / "GunmodProjectInclude.cmake"
 GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
-    "shared": {"ar2.cpp", "big_cock.cpp"},
     "server": {
-        "gunmod_rules.cpp", "prop.cpp", "gravgun.cpp", "ar2ball.cpp",
-        "ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp",
-        "flying_crowbar.cpp", "bottle.cpp", "gmgrenade.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "prop.cpp",
+        "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
+        "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp", "gmgrenade.cpp",
     },
-    "client": {"gravgun_client.cpp"},
+    "client": {"gunmod_client_weapons.cpp"},
 }
 
 def source_list(text: str, name: str) -> set[str]:
@@ -71,8 +70,8 @@ def main() -> int:
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "#ifndef CLIENT_DLL" not in source or "#error" not in source:
             failures.append(f"{name} lacks a compile-time server-only guard")
-    for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp", "big_cock.cpp",
-                 "big_cock_ammo.cpp", "gravgun_client.cpp"):
+    for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp",
+                 "big_cock.cpp", "big_cock_ammo.cpp", "gunmod_client_weapons.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
     if "GameDLL_ExtensionImpulse101" in rules:
@@ -100,7 +99,11 @@ def main() -> int:
     # Keep the AR2 implementation contract visible to CI: the weapon must be
     # shared, while the energy sphere, ammo pickups and spawn services remain
     # server-owned. These checks are structural, not runtime claims.
-    if "ar2ball.cpp" not in lists["server"] or "ar2ball.cpp" in lists["shared"] | lists["client"]:
+    if "ar2.cpp" not in lists["server"] or "ar2.cpp" in lists["client"]:
+        failures.append("AR2 weapon implementation must be server-only")
+    if "big_cock.cpp" not in lists["server"] or "big_cock.cpp" in lists["client"]:
+        failures.append("Big Cock weapon implementation must be server-only")
+    if "ar2ball.cpp" not in lists["server"] or "ar2ball.cpp" in lists["client"]:
         failures.append("AR2 energy-ball implementation must be server-only")
     ar2ball = (GUNMOD / "ar2ball.cpp").read_text(encoding="utf-8")
     for token in (
@@ -140,20 +143,25 @@ def main() -> int:
     ):
         if token not in packager:
             failures.append(f"AR2 resource packaging requirement is missing: {token}")
-    for name in ("gravgun_client.cpp",):
-        source = (GUNMOD / name).read_text(encoding="utf-8")
-        if "LINK_WEAPON_TO_CLASS" not in source or "GetDefaultParameters" not in source:
-            failures.append(f"{name} does not register client weapon metadata")
+    client = (GUNMOD / "gunmod_client_weapons.cpp").read_text(encoding="utf-8")
+    for token in (
+        "LINK_WEAPON_TO_CLASS(weapon_gravgun, CGravGunClient)",
+        "LINK_WEAPON_TO_CLASS(weapon_ar2, CAR2Client)",
+        "LINK_WEAPON_TO_CLASS(weapon_big_cock, CBigCockClient)",
+        "GetDefaultParameters() const override",
+        "bool UseDecrement() override",
+    ):
+        if token not in client:
+            failures.append(f"client metadata mirror is missing: {token}")
     if "if(NOT TARGET server)" not in text or "if(NOT TARGET client)" not in text:
         failures.append("CMake does not fail when required targets are absent")
     if failures:
         for failure in failures:
             print("FAIL:", failure, file=sys.stderr)
         return 1
-    print("OK: Gunmod shared/server/client source ownership is consistent")
-    print(f"Shared weapon units: {', '.join(sorted(lists['shared']))}")
-    print(f"Server-only units: {len(lists['server'])}; client registry mirrors: {len(lists['client'])}")
-    print("OK: server-only weapon implementations are excluded from client.dll")
+    print("OK: Gunmod server gameplay and client metadata source ownership is consistent")
+    print(f"Server-only units: {len(lists['server'])}; client metadata mirrors: {len(lists['client'])}")
+    print("OK: custom attack/projectile implementations are excluded from client.dll")
     return 0
 
 if __name__ == "__main__":
