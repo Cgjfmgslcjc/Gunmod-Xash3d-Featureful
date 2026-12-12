@@ -90,3 +90,15 @@ Native compilation and APK packaging are now verified. Full Gunmod parity and in
 3. `x86`: optional; not a release blocker.
 
 The APK uses Featureful's existing `useLegacyPackaging = true` setting, which preserves the game libraries in the expected APK layout.
+
+
+## Co-op test configuration
+
+The launcher now defaults to the pinned Featureful SDK's native basic co-op mode:
+
+```
+-console -log +deathmatch 1 +coop 1 +friendlyfire 0
+```
+
+This selects Featureful multiplayer rules with co-op enabled. The SDK already handles `info_player_coop` spawn selection, teammate relationships, monster allowance and its native respawn path. Friendly fire is disabled for teammates. This is deliberately a minimal compatibility mode; Gunmod's extended checkpoint menus, persistent cross-map player positions/inventory, reconnect state, pause voting and special transition handling are not included. The launcher argument editor can be used to remove these flags for a single-player test.
+
