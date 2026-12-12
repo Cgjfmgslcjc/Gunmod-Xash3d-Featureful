@@ -629,3 +629,12 @@ bool CGateOfBabylon::IntersectsOtherSpawner(CGateOfBabylonSpawner* spawner)
 }
 
 } // namespace
+
+// Expose the Gate bolt interaction to the Gravity Gun without adding a
+// virtual hook to Featureful CBaseEntity or changing the SDK entity ABI.
+float GunmodGateOfBabylon_TouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
+{
+	if (!target || !target->pev || !FClassnameIs(target->pev, "gateofbabylon_bolt"))
+		return 0.0f;
+	return static_cast<CGateOfBabylonBolt*>(target)->TouchGravGun(attacker, stage);
+}
