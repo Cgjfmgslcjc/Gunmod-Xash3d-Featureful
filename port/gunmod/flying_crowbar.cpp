@@ -178,16 +178,23 @@ public:
         {
             CBasePlayer* player = (CBasePlayer*)UTIL_PlayerByIndex(index);
             if (!player || !player->pev || player->pev->deadflag != DEAD_NO)
+            {
+                m_wasAttack2Down[index] = false;
+                continue;
+            }
+
+            // Poll the held button state and keep our own edge history. The
+            // engine's m_afButtonPressed is transient and can be cleared before
+            // this independent thinker's 1 ms polling callback runs.
+            const bool attack2Down = (player->pev->button & IN_ATTACK2) != 0;
+            const bool pressedThisFrame = attack2Down && !m_wasAttack2Down[index];
+            m_wasAttack2Down[index] = attack2Down;
+            if (!pressedThisFrame)
                 continue;
 
             CBasePlayerWeapon* weapon = player->m_pActiveItem;
-            if (!weapon || !weapon->pev || !FClassnameIs(weapon->pev, "weapon_crowbar"))
-                continue;
-
-            // Use the engine's debounced press edge. This works after the draw
-            // animation too, and does not depend on a monitor-local held-button latch.
-            const bool pressedThisFrame = (player->m_afButtonPressed & IN_ATTACK2) != 0;
-            if (!pressedThisFrame || player->pev->waterlevel == 3)
+            if (!weapon || !weapon->pev || !FClassnameIs(weapon->pev, "weapon_crowbar") ||
+                player->pev->waterlevel == 3)
                 continue;
 
             UTIL_MakeVectors(player->pev->v_angle);
@@ -237,6 +244,9 @@ public:
 
         pev->nextthink = gpGlobals->time + 0.001f;
     }
+
+private:
+    bool m_wasAttack2Down[33]{};
 };
 
 LINK_ENTITY_TO_CLASS(gunmod_crowbar_input_monitor, CGunmodCrowbarInputMonitor);

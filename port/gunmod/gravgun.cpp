@@ -645,59 +645,54 @@ void CGravGun::Attack2(void)
 }
 CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 {
-	edict_t		*pEdict = g_engfuncs.pfnPEntityOfEntIndex( 1 );
+	edict_t		*pEdict = g_engfuncs.pfnPEntityOfEntIndex(1);
 	edict_t		*pClosest = NULL;
-	Vector		vecLOS;
-	float flMaxDot = 0.9;
-	float flDot;
-
-	if ( !pEdict )
+	if (!pEdict || !m_pPlayer)
 		return NULL;
 
 	edict_t *player = m_pPlayer->edict();
+	float bestForwardDistance = radius;
 
-	// uncomment this for profiling
-	// int tracecount = 0;
-
-	for ( int i = 1; i < gpGlobals->maxEntities; i++, pEdict++ )
+	for (int i = 1; i < gpGlobals->maxEntities; ++i, ++pEdict)
 	{
-		if ( pEdict->free )	// Not in use
+		if (pEdict->free || pEdict == player)
 			continue;
-
-		if( pEdict->v.solid == SOLID_BSP || pEdict->v.movetype == MOVETYPE_PUSHSTEP )
-			continue; //bsp models will be found by trace later
+		if (pEdict->v.solid == SOLID_NOT || pEdict->v.solid == SOLID_BSP ||
+			pEdict->v.movetype == MOVETYPE_PUSHSTEP)
+			continue;
 
 		Vector origin = VecBModelOrigin(&pEdict->v);
-
-		vecLOS = origin - gunpos;
-
-		// too far, ignore it now
-		if( vecLOS.Length() > radius )
+		Vector toEntity = origin - gunpos;
+		const float centerDistance = toEntity.Length();
+		if (centerDistance <= 0.001f || centerDistance > radius)
 			continue;
 
-		// ignore player
-		if( pEdict == player )
+		// Check the nearest point of the entity bounds against the aim cone.
+		Vector nearest = UTIL_ClampVectorToBox(toEntity, pEdict->v.size * 0.5f);
+		const float nearestDistance = nearest.Length();
+		if (nearestDistance <= 0.001f || nearestDistance > radius)
+			continue;
+		if (DotProduct(nearest / nearestDistance, aim) < 0.90f)
 			continue;
 
-		//ALERT( at_console, "len: %f\n", vecLOS.Length() );
-		vecLOS = UTIL_ClampVectorToBox(vecLOS, pEdict->v.size * 0.5);
-
-		flDot = DotProduct(vecLOS, aim);
-		if (flDot <= flMaxDot)
+		// Prefer the nearest valid target along the view direction. The old
+		// unnormalised dot product preferred farther entities and caused grabs
+		// to select objects behind/in front of the intended target.
+		const float forwardDistance = DotProduct(toEntity, aim);
+		if (forwardDistance <= 0.0f || forwardDistance >= bestForwardDistance)
 			continue;
-		//tracecount++;
+
 		TraceResult tr;
 		UTIL_TraceLine(gunpos, origin, missile, player, &tr);
-		if( ( tr.vecEndPos - gunpos ).Length() + 30 < (origin - gunpos).Length())
+		if (tr.pHit != pEdict &&
+			(tr.vecEndPos - gunpos).Length() + 30.0f < centerDistance)
 			continue;
+
 		pClosest = pEdict;
-		flMaxDot = flDot;
+		bestForwardDistance = forwardDistance;
 	}
 
-	//ALERT( at_console, "tracecount: %d\n", tracecount );
-
 	return CBaseEntity::Instance(pClosest);
-
 }
 
 CBaseEntity*  CGravGun::TraceForward(CBaseEntity *pMe,float radius)
