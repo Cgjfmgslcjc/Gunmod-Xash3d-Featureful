@@ -10,6 +10,9 @@ class CGravGunClient final : public CBasePlayerWeapon
 {
 public:
     int WeaponId() const override { return WEAPON_GRAVGUN; }
+    // The server decides whether the custom weapon is available; keep its
+    // client registry mirror present so WeaponList/HUD metadata can resolve.
+    bool IsEnabledInMod() override { return true; }
     // The authoritative Gravity Gun is server-driven; match the server
     // implementation and keep the client prediction path disabled.
     bool UseDecrement() override { return false; }
