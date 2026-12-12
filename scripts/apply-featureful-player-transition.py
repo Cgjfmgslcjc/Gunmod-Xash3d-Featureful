@@ -23,7 +23,7 @@ def transform(source: str) -> str:
     if body.count(assignment) != 1:
         raise SystemExit(f"expected one m_flNextAttack reset in Restore, found {body.count(assignment)}")
     pos = body.index(assignment)
-    if REPLACEMENT.strip() in body:
+    if "Always release the player-wide attack gate after a level transition." in body:
         return source
     if_start = body.rfind("#if CLIENT_WEAPONS", 0, pos)
     if_end_marker = "#endif"
