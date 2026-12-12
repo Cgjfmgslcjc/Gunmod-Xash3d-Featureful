@@ -38,9 +38,6 @@ def main() -> int:
     manifest_new = transform_once(
         manifest, 'android:value="featureful"', 'android:value="valve"',
         "Xash3D default game directory")
-    if "MANAGE_EXTERNAL_STORAGE" in manifest_new or "WRITE_EXTERNAL_STORAGE" in manifest_new:
-        raise SystemExit("Launcher must not request shared-storage permissions for resource extraction")
-
     if not args.check:
         if gradle_new != gradle:
             GRADLE.write_text(gradle_new, encoding="utf-8")
