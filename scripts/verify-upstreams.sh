@@ -33,12 +33,14 @@ grep -Fq '#define WEAPON_AR2 34' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod
 
 grep -Fq 'cmake_language(DEFER' cmake/GunmodProjectInclude.cmake || fail "Extension-only deferred CMake integration is missing"
 grep -Fq 'CMAKE_PROJECT_INCLUDE=' scripts/build-android-baseline.sh || fail "Android build does not load the external extension overlay"
-[[ -f scripts/apply-featureful-extension-hook.py ]] || fail "Temporary Featureful impulse-101 extension hook is missing"
-grep -Fq 'apply-featureful-extension-hook.py' scripts/build-android-baseline.sh || fail "Android build does not apply the temporary Featureful extension hook"
-grep -Fq 'PLAYER_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not back up and restore Featureful player.cpp"
+[[ -f scripts/apply-featureful-weapon-registry.py ]] || fail "Temporary Featureful Gunmod weapon-registry adapter is missing"
+grep -Fq 'apply-featureful-weapon-registry.py' scripts/build-android-baseline.sh || fail "Android build does not register Gunmod weapon IDs in Featureful"
+grep -Fq 'GAME_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not back up and restore Featureful game.cpp"
+python3 scripts/apply-featureful-weapon-registry.py upstream/halflife-featureful/dlls/game.cpp --check || fail "Featureful weapon-registry adapter cannot apply cleanly"
+[[ -f scripts/apply-featureful-extension-hook.py ]] || fail "Temporary Featureful multiplayer spawn hook is missing"
+grep -Fq 'apply-featureful-extension-hook.py' scripts/build-android-baseline.sh || fail "Android build does not apply the multiplayer spawn hook"
 grep -Fq 'MULTIPLAY_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not back up and restore Featureful multiplayer gamerules"
 grep -Fq 'GameDLL_ExtensionPlayerSpawn(pPlayer);' scripts/apply-featureful-extension-hook.py || fail "Temporary Featureful multiplayer spawn callback is missing"
-grep -Fq 'GameDLL_ExtensionImpulse101(this);' scripts/apply-featureful-extension-hook.py || fail "Temporary Featureful impulse-101 callback is missing"
 if grep -R -nE 'git apply|apply-gunmod-rules|apply-ar2-disintegration|apply-ar2-ammo|apply-gunmod-crowbar|GUNMOD_PORT_ENABLE_GRAVGUN' scripts/build-android-baseline.sh patches 2>/dev/null; then
   fail "Build still contains a Featureful source patching step"
 fi
