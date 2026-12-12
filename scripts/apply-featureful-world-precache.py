@@ -1,32 +1,52 @@
 #!/usr/bin/env python3
-"""Apply a per-worldspawn Gunmod weapon precache hook to pinned Featureful."""
+"""Apply and verify a per-worldspawn Gunmod weapon precache hook to pinned Featureful."""
 from __future__ import annotations
-import sys
+
+import argparse
 from pathlib import Path
 
-if len(sys.argv) != 2:
-    raise SystemExit("usage: apply-featureful-world-precache.py <Featureful>/dlls/world.cpp")
-
-path = Path(sys.argv[1])
-source = path.read_text(encoding="utf-8")
-decl_anchor = 'extern void W_Precache( CBaseEntity* pWorld );\n'
-declaration = """#ifdef GUNMOD_EXTENSION_BUILD
+DECL_ANCHOR = 'extern void W_Precache( CBaseEntity* pWorld );\\n'
+DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
 bool GunmodRules_PrecacheWeapons();
 #endif
 """
-call_anchor = '\tW_Precache(this);\t\t\t\t// get weapon precaches\n'
-call = """#ifdef GUNMOD_EXTENSION_BUILD
-\t// Rebuild Gunmod-only ItemInfo entries after Featureful clears the table
-\t// for each map. This does not grant weapons or alter player ammo.
-\tGunmodRules_PrecacheWeapons();
+CALL_ANCHOR = '\\tW_Precache(this);\\t\\t\\t\\t// get weapon precaches\\n'
+HOOK = """#ifdef GUNMOD_EXTENSION_BUILD
+\\t// W_Precache rebuilds Featureful's weapon table for every worldspawn.
+\\t// Restore Gunmod-only weapon metadata without granting weapons or ammo.
+\\tif (!GunmodRules_PrecacheWeapons())
+\\t\\tALERT(at_error, "Gunmod: one or more extension weapons failed map initialization\\\\n");
 #endif
 """
-if "GunmodRules_PrecacheWeapons" in source and call.strip() in source:
-    print("Per-map Gunmod weapon precache hook already applied")
-else:
-    if "GunmodRules_PrecacheWeapons" in source or source.count(decl_anchor) != 1 or source.count(call_anchor) != 1:
-        raise SystemExit("Could not uniquely apply per-map Gunmod weapon precache hook")
-    source = source.replace(decl_anchor, decl_anchor + declaration, 1)
-    source = source.replace(call_anchor, call_anchor + call_anchor, 1)
-    path.write_text(source, encoding="utf-8")
-    print("Applied per-map Gunmod weapon precache hook")
+
+def transform(source: str) -> str:
+    if "GunmodRules_PrecacheWeapons" in source:
+        if HOOK in source and source.count(CALL_ANCHOR) == 1 and source.count(DECLARATION) == 1:
+            return source
+        raise SystemExit("Gunmod map-precache hook is partially applied or malformed")
+    if source.count(DECL_ANCHOR) != 1:
+        raise SystemExit(f"expected exactly one W_Precache declaration, found {source.count(DECL_ANCHOR)}")
+    if source.count(CALL_ANCHOR) != 1:
+        raise SystemExit(f"expected exactly one world W_Precache call, found {source.count(CALL_ANCHOR)}")
+    source = source.replace(DECL_ANCHOR, DECL_ANCHOR + DECLARATION, 1)
+    source = source.replace(CALL_ANCHOR, CALL_ANCHOR + HOOK, 1)
+    return source
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("world_cpp", type=Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    original = args.world_cpp.read_text(encoding="utf-8")
+    updated = transform(original)
+    if args.check:
+        if updated != original:
+            raise SystemExit("Featureful world.cpp is missing the per-map Gunmod weapon initialization hook")
+        print("OK: per-map Gunmod weapon initialization runs after Featureful W_Precache")
+    else:
+        args.world_cpp.write_text(updated, encoding="utf-8")
+        print("Applied per-map Gunmod weapon initialization hook")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
