@@ -135,6 +135,8 @@ def main() -> int:
         "GATE_BOLT_WATER_SPEED = 2000.0f",
         "GunmodGateBoltTouchGravGun",
         "if (stage == 3)",
+        "g_pGameRules->IsMultiplayer()",
+        "pev->renderamt -= 2.0f",
         "DEFINE_ARRAY(CGateOfBabylon, m_hSpawners, FIELD_EHANDLE, MAX_GATE_SPAWNERS)",
     ):
         if token not in gate:

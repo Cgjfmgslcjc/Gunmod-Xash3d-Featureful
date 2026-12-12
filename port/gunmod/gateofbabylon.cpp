@@ -249,7 +249,7 @@ void CGateOfBabylonBolt::BubbleThink()
 
 void CGateOfBabylonBolt::RemoveThink()
 {
-    pev->renderamt -= 25.0f;
+    pev->renderamt -= 2.0f;
     if (pev->renderamt <= 0.0f)
     {
         UTIL_Remove(this);
@@ -285,12 +285,25 @@ void CGateOfBabylonBolt::BoltTouch(CBaseEntity* other)
         other->ApplyTraceAttack(pev, ownerVars, damageInfo, pev->velocity.Normalize(), &trace);
         ApplyMultiDamage(pev, ownerVars);
         pev->velocity = g_vecZero;
+        pev->avelocity = g_vecZero;
         EMIT_SOUND_DYN(ENT(pev), CHAN_BODY,
             other->IsPlayer() ? "weapons/xbow_hitbod1.wav" : "weapons/xbow_hitbod2.wav",
             1.0f, ATTN_NORM, 0, RANDOM_LONG(98, 105));
-        pev->solid = SOLID_NOT;
-        SetThink(&CGateOfBabylonBolt::RemoveThink);
-        pev->nextthink = gpGlobals->time + 0.5f;
+
+        // In multiplayer, leave the stopped bolt as a valid Gravity Gun
+        // target. In single-player the original weapon consumes it on impact.
+        if (g_pGameRules && !g_pGameRules->IsMultiplayer())
+        {
+            pev->solid = SOLID_NOT;
+            SetThink(&CGateOfBabylonBolt::RemoveThink);
+            pev->nextthink = gpGlobals->time + 0.5f;
+        }
+        else
+        {
+            pev->solid = SOLID_BBOX;
+            SetThink(nullptr);
+            pev->nextthink = 0.0f;
+        }
         return;
     }
 
