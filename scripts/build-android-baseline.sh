@@ -111,6 +111,17 @@ for name in sys.argv[1:]:
     path.write_text(text)
 PY
 
+# Install the Gunmod launcher and package the pinned Android resource set.
+# These transformations are build-worktree-only; upstream submodule commits stay pinned.
+if [[ "$NATIVE_ONLY" == false ]]; then
+  python3 "$ROOT/scripts/apply-gunmod-launcher.py"
+  python3 "$ROOT/scripts/apply-gunmod-assets.py"
+  python3 "$ROOT/scripts/apply-gunmod-android-fixes.py"
+  python3 "$ROOT/scripts/package-gunmod-assets.py"
+else
+  echo "Native-only mode: skip launcher and Gunmod resource archive packaging."
+fi
+
 # Build only the primary Android ABI for the first toolchain gate.
 # This edits only the checked-out submodule worktree, never its pinned commit.
 python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
@@ -191,9 +202,13 @@ grep -Fxq 'lib/arm64-v8a/libclient_android_arm64.so' "$ROOT/dist/apk-entries.txt
   echo "Missing client library libclient_android_arm64.so in APK" >&2
   exit 5
 }
+grep -Fxq 'assets/extras.pak' "$ROOT/dist/apk-entries.txt" || {
+  echo "Missing Gunmod extras.pak resource archive in APK" >&2
+  exit 6
+}
 # This is intentionally a partial launcher APK: the native game libraries are
 # included, while Gunmod's Android resource PAK is not bundled by this baseline.
 # Keep the artifact label honest and let runtime asset packaging be a separate gate.
 
 finish_featureful_build
-echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries verified; no resource archive bundled."
+echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries and Gunmod extras.pak verified."
