@@ -24,12 +24,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: gunmod-android-native-${{ github.ref }}
+  group: gunmod-android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   android-arm64-native:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Checkout integration repository
         uses: actions/checkout@v4
