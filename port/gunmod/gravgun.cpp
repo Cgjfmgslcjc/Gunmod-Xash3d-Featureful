@@ -20,6 +20,7 @@ Created by Solexid
 #include "gunmod_rules.h"
 #include "prop.h"
 #include "ar2ball.h"
+#include "gateofbabylon_gravgun.h"
 
 #define	GRAV_BEAM_SPRITE_PRIMARY_VOLUME		30
 #define GRAV_BEAM_SPRITE		"sprites/xbeam3.spr"
@@ -39,6 +40,8 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		return static_cast<CProp*>(target)->TouchGravGun(attacker, stage);
 	if (classname && !strcmp(classname, "ar2grenade"))
 		return static_cast<CAR2Ball*>(target)->TouchGravGun(attacker, stage);
+	if (classname && !strcmp(classname, "gateofbabylon_bolt"))
+		return GunmodGateOfBabylon_TouchGravGun(target, attacker, stage);
 	if (target->IsPlayer())
 		return (stage == 3 || CVAR_GET_FLOAT("mp_gravgun_players") != 0.0f) ? 200.0f : 0.0f;
 	if (FBitSet(target->pev->flags, FL_MONSTER))
