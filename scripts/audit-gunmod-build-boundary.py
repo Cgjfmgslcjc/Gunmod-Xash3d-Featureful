@@ -77,6 +77,10 @@ def main() -> int:
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
     if "void GameDLL_ExtensionImpulse101(CBasePlayer* player)" not in rules:
         failures.append("Gunmod impulse-101 extension callback is missing")
+    if "void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)" not in rules:
+        failures.append("Gunmod non-Co-op spawn-loadout callback is missing")
+    if "GunmodRules_GiveSpawnLoadout(player);" not in rules:
+        failures.append("Gunmod spawn callback does not invoke its configured loadout helper")
     for classname in ("weapon_gravgun", "weapon_ar2", "weapon_big_cock"):
         if f'GiveNamedItem("{classname}")' not in rules:
             failures.append(f"impulse-101 callback does not give {classname}")
