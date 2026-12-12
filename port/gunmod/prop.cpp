@@ -271,6 +271,11 @@ void CProp::Precache( void )
 
 		PRECACHE_SOUND ("debris/bustceiling.wav");
 		break;
+	case matNone:
+	case matLastMaterial:
+	default:
+		// No break model or material-specific sound for an unset/invalid material.
+		break;
 	}
 	MaterialSoundPrecache( m_Material );
 	if ( m_iszGibModel )
