@@ -311,3 +311,15 @@ void GameDLL_ExtensionImpulse101(CBasePlayer* player)
         GunmodRules_AR2UsesMP5Ammo() ? "ARgrenades" : "AR2grenades");
     GM_GiveImpulse101Ammo(player, "9mm");
 }
+
+
+void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
+{
+    if (!player)
+        return;
+
+    GunmodRules_RegisterCVars();
+    // This callback is invoked only for non-Co-op multiplayer spawns. It
+    // restores Gunmod's mp_allow_weapon/mp_allow_ammo-driven starting kit.
+    GunmodRules_GiveSpawnLoadout(player);
+}
