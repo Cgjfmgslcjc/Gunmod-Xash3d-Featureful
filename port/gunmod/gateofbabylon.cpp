@@ -5,7 +5,7 @@
 #include "weapons.h"
 #include "player.h"
 #include "gamerules.h"
-#include "sprite.h"
+#include "skill.h"
 #include "gunmod_weapon_ids.h"
 #include "gateofbabylon.h"
 
@@ -75,7 +75,7 @@ public:
 private:
     void UpdatePosition();
     void Animate();
-    bool FindAimPoint(Vector& direction) const;
+    bool FindAimPoint(Vector& direction);
 
     EHANDLE m_hWeapon;
     Vector m_vecOffset;
@@ -109,7 +109,7 @@ public:
     int Save(CSave& save) override;
     int Restore(CRestore& restore) override;
 
-    bool IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner) const;
+    bool IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner);
     CBasePlayer* GetOwnerPlayer() const { return m_pPlayer; }
     bool IsActiveForPlayer() const;
 
@@ -276,14 +276,14 @@ void CGateOfBabylonBolt::BoltTouch(CBaseEntity* other)
     if (other->pev->takedamage != DAMAGE_NO)
     {
         entvars_t* ownerVars = pev->owner ? VARS(pev->owner) : pev;
-        const float damage = (other->IsPlayer()
-            ? gSkillData.plrDmgCrossbowClient
-            : gSkillData.plrDmgCrossbowMonster) / GATE_BOLT_DAMAGE_DIVISOR;
-        const int damageType = other->IsPlayer()
-            ? DMG_ALWAYSGIB
-            : (DMG_BULLET | DMG_ALWAYSGIB);
-
-        other->TakeDamage(pev, ownerVars, damage, damageType);
+        TraceResult trace = UTIL_GetGlobalTrace();
+        const char* skillName = other->IsPlayer()
+            ? "plr_xbow_bolt_client" : "plr_xbow_bolt_monster";
+        DamageInfo damageInfo(GetSkillValue(skillName) / GATE_BOLT_DAMAGE_DIVISOR, DMG_BULLET);
+        damageInfo.SetGibPolicy(GIB_ALWAYS);
+        ClearMultiDamage();
+        other->ApplyTraceAttack(pev, ownerVars, damageInfo, pev->velocity.Normalize(), &trace);
+        ApplyMultiDamage(pev, ownerVars);
         pev->velocity = g_vecZero;
         EMIT_SOUND_DYN(ENT(pev), CHAN_BODY,
             other->IsPlayer() ? "weapons/xbow_hitbod1.wav" : "weapons/xbow_hitbod2.wav",
@@ -414,7 +414,7 @@ int CGateOfBabylonSpawner::Restore(CRestore& restore)
 
 void CGateOfBabylonSpawner::UpdatePosition()
 {
-    CGateOfBabylon* weapon = static_cast<CGateOfBabylon*>((CBaseEntity*)m_hWeapon);
+    CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
     CBasePlayer* player = weapon ? weapon->GetOwnerPlayer() : nullptr;
     if (!player || !player->pev)
         return;
@@ -441,7 +441,7 @@ void CGateOfBabylonSpawner::Animate()
     m_flLastTimeAnim = gpGlobals->time;
 }
 
-bool CGateOfBabylonSpawner::FindAimPoint(Vector& direction) const
+bool CGateOfBabylonSpawner::FindAimPoint(Vector& direction)
 {
     CGateOfBabylon* weapon = static_cast<CGateOfBabylon*>((CBaseEntity*)m_hWeapon);
     CBasePlayer* player = weapon ? weapon->GetOwnerPlayer() : nullptr;
@@ -578,7 +578,7 @@ void CGateOfBabylon::Holster()
 bool CGateOfBabylon::IsActiveForPlayer() const
 {
     return m_pPlayer && m_pPlayer->pev && m_pPlayer->m_pActiveItem &&
-        m_pPlayer->m_pActiveItem->m_iId == WEAPON_GATEOFBABYLON &&
+        m_pPlayer->m_pActiveItem->WeaponId() == WEAPON_GATEOFBABYLON &&
         m_pPlayer->pev->deadflag == DEAD_NO;
 }
 
@@ -625,7 +625,7 @@ bool CGateOfBabylon::AddSpawner()
     return true;
 }
 
-bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner) const
+bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner)
 {
     if (!spawner)
         return false;
@@ -633,7 +633,7 @@ bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner
     for (int i = 0; i < m_iSpawnerCount; ++i)
     {
         const CGateOfBabylonSpawner* other =
-            static_cast<CGateOfBabylonSpawner*>((CBaseEntity*)m_hSpawners[i]);
+            m_hSpawners[i].Entity<CGateOfBabylonSpawner>();
         if (!other || other == spawner)
             continue;
 
