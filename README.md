@@ -67,7 +67,7 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Pin Xash3D FWGS 0.21, Featureful SDK and Gunmod source snapshots.
 - [x] Verify the pinned Xash3D commit identifies itself as version 0.21 in its Android build configuration.
 - [x] Diff Gunmod against Featureful and classify server/client/shared changes.
-- [ ] Complete the Gunmod weapon/ammo rules adapter; the extension helper exists but automatic spawn-loadout integration still needs an extension-only entry point.
+- [ ] Complete the Gunmod weapon/ammo rules adapter; the temporary Featureful impulse-101 extension hook now supplies Gunmod-exclusive weapons and ammo, but automatic spawn-loadout integration and allow-list wiring remain incomplete.
 - [x] Reuse Featureful's existing M249, Knife, Shock Rifle, Displacer and Grapple implementations directly; do not duplicate or patch those weapons.
 - [x] Keep the pinned Featureful weapon sources unchanged; Gunmod-specific balance differences for these shared weapons are intentionally not overlaid.
 - [ ] Complete Gravity Gun interaction with native Featureful projectiles through extension-owned dispatch, without adding SDK virtual hooks.
@@ -76,6 +76,7 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Keep unique Gunmod weapons server-authoritative from their extension classes; shared Featureful weapons retain upstream prediction behavior.
 - [x] Add an initial server-authoritative Big Cock weapon implementation, legacy classname/ammo aliases, and the expanded 9mm carry cap.
 - [ ] Restore `mp_gunmod`, `mp_tolchock` and related optional behavior without modifying Featureful's game initialization or weapon-respawn code.
+- [x] Add a narrow generic Featureful impulse-101 extension callback; the Android build applies it temporarily and restores the pinned `player.cpp` before the SDK integrity check.
 - [x] Add the Gunmod flying-crowbar projectile entity; the native Featureful crowbar's secondary-attack trigger is not modified and remains pending.
 - [x] Add the Gunmod bottle prop and persistent player sitting state.
 - [x] Keep prop and Gravity Gun interactions inside the extension layer; no Featureful base-class hooks or player-class fields are added.
