@@ -35,10 +35,36 @@ done
 
 # Gunmod-only weapon IDs live in the extension header, not Featureful's
 # game_shared/weapon_ids.h or game.cpp registry.
-grep -Fq '#define WEAPON_GRAVGUN 31' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Gravity Gun extension ID is missing"
-grep -Fq '#define WEAPON_AR2 32' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod AR2 extension ID is missing"
-grep -Fq '#define WEAPON_BIG_COCK 33' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Big Cock extension ID is missing"
-grep -Fq '#define WEAPON_GATEOFBABYLON 34' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Gate of Babylon extension ID is missing"
+grep -Fq '#define WEAPON_GRAVGUN 32' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Gravity Gun extension slot is missing"
+grep -Fq '#define WEAPON_BIG_COCK 33' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Big Cock extension slot is missing"
+grep -Fq '#define WEAPON_AR2 34' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod AR2 extension slot is missing"
+grep -Fq '#define WEAPON_GATEOFBABYLON 35' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Gate of Babylon extension slot is missing"
+if grep -Eq '^#define WEAPON_(GRAVGUN|BIG_COCK|AR2|GATEOFBABYLON) 31
+
+grep -Fq 'cmake_language(DEFER' cmake/GunmodProjectInclude.cmake || fail "Extension-only deferred CMake integration is missing"
+grep -Fq 'CMAKE_PROJECT_INCLUDE=' scripts/build-android-baseline.sh || fail "Android build does not load the external extension overlay"
+if grep -R -nE 'git apply|apply-gunmod-rules|apply-ar2-disintegration|apply-ar2-ammo|apply-gunmod-crowbar|GUNMOD_PORT_ENABLE_GRAVGUN' scripts/build-android-baseline.sh patches 2>/dev/null; then
+  fail "Build still contains a Featureful source patching step"
+fi
+
+# Guard against accidentally moving SDK-specific edits back into the pinned
+# Featureful source tree in future commits.
+! grep -Fq 'GUNMOD_PORT_ENABLE_GRAVGUN' upstream/halflife-featureful/dlls/CMakeLists.txt || fail "Featureful CMakeLists contains a Gunmod patch"
+! grep -Fq 'WEAPON_GATEOFBABYLON' upstream/halflife-featureful/game_shared/weapon_ids.h || fail "Featureful weapon_ids.h contains a Gunmod ID"
+! grep -Fq 'mp_gravgun_players' upstream/halflife-featureful/dlls/game.cpp || fail "Featureful game.cpp contains a Gunmod CVar"
+! grep -Fq 'TouchGravGun' upstream/halflife-featureful/dlls/cbase.h || fail "Featureful CBaseEntity contains a Gunmod virtual hook"
+
+ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
+[[ -f "$ENGINE_GRADLE" ]] || fail "Xash3D Android Gradle configuration is missing"
+grep -Fq 'versionName = "0.21-" + getGitHash()' "$ENGINE_GRADLE" || fail "Pinned Xash3D source does not identify itself as the 0.21 engine line"
+
+python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset reference audit failed"
+python3 scripts/audit-gunmod-hud.py || fail "Gunmod HUD manifest audit failed"
+python3 scripts/package-gunmod-assets.py --check || fail "Pinned Gunmod Android asset archive is incomplete"
+
+echo "OK: upstream pins, Featureful source immutability, duplicate-weapon exclusion, and extension overlay checks passed."
+echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
+ port/gunmod/gunmod_weapon_ids.h; then fail "Gunmod extension must not claim reserved WEAPON_SUIT slot 31"; fi
 
 grep -Fq 'cmake_language(DEFER' cmake/GunmodProjectInclude.cmake || fail "Extension-only deferred CMake integration is missing"
 grep -Fq 'CMAKE_PROJECT_INCLUDE=' scripts/build-android-baseline.sh || fail "Android build does not load the external extension overlay"
