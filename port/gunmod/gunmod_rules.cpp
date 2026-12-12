@@ -280,6 +280,10 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 // weapons or ammunition to players and never changes their current ammo.
 bool GunmodRules_PrecacheWeapons()
 {
+    // These are map-lifetime services, not conditional weapon grants.
+    GunmodStartFlyingCrowbarInputMonitor();
+    GunmodGateOfBabylon_OnMapTransition();
+
     if (!GunmodRules_CustomWeaponsEnabled())
         return true;
 
@@ -320,11 +324,6 @@ bool GunmodRules_PrecacheWeapons()
         }
     }
 
-    // The native crowbar has no secondary-fire implementation in Featureful.
-    // Keep its extension input monitor alive across every world transition.
-    GunmodStartFlyingCrowbarInputMonitor();
-    // Gate weapon entities survive transitions but their portal entities do not.
-    GunmodGateOfBabylon_OnMapTransition();
     return success;
 }
 
