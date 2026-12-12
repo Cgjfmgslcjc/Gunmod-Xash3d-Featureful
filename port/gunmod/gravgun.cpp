@@ -73,7 +73,7 @@ void GunmodApplyPhysicsFriction()
         const bool onGround = FBitSet(pev->flags, FL_ONGROUND);
         const float damping = (float)std::exp(-(onGround ? 5.0f : 0.15f) * dt);
         pev->velocity.x *= damping;
-        pev->velocity.y *= damping
+        pev->velocity.y *= damping;
         if (onGround)
         {
             pev->avelocity = pev->avelocity * (float)std::exp(-7.0f * dt);
