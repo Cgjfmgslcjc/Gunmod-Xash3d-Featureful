@@ -6,4 +6,5 @@ void GunmodRules_RegisterCVars();
 bool GunmodRules_UseCustomSpawnLoadout();
 bool GunmodRules_TolchockEnabled();
 bool GunmodRules_CustomWeaponsEnabled();
+bool GunmodRules_AR2UsesMP5Ammo();
 void GunmodRules_GiveSpawnLoadout(CBasePlayer* player);

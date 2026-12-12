@@ -94,8 +94,13 @@ WeaponParameters CAR2::GetDefaultParameters() const
 
 	params.initialAmmoAmount = 30;
 	params.maxClip = 30;
-	params.ammoName = "AR2";
-	params.secondaryAmmoName = "AR2grenades";
+	#ifndef CLIENT_DLL
+	const bool useMP5Ammo = GunmodRules_AR2UsesMP5Ammo();
+#else
+	const bool useMP5Ammo = false;
+#endif
+	params.ammoName = useMP5Ammo ? "9mm" : "AR2";
+	params.secondaryAmmoName = useMP5Ammo ? "ARgrenades" : "AR2grenades";
 
 	params.worldModel = "models/w_ar2.mdl";
 	params.viewModel = "models/v_ar2.mdl";
@@ -113,8 +118,8 @@ WeaponParameters CAR2::GetDefaultParameters() const
 	params.reload.animIndex.main = WeaponParameters::ReloadAnimArray{WeaponParameters::ReloadAnim(AR2_RELOAD)};
 	params.reload.duration = 1.0f;
 
-	params.dropAmmo.classname = "ammo_ar2";
-	params.dropAmmoSecondary.classname = "ammo_ar2_altfire";
+	params.dropAmmo.classname = useMP5Ammo ? "ammo_9mmAR" : "ammo_ar2";
+	params.dropAmmoSecondary.classname = useMP5Ammo ? "ammo_ARgrenades" : "ammo_ar2_altfire";
 
 	return params;
 }

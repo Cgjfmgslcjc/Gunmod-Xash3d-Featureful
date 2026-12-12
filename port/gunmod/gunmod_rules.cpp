@@ -43,8 +43,7 @@ GunmodWeaponRule g_weapons[] =
     {"weapon_tripmine", "weapon_tripmine", false},
     {"weapon_snark", "weapon_snark", false},
     {"weapon_shockrifle", "weapon_shockrifle", false},
-    {"weapon_big_cock", "weapon_big_cock", false},
-    {"weapon_gateofbabylon", "weapon_gateofbabylon", false}
+    {"weapon_big_cock", "weapon_big_cock", false}
 };
 
 GunmodAmmoRule g_ammo[] =
@@ -66,6 +65,7 @@ cvar_t mp_tolchock = {"mp_tolchock", "0", FCVAR_SERVER};
 cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
 cvar_t mp_semclip = {"mp_semclip", "0", FCVAR_SERVER};
 cvar_t mp_unduck = {"mp_unduck", "0", FCVAR_SERVER};
+cvar_t mp_ar2_mp5 = {"mp_ar2_mp5", "0", FCVAR_SERVER};
 }
 
 static void GM_AllowWeapon()
@@ -166,8 +166,7 @@ static void GM_RunGarbageCollector(int flags)
 
         if ((flags & GM_GC_COMMON) != 0)
         {
-            if (strcmp(classname, "gib") == 0 ||
-                strcmp(classname, "gateofbabylon_bolt") == 0)
+            if (strcmp(classname, "gib") == 0)
                 shouldRemove = true;
 
             // Upstream's default ent_rungc 0 path stops before the
@@ -208,6 +207,7 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_gravgun_players);
     CVAR_REGISTER(&mp_semclip);
     CVAR_REGISTER(&mp_unduck);
+    CVAR_REGISTER(&mp_ar2_mp5);
     // Big Cock uses the shared 9mm ammo pool with the original five-times carry cap.
     g_modFeatures.SetMaxAmmo("9mm", 1250);
     // RegisterAmmoTypes() has already run by this point; update the live registry.
@@ -222,6 +222,11 @@ void GunmodRules_RegisterCVars()
 bool GunmodRules_CustomWeaponsEnabled()
 {
     return mp_gunmod.value != 0;
+}
+
+bool GunmodRules_AR2UsesMP5Ammo()
+{
+    return mp_ar2_mp5.value != 0;
 }
 
 bool GunmodRules_TolchockEnabled()
