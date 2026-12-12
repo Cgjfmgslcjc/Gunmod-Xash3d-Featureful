@@ -234,9 +234,14 @@ void CAR2Ball::AR2Touch(CBaseEntity* other)
 		const std::vector<edict_t*> existingGibs =
 			wasLivingMonster ? SnapshotExistingGibs() : std::vector<edict_t*>();
 
-		other->ApplyTraceAttack(pev, ownerVars,
+		// Match the original Gunmod damage attribution: the owner is used
+		// as the trace inflictor/attacker, while the energy sphere is the
+		// multi-damage inflictor.
+		ClearMultiDamage();
+		other->TraceAttack(ownerVars, ownerVars,
 			DamageInfo(2500.0f, DMG_CLUB | DMG_DISINTEGRATE),
 			gpGlobals->v_forward, &trace);
+		ApplyMultiDamage(pev, ownerVars);
 
 		if (wasLivingMonster &&
 			(hitMonster->pev->deadflag != DEAD_NO || hitMonster->pev->health <= 0.0f))
