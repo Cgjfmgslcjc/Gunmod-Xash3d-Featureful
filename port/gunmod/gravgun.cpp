@@ -200,6 +200,8 @@ public:
 		params.worldModel = "models/w_gravcannon.mdl";
 		params.playerAnimExt = "gauss";
 		params.priority = 20;
+		// ItemPostFrame clears IN_ATTACK2 unless secondary fire is enabled.
+		params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;
 		return params;
 	}
 

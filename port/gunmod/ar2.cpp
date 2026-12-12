@@ -110,6 +110,8 @@ WeaponParameters CAR2::GetDefaultParameters() const
 	params.playerModel = "models/p_ar2.mdl";
 	params.playerAnimExt = "mp5";
 	params.priority = 25;
+	// Keep IN_ATTACK2 alive through ItemPostFrame so SecondaryAttack runs.
+	params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;
 
 	params.deploy.animIndex = AR2_DEPLOY;
 	params.holster.animIndex = AR2_DEPLOY;
