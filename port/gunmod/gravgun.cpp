@@ -35,7 +35,13 @@ Created by Solexid
 #define EGON_SWITCH_NARROW_TIME			0.75			// Time it takes to switch fire modes
 
 
-static std::vector<EHANDLE> g_GunmodPhysicsEntities;
+struct GunmodPhysicsEntity
+{
+    EHANDLE handle;
+    bool dampVerticalBounce{false};
+};
+
+static std::vector<GunmodPhysicsEntity> g_GunmodPhysicsEntities;
 
 void GunmodRegisterPhysicsEntity(CBaseEntity* entity)
 {
@@ -43,11 +49,25 @@ void GunmodRegisterPhysicsEntity(CBaseEntity* entity)
     const char* classname = STRING(entity->pev->classname);
     if (classname && !strcmp(classname, "ar2grenade")) return; // preserve AR2 energy-ball physics
     if (entity->pev->movetype != MOVETYPE_TOSS && entity->pev->movetype != MOVETYPE_BOUNCE) return;
-    for (EHANDLE& handle : g_GunmodPhysicsEntities)
-        if ((CBaseEntity*)handle == entity) return;
-    EHANDLE handle;
-    handle = entity;
-    g_GunmodPhysicsEntities.push_back(handle);
+    for (GunmodPhysicsEntity& entry : g_GunmodPhysicsEntities)
+        if ((CBaseEntity*)entry.handle == entity) return;
+    GunmodPhysicsEntity entry;
+    entry.handle = entity;
+    g_GunmodPhysicsEntities.push_back(entry);
+}
+
+void GunmodMarkPhysicsBounce(CBaseEntity* entity)
+{
+    if (!entity) return;
+    GunmodRegisterPhysicsEntity(entity);
+    for (GunmodPhysicsEntity& entry : g_GunmodPhysicsEntities)
+    {
+        if ((CBaseEntity*)entry.handle == entity)
+        {
+            entry.dampVerticalBounce = true;
+            return;
+        }
+    }
 }
 
 void GunmodApplyPhysicsFriction()
@@ -57,7 +77,7 @@ void GunmodApplyPhysicsFriction()
     if (dt <= 0.0f) return;
     for (auto it = g_GunmodPhysicsEntities.begin(); it != g_GunmodPhysicsEntities.end(); )
     {
-        CBaseEntity* entity = *it;
+        CBaseEntity* entity = it->handle;
         if (!entity || !entity->pev || FBitSet(entity->pev->flags, FL_KILLME))
         {
             it = g_GunmodPhysicsEntities.erase(it);
@@ -70,6 +90,17 @@ void GunmodApplyPhysicsFriction()
             continue;
         }
         if (pev->iuser4 != 0) { ++it; continue; } // actively held by Gravity Gun
+
+        // StartFrame runs before entity physics. A touch callback marks the
+        // impact during the previous physics pass, so this applies restitution
+        // damping to the engine's final post-collision velocity this frame.
+        if (it->dampVerticalBounce)
+        {
+            if (pev->velocity.z > 0.0f)
+                pev->velocity.z *= 0.3f;
+            it->dampVerticalBounce = false;
+        }
+
         const bool onGround = FBitSet(pev->flags, FL_ONGROUND);
         const float damping = (float)std::exp(-(onGround ? 5.0f : 0.15f) * dt);
         pev->velocity.x *= damping;
