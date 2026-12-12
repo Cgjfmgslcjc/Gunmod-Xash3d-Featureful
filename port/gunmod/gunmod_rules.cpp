@@ -166,12 +166,18 @@ static void GM_RunGarbageCollector(int flags)
 
         if ((flags & GM_GC_COMMON) != 0)
         {
-            if (strcmp(classname, "gib") == 0)
+            if (strcmp(classname, "gib") == 0 ||
+                ent->v.deadflag != DEAD_NO ||
+                (strncmp(classname, "monster_", 8) == 0 && ent->v.health <= 0.0f))
+            {
                 shouldRemove = true;
+            }
 
-            // Upstream's default ent_rungc 0 path stops before the
-            // owner/pattern cleanup stage; do not broaden it to arbitrary
-            // out-of-world map entities.
+            // Match Gunmod's common collector: remove entities that have
+            // escaped the playable world and invalid edict/class instances.
+            CBaseEntity* entity = CBaseEntity::Instance(ent);
+            if (!entity || !entity->IsInWorld())
+                shouldRemove = true;
         }
 
         if (shouldRemove)
