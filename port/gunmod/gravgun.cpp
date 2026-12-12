@@ -488,6 +488,7 @@ void CGravGun::Attack2(void)
 				EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, "gravgun/pickup.wav", 0.6, ATTN_NORM, 0, 70 + RANDOM_LONG(0, 34));
 				if(GunmodTouchGravGun(crossent, m_pPlayer, 0))
 				{
+					m_iGrabFailures = 0;
 					m_hAimentEntity = crossent;
 					GravAnim(GRAV_ANIM_SPIN, 0, 0);
 					SetThink( &CGravGun::PullThink );
@@ -730,23 +731,25 @@ void CGravGun::SecondaryAttack(void)
 	m_flLastCmd = gpGlobals->time;
 	if (m_flNextGravgunAttack < gpGlobals->time)
 	{
-		if (m_iStage)
+		// The target is assigned before it reaches the held stage. Allow the
+		// player to cancel the pull-in phase as well as a fully established hold.
+		if (m_iStage || m_hAimentEntity)
 		{
 			if( m_fireState != FIRE_OFF )
 			{
 				return;
 			}
-			//m_fireMode = FIRE_WIDE;
-			EndAttack();
 			SetThink(NULL);
+			EndAttack();
 			m_flNextGravgunAttack = gpGlobals->time + 0.6;
-			//m_flTimeWeaponIdle = gpGlobals->time + 0.1;
-
 			m_iStage = 0;
+			m_iGrabFailures = 0;
 			if( m_hAimentEntity )
 			{
 				m_hAimentEntity->pev->velocity = Vector(0,0,0);
-				m_hAimentEntity->pev->iuser4 = 0;
+				// Only clear a marker owned by this Gravity Gun's player.
+				if (m_pPlayer && m_hAimentEntity->pev->iuser4 == ENTINDEX(m_pPlayer->edict()))
+					m_hAimentEntity->pev->iuser4 = 0;
 				EMIT_SOUND( ENT( m_hAimentEntity->pev ), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM );
 				m_hAimentEntity = NULL;
 			}
@@ -791,10 +794,8 @@ void CGravGun::UpdateEffect(const Vector &startPoint, const Vector &endPoint, fl
 		m_pBeam->SetColor(100 + (25 * timeBlend),  104 + 80 * fabs(sin(gpGlobals->time * 10)),10 );
 	else
 		m_pBeam->SetColor(90 + (25 * timeBlend), 100 + 80 * fabs(sin(gpGlobals->time * 10)), 10+(30 * timeBlend));
-	Vector& lel=pev->origin;
-	lel[0] = 30;
-	lel[1] = 30;
-	lel[2] = 30;
+	// Do not mutate the weapon entity origin while updating beam effects.
+	// The old debug coordinates teleported the weapon entity to (30,30,30).
 
 	//Vector& ar= m_pPlayer->pev-> origin+ m_pPlayer->pev->view_ofs;
 	//Vector& al = pev->angles;
