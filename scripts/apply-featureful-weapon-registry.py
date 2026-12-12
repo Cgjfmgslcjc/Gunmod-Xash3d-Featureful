@@ -25,6 +25,26 @@ DEFAULT_ADD = (
     '\tweapons[WEAPON_AR2] = true;\n'
     '\tweapons[WEAPON_BIG_COCK] = true;\n'
 )
+CVAR_ANCHOR = '\tCVAR_REGISTER( &allow_spectators );\n'
+CVAR_ADD = '\tGunmodRules_RegisterCVars();\n'
+ENABLED_OLD = """bool ModFeatures::IsWeaponEnabled(int weaponId) const
+{
+\treturn weapons[weaponId];
+}"""
+ENABLED_NEW = """bool ModFeatures::IsWeaponEnabled(int weaponId) const
+{
+\tif (!GunmodRules_CustomWeaponsEnabled())
+\t{
+\t\tswitch (weaponId)
+\t\t{
+\t\tcase WEAPON_GRAVGUN:
+\t\tcase WEAPON_AR2:
+\t\tcase WEAPON_BIG_COCK:
+\t\t\treturn false;
+\t\t}
+\t}
+\treturn weapons[weaponId];
+}"""
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
     if new.strip() and new in source:
