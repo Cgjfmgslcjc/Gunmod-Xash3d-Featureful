@@ -65,14 +65,14 @@ void GunmodApplyPhysicsFriction()
             it = g_GunmodPhysicsEntities.erase(it);
             continue;
         }
+        if (pev->iuser4 != 0) { ++it; continue; } // actively held by Gravity Gun
         const bool onGround = FBitSet(pev->flags, FL_ONGROUND);
         const float damping = (float)std::exp(-(onGround ? 5.0f : 0.15f) * dt);
         pev->velocity.x *= damping;
-        pev->velocity.y *= damping;
-        if (pev->iuser4 != 0) { ++it; continue; } // actively held by Gravity Gun
+        pev->velocity.y *= damping
         if (onGround)
         {
-            pev->avelocity = pev->avelocity * (float)exp(-7.0f * dt);
+            pev->avelocity = pev->avelocity * (float)std::exp(-7.0f * dt);
             if (pev->velocity.x * pev->velocity.x + pev->velocity.y * pev->velocity.y < 64.0f)
             {
                 pev->velocity.x = 0.0f;
