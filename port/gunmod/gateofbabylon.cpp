@@ -465,17 +465,20 @@ bool CGateOfBabylonSpawner::FindAimPoint(Vector& direction)
 
     UTIL_MakeVectors(player->pev->v_angle);
     const Vector gunPosition = player->GetGunPosition();
+    const Vector source = pev->origin + gpGlobals->v_up * 2.0f;
     const Vector end = gunPosition + gpGlobals->v_forward * 8192.0f;
     TraceResult trace;
-    UTIL_TraceLine(gunPosition, end, dont_ignore_monsters, ignore_glass,
+    // Trace from the portal, not the player's eyes: a wall between a portal
+    // and the aimed-at point must block that portal's shot.
+    UTIL_TraceLine(source, end, dont_ignore_monsters, ignore_glass,
         player->edict(), &trace);
 
     if (trace.fStartSolid || trace.flFraction >= 1.0f)
         return false;
 
-    direction = (trace.vecEndPos - pev->origin).Normalize();
-    direction += gpGlobals->v_right * RANDOM_FLOAT(-0.01f, 0.01f);
-    direction += gpGlobals->v_up * RANDOM_FLOAT(-0.01f, 0.01f);
+    direction = (trace.vecEndPos - source).Normalize();
+    direction += gpGlobals->v_right * RANDOM_FLOAT(0.0f, 0.02f);
+    direction -= gpGlobals->v_up * RANDOM_FLOAT(0.0f, 0.02f);
     direction = direction.Normalize();
     return true;
 }
