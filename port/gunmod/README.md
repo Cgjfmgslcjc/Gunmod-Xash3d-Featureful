@@ -12,8 +12,12 @@ Featureful SDK and Xash3D FWGS submodules remain byte-for-byte untouched.
 - Integrate through the external CMake overlay in
   `cmake/GunmodProjectInclude.cmake`, extension-owned source files, and
   extension-owned assets/configuration only.
-- Do not add Gunmod members, virtual hooks, weapon IDs, or registrations to
-  Featureful base classes, headers, registries, or build files.
+- Do not alter existing Featureful members, virtual hooks, weapon IDs,
+  registrations, registry entries, or build files. Gunmod additions belong in
+  extension-owned headers and source files. The extension may define its own
+  unused weapon-ID slots and register new weapon/entity classnames through the
+  existing `WeaponRegistrator`, `LINK_WEAPON_TO_CLASS`, and
+  `LINK_ENTITY_TO_CLASS` APIs; it must not renumber or replace native entries.
 - Use Featureful APIs as they exist at the pinned revision. If an API is
   insufficient, implement an adapter/dispatcher in `port/gunmod`; do not
   solve it by modifying the SDK.

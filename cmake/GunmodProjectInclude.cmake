@@ -5,9 +5,10 @@
 # The upstream Featureful SDK tree is never edited.
 #
 # Source ownership:
-#   shared: weapon classes whose metadata must exist in both DLLs
+#   shared: weapon classes whose metadata and LINK_WEAPON registrations must
+#           exist in both DLLs
 #   server: authoritative entities, ammo pickups, rules and world logic
-#   client: client-only presentation/input extensions (currently none)
+#   client: client-only presentation/input extensions
 #
 # Keep this file as the single source-of-truth for the extension boundary.
 
@@ -21,25 +22,26 @@ function(_gunmod_attach_extension_targets)
         message(FATAL_ERROR "Gunmod extension root does not exist: ${_gunmod_root}")
     endif()
 
-    # These classes register weapon metadata on both sides. Their server
-    # authority is guarded in source with CLIENT_DLL; projectile entities and
-    # ammo pickup implementations are deliberately kept out of the client.
+    # Each Gunmod weapon class is registered by LINK_WEAPON_TO_CLASS. That
+    # static WeaponRegistrator runs in both DLLs and writes the extension's
+    # explicit ID slot into Featureful's existing runtime WeaponInfo table.
+    # These IDs are extension-owned (32-35); native Featureful IDs are untouched.
     set(_gunmod_shared_sources
         "${_gunmod_root}/ar2.cpp"
         "${_gunmod_root}/big_cock.cpp"
+        "${_gunmod_root}/gravgun.cpp"
+        "${_gunmod_root}/gateofbabylon.cpp"
     )
 
     set(_gunmod_server_sources
         "${_gunmod_root}/gunmod_rules.cpp"
         "${_gunmod_root}/prop.cpp"
-        "${_gunmod_root}/gravgun.cpp"
         "${_gunmod_root}/ar2ball.cpp"
         "${_gunmod_root}/ar2_ammo.cpp"
         "${_gunmod_root}/ar2_server.cpp"
         "${_gunmod_root}/big_cock_ammo.cpp"
         "${_gunmod_root}/flying_crowbar.cpp"
         "${_gunmod_root}/bottle.cpp"
-        "${_gunmod_root}/gateofbabylon.cpp"
         "${_gunmod_root}/gmgrenade.cpp"
     )
 
