@@ -65,7 +65,7 @@ def main() -> int:
         if re.search(pattern, strings):
             strings = re.sub(pattern, replacement, strings, count=1)
         else:
-            strings = strings.replace("</resources>", f"    {replacement}\\n</resources>", 1)
+            strings = strings.replace("</resources>", f"    {replacement}\n</resources>", 1)
     if not args.check:
         STRINGS.write_text(strings, encoding="utf-8")
     elif not all(f'name="{name}"' in strings for name in required_strings):
