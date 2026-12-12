@@ -40,6 +40,8 @@ static std::vector<EHANDLE> g_GunmodPhysicsEntities;
 void GunmodRegisterPhysicsEntity(CBaseEntity* entity)
 {
     if (!entity || !entity->pev) return;
+    const char* classname = STRING(entity->pev->classname);
+    if (classname && !strcmp(classname, "ar2grenade")) return; // preserve AR2 energy-ball physics
     if (entity->pev->movetype != MOVETYPE_TOSS && entity->pev->movetype != MOVETYPE_BOUNCE) return;
     for (const EHANDLE& handle : g_GunmodPhysicsEntities)
         if ((CBaseEntity*)handle == entity) return;
