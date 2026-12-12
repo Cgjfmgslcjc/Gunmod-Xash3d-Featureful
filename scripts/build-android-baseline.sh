@@ -31,14 +31,22 @@ GRADLE_FILE="$ANDROID_DIR/app/build.gradle"
 ROOT_GRADLE_FILE="$ANDROID_DIR/build.gradle"
 GRADLE_BACKUP="$(mktemp)"
 ROOT_GRADLE_BACKUP="$(mktemp)"
+PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
+PLAYER_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
+cp "$PLAYER_FILE" "$PLAYER_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_BACKUP" "$ROOT_GRADLE_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP"
+  cp "$PLAYER_BACKUP" "$PLAYER_FILE"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$PLAYER_BACKUP"
 }
 trap restore_featureful_gradle EXIT
+
+# Add the narrow, generic impulse-101 extension point only in this temporary
+# build worktree. The exact pinned Featureful source is restored on every exit.
+python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$PLAYER_FILE"
 
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
