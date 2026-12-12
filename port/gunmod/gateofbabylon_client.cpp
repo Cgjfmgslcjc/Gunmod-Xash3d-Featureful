@@ -14,8 +14,8 @@ public:
     {
         if (!info)
             return false;
-        info->iSlot = 4;
-        info->iPosition = 5;
+        info->iSlot = 0;
+        info->iPosition = 3;
         return true;
     }
 
@@ -23,9 +23,9 @@ public:
     {
         WeaponParameters params;
         params.maxClip = WEAPON_NOCLIP;
-        params.viewModel = "models/v_gateofbabylon.mdl";
-        params.playerModel = "models/p_gateofbabylon.mdl";
-        params.worldModel = "models/w_gateofbabylon.mdl";
+        params.viewModel = "models/v_crowbar.mdl";
+        params.playerModel = "models/p_crowbar.mdl";
+        params.worldModel = "models/w_crowbar.mdl";
         params.playerAnimExt = "crowbar";
         params.priority = 26;
         return params;
