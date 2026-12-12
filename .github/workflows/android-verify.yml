@@ -25,3 +25,5 @@ jobs:
         run: git submodule update --init upstream/xash3d-fwgs upstream/gunmod && git submodule update --init --recursive upstream/halflife-featureful
       - name: Verify upstream pins and Android inputs
         run: bash scripts/verify-upstreams.sh
+      - name: Audit Gunmod build boundaries and AR2 integration
+        run: python3 scripts/audit-gunmod-build-boundary.py
