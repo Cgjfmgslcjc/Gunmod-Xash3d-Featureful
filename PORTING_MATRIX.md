@@ -120,3 +120,10 @@ PR #30 merged the `mp_gunmod` availability gate for the four Gunmod-exclusive we
 ## Gravity Gun follow-up — 2026-12-12
 
 PR #31 connects the Gate of Babylon bolt to the Gravity Gun through an extension-owned bridge and fixes pull-in cancellation, charge-state release, stale target cleanup and a weapon-origin debug mutation. A follow-up guard now clears `pev->iuser4` only when it still contains the current holder's player index; this protects another holder's marker if ownership has changed. ARM64 native compilation and source verification passed for the branch head before this final marker-guard commit; rerun both checks for the latest head. These results do not verify runtime multiplayer visibility, prediction, save/restore or device behavior.
+
+
+## Co-op and thrown-crowbar test slice — 2026-12-12
+
+The test launcher now starts with Featureful's existing co-op mode flags (`+deathmatch 1 +coop 1 +friendlyfire 0`). This reuses the pinned SDK's native co-op rules: `info_player_coop` spawn selection, teammate relationship checks, monsters and native respawn. It is a basic co-op smoke-test configuration only; Gunmod's custom checkpoint/transition/save-vote subsystem remains unported. No Featureful source or virtual interface is changed.
+
+The flying-crowbar projectile remains an extension-owned entity. An extension-owned server thinker now observes the secondary-attack button and, when the active weapon is `weapon_crowbar`, spawns `flying_crowbar`, removes the native crowbar from inventory/HUD and relies on the projectile's existing impact path to recreate a pickup. This avoids patching Featureful's native crowbar implementation. The monitor is started from the Gravity Gun precache path; verify on-device that the weapon precache path executes and that the secondary input is detected. No gameplay success is claimed before device testing.
