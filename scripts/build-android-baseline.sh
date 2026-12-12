@@ -31,26 +31,29 @@ GRADLE_FILE="$ANDROID_DIR/app/build.gradle"
 ROOT_GRADLE_FILE="$ANDROID_DIR/build.gradle"
 GRADLE_BACKUP="$(mktemp)"
 ROOT_GRADLE_BACKUP="$(mktemp)"
-PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
+GAME_FILE="$FEATUREFUL/dlls/game.cpp"
 MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
-PLAYER_BACKUP="$(mktemp)"
+GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
-cp "$PLAYER_FILE" "$PLAYER_BACKUP"
+cp "$GAME_FILE" "$GAME_BACKUP"
 cp "$MULTIPLAY_FILE" "$MULTIPLAY_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
-  cp "$PLAYER_BACKUP" "$PLAYER_FILE"
+  cp "$GAME_BACKUP" "$GAME_FILE"
   cp "$MULTIPLAY_BACKUP" "$MULTIPLAY_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$PLAYER_BACKUP" "$MULTIPLAY_BACKUP"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
-# Add the narrow, generic impulse-101 extension point only in this temporary
-# build worktree. The exact pinned Featureful source is restored on every exit.
-python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$PLAYER_FILE" "$MULTIPLAY_FILE"
+# Register Gunmod-only IDs in Featureful native weapon registry; impulse 101
+# will then discover them through AccessWeaponInfo, as in the original build.
+python3 "$ROOT/scripts/apply-featureful-weapon-registry.py" "$GAME_FILE"
+
+# Keep the separate non-Co-op multiplayer spawn-loadout hook.
+python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
 
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
