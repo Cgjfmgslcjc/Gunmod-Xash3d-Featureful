@@ -35,6 +35,13 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 {
 	if (!target || !target->pev || !attacker || !attacker->pev)
 		return 0.0f;
+
+	// Reject removed or invisible targets before special-case dispatch. In
+	// particular, players/monsters must not bypass these checks.
+	if (FBitSet(target->pev->flags, FL_KILLME) ||
+		FBitSet(target->pev->effects, EF_NODRAW))
+		return 0.0f;
+
 	const char* classname = STRING(target->pev->classname);
 	if (classname && !strcmp(classname, "prop"))
 		return static_cast<CProp*>(target)->TouchGravGun(attacker, stage);
@@ -43,13 +50,19 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	if (classname && !strcmp(classname, "gateofbabylon_bolt"))
 		return GunmodGateOfBabylon_TouchGravGun(target, attacker, stage);
 	if (target->IsPlayer())
+	{
+		if (target->pev->deadflag != DEAD_NO)
+			return 0.0f;
 		return (stage == 3 || CVAR_GET_FLOAT("mp_gravgun_players") != 0.0f) ? 200.0f : 0.0f;
+	}
 	if (FBitSet(target->pev->flags, FL_MONSTER))
+	{
+		if (target->pev->deadflag != DEAD_NO)
+			return 0.0f;
 		return (target->pev->maxs - target->pev->mins).Length() > 200.0f ? 0.0f : 700.0f;
-	if (FBitSet(target->pev->flags, FL_KILLME) ||
-		target->pev->movetype == MOVETYPE_FOLLOW ||
-		target->pev->movetype == MOVETYPE_NONE ||
-		FBitSet(target->pev->effects, EF_NODRAW))
+	}
+	if (target->pev->movetype == MOVETYPE_FOLLOW ||
+		target->pev->movetype == MOVETYPE_NONE)
 		return 0.0f;
 	if (target->pev->movetype == MOVETYPE_PUSHSTEP)
 	{
