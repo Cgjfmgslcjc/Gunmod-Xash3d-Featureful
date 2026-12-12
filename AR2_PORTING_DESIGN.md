@@ -56,7 +56,7 @@ Do not fold the energy sphere into the weapon class, and do not substitute the e
 
 The weapon must use the modern Featureful registration and item APIs:
 - `LINK_WEAPON_TO_CLASS`
-- a free, explicitly assigned weapon ID (the current Featureful IDs end at 63, with 32-47 unused in the pinned version; reserve and verify one before implementation)
+- a free, explicitly assigned weapon-info slot. The original Gunmod AR2 numeric ID 19 collides with Featureful's native M249; keep the original `weapon_ar2` classname but use extension slot 34 from Featureful's unused 32-47 range.
 - `WeaponId() const`
 - `GetDefaultParameters()`
 - `GetItemInfo()`
@@ -116,6 +116,6 @@ The first server-side AR2Ball implementation now exists in `port/gunmod/ar2ball.
 
 The integration patch allocates `DMG_DISINTEGRATE` at bit 11. This intentionally avoids Featureful's existing `DMG_PARALYZE` bit 15; the original Gunmod value cannot be copied because it collides with Featureful's time-based damage flag. The second integration patch now propagates `DMG_DISINTEGRATE` through Featureful's gib pipeline: generated gibs receive the original glow-shell, translucent, non-solid fade treatment. It also preserves Gunmod's disintegration-specific branch in `CBasePlayer::PackDeadPlayerItems`, so the ordinary no-drop early return is bypassed for this damage type.
 
-The first server-side AR2 weapon slice now exists in `port/gunmod/ar2.cpp`. It registers `weapon_ar2` as weapon ID 32, implements the five-pellet primary attack and dedicated energy-sphere secondary attack, adds reload/idle behavior, and registers `ammo_ar2` and `ammo_ar2_altfire`. Featureful's ammo registry receives `AR2` (120) and `AR2grenades` (3), and world precaching includes both pickup entities.
+The first server-side AR2 weapon slice now exists in `port/gunmod/ar2.cpp`. It registers the original classname `weapon_ar2` using extension-only weapon-info slot 34, implements the five-pellet primary attack and dedicated energy-sphere secondary attack, adds reload/idle behavior, and registers `ammo_ar2` and `ammo_ar2_altfire`. Featureful's ammo registry receives `AR2` (120) and `AR2grenades` (3), and world precaching includes both pickup entities.
 
 The disintegration presentation is now covered by `patches/featureful/0002-ar2-disintegration.patch`. The short-lived primary-fire attachment beam is now recreated with a server-created, replicated CBeam using the original xbeam1 sprite, sine flag, player attachment, impact endpoint, width/brightness, and 0.05-second lifetime. Client prediction/events, HUD sprite metadata, and complete asset validation remain outstanding. The source has not been compiled or tested in-game; no successful ARM64 library or APK is claimed.

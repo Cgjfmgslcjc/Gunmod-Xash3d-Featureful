@@ -26,7 +26,7 @@ There are no copies of these weapon implementations in this directory. Their Fea
 - `gmgrenade.cpp`, `gmgrenade.h`: Gunmod grenade-specific entity behavior.
 - `gunmod_rules.cpp`, `gunmod_rules.h`: extension-owned CVar, ammo-capacity and server-command helpers. They do not patch Featureful's game initialization or multiplayer spawn code.
 
-Custom weapon IDs are declared in `gunmod_weapon_ids.h`, not added to Featureful's shared `weapon_ids.h`. The IDs use unused entries in Featureful's existing weapon-info arrays.
+Original Gunmod entity and weapon classnames are preserved (for example, `weapon_gravgun`, `weapon_ar2`, `ar2grenade`, `ammo_ar2`, and `ammo_ar2_altfire`). Do not invent replacement classnames when an upstream classname exists. The numeric weapon-info slots are an internal compatibility detail: original Gunmod IDs 17-20 collide with Featureful's native Eagle, Pipewrench, M249, and Displacer, and slot 31 is reserved for the suit. Therefore the four Gunmod-only weapons use free Featureful slots 32-35, declared only in `gunmod_weapon_ids.h`; Featureful's shared `weapon_ids.h` remains untouched.
 
 ## Build boundary
 
