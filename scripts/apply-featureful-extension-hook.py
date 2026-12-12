@@ -48,17 +48,18 @@ multiplay_cpp = Path(sys.argv[2])
 
 apply_hook(
     player_cpp,
-    '#include "error_collector.h"\\n',
-    """\\n#ifdef GUNMOD_EXTENSION_BUILD
+    '#include "error_collector.h"\n',
+    """
+#ifdef GUNMOD_EXTENSION_BUILD
 // Optional extension callback. The base SDK has no knowledge of Gunmod;
 // external game-DLL overlays may provide this symbol when enabled.
 void GameDLL_ExtensionImpulse101(CBasePlayer* player);
 #endif
 """,
-    "\\t\\t gEvilImpulse101 = false;\\n".replace("\\t\\t ", "\\t\\t"),
-    """\\t\\t// Let an external game-DLL extension add its own impulse-101 items.
+    "\t\tgEvilImpulse101 = false;\n",
+    """\t\t// Let an external game-DLL extension add its own impulse-101 items.
 #ifdef GUNMOD_EXTENSION_BUILD
-\\t\\tGameDLL_ExtensionImpulse101(this);
+\t\tGameDLL_ExtensionImpulse101(this);
 #endif
 """,
     "GameDLL_ExtensionImpulse101",
@@ -66,24 +67,25 @@ void GameDLL_ExtensionImpulse101(CBasePlayer* player);
 
 apply_hook(
     multiplay_cpp,
-    '#include\\t"trains.h"\\n',
-    """\\n#ifdef GUNMOD_EXTENSION_BUILD
+    '#include\t"trains.h"\n',
+    """
+#ifdef GUNMOD_EXTENSION_BUILD
 // Optional extension callback for the non-Co-op multiplayer spawn loadout.
 void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player);
 #endif
 """,
-    """\\tif( addDefault )
-\\t{
-\\t\\tif (g_modFeatures.IsWeaponEnabled(WEAPON_MEDKIT) && IsCoOp())
+    """\tif( addDefault )
+\t{
+\t\tif (g_modFeatures.IsWeaponEnabled(WEAPON_MEDKIT) && IsCoOp())
 """,
     """#ifdef GUNMOD_EXTENSION_BUILD
-\\tif (!IsCoOp())
-\\t{
-\\t\\tGameDLL_ExtensionPlayerSpawn(pPlayer);
-\\t\\t// Gunmod supplies the non-Co-op loadout; do not duplicate
-\\t\\t// Featureful's default crowbar/handgun/ammo grant below.
-\\t\\taddDefault = false;
-\\t}
+\tif (!IsCoOp())
+\t{
+\t\tGameDLL_ExtensionPlayerSpawn(pPlayer);
+\t\t// Gunmod supplies the non-Co-op loadout; do not duplicate
+\t\t// Featureful's default crowbar/handgun/ammo grant below.
+\t\taddDefault = false;
+\t}
 #endif
 """,
     "GameDLL_ExtensionPlayerSpawn",
