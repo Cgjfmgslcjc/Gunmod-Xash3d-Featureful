@@ -6,9 +6,6 @@
 #include "ammoregistry.h"
 #include "gunmod_weapon_ids.h"
 #include "player.h"
-#if !defined(CLIENT_DLL)
-#include "ammunition.h"
-#endif
 
 namespace
 {
@@ -172,32 +169,3 @@ private:
 
 LINK_WEAPON_TO_CLASS(weapon_big_cock, CBigCock)
 LINK_ENTITY_TO_CLASS(weapon_90mhandcock, CBigCock)
-
-#if !defined(CLIENT_DLL)
-class CBigCockAmmoClip : public CBasePlayerAmmo
-{
-public:
-    bool IsEnabledInMod() override
-    {
-        return true;
-    }
-
-    const char* DefaultModel() override
-    {
-        return "models/w_9mmclip.mdl";
-    }
-
-    int DefaultAmount() override
-    {
-        return 17;
-    }
-
-    const char* AmmoName() override
-    {
-        return "9mm";
-    }
-};
-
-LINK_ENTITY_TO_CLASS(ammo_cockclip, CBigCockAmmoClip)
-LINK_ENTITY_TO_CLASS(ammo_9mcocks, CBigCockAmmoClip)
-#endif // !CLIENT_DLL

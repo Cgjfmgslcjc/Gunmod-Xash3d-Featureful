@@ -36,6 +36,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/ar2ball.cpp"
         "${_gunmod_root}/ar2_ammo.cpp"
         "${_gunmod_root}/ar2_server.cpp"
+        "${_gunmod_root}/big_cock_ammo.cpp"
         "${_gunmod_root}/flying_crowbar.cpp"
         "${_gunmod_root}/bottle.cpp"
         "${_gunmod_root}/gateofbabylon.cpp"

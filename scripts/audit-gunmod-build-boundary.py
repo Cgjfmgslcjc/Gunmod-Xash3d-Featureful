@@ -14,7 +14,7 @@ EXPECTED = {
     "shared": {"ar2.cpp", "big_cock.cpp"},
     "server": {
         "gunmod_rules.cpp", "prop.cpp", "gravgun.cpp", "ar2ball.cpp",
-        "ar2_ammo.cpp", "ar2_server.cpp", "flying_crowbar.cpp",
+        "ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp", "flying_crowbar.cpp",
         "bottle.cpp", "gateofbabylon.cpp", "gmgrenade.cpp",
     },
     "client": set(),
@@ -73,7 +73,7 @@ def main() -> int:
     if len(all_sources) != len(set(all_sources)):
         failures.append("a translation unit is assigned to more than one build class")
 
-    for name in ("ar2_ammo.cpp", "ar2_server.cpp"):
+    for name in ("ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp"):
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "#ifndef CLIENT_DLL" not in source or "#error" not in source:
             failures.append(f"{name} lacks a compile-time server-only guard")
@@ -82,7 +82,7 @@ def main() -> int:
         failures.extend(check_preprocessor_balance(GUNMOD / name))
 
     ar2 = (GUNMOD / "ar2.cpp").read_text(encoding="utf-8")
-    for forbidden in ("CBasePlayerAmmo", "CAR2Ball::Shoot", "CBeam::BeamCreate"):
+    for forbidden in ("CBasePlayerAmmo", "CAR2Ball::Shoot", "CBeam::BeamCreate", "CBigCockAmmoClip"):
         if forbidden in ar2:
             failures.append(f"shared ar2.cpp still owns server implementation: {forbidden}")
     if '#include "ar2_server.h"' not in ar2:
