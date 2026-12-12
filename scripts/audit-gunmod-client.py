@@ -21,7 +21,7 @@ CUSTOM_SERVER_SOURCES = (
 EVENT_MACRO = re.compile(r"\b(?:PLAYBACK_EVENT(?:_FULL)?|PRECACHE_EVENT)\s*\(")
 
 WEAPON_IDS = {
-    "WEAPON_GRAVGUN": (17, 31),
+    "WEAPON_GRAVGUN": (17, 32),
     "WEAPON_BIG_COCK": (18, 33),
     "WEAPON_AR2": (19, 34),
 }
@@ -126,18 +126,12 @@ def main() -> int:
             failures.extend(f"{label}: {issue}" for issue in event_issues)
 
     gunmod_ids = read_defines(require_file(GUNMOD / "dlls" / "customweapons.h"))
-    featureful_ids = read_defines(require_file(FEATUREFUL / "game_shared" / "weapon_ids.h"))
-    # Integration-only IDs are introduced by the repository's Featureful patches.
-    for patch_path in sorted((ROOT / "patches" / "featureful").glob("*.patch")):
-        patch = patch_path.read_text(encoding="utf-8", errors="ignore")
-        featureful_ids.update(read_defines("\n".join(
-            line[1:] for line in patch.splitlines() if line.startswith("+#define ")
-        )))
-    for name, (gunmod_expected, featureful_expected) in WEAPON_IDS.items():
+    extension_ids = read_defines(require_file(ROOT / "port" / "gunmod" / "gunmod_weapon_ids.h"))
+    for name, (gunmod_expected, extension_expected) in WEAPON_IDS.items():
         if gunmod_ids.get(name) != gunmod_expected:
             failures.append(f"Gunmod: {name} expected {gunmod_expected}, got {gunmod_ids.get(name)!r}")
-        if featureful_ids.get(name) != featureful_expected:
-            failures.append(f"Featureful integration: {name} expected {featureful_expected}, got {featureful_ids.get(name)!r}")
+        if extension_ids.get(name) != extension_expected:
+            failures.append(f"Gunmod extension: {name} expected {extension_expected}, got {extension_ids.get(name)!r}")
 
     custom_event_calls = collect_custom_weapon_event_calls(GUNMOD)
     print(f"Gunmod custom server weapon event macro call sites: {len(custom_event_calls)}")
@@ -156,7 +150,7 @@ def main() -> int:
     print("OK: standard weapon/ammo HUD messages and secondary ammo metadata exist in both clients")
     print("OK: all server-precached event paths have corresponding client hook registrations")
     print("OK: custom event assets outside the pinned source are reported as external dependencies")
-    print("OK: active Gunmod weapon IDs map to dedicated Featureful extension slots")
+    print("OK: active Gunmod weapon IDs map to dedicated extension-only runtime slots")
     print("OK: server-authoritative weapon classes remain out of Gunmod's Android client target")
     print("NOTE: external event delivery, visual rendering, input/viewmodel parity and runtime networking remain unverified")
     return 0
