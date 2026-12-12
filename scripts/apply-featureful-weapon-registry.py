@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Temporarily register Gunmod-only weapon IDs in Featureful's native registry.
+
+The build script backs up game.cpp, applies this adapter for compilation, then
+restores the pinned upstream file. This makes impulse 101 use Featureful's
+normal AccessWeaponInfo/IsWeaponEnabled/GiveNamedItem path.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+INCLUDE_ANCHOR = '#include "weapon_ids.h"\n'
+INCLUDE_ADD = '#include "gunmod_weapon_ids.h"\n'
+NAME_ANCHOR = '\t\tWeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),\n'
+NAME_ADD = (
+    '\t\tWeaponNameAndId("gravgun", WEAPON_GRAVGUN),\n'
+    '\t\tWeaponNameAndId("ar2", WEAPON_AR2),\n'
+    '\t\tWeaponNameAndId("big_cock", WEAPON_BIG_COCK),\n'
+)
+DEFAULT_ANCHOR = '\tweapons[WEAPON_SNARK] = true;\n'
+DEFAULT_ADD = (
+    '\t// Gunmod-only weapons use extension IDs outside Featureful native slots.\n'
+    '\tweapons[WEAPON_GRAVGUN] = true;\n'
+    '\tweapons[WEAPON_AR2] = true;\n'
+    '\tweapons[WEAPON_BIG_COCK] = true;\n'
+)
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    if new.strip() and new in source:
+        return source
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one anchor, found {count}")
+    return source.replace(old, new, 1)
+
+def transform(source: str) -> str:
+    source = replace_once(source, INCLUDE_ANCHOR, INCLUDE_ANCHOR + INCLUDE_ADD,
+                          "Gunmod weapon ID include")
+    source = replace_once(source, NAME_ANCHOR, NAME_ANCHOR + NAME_ADD,
+                          "Gunmod weapon-name mapping")
+    source = replace_once(source, DEFAULT_ANCHOR, DEFAULT_ANCHOR + DEFAULT_ADD,
+                          "Gunmod default weapon enablement")
+    return source
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("game_cpp", type=Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    original = args.game_cpp.read_text(encoding="utf-8-sig")
+    updated = transform(original)
+    if args.check:
+        print("OK: Featureful game.cpp accepts the Gunmod weapon-registry adapter")
+    else:
+        args.game_cpp.write_text(updated, encoding="utf-8")
+        print("Applied Gunmod weapon registry: gravgun, ar2, big_cock")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
