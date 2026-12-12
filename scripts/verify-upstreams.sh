@@ -33,6 +33,10 @@ grep -Fq '#define WEAPON_AR2 34' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod
 
 grep -Fq 'cmake_language(DEFER' cmake/GunmodProjectInclude.cmake || fail "Extension-only deferred CMake integration is missing"
 grep -Fq 'CMAKE_PROJECT_INCLUDE=' scripts/build-android-baseline.sh || fail "Android build does not load the external extension overlay"
+[[ -f scripts/apply-featureful-extension-hook.py ]] || fail "Temporary Featureful impulse-101 extension hook is missing"
+grep -Fq 'apply-featureful-extension-hook.py' scripts/build-android-baseline.sh || fail "Android build does not apply the temporary Featureful extension hook"
+grep -Fq 'PLAYER_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not back up and restore Featureful player.cpp"
+grep -Fq 'GameDLL_ExtensionImpulse101(this);' scripts/apply-featureful-extension-hook.py || fail "Temporary Featureful impulse-101 callback is missing"
 if grep -R -nE 'git apply|apply-gunmod-rules|apply-ar2-disintegration|apply-ar2-ammo|apply-gunmod-crowbar|GUNMOD_PORT_ENABLE_GRAVGUN' scripts/build-android-baseline.sh patches 2>/dev/null; then
   fail "Build still contains a Featureful source patching step"
 fi
