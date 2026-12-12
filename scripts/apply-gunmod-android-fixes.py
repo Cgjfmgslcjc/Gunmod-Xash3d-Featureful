@@ -52,6 +52,24 @@ def main() -> int:
         if gradle_new != gradle: GRADLE.write_text(gradle_new, encoding="utf-8")
         if manifest_new != manifest: MANIFEST.write_text(manifest_new, encoding="utf-8")
         if current_java != EXPECTED_JAVA: JAVA.write_text(EXPECTED_JAVA, encoding="utf-8")
+    STRINGS = BASE / "src/main/res/values/strings.xml"
+    strings = STRINGS.read_text(encoding="utf-8")
+    required_strings = {
+        "assets_error_title": "Gunmod 资源不可用",
+        "assets_error_message": "无法安装 Gunmod 资源包：%1$s",
+    }
+    for name, value in required_strings.items():
+        import re
+        pattern = rf'<string name="{name}">.*?</string>'
+        replacement = f'<string name="{name}">{value}</string>'
+        if re.search(pattern, strings):
+            strings = re.sub(pattern, replacement, strings, count=1)
+        else:
+            strings = strings.replace("</resources>", f"    {replacement}\\n</resources>", 1)
+    if not args.check:
+        STRINGS.write_text(strings, encoding="utf-8")
+    elif not all(f'name="{name}"' in strings for name in required_strings):
+        raise SystemExit("Gunmod launcher asset error strings are missing")
     print("OK: " + ("validated" if args.check else "applied") + " Gunmod package ID and Xash3D shared-resource launch fix")
     return 0
 
