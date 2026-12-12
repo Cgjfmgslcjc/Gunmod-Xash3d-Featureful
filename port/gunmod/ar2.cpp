@@ -158,6 +158,7 @@ void CAR2::PrimaryAttack()
 
 #ifndef CLIENT_DLL
 	GunmodAR2_CreateFireBeam(pev, m_pPlayer);
+#endif
 
 	EMIT_SOUND(ENT(pev), CHAN_WEAPON, "ar2s1.wav", 1.0f, ATTN_NORM);
 
@@ -202,7 +203,7 @@ void CAR2::SecondaryAttack()
 		m_flNextSecondaryAttack = gpGlobals->time + 0.2f;
 		return;
 	}
-
+#endif
 
 	--m_pPlayer->m_rgAmmo[m_iSecondaryAmmoType];
 	m_pPlayer->m_iWeaponVolume = NORMAL_GUN_VOLUME;
