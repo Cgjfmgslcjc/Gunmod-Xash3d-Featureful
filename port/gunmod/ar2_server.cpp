@@ -2,6 +2,7 @@
 #include "extdll.h"
 #include "util.h"
 #include "cbase.h"
+#include "effects.h"
 #include "player.h"
 #include "ammoregistry.h"
 #include "ar2ball.h"
