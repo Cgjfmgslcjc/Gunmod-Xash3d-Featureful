@@ -32,6 +32,27 @@ def source_list(text: str, name: str) -> set[str]:
     return set(re.findall(r'\$\{_gunmod_root\}/([^"]+)', match.group(1)))
 
 
+def check_preprocessor_balance(path: Path) -> list[str]:
+    stack: list[int] = []
+    failures: list[str] = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        directive = re.match(r"^\\s*#\\s*(if|ifdef|ifndef|endif|else|elif)\\b", line)
+        if not directive:
+            continue
+        kind = directive.group(1)
+        if kind in {"if", "ifdef", "ifndef"}:
+            stack.append(number)
+        elif kind == "endif":
+            if not stack:
+                failures.append(f"{path.name}:{number}: unmatched #endif")
+            else:
+                stack.pop()
+        elif not stack:
+            failures.append(f"{path.name}:{number}: #{kind} without an opening conditional")
+    failures.extend(f"{path.name}:{line}: unclosed preprocessor conditional" for line in stack)
+    return failures
+
+
 def main() -> int:
     text = CMAKE.read_text(encoding="utf-8")
     lists = {name: source_list(text, name) for name in EXPECTED}
@@ -56,6 +77,9 @@ def main() -> int:
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "#ifndef CLIENT_DLL" not in source or "#error" not in source:
             failures.append(f"{name} lacks a compile-time server-only guard")
+
+    for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp"):
+        failures.extend(check_preprocessor_balance(GUNMOD / name))
 
     ar2 = (GUNMOD / "ar2.cpp").read_text(encoding="utf-8")
     for forbidden in ("CBasePlayerAmmo", "CAR2Ball::Shoot", "CBeam::BeamCreate"):
