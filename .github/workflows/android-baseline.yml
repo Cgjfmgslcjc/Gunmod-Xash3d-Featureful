@@ -3,6 +3,15 @@ name: Gunmod Android ARM64 APK packaging (manual)
 # Optional manual APK packaging. The original Featureful SDK launcher is preserved.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - rewrite/gunmod-runtime-layer
+    paths:
+      - 'port/gunmod/**'
+      - 'scripts/**'
+      - 'cmake/**'
+      - 'upstream/**'
+      - '.github/workflows/android-baseline.yml'
 
 permissions:
   contents: read
