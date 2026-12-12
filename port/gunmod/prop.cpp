@@ -815,7 +815,9 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 		SetThink( &CProp::DieThink );
 	}
 
-	pev->velocity = pev->velocity + pOther->pev->velocity;
+	// Engine collision response already accounts for the impact. Do not add
+	// the other entity's complete velocity: that injects unrelated momentum.
+
 	float dp = cos(M_PI / 180 * UTIL_AngleDiff(UTIL_VecToAngles(pev->velocity).y, pev->angles.y));
 	if (pev->flags & FL_ONGROUND || fabs(pev->velocity.z) < 40)
 	{

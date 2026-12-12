@@ -22,6 +22,8 @@ Created by Solexid
 #include "ar2ball.h"
 #include "flying_crowbar.h"
 
+#include <vector>
+
 #define	GRAV_BEAM_SPRITE_PRIMARY_VOLUME		30
 #define GRAV_BEAM_SPRITE		"sprites/xbeam3.spr"
 #define GRAV_FLARE_SPRITE		"sprites/hotglow.spr"
@@ -30,6 +32,60 @@ Created by Solexid
 #define GRAV_SOUND_FAILRUN		"houndeye/he_die3.wav"
 #define GRAV_SOUND_STARTUP		"weapons/gauss2.wav"
 #define EGON_SWITCH_NARROW_TIME			0.75			// Time it takes to switch fire modes
+
+
+static std::vector<EHANDLE> g_GunmodPhysicsEntities;
+
+void GunmodRegisterPhysicsEntity(CBaseEntity* entity)
+{
+    if (!entity || !entity->pev) return;
+    if (entity->pev->movetype != MOVETYPE_TOSS && entity->pev->movetype != MOVETYPE_BOUNCE) return;
+    for (const EHANDLE& handle : g_GunmodPhysicsEntities)
+        if ((CBaseEntity*)handle == entity) return;
+    g_GunmodPhysicsEntities.emplace_back(entity);
+}
+
+void GunmodApplyPhysicsFriction()
+{
+    if (!gpGlobals) return;
+    const float dt = gpGlobals->frametime > 0.1f ? 0.1f : gpGlobals->frametime;
+    if (dt <= 0.0f) return;
+    for (auto it = g_GunmodPhysicsEntities.begin(); it != g_GunmodPhysicsEntities.end(); )
+    {
+        CBaseEntity* entity = *it;
+        if (!entity || !entity->pev || FBitSet(entity->pev->flags, FL_KILLME))
+        {
+            it = g_GunmodPhysicsEntities.erase(it);
+            continue;
+        }
+        entvars_t* pev = entity->pev;
+        if (pev->movetype != MOVETYPE_TOSS && pev->movetype != MOVETYPE_BOUNCE)
+        {
+            it = g_GunmodPhysicsEntities.erase(it);
+            continue;
+        }
+        const bool onGround = FBitSet(pev->flags, FL_ONGROUND);
+        const float damping = (float)exp(-(onGround ? 5.0f : 0.15f) * dt);
+        pev->velocity.x *= damping;
+        pev->velocity.y *= damping;
+        if (onGround)
+        {
+            pev->avelocity = pev->avelocity * (float)exp(-7.0f * dt);
+            if (pev->velocity.x * pev->velocity.x + pev->velocity.y * pev->velocity.y < 64.0f)
+            {
+                pev->velocity.x = 0.0f;
+                pev->velocity.y = 0.0f;
+            }
+            if (pev->avelocity.Length() < 3.0f) pev->avelocity = g_vecZero;
+            if (pev->velocity.x == 0.0f && pev->velocity.y == 0.0f && pev->avelocity == g_vecZero)
+            {
+                it = g_GunmodPhysicsEntities.erase(it);
+                continue;
+            }
+        }
+        ++it;
+    }
+}
 
 static void GunmodClearGravGunOwnerMarker(CBaseEntity* target, CBaseEntity* player)
 {
@@ -49,6 +105,8 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 
 	// Reject removed or invisible targets before special-case dispatch. In
 	// particular, players/monsters must not bypass these checks.
+	GunmodRegisterPhysicsEntity(target);
+
 	if (FBitSet(target->pev->flags, FL_KILLME) ||
 		FBitSet(target->pev->effects, EF_NODRAW))
 		return 0.0f;

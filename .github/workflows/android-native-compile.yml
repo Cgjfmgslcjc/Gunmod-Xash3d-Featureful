@@ -12,6 +12,8 @@ on:
       - "scripts/apply-ar2-disintegration.py"
       - "scripts/apply-ar2-ammo.py"
       - "scripts/apply-featureful-extension-hook.py"
+      - "scripts/apply-gunmod-physics-friction.py"
+      - "port/gunmod/gravgun_physics.h"
       - "scripts/apply-featureful-weapon-registry.py"
       - "scripts/build-android-baseline.sh"
       - "scripts/verify-upstreams.sh"
