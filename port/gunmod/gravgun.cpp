@@ -43,9 +43,11 @@ void GunmodRegisterPhysicsEntity(CBaseEntity* entity)
     const char* classname = STRING(entity->pev->classname);
     if (classname && !strcmp(classname, "ar2grenade")) return; // preserve AR2 energy-ball physics
     if (entity->pev->movetype != MOVETYPE_TOSS && entity->pev->movetype != MOVETYPE_BOUNCE) return;
-    for (const EHANDLE& handle : g_GunmodPhysicsEntities)
+    for (EHANDLE& handle : g_GunmodPhysicsEntities)
         if ((CBaseEntity*)handle == entity) return;
-    g_GunmodPhysicsEntities.emplace_back(entity);
+    EHANDLE handle;
+    handle = entity;
+    g_GunmodPhysicsEntities.push_back(handle);
 }
 
 void GunmodApplyPhysicsFriction()
