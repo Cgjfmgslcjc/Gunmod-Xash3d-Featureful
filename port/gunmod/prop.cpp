@@ -33,6 +33,7 @@
 #include "prop.h"
 
 extern void GunmodRegisterPhysicsEntity(CBaseEntity* entity);
+extern void GunmodMarkPhysicsBounce(CBaseEntity* entity);
 
 extern void respawn( entvars_t *pev, bool fCopyCorpse );
 
@@ -759,6 +760,10 @@ void CProp::DeployThink( void )
 
 void CProp::BounceTouch(CBaseEntity *pOther)
 {
+    // The engine performs its MOVETYPE_BOUNCE velocity reflection after the
+    // touch callback. Defer vertical restitution damping to the next StartFrame
+    // so it affects the final reflected velocity rather than being overwritten.
+    GunmodMarkPhysicsBounce(this);
 	if( pev->health <= 0 )
 	{
 		DieThink();
