@@ -187,7 +187,7 @@ void CAR2::SecondaryAttack()
 		return;
 
 	if (m_pPlayer->pev->waterlevel == 3 ||
-		m_iSecondaryAmmoType <= 0 ||
+		m_iSecondaryAmmoType < 0 ||
 		m_pPlayer->m_rgAmmo[m_iSecondaryAmmoType] <= 0)
 	{
 		PlayEmptySound(true);
