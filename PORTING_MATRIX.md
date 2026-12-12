@@ -34,7 +34,7 @@ This is a native-library build only. No APK was produced, and no on-device gamep
 | System / source | Current status | Missing work |
 |---|---|---|
 | Physics props | Gunmod-owned `CProp` implementation is compiled from the extension layer. It keeps its own save table and property/impact behavior. | Verify map keyvalues, shape/material handling, break/respawn, damage, save/load and collisions in-game. Gravity Gun calls the prop's extension method directly; no base-class virtual hook is added. |
-| Gunmod weapon/ammo rules | `gunmod_rules.cpp` remains an extension-owned helper module. No changes are made to Featureful's game initialization or multiplayer spawn functions. | Wire initialization through a supported extension entry point; restore the original non-Co-op spawn loadout and allow-list commands without editing Featureful's GameDLL. |
+| Gunmod weapon/ammo rules | `gunmod_rules.cpp` remains extension-owned. A narrow generic `GameDLL_ExtensionImpulse101(CBasePlayer*)` callback now runs inside Featureful's `impulse 101` path and supplies the Gunmod-exclusive Gravity Gun, AR2 and Big Cock plus their ammo. The build applies this callback through a temporary `player.cpp` edit and restores the exact pinned SDK file before the integrity check. | Verify weapon pickup, client WeaponList/HUD and ammo on-device. Automatic non-Co-op spawn loadout and full allow-list behavior remain unconnected. |
 | Co-op rules | Deferred; no Featureful source patch is used. | A complete extension-only integration point is required before porting spawn, inventory, death/respawn, friendly-fire and map behavior. |
 | Entity Tools | Reuse Xash3D FWGS 0.21 native Entity Tools. | No duplicate GameDLL command handlers or ownership system will be added. |
 | Unpredicted weapon base | No duplicate base class. Unique Gunmod weapons opt out of decrement/prediction in their own extension classes; native Featureful weapons keep upstream behavior. | Verify client/server state and weapon switching for the custom weapons. |
@@ -105,6 +105,8 @@ Artifact: `gunmod-native-arm64-42a9fe1384fbdc74cde01847a512ac927ed2bff1` (ID `16
 
 
 ## Latest validation update — 2026-12-12
+
+The `rewrite/gunmod-runtime-layer` branch adds a generic Featureful impulse-101 extension callback without permanently changing the pinned SDK submodule. The build backs up `dlls/player.cpp`, applies the callback only in the build worktree, and restores the exact file before checking SDK cleanliness. The Gunmod callback gives only Gunmod-owned weapons (Gravity Gun, AR2 and Big Cock) and tops up their ammo to the same one-fifth carry-cap policy used by Featureful; Featureful-native weapons remain controlled by the original enable registry. This change is source-level until the ARM64 build and in-game impulse-101 test pass.
 
 PR #27 merged AR2 weapon registration into both server and client DLLs (commit `fa86240ec68fdff92acf315b789eb76f66e0dacb`). The Android ARM64 native build passed for source commit `b43423bf6336fff9dce170eb753bf31794620085` (run `48916495243`); source verification also passed (run `48916531072`).
 
