@@ -63,7 +63,6 @@ python3 scripts/package-gunmod-assets.py --check || fail "Pinned Gunmod Android 
 
 echo "OK: upstream pins, Featureful source immutability, duplicate-weapon exclusion, and extension overlay checks passed."
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
- port/gunmod/gunmod_weapon_ids.h; then fail "Gunmod extension must not claim reserved WEAPON_SUIT slot 31"; fi
 
 grep -Fq 'cmake_language(DEFER' cmake/GunmodProjectInclude.cmake || fail "Extension-only deferred CMake integration is missing"
 grep -Fq 'CMAKE_PROJECT_INCLUDE=' scripts/build-android-baseline.sh || fail "Android build does not load the external extension overlay"
