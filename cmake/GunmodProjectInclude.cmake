@@ -1,8 +1,8 @@
 # Gunmod extension build contract.
 #
-# This file is injected with CMAKE_PROJECT_INCLUDE. It attaches only
-# Gunmod-owned translation units to the already-created Featureful targets.
-# The upstream Featureful SDK tree is never edited.
+# Attach Gunmod-owned translation units to the already-created Featureful
+# targets. The authoritative weapon implementations are server-only; the
+# client receives metadata-only registry mirrors for HUD/model lookups.
 
 set_property(GLOBAL PROPERTY GUNMOD_EXTENSION_ROOT
     "${CMAKE_CURRENT_LIST_DIR}/../port/gunmod")
@@ -13,15 +13,10 @@ function(_gunmod_attach_extension_targets)
         message(FATAL_ERROR "Gunmod extension root does not exist: ${_gunmod_root}")
     endif()
 
-    # These weapon classes contain shared metadata and client/server attack
-    # implementations. Their own source files guard server-only behavior.
-    set(_gunmod_shared_sources
+    # Authoritative Gunmod weapon behavior and world entities stay server-side.
+    set(_gunmod_server_sources
         "${_gunmod_root}/ar2.cpp"
         "${_gunmod_root}/big_cock.cpp"
-    )
-
-    # Full authoritative implementations, including their entity classes.
-    set(_gunmod_server_sources
         "${_gunmod_root}/gunmod_rules.cpp"
         "${_gunmod_root}/prop.cpp"
         "${_gunmod_root}/gravgun.cpp"
@@ -34,13 +29,13 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/gmgrenade.cpp"
     )
 
-    # The client needs matching weapon registry entries, not server entity
-    # implementations. These small mirrors preserve the IDs and HUD metadata.
+    # Client code only registers weapon IDs and the metadata needed by HUD,
+    # viewmodel and generic weapon lookups. No custom attack logic is linked.
     set(_gunmod_client_sources
-        "${_gunmod_root}/gravgun_client.cpp"
+        "${_gunmod_root}/gunmod_client_weapons.cpp"
     )
 
-    foreach(_source IN LISTS _gunmod_shared_sources _gunmod_server_sources _gunmod_client_sources)
+    foreach(_source IN LISTS _gunmod_server_sources _gunmod_client_sources)
         if(NOT EXISTS "${_source}")
             message(FATAL_ERROR "Gunmod source listed for build is missing: ${_source}")
         endif()
@@ -53,7 +48,7 @@ function(_gunmod_attach_extension_targets)
         message(FATAL_ERROR "Featureful client target missing before Gunmod injection.")
     endif()
 
-    target_sources(server PRIVATE ${_gunmod_shared_sources} ${_gunmod_server_sources})
+    target_sources(server PRIVATE ${_gunmod_server_sources})
     target_include_directories(server PRIVATE
         "${_gunmod_root}" "${CMAKE_SOURCE_DIR}/dlls"
         "${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "${CMAKE_SOURCE_DIR}/common"
@@ -62,7 +57,7 @@ function(_gunmod_attach_extension_targets)
     target_compile_definitions(server PRIVATE
         GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_SERVER=1)
 
-    target_sources(client PRIVATE ${_gunmod_shared_sources} ${_gunmod_client_sources})
+    target_sources(client PRIVATE ${_gunmod_client_sources})
     target_include_directories(client PRIVATE
         "${_gunmod_root}" "${CMAKE_SOURCE_DIR}/cl_dll"
         "${CMAKE_SOURCE_DIR}/dlls" "${CMAKE_SOURCE_DIR}/dlls/wpn_shared"
@@ -72,8 +67,8 @@ function(_gunmod_attach_extension_targets)
     target_compile_definitions(client PRIVATE
         GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_CLIENT=1)
 
-    message(STATUS "Gunmod server sources: ${_gunmod_shared_sources}; ${_gunmod_server_sources}")
-    message(STATUS "Gunmod client sources: ${_gunmod_shared_sources}; ${_gunmod_client_sources}")
+    message(STATUS "Gunmod server sources: ${_gunmod_server_sources}")
+    message(STATUS "Gunmod client sources: ${_gunmod_client_sources}")
 endfunction()
 
 get_property(_gunmod_deferred GLOBAL PROPERTY GUNMOD_EXTENSION_DEFERRED)
