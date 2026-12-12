@@ -13,9 +13,9 @@ EXPECTED = {
     "server": {
         "gunmod_rules.cpp", "prop.cpp", "gravgun.cpp", "ar2ball.cpp",
         "ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp",
-        "flying_crowbar.cpp", "bottle.cpp", "gateofbabylon.cpp", "gmgrenade.cpp",
+        "flying_crowbar.cpp", "bottle.cpp", "gmgrenade.cpp",
     },
-    "client": {"gravgun_client.cpp", "gateofbabylon_client.cpp"},
+    "client": {"gravgun_client.cpp"},
 }
 
 def source_list(text: str, name: str) -> set[str]:
@@ -72,12 +72,12 @@ def main() -> int:
         if "#ifndef CLIENT_DLL" not in source or "#error" not in source:
             failures.append(f"{name} lacks a compile-time server-only guard")
     for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "big_cock.cpp",
-                 "big_cock_ammo.cpp", "gravgun_client.cpp", "gateofbabylon_client.cpp"):
+                 "big_cock_ammo.cpp", "gravgun_client.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
     ar2 = (GUNMOD / "ar2.cpp").read_text(encoding="utf-8")
     if '#include "ar2_server.h"' not in ar2:
         failures.append("shared ar2.cpp does not use isolated AR2 server service API")
-    for name in ("gravgun_client.cpp", "gateofbabylon_client.cpp"):
+    for name in ("gravgun_client.cpp",):
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "LINK_WEAPON_TO_CLASS" not in source or "GetDefaultParameters" not in source:
             failures.append(f"{name} does not register client weapon metadata")

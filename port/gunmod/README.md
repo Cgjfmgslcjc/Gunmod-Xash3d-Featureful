@@ -45,6 +45,15 @@ The original Gunmod source pinned in `upstream/gunmod` is the behavioral
 reference. The pinned Featureful SDK is the target API and source of generic
 engine/game facilities. Xash3D FWGS 0.21 is the engine target.
 
+## Deferred source: Gate of Babylon
+
+`gateofbabylon.cpp` exists in the pinned upstream source tree, but it was not
+compiled by the upstream `dlls/CMakeLists.txt` build and was not present in the
+user's old-engine in-game test. It is therefore excluded from the active port,
+including its client registry mirror, HUD manifest, and Gravity Gun interaction.
+Do not restore or implement it as part of normal weapon parity. Keep it deferred
+for possible future investigation if the weapon is confirmed to be usable.
+
 ## Current implementation status
 
 The files currently present in this directory are an incomplete implementation,

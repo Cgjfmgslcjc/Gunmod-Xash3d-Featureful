@@ -25,7 +25,6 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/gunmod_rules.cpp"
         "${_gunmod_root}/prop.cpp"
         "${_gunmod_root}/gravgun.cpp"
-        "${_gunmod_root}/gateofbabylon.cpp"
         "${_gunmod_root}/ar2ball.cpp"
         "${_gunmod_root}/ar2_ammo.cpp"
         "${_gunmod_root}/ar2_server.cpp"
@@ -39,7 +38,6 @@ function(_gunmod_attach_extension_targets)
     # implementations. These small mirrors preserve the IDs and HUD metadata.
     set(_gunmod_client_sources
         "${_gunmod_root}/gravgun_client.cpp"
-        "${_gunmod_root}/gateofbabylon_client.cpp"
     )
 
     foreach(_source IN LISTS _gunmod_shared_sources _gunmod_server_sources _gunmod_client_sources)
