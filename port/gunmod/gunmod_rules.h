@@ -3,6 +3,7 @@
 class CBasePlayer;
 
 void GunmodRules_RegisterCVars();
+bool GunmodRules_PrecacheWeapons();
 bool GunmodRules_UseCustomSpawnLoadout();
 bool GunmodRules_TolchockEnabled();
 bool GunmodRules_CustomWeaponsEnabled();

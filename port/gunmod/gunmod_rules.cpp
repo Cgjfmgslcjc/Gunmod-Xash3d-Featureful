@@ -5,6 +5,8 @@
 #include "game.h"
 #include "ammoregistry.h"
 #include "gunmod_rules.h"
+#include "weapons.h"
+#include "gunmod_weapon_ids.h"
 
 namespace
 {
@@ -266,6 +268,55 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
     }
 }
 
+
+// Called after Featureful's W_Precache on every worldspawn/map transition.
+// W_Precache rebuilds ItemInfoArray, so explicitly verify every Gunmod-only
+// weapon slot. This only creates temporary precache entities; it never gives
+// weapons or ammunition to players and never changes their current ammo.
+bool GunmodRules_PrecacheWeapons()
+{
+    if (!GunmodRules_CustomWeaponsEnabled())
+        return true;
+
+    struct WeaponPrecacheEntry
+    {
+        const char* classname;
+        int weaponId;
+    };
+
+    static const WeaponPrecacheEntry weapons[] =
+    {
+        {"weapon_gravgun", WEAPON_GRAVGUN},
+        {"weapon_ar2", WEAPON_AR2},
+        {"weapon_big_cock", WEAPON_BIG_COCK},
+        {"weapon_gateofbabylon", WEAPON_GATEOFBABYLON}
+    };
+
+    bool success = true;
+    for (const WeaponPrecacheEntry& weapon : weapons)
+    {
+        if (weapon.weaponId <= 0 || weapon.weaponId >= MAX_WEAPONS)
+        {
+            ALERT(at_error, "Gunmod: invalid weapon ID %d for %s during map precache\\n",
+                weapon.weaponId, weapon.classname);
+            success = false;
+            continue;
+        }
+
+        if (CBasePlayerWeapon::ItemInfoArray[weapon.weaponId].pszName)
+            continue;
+
+        if (!UTIL_PrecacheOtherWeapon(weapon.classname) ||
+            !CBasePlayerWeapon::ItemInfoArray[weapon.weaponId].pszName)
+        {
+            ALERT(at_error, "Gunmod: failed to initialize %s during map precache\\n",
+                weapon.classname);
+            success = false;
+        }
+    }
+
+    return success;
+}
 
 void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
 {

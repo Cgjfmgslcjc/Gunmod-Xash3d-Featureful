@@ -34,21 +34,25 @@ ROOT_GRADLE_BACKUP="$(mktemp)"
 GAME_FILE="$FEATUREFUL/dlls/game.cpp"
 MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
 CLIENT_FILE="$FEATUREFUL/dlls/client.cpp"
+WORLD_FILE="$FEATUREFUL/dlls/world.cpp"
 GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
 CLIENT_BACKUP="$(mktemp)"
+WORLD_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
 cp "$MULTIPLAY_FILE" "$MULTIPLAY_BACKUP"
 cp "$CLIENT_FILE" "$CLIENT_BACKUP"
+cp "$WORLD_FILE" "$WORLD_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
   cp "$GAME_BACKUP" "$GAME_FILE"
   cp "$MULTIPLAY_BACKUP" "$MULTIPLAY_FILE"
   cp "$CLIENT_BACKUP" "$CLIENT_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$CLIENT_BACKUP"
+  cp "$WORLD_BACKUP" "$WORLD_FILE"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$CLIENT_BACKUP" "$WORLD_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
@@ -80,6 +84,7 @@ PY
 
 # Keep the separate non-Co-op multiplayer spawn-loadout hook.
 python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
+python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-gunmod-physics-friction.py" "$CLIENT_FILE"
 
 verify_featureful_sdk_clean() {
