@@ -91,7 +91,15 @@ public:
 	void Spawn() override;
 	void Precache() override;
 	int WeaponId() const override { return WEAPON_GATEOFBABYLON; }
-	bool IsEnabledInMod() override { return true; }
+	bool IsEnabledInMod() override
+	{
+#ifndef CLIENT_DLL
+		GunmodRules_RegisterCVars();
+		return GunmodRules_CustomWeaponsEnabled();
+#else
+		return true;
+#endif
+	}
 	int ObjectCaps() override { return FCAP_ACROSS_TRANSITION; }
 	bool UseDecrement() override { return false; }
 	bool GetItemInfo(ItemInfo* info) override;
