@@ -235,11 +235,11 @@ void CAR2Ball::AR2Touch(CBaseEntity* other)
 		const std::vector<edict_t*> existingGibs =
 			wasLivingMonster ? SnapshotExistingGibs() : std::vector<edict_t*>();
 
-		// Match the original Gunmod damage attribution: the owner is used
-		// as the trace inflictor/attacker, while the energy sphere is the
-		// multi-damage inflictor.
+		// Preserve the original attribution with Featureful's explicit
+		// inflictor/attacker API: the sphere inflicts the damage, while its
+		// current owner receives kill credit (including after gravgun pickup).
 		ClearMultiDamage();
-		other->TraceAttack(ownerVars, ownerVars,
+		other->TraceAttack(pev, ownerVars,
 			DamageInfo(2500.0f, DMG_CLUB | DMG_DISINTEGRATE),
 			gpGlobals->v_forward, &trace);
 		ApplyMultiDamage(pev, ownerVars);
