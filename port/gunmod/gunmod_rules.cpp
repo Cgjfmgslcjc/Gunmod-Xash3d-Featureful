@@ -7,6 +7,8 @@
 #include "gunmod_rules.h"
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
+#include "flying_crowbar.h"
+#include "gateofbabylon.h"
 
 bool UTIL_PrecacheOtherWeapon(const char* szClassname);
 
@@ -47,7 +49,8 @@ GunmodWeaponRule g_weapons[] =
     {"weapon_tripmine", "weapon_tripmine", false},
     {"weapon_snark", "weapon_snark", false},
     {"weapon_shockrifle", "weapon_shockrifle", false},
-    {"weapon_big_cock", "weapon_big_cock", false}
+    {"weapon_big_cock", "weapon_big_cock", false},
+    {"weapon_gateofbabylon", "weapon_gateofbabylon", false}
 };
 
 GunmodAmmoRule g_ammo[] =
@@ -317,6 +320,11 @@ bool GunmodRules_PrecacheWeapons()
         }
     }
 
+    // The native crowbar has no secondary-fire implementation in Featureful.
+    // Keep its extension input monitor alive across every world transition.
+    GunmodStartFlyingCrowbarInputMonitor();
+    // Gate weapon entities survive transitions but their portal entities do not.
+    GunmodGateOfBabylon_OnMapTransition();
     return success;
 }
 
