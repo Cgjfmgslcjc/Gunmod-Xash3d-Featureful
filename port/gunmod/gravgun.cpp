@@ -277,6 +277,7 @@ public:
 	CBaseEntity *GetCrossEnt( Vector gunpos, Vector aim, float radius );
 	float m_flNextGravgunAttack;
 	float m_flAmmoUseTime;// since we use < 1 point of ammo per update, we subtract ammo on a timer.
+	bool m_bAttack2Latched{false}; // one grab/release toggle per physical press
 
 
 	void EXPORT GrabThink( void );
@@ -424,6 +425,7 @@ bool CGravGun::Deploy(void)
 {
 	const WeaponParameters& params = MyParameters();
 	m_deployed = false;
+	m_bAttack2Latched = false;
 	m_fireState = FIRE_OFF;
 	SetThink(NULL);
 	return DefaultDeploy(ViewModelToDeploy(params.ViewModel()), params.PlayerModel(), GRAV_ANIM_DRAW, params.PlayerAnimExt());
@@ -856,33 +858,36 @@ void CGravGun::PrimaryAttack(void)
 void CGravGun::SecondaryAttack(void)
 {
 	m_flLastCmd = gpGlobals->time;
-
-	// Secondary fire is a press action, not an auto-repeating hold action.
-	if (!m_pPlayer || !(m_pPlayer->m_afButtonPressed & IN_ATTACK2))
+	if (!m_pPlayer || !m_pPlayer->pev)
 		return;
+
+	// ItemPostFrame may call SecondaryAttack repeatedly while IN_ATTACK2 is
+	// held. Treat the first down edge as a toggle and ignore all repeats until
+	// WeaponIdle observes a released button.
+	if (!(m_pPlayer->pev->button & IN_ATTACK2))
+	{
+		m_bAttack2Latched = false;
+		return;
+	}
+	if (m_bAttack2Latched)
+		return;
+
+	// A second click always releases an acquired or currently pulling target;
+	// it must not depend on the charge/cooldown state.
+	if (m_iStage || m_hAimentEntity)
+	{
+		m_bAttack2Latched = true;
+		if (m_hAimentEntity)
+			EMIT_SOUND(ENT(m_hAimentEntity->pev), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM);
+		StopGrab(true);
+		m_flNextGravgunAttack = gpGlobals->time + 0.6;
+		return;
+	}
 
 	if (m_flNextGravgunAttack < gpGlobals->time)
 	{
-		// The target is assigned before it reaches the held stage. Allow the
-		// player to cancel the pull-in phase as well as a fully established hold.
-		if (m_iStage || m_hAimentEntity)
-		{
-			// A held target must be releasable even while the weapon's
-			// charge state is still active. Keep the old guard only for a
-			// stage-only state with no tracked entity.
-			if( m_fireState != FIRE_OFF && !m_hAimentEntity )
-			{
-				return;
-			}
-			if (m_hAimentEntity)
-				EMIT_SOUND(ENT(m_hAimentEntity->pev), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM);
-			StopGrab(true);
-			m_flNextGravgunAttack = gpGlobals->time + 0.6;
-		}
-		else {
-			Attack2();
-		}
-
+		m_bAttack2Latched = true;
+		Attack2();
 	}
 }
 float CGravGun::Fire(const Vector &vecOrigSrc, const Vector &vecDir)
@@ -1023,10 +1028,16 @@ void CGravGun::WeaponIdle(void)
 	m_flLastCmd = gpGlobals->time;
 	ResetEmptySound();
 
+	// The input latch is released only after the physical button is up. This
+	// prevents engine auto-repeat from toggling a held object on and off.
+	if (m_pPlayer && m_pPlayer->pev && !(m_pPlayer->pev->button & IN_ATTACK2))
+		m_bAttack2Latched = false;
+
 	if (m_flTimeWeaponIdle > gpGlobals->time)
 		return;
 
-	if (m_fireState != FIRE_OFF)
+	// A successful grab remains active after the initial click is released.
+	if (m_fireState != FIRE_OFF && !m_hAimentEntity)
 		EndAttack();
 
 	GravAnim(GRAV_ANIM_IDLE, 0, 0);
