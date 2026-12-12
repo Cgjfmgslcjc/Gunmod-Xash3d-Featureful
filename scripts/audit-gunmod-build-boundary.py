@@ -134,6 +134,7 @@ def main() -> int:
         "GATE_BOLT_AIR_SPEED = 2700.0f",
         "GATE_BOLT_WATER_SPEED = 2000.0f",
         "GunmodGateBoltTouchGravGun",
+        "if (stage == 3)",
         "DEFINE_ARRAY(CGateOfBabylon, m_hSpawners, FIELD_EHANDLE, MAX_GATE_SPAWNERS)",
     ):
         if token not in gate:

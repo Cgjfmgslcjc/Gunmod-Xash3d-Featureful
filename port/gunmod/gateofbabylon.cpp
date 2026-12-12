@@ -326,7 +326,10 @@ float CGateOfBabylonBolt::TouchGravGun(CBaseEntity* attacker, int stage)
     if (!attacker || !attacker->pev)
         return 0.0f;
 
-    if (stage >= 2)
+    // Stage 2 is the Gravity Gun's hold/attraction phase. Only stage 3
+    // releases the bolt; the Gravity Gun applies the actual launch velocity
+    // immediately after this callback returns its push speed.
+    if (stage == 3)
     {
         UTIL_MakeVectors(attacker->pev->v_angle + attacker->pev->punchangle);
         const Vector direction = gpGlobals->v_forward;
@@ -334,7 +337,6 @@ float CGateOfBabylonBolt::TouchGravGun(CBaseEntity* attacker, int stage)
         pev->movetype = MOVETYPE_FLY;
         pev->solid = SOLID_BBOX;
         pev->renderamt = 255.0f;
-        pev->velocity = direction * GATE_BOLT_AIR_SPEED;
         pev->speed = GATE_BOLT_AIR_SPEED;
         pev->angles = UTIL_VecToAngles(-direction);
         pev->avelocity.z = 10.0f;
