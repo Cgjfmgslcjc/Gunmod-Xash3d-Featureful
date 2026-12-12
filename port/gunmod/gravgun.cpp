@@ -21,6 +21,7 @@ Created by Solexid
 #include "prop.h"
 #include "ar2ball.h"
 #include "flying_crowbar.h"
+#include "gateofbabylon.h"
 
 #include <vector>
 #include <cmath>
@@ -153,6 +154,8 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		return static_cast<CProp*>(target)->TouchGravGun(attacker, stage);
 	if (classname && !strcmp(classname, "ar2grenade"))
 		return static_cast<CAR2Ball*>(target)->TouchGravGun(attacker, stage);
+	if (classname && !strcmp(classname, "gateofbabylon_bolt"))
+		return GunmodGateBoltTouchGravGun(target, attacker, stage);
 	if (target->IsPlayer())
 	{
 		if (target->pev->deadflag != DEAD_NO)

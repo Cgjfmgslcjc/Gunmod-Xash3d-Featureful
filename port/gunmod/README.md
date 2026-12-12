@@ -45,14 +45,30 @@ The original Gunmod source pinned in `upstream/gunmod` is the behavioral
 reference. The pinned Featureful SDK is the target API and source of generic
 engine/game facilities. Xash3D FWGS 0.21 is the engine target.
 
-## Deferred source: Gate of Babylon
+## Gate of Babylon integration
 
-`gateofbabylon.cpp` exists in the pinned upstream source tree, but it was not
-compiled by the upstream `dlls/CMakeLists.txt` build and was not present in the
-user's old-engine in-game test. It is therefore excluded from the active port,
-including its client registry mirror, HUD manifest, and Gravity Gun interaction.
-Do not restore or implement it as part of normal weapon parity. Keep it deferred
-for possible future investigation if the weapon is confirmed to be usable.
+Gate of Babylon is integrated as an extension-owned server weapon in
+`port/gunmod/gateofbabylon.cpp`. Its weapon ID is 35 (the first unused slot
+after the existing Gunmod extension IDs), and its map/runtime classnames remain
+`weapon_gateofbabylon`, `gateofbabylon_spawner`, and
+`gateofbabylon_bolt`.
+
+The implementation includes up to seven independently positioned portal
+entities that follow their owner, hide while another weapon is active, and
+automatically fire toward the player's traced aim point on independent
+0.5–1.0 second cooldowns. Secondary attack adds portals; after the seventh,
+the next secondary attack removes all portals. Primary attack can request an
+immediate shot from one ready portal. Bolts use the original high-speed flight
+and reduced underwater speed, emit a gold trail and underwater bubbles,
+damage players/monsters, stick briefly to world geometry, and can be caught
+and relaunched by the Gravity Gun. Weapon, portal and bolt state use
+save/restore fields with EHANDLE links so portal ownership survives saves.
+
+The source is compiled only into the server extension, preserving the
+previously validated unmodified Featureful client library. The existing
+`weapon_gateofbabylon.txt` HUD manifest is included in the Android extras PAK
+by the asset packager. Stock Half-Life assets (crowbar models, lightning
+sprite, crossbow sounds) are reused rather than duplicated.
 
 ## Current implementation status
 

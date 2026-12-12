@@ -33,6 +33,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/flying_crowbar.cpp"
         "${_gunmod_root}/bottle.cpp"
         "${_gunmod_root}/gmgrenade.cpp"
+        "${_gunmod_root}/gateofbabylon.cpp"
     )
 
     # Gravity Gun's original implementation is server-only; register only

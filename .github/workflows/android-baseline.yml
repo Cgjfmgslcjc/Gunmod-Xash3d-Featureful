@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - rewrite/gunmod-runtime-layer
     paths:
       - 'port/gunmod/**'
