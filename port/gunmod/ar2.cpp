@@ -10,8 +10,8 @@
 #include "soundent_bits.h"
 #include "ar2ball.h"
 
-#ifndef CLIENT_DLL
 #define AR2_BEAM_SPRITE "sprites/xbeam1.spr"
+#ifndef CLIENT_DLL
 // GoldSrc beam render-mode flag: sine wave (CBeam::SetFlags stores flags in 0xF0).
 static constexpr int AR2_BEAM_FLAG_SINE = 0x10;
 #endif
