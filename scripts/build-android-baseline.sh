@@ -51,6 +51,25 @@ trap restore_featureful_gradle EXIT
 # Register Gunmod-only IDs in Featureful native weapon registry; impulse 101
 # will then discover them through AccessWeaponInfo, as in the original build.
 python3 "$ROOT/scripts/apply-featureful-weapon-registry.py" "$GAME_FILE"
+python3 - "$GAME_FILE" <<'PY'
+from pathlib import Path
+import sys
+source = Path(sys.argv[1]).read_text(encoding="utf-8")
+required = (
+    'WeaponNameAndId("gravgun", WEAPON_GRAVGUN)',
+    'WeaponNameAndId("ar2", WEAPON_AR2)',
+    'WeaponNameAndId("big_cock", WEAPON_BIG_COCK)',
+    'weapons[WEAPON_GRAVGUN] = true;',
+    'weapons[WEAPON_AR2] = true;',
+    'weapons[WEAPON_BIG_COCK] = true;',
+    'GunmodRules_RegisterCVars();',
+    'GunmodRules_CustomWeaponsEnabled()',
+)
+missing = [item for item in required if item not in source]
+if missing:
+    raise SystemExit("Temporary Featureful weapon registry is incomplete: " + ", ".join(missing))
+print("Verified Gunmod IDs, defaults, CVar registration and mp_gunmod gate in Featureful game.cpp")
+PY
 
 # Keep the separate non-Co-op multiplayer spawn-loadout hook.
 python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
