@@ -21,6 +21,7 @@ Created by Solexid
 #include "prop.h"
 #include "ar2ball.h"
 #include "gateofbabylon_gravgun.h"
+#include "flying_crowbar.h"
 
 #define	GRAV_BEAM_SPRITE_PRIMARY_VOLUME		30
 #define GRAV_BEAM_SPRITE		"sprites/xbeam3.spr"
@@ -288,6 +289,9 @@ Vector CGravGun::PredictTarget(float length)
 void CGravGun::Precache(void)
 {
 	GunmodRules_RegisterCVars();
+#ifndef CLIENT_DLL
+	GunmodStartFlyingCrowbarInputMonitor();
+#endif
 	PRECACHE_MODEL("models/w_gravcannon.mdl");
 	PRECACHE_MODEL("models/v_gravcannon.mdl");
 	PRECACHE_MODEL("models/p_gravcannon.mdl");
