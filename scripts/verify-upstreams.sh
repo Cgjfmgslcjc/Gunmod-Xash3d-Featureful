@@ -57,6 +57,7 @@ ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
 [[ -f "$ENGINE_GRADLE" ]] || fail "Xash3D Android Gradle configuration is missing"
 grep -Fq 'versionName = "0.21-" + getGitHash()' "$ENGINE_GRADLE" || fail "Pinned Xash3D source does not identify itself as the 0.21 engine line"
 
+python3 scripts/audit-gunmod-source-parity.py || fail "Gunmod full-source parity inventory failed"
 python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset reference audit failed"
 python3 scripts/audit-gunmod-hud.py || fail "Gunmod HUD manifest audit failed"
 python3 scripts/package-gunmod-assets.py --check || fail "Pinned Gunmod Android asset archive is incomplete"
