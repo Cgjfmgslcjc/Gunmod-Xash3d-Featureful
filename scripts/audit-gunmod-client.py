@@ -13,7 +13,7 @@ FEATUREFUL = ROOT / "upstream" / "halflife-featureful"
 HUD_MESSAGES = ("WeaponList", "CurWeapon", "AmmoX", "AmmoPickup", "WeapPickup", "ItemPickup")
 SECONDARY_MESSAGES = ("SecAmmoVal", "SecAmmoIcon")
 CUSTOM_SERVER_SOURCES = (
-    "gravgun.cpp", "ar2.cpp", "ar2ball.cpp", "big_cock.cpp",
+    "gravgun.cpp", "ar2.cpp", "ar2ball.cpp", "big_cock.cpp", "gateofbabylon.cpp",
     "shock.cpp", "shockrifle.cpp", "displacer.cpp",
     "m249.cpp", "knife.cpp", "grapple.cpp", "prop.cpp",
     "BMOD_flyingcrowbar.cpp", "bottle.cpp",
@@ -24,6 +24,7 @@ WEAPON_IDS = {
     "WEAPON_GRAVGUN": (17, 32),
     "WEAPON_BIG_COCK": (18, 33),
     "WEAPON_AR2": (19, 34),
+    "WEAPON_GATEOFBABYLON": (20, 35),
 }
 # Standard Half-Life event scripts supplied by the installed base game.
 BASE_GAME_EVENTS = {
