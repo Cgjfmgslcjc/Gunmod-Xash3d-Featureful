@@ -9,6 +9,6 @@ if "GunmodApplyPhysicsFriction();" in text:
 needle = "void StartFrame()\n{"
 if needle not in text:
     raise SystemExit("Could not find Featureful StartFrame() in dlls/client.cpp")
-text = text.replace(needle, needle + "\n\tGunmodApplyPhysicsFriction();", 1)
+text = text.replace(needle, "extern void GunmodApplyPhysicsFriction();\n\n" + needle + "\n\tGunmodApplyPhysicsFriction();", 1)
 path.write_text(text, encoding="utf-8")
 print("Installed Gunmod dynamic entity friction hook")

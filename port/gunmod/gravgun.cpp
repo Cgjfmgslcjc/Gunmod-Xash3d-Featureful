@@ -23,6 +23,7 @@ Created by Solexid
 #include "flying_crowbar.h"
 
 #include <vector>
+#include <cmath>
 
 #define	GRAV_BEAM_SPRITE_PRIMARY_VOLUME		30
 #define GRAV_BEAM_SPRITE		"sprites/xbeam3.spr"
@@ -65,9 +66,10 @@ void GunmodApplyPhysicsFriction()
             continue;
         }
         const bool onGround = FBitSet(pev->flags, FL_ONGROUND);
-        const float damping = (float)exp(-(onGround ? 5.0f : 0.15f) * dt);
+        const float damping = (float)std::exp(-(onGround ? 5.0f : 0.15f) * dt);
         pev->velocity.x *= damping;
         pev->velocity.y *= damping;
+        if (pev->iuser4 != 0) { ++it; continue; } // actively held by Gravity Gun
         if (onGround)
         {
             pev->avelocity = pev->avelocity * (float)exp(-7.0f * dt);
@@ -77,7 +79,7 @@ void GunmodApplyPhysicsFriction()
                 pev->velocity.y = 0.0f;
             }
             if (pev->avelocity.Length() < 3.0f) pev->avelocity = g_vecZero;
-            if (pev->velocity.x == 0.0f && pev->velocity.y == 0.0f && pev->avelocity == g_vecZero)
+            if (pev->velocity.x == 0.0f && pev->velocity.y == 0.0f && pev->avelocity.Length() < 0.01f)
             {
                 it = g_GunmodPhysicsEntities.erase(it);
                 continue;
