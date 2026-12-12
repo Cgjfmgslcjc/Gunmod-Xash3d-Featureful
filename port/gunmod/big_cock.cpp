@@ -51,7 +51,15 @@ public:
     }
 
     int WeaponId() const override { return WEAPON_BIG_COCK; }
-	bool IsEnabledInMod() override { return true; }
+	bool IsEnabledInMod() override
+	{
+#ifndef CLIENT_DLL
+		GunmodRules_RegisterCVars();
+		return GunmodRules_CustomWeaponsEnabled();
+#else
+		return true;
+#endif
+	}
     bool UseDecrement() override { return false; }
 
     // Gunmod's glock1/glock2 client events always play fire animations with
