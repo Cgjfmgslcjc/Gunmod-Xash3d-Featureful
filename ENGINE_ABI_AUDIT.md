@@ -4,13 +4,15 @@
 
 This audit compares the pinned Xash3D FWGS 0.21 engine header with the pinned Featureful SDK header:
 
-- Xash3D FWGS: `3372becffbaa5ed0cf004c153a3b8f3eca9f3f42`
+- Xash3D FWGS: `d6b54aaf6c1d8518e08404a842f3f6ee02cef3cc`
 - Featureful: `bd4ef3abccb37023c775439ba73fdcf44c5c1e66`
 - Header: `engine/eiface.h`
 
-This is a source-level interface audit. It does not replace linking the game libraries against the runtime or on-device testing.
+This is a source-level interface audit. It does not replace linking the game libraries against the runtime or on-device testing. The runtime commit reported by the user's device is `d6b54aaf6c1d8518e08404a842f3f6ee02cef3cc`.
 
 ## Confirmed matches
+
+A direct comparison between Xash3D `d6b54aaf` and the previously pinned `3372becf` found byte-for-byte identical `engine/eiface.h` and `engine/cdll_int.h` headers. The commit change aligns the repository's engine source pin with the tested runtime, but does not by itself explain the client-only crash.
 
 - Both headers expose retail `INTERFACE_VERSION 140` (and demo interface version `001`).
 - Both define `enginefuncs_t` with 161 function-pointer slots.
