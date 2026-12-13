@@ -219,7 +219,7 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_unduck);
     CVAR_REGISTER(&mp_ar2_mp5);
     // Existing ammo types (including 9mm and 556) remain entirely under
-    // Featureful's ammo_amounts.cfg / ModFeatures configuration. Gunmod only
+    // Featureful's maxammo.cfg / ModFeatures configuration. Gunmod only
     // registers and configures ammo types that it adds itself.
     g_engfuncs.pfnAddServerCommand("mp_allow_weapon", GM_AllowWeapon);
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
