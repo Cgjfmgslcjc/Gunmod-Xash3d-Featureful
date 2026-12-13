@@ -719,7 +719,19 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 	{
 		if (pEdict->free || pEdict == player)
 			continue;
+
+		// Never acquire entities owned by the player. Weapon attachments,
+		// view-related helpers and other player-owned entities can sit above
+		// the camera and become misleading candidates when looking down.
+		if (pEdict->v.owner == player || pEdict->v.aiment == player)
+			continue;
+
 		const char* candidateClass = STRING(pEdict->v.classname);
+		if (candidateClass && (!strncmp(candidateClass, "weapon_", 7) ||
+			!strcmp(candidateClass, "player") ||
+			!strcmp(candidateClass, "viewmodel") ||
+			!strcmp(candidateClass, "viewthing")))
+			continue;
 		const bool isPushableBrush = candidateClass && !strcmp(candidateClass, "func_pushable");
 		const bool isKnownGunmodObject = candidateClass &&
 			(!strcmp(candidateClass, "prop") ||
@@ -750,19 +762,25 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 		if (centerDistance <= 0.001f || centerDistance > radius)
 			continue;
 
-		// Check the nearest point of the entity bounds against the aim cone.
+		// Require the entity center itself to be in front of and closely
+		// aligned with the crosshair. Testing only the nearest point on a
+		// large AABB can otherwise acquire an object well above/beside the
+		// actual aim ray, especially at steep downward pitch angles.
+		const float forwardDistance = DotProduct(toEntity, aim);
+		if (forwardDistance <= 0.0f || forwardDistance >= bestForwardDistance)
+			continue;
+		if (forwardDistance > radius)
+			continue;
+		const float perpendicularSq = (toEntity - aim * forwardDistance).LengthSquared();
+		const float allowedOffset = 18.0f + centerDistance * 0.035f;
+		if (perpendicularSq > allowedOffset * allowedOffset)
+			continue;
+
+		// Keep a small bounds allowance so the ray can acquire the edge of
+		// a crate without allowing its far corner to dominate the aim test.
 		Vector nearest = UTIL_ClampVectorToBox(toEntity, pEdict->v.size * 0.5f);
 		const float nearestDistance = nearest.Length();
 		if (nearestDistance <= 0.001f || nearestDistance > radius)
-			continue;
-		if (DotProduct(nearest / nearestDistance, aim) < 0.96f)
-			continue;
-
-		// Prefer the nearest valid target along the view direction. The old
-		// unnormalised dot product preferred farther entities and caused grabs
-		// to select objects behind/in front of the intended target.
-		const float forwardDistance = DotProduct(toEntity, aim);
-		if (forwardDistance <= 0.0f || forwardDistance >= bestForwardDistance)
 			continue;
 
 		TraceResult tr;
@@ -778,14 +796,26 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 	return CBaseEntity::Instance(pClosest);
 }
 
-CBaseEntity*  CGravGun::TraceForward(CBaseEntity *pMe,float radius)
+CBaseEntity* CGravGun::TraceForward(CBaseEntity *pMe,float radius)
 {
+	if (!pMe || !pMe->pev)
+		return NULL;
 	TraceResult tr;
-	UTIL_MakeVectors(pMe->pev->v_angle);
-	UTIL_TraceLine(pMe->pev->origin + pMe->pev->view_ofs, pMe->pev->origin + pMe->pev->view_ofs + gpGlobals->v_forward * radius, missile, pMe->edict(), &tr);
-	if( tr.flFraction != 1.0 && !FNullEnt(tr.pHit) )
-		return CBaseEntity::Instance(tr.pHit);
-	return NULL;
+	UTIL_MakeVectors(pMe->pev->v_angle + pMe->pev->punchangle);
+	const Vector start = pMe->GetGunPosition();
+	const Vector end = start + gpGlobals->v_forward * radius;
+	UTIL_TraceLine(start, end, missile, pMe->edict(), &tr);
+	if (tr.flFraction == 1.0 || FNullEnt(tr.pHit))
+		return NULL;
+
+	CBaseEntity* hit = CBaseEntity::Instance(tr.pHit);
+	if (!hit || !hit->pev || hit == pMe)
+		return NULL;
+	// The fallback trace must obey the same ownership restrictions as the
+	// entity scan; otherwise it can reacquire a player-attached helper.
+	if (hit->pev->owner == pMe->edict() || hit->pev->aiment == pMe->edict())
+		return NULL;
+	return hit;
 }
 
 //Used for prop grab and 
