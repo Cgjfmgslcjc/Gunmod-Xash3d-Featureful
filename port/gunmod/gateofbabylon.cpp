@@ -141,6 +141,7 @@ private:
     void EnsureRestoredSpawners();
 
     int m_iSpawnerCount{0};
+    int m_iSpawnerCreatedCount{0};
     int m_iPendingSpawnerCount{0};
     EHANDLE m_hSpawners[MAX_GATE_SPAWNERS];
     static TYPEDESCRIPTION m_SaveData[];
@@ -166,6 +167,7 @@ TYPEDESCRIPTION CGateOfBabylonSpawner::m_SaveData[] =
 TYPEDESCRIPTION CGateOfBabylon::m_SaveData[] =
 {
     DEFINE_FIELD(CGateOfBabylon, m_iSpawnerCount, FIELD_INTEGER),
+    DEFINE_FIELD(CGateOfBabylon, m_iSpawnerCreatedCount, FIELD_INTEGER),
     DEFINE_ARRAY(CGateOfBabylon, m_hSpawners, FIELD_EHANDLE, MAX_GATE_SPAWNERS),
 };
 
@@ -550,7 +552,7 @@ void CGateOfBabylonSpawner::FollowPlayerThink()
     pev->effects &= ~EF_NODRAW;
     UpdatePosition();
     Animate();
-    FireBolt(false);
+    // Portals are passive until the player explicitly presses primary fire.
 }
 
 void CGateOfBabylon::Spawn()
@@ -559,6 +561,8 @@ void CGateOfBabylon::Spawn()
     for (int i = 0; i < MAX_GATE_SPAWNERS; ++i)
         m_hSpawners[i] = nullptr;
     m_iSpawnerCount = 0;
+    m_iSpawnerCreatedCount = 0;
+    m_iPendingSpawnerCount = 0;
     CConfigurableWeapon::Spawn();
 }
 
@@ -657,7 +661,9 @@ void CGateOfBabylon::RemoveAllSpawners()
 bool CGateOfBabylon::AddSpawner()
 {
     CompactSpawnerList();
-    if (m_iSpawnerCount >= MAX_GATE_SPAWNERS || !m_pPlayer)
+    // Seven is a lifetime creation limit, not merely a simultaneous limit.
+    // Firing/consuming a portal never makes another portal slot available.
+    if (m_iSpawnerCreatedCount >= MAX_GATE_SPAWNERS || !m_pPlayer)
         return false;
 
     CGateOfBabylonSpawner* spawner =
@@ -666,6 +672,7 @@ bool CGateOfBabylon::AddSpawner()
         return false;
 
     m_hSpawners[m_iSpawnerCount++] = spawner;
+    ++m_iSpawnerCreatedCount;
     return true;
 }
 
@@ -718,6 +725,11 @@ void CGateOfBabylon::PrimaryAttack()
                 m_hSpawners[index].Entity<CGateOfBabylonSpawner>();
             if (spawner && spawner->FireBolt(true))
             {
+                // A portal is a one-shot launcher: consume only the portal
+                // that successfully emitted this crowbar.
+                UTIL_Remove(spawner);
+                m_hSpawners[index] = nullptr;
+                CompactSpawnerList();
                 fired = true;
                 break;
             }
@@ -744,9 +756,9 @@ void CGateOfBabylon::SecondaryAttack()
 {
     EnsureRestoredSpawners();
     CompactSpawnerList();
-    if (m_iSpawnerCount >= MAX_GATE_SPAWNERS)
-        RemoveAllSpawners();
-    else
+    // Once seven portals have been created, further secondary presses do
+    // nothing. Existing portals are never cleared by reaching the limit.
+    if (m_iSpawnerCreatedCount < MAX_GATE_SPAWNERS)
         AddSpawner();
 
     m_flNextPrimaryAttack = gpGlobals->time + 0.1f;
@@ -781,6 +793,10 @@ int CGateOfBabylon::Restore(CRestore& restore)
         m_iSpawnerCount = 0;
     if (m_iSpawnerCount > MAX_GATE_SPAWNERS)
         m_iSpawnerCount = MAX_GATE_SPAWNERS;
+    if (m_iSpawnerCreatedCount < m_iSpawnerCount)
+        m_iSpawnerCreatedCount = m_iSpawnerCount;
+    if (m_iSpawnerCreatedCount > MAX_GATE_SPAWNERS)
+        m_iSpawnerCreatedCount = MAX_GATE_SPAWNERS;
 
     // W_Precache runs before transition entities are restored. Do the actual
     // portal cleanup here, then lazily recreate the same number on Deploy or
