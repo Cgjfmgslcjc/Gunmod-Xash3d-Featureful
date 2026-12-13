@@ -119,7 +119,7 @@ jobs:
           for source in "${libraries[@]}"; do
             name="$(basename "$source")"
             cp "$source" "$OUT/$name"
-            readelf -h "$OUT/$name" | grep -Fq "Machine:                           $expected_machine" || {
+            readelf -h "$OUT/$name" | grep "Machine:" | grep -Fq "$expected_machine" || {
               echo "Wrong ELF machine for $ABI: $name" >&2
               readelf -h "$OUT/$name" | grep "Machine:" >&2 || true
               exit 1
