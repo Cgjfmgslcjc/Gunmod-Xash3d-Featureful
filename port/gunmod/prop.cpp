@@ -721,7 +721,12 @@ void CProp::CheckRotate()
 			ALERT(at_console, "setV: %f %f %f\n", pev->angles.x, pev->angles.y, pev->angles.z);
 
 			moveupcounter = 0;
-			UTIL_PropMoveUp(pev);
+			// Raise only by the amount the new vertical hull extends below
+			// the old horizontal hull. A fixed 11-unit lift accumulates when
+			// a barrel repeatedly changes orientation.
+			const float hullLift = minsH.z - minsV.z + 1.0f;
+			if (hullLift > 0.0f)
+				UTIL_PropMoveUp(pev, hullLift);
 			UTIL_SetSize(pev, minsV, maxsV);
 		}
 		//DROP_TO_FLOOR(edict());
@@ -845,9 +850,13 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 			//pev->angles.x *= 0.3;
 			//AngleThink();
 			//CheckRotate();
-			// Keep floor sliding relatively free, but attenuate vertical
-			// rebound to sqrt(0.5): the next jump reaches half the height.
-			pev->velocity.z *= 0.70710678f;
+			// MOVETYPE_BOUNCE has already applied the engine restitution.
+			// Apply a second, deliberately damped prop response so repeated
+			// barrel/floor contacts lose energy instead of sustaining hops.
+			if (fabs(pev->velocity.z) < 35.0f)
+				pev->velocity.z = 0.0f;
+			else
+				pev->velocity.z *= 0.45f;
 			pev->velocity.x *= m_flFloorFriction;
 			pev->velocity.y *= m_flFloorFriction;
 			pev->avelocity.y = pev->avelocity.y*0.4 + RANDOM_FLOAT(30, -30);
@@ -862,8 +871,12 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 		else if( m_shape == SHAPE_BOX || m_shape == SHAPE_GENERIC )
 		{
 			// Vertical restitution is independent of tangential floor drag.
-			// 0.7071 velocity retention yields 50% rebound height.
-			pev->velocity.z *= 0.70710678f;
+			// The engine has already reflected the impact; damp it again here
+			// and settle tiny contacts to prevent perpetual micro-bouncing.
+			if (fabs(pev->velocity.z) < 35.0f)
+				pev->velocity.z = 0.0f;
+			else
+				pev->velocity.z *= 0.45f;
 			pev->velocity.x *= m_flFloorFriction;
 			pev->velocity.y *= m_flFloorFriction;
 		}
