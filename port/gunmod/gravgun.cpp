@@ -727,8 +727,10 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 			continue;
 
 		const char* candidateClass = STRING(pEdict->v.classname);
-		if (candidateClass && (!strncmp(candidateClass, "weapon_", 7) ||
-			!strcmp(candidateClass, "player") ||
+		// World weapon pickups may also use weapon_* classnames. Do not
+		// reject that namespace: player-held weapon entities are already
+		// excluded by the owner/aiment check above.
+		if (candidateClass && (!strcmp(candidateClass, "player") ||
 			!strcmp(candidateClass, "viewmodel") ||
 			!strcmp(candidateClass, "viewthing")))
 			continue;
