@@ -124,7 +124,7 @@ def main() -> int:
         "void CPortalGun::SecondaryAttack()",
         "FirePortal(1);",
         "m_vecNormal = Normalize(trace.vecPlaneNormal)",
-        "const Vector exitVelocity",
+        "Vector exitVelocity",
         "player->pev->velocity = exitVelocity;",
         "m_flTeleportCooldown[clientIndex]",
         "PORTAL_PLAYER_HALF_WIDTH",
