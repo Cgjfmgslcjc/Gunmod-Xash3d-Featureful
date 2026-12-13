@@ -89,6 +89,7 @@ public:
     bool IsEnabledInMod() override { return true; }
     bool UseDecrement() override { return false; }
     bool GetItemInfo(ItemInfo* info) override;
+    bool AddToPlayer(CBasePlayer* player) override;
     WeaponParameters GetDefaultParameters() const override;
     void PrecacheDefaultModelSounds() override;
     void PrimaryAttack() override;
@@ -323,6 +324,11 @@ bool CPortalGun::GetItemInfo(ItemInfo* info)
     info->iSlot = 4;
     info->iPosition = 5;
     return true;
+}
+
+bool CPortalGun::AddToPlayer(CBasePlayer* player)
+{
+    return AddToPlayerDefault(player);
 }
 
 WeaponParameters CPortalGun::GetDefaultParameters() const
