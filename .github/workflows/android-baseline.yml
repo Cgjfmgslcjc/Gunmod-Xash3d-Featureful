@@ -1,7 +1,6 @@
-name: Gunmod Android multi-ABI APK packaging
+name: Gunmod Android ARM64 APK packaging
 
-# Optional manual APK packaging. The original Featureful SDK launcher is preserved.
-# Gradle assembleDebug uses the standard Android debug signing configuration.
+# Functional-test builds are ARM64-only. Restore the full ABI matrix for release builds.
 on:
   workflow_dispatch:
   push:
@@ -19,7 +18,7 @@ permissions:
   contents: read
 
 jobs:
-  android-multiabi:
+  android-arm64:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout integration repository
@@ -56,22 +55,20 @@ jobs:
         shell: bash
         run: |
           SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          # sdkmanager returns normally; with the runner's pipefail default,
-          # the producer "yes" can exit 141 after sdkmanager closes stdin.
           set +o pipefail
           yes | "$SDKMANAGER" --licenses
           yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
           set -o pipefail
 
-      - name: Build partial Gunmod Android multi-ABI port
-        run: bash scripts/build-android-baseline.sh
+      - name: Build partial Gunmod Android ARM64 port
+        run: bash scripts/build-android-baseline.sh --abi arm64-v8a
 
-      - name: Upload partial Gunmod multi-ABI APK and ABI inspection
+      - name: Upload partial Gunmod ARM64 APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-featureful-partial-multiabi
+          name: gunmod-featureful-partial-arm64
           path: |
-            dist/gunmod-featureful-partial-multiabi-debug.apk
+            dist/gunmod-featureful-partial-arm64-debug.apk
             dist/apk-entries.txt
           if-no-files-found: error
           retention-days: 14
