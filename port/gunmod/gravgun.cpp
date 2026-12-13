@@ -425,7 +425,7 @@ void CGravGun::Precache(void)
 {
 	GunmodRules_RegisterCVars();
 #ifndef CLIENT_DLL
-	GunmodStartFlyingCrowbarInputMonitor();
+
 #endif
 	PRECACHE_MODEL("models/w_gravcannon.mdl");
 	PRECACHE_MODEL("models/v_gravcannon.mdl");
@@ -932,7 +932,7 @@ void CGravGun::SecondaryAttack(void)
 	if (m_flNextGravgunAttack < gpGlobals->time)
 	{
 		m_bAttack2Latched = true;
-		m_bAttack2SearchAttempted = false;
+		m_bAttack2SearchAttempted = (m_fireState == FIRE_CHARGE);
 		Attack2();
 	}
 }
