@@ -1,4 +1,4 @@
-name: Gunmod server-only native libraries (all Android ABIs)
+name: Gunmod server-only ARM64 native libraries
 
 on:
   push:
@@ -29,15 +29,11 @@ permissions:
   contents: read
 
 jobs:
-  android-native:
-    strategy:
-      fail-fast: false
-      matrix:
-        abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
+  android-native-arm64:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     concurrency:
-      group: gunmod-android-native-libs-${{ github.ref }}-${{ matrix.abi }}
+      group: gunmod-android-native-libs-${{ github.ref }}-arm64-v8a
       cancel-in-progress: true
     steps:
       - name: Checkout integration repository
@@ -89,13 +85,13 @@ jobs:
           yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
           set -o pipefail
 
-      - name: Compile ${{ matrix.abi }} native libraries (no APK)
-        run: bash scripts/build-android-baseline.sh --native-only --abi "${{ matrix.abi }}"
+      - name: Compile ARM64 native libraries (no APK)
+        run: bash scripts/build-android-baseline.sh --native-only --abi arm64-v8a
 
-      - name: Collect and verify server/client libraries for ${{ matrix.abi }}
+      - name: Collect and verify server/client libraries for ARM64
         shell: bash
         env:
-          ABI: ${{ matrix.abi }}
+          ABI: arm64-v8a
         run: |
           set -euo pipefail
           ANDROID_DIR="$GITHUB_WORKSPACE/upstream/halflife-featureful/android"
@@ -106,16 +102,10 @@ jobs:
             echo "Expected Featureful server and client libraries for $ABI; found ${#libraries[@]}" >&2
             exit 1
           }
-          case "$ABI" in
-            arm64-v8a) expected='AArch64' ;;
-            armeabi-v7a) expected='ARM' ;;
-            x86) expected='Intel 80386' ;;
-            x86_64) expected='Advanced Micro Devices X86-64' ;;
-          esac
           for source in "${libraries[@]}"; do
             name="$(basename "$source")"
             cp "$source" "$OUT/$name"
-            readelf -h "$OUT/$name" | grep -q "Machine:.*$expected" || {
+            readelf -h "$OUT/$name" | grep -q "Machine:.*AArch64" || {
               echo "Wrong ELF machine for $ABI: $name" >&2
               exit 1
             }
@@ -123,10 +113,10 @@ jobs:
             sha256sum "$OUT/$name"
           done
 
-      - name: Upload ${{ matrix.abi }} native libraries (no APK)
+      - name: Upload ARM64 native libraries (no APK)
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-native-${{ matrix.abi }}-${{ github.sha }}
-          path: dist/native/${{ matrix.abi }}/*.so
+          name: gunmod-native-arm64-v8a-${{ github.sha }}
+          path: dist/native/arm64-v8a/*.so
           if-no-files-found: error
           retention-days: 14
