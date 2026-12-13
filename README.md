@@ -8,13 +8,13 @@ Gunmod port targeting **Android first**, using:
 
 ## Android-first target
 
-The primary deliverable is an Android-compatible GoldSrc game mod package for the Xash3D FWGS 0.21 Android runtime, with ARM64 (arm64-v8a) as the first ABI and ARMv7 (armeabi-v7a) as a secondary compatibility target where upstream dependencies permit it.
+The primary deliverable is an Android-compatible GoldSrc game mod package for the Xash3D FWGS 0.21 Android runtime, with ARM64 (arm64-v8a), ARMv7 (armeabi-v7a), x86 and x86_64 Android ABIs enabled where the pinned upstream toolchain supports them.
 
 The Featureful Android project builds the Featureful mod extension and its game libraries; it is not a replacement for the Xash3D engine APK. The target device must have a compatible Xash3D FWGS 0.21 runtime installed.
 
 ## Android native libraries
 
-Android builds must produce ELF shared objects, not Windows DLLs. The primary ABI is expected to package `libhl_android_arm64.so` (server game library) and `libclient_android_arm64.so` (client game library) under `lib/arm64-v8a/`. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the build gate and runtime relationship.
+Android builds must produce ELF shared objects, not Windows DLLs. Gunmod extension code is compiled into the server game library only. The client game library is built from the unmodified Featureful SDK sources, with no Gunmod client translation units, metadata mirrors, include paths or compile definitions. APK packaging targets `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64` where upstream builds succeed. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the build gate and runtime relationship.
 
 ## Android launcher
 
@@ -47,9 +47,9 @@ The Gravity Gun is a Gunmod-owned weapon compiled by the external CMake overlay.
 1. Keep the Gunmod gameplay and assets intact unless a change is required for Android compatibility.
 2. Use Featureful's current CMake targets and SDK interfaces as the game-DLL integration baseline; do not transplant the old Gunmod build system wholesale.
 3. Target the Xash3D FWGS 0.21 engine ABI and library naming scheme.
-4. Prefer arm64-v8a first. Do not carry forward obsolete NDK ABI names such as `armeabi` or `armeabi-v7a-hard`.
+4. Keep Gunmod additions server-authoritative; never inject Gunmod code into the Featureful client library. Build Android ABIs `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64` where supported. Do not carry forward obsolete NDK ABI names such as `armeabi` or `armeabi-v7a-hard`.
 5. Keep Android packaging separate from engine binaries. The output should be a mod package installable into the Xash3D game-data directory.
-6. Every ported server-side feature must have its client-side counterpart where applicable.
+6. The client `.so` remains the original Featureful SDK client build. Client-side prediction, HUD and input extensions are intentionally not injected; any feature requiring custom client code must be designed to work with the stock client or remain unavailable.
 
 ## Port coverage
 
