@@ -857,11 +857,20 @@ void CGravGun::Pull(CBaseEntity* ent)
 	}
 	else if( GunmodTouchGravGun(ent, m_pPlayer, 2) )
 	{	
-		ent->pev->velocity = (target - origin)* 80;
-		ent->pev->iuser4 = ENTINDEX( m_pPlayer->edict() );
-		if(ent->pev->velocity.Length()>900)
-			ent->pev->velocity = (target - origin).Normalize() * 900;
-		ent->pev->velocity = ent->pev->velocity + m_pPlayer->pev->velocity;
+		Vector pullVelocity = (target - origin) * 80.0f;
+		const float pullSpeed = pullVelocity.Length();
+		if (pullSpeed > 900.0f)
+			pullVelocity = pullVelocity.Normalize() * 900.0f;
+		// Include player movement before applying the final speed limit.
+		// Previously the player's velocity was added after the 900-unit cap,
+		// allowing held props to receive arbitrarily large impulses while the
+		// player moved quickly or changed direction.
+		pullVelocity += m_pPlayer->pev->velocity;
+		const float totalSpeed = pullVelocity.Length();
+		if (totalSpeed > 900.0f)
+			pullVelocity = pullVelocity.Normalize() * 900.0f;
+		ent->pev->velocity = pullVelocity;
+		ent->pev->iuser4 = ENTINDEX(m_pPlayer->edict());
 		m_iStage = 2;
 		SetThink( &CGravGun::GrabThink );
 		pev->nextthink = gpGlobals->time + 0.001;
