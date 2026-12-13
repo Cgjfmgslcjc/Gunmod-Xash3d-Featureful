@@ -33,6 +33,7 @@ class CAR2 : public CConfigurableWeapon
 {
 public:
 	void Spawn() override;
+	int Restore(CRestore& restore) override;
 	void PrecacheDefaultModelSounds() override;
 	int WeaponId() const override { return WEAPON_AR2; }
 	bool IsEnabledInMod() override
@@ -63,6 +64,25 @@ LINK_WEAPON_TO_CLASS(weapon_ar2, CAR2)
 void CAR2::Spawn()
 {
 	CConfigurableWeapon::Spawn();
+}
+
+int CAR2::Restore(CRestore& restore)
+{
+	if (!CConfigurableWeapon::Restore(restore))
+		return 0;
+
+	// A carried weapon may restore cooldown timestamps from the previous
+	// level. Rebase its attack gates and resolve ammo slots by name against
+	// the freshly initialized map registry; this never changes ammo amounts.
+	m_flNextPrimaryAttack = UTIL_WeaponTimeBase();
+	m_flNextSecondaryAttack = UTIL_WeaponTimeBase();
+	m_flTimeWeaponIdle = UTIL_WeaponTimeBase();
+	if (m_pPlayer)
+	{
+		m_iPrimaryAmmoType = m_pPlayer->GetAmmoIndex(pszAmmo1());
+		m_iSecondaryAmmoType = m_pPlayer->GetAmmoIndex(pszAmmo2());
+	}
+	return 1;
 }
 
 void CAR2::PrecacheDefaultModelSounds()
