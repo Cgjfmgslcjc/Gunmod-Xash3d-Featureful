@@ -28,7 +28,8 @@ bash "$ROOT/scripts/verify-upstreams.sh"
 FEATUREFUL="$ROOT/upstream/halflife-featureful"
 ANDROID_DIR="$FEATUREFUL/android"
 APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
-APK_NAME="gunmod-featureful-partial-arm64-debug.apk"
+ABI_LABEL="${ABI_FILTERS// /-}"
+APK_NAME="gunmod-featureful-partial-${ABI_LABEL}-debug.apk"
 
 [[ -f "$ANDROID_DIR/gradlew" ]] || {
   echo "Featureful Android submodule is missing. Run git submodule update --init upstream/halflife-featureful." >&2
@@ -204,7 +205,7 @@ if [[ "$NATIVE_ONLY" == true ]]; then
     ./gradlew --no-daemon --stacktrace :app:externalNativeBuildDebug
   )
   finish_featureful_build
-  echo "Gunmod ARM64 native libraries compiled; APK packaging was intentionally skipped."
+  echo "Gunmod native libraries compiled for ${ABI_FILTERS}; APK packaging was intentionally skipped."
   exit 0
 fi
 
@@ -235,4 +236,4 @@ done
 # The launcher starts Xash3D directly; missing game resources do not block startup.
 
 finish_featureful_build
-echo "Partial Gunmod ARM64 APK built; Featureful client remains stock and Gunmod is server-only."
+echo "Partial Gunmod APK built for ${ABI_FILTERS}; Featureful client remains stock and Gunmod is server-only."
