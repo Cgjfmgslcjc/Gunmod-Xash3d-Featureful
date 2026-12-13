@@ -69,161 +69,6 @@ static bool GunmodHasNativeProjectilePhysics(const char* classname)
 		 !strcmp(classname, "mp5grenade"));
 }
 
-struct GunmodTossMotionEntry
-{
-	EHANDLE entity;
-	Vector lastVelocity;
-	bool wasGrounded;
-};
-
-static std::vector<GunmodTossMotionEntry> g_GunmodTossMotionEntries;
-static EHANDLE g_hGunmodTossMotionController;
-
-class CGunmodTossMotionController final : public CBaseEntity
-{
-public:
-	void Spawn() override
-	{
-		pev->classname = MAKE_STRING("gunmod_toss_motion_controller");
-		pev->movetype = MOVETYPE_NONE;
-		pev->solid = SOLID_NOT;
-		SetThink(&CGunmodTossMotionController::MonitorThink);
-		pev->nextthink = gpGlobals->time + 0.01f;
-	}
-
-	int ObjectCaps() override { return FCAP_DONT_SAVE; }
-
-	void EXPORT MonitorThink()
-	{
-		const float frameTime = gpGlobals->frametime > 0.0f ? gpGlobals->frametime : 0.01f;
-		float friction = CVAR_GET_FLOAT("sv_friction");
-		float stopSpeed = CVAR_GET_FLOAT("sv_stopspeed");
-		if (friction <= 0.0f)
-			friction = 4.0f;
-		if (stopSpeed <= 0.0f)
-			stopSpeed = 100.0f;
-
-		for (size_t i = 0; i < g_GunmodTossMotionEntries.size();)
-		{
-			GunmodTossMotionEntry& entry = g_GunmodTossMotionEntries[i];
-			CBaseEntity* entity = entry.entity.Entity<CBaseEntity>();
-			if (!entity || !entity->pev || entity->pev->movetype != MOVETYPE_TOSS ||
-				FBitSet(entity->pev->flags, FL_KILLME))
-			{
-				g_GunmodTossMotionEntries.erase(g_GunmodTossMotionEntries.begin() + i);
-				continue;
-			}
-
-			const bool grounded = FBitSet(entity->pev->flags, FL_ONGROUND) &&
-				entity->pev->groundentity != nullptr;
-			if (grounded)
-			{
-				Vector horizontal = entity->pev->velocity;
-				horizontal.z = 0.0f;
-				float speed = std::sqrt(horizontal.x * horizontal.x + horizontal.y * horizontal.y);
-
-				// The engine's low-speed settle path can zero the complete
-				// velocity vector. Recover the last tangent component so a
-				// tossed object can continue sliding instead of freezing.
-				if (speed < 0.01f)
-				{
-					horizontal = entry.lastVelocity;
-					horizontal.z = 0.0f;
-					speed = std::sqrt(horizontal.x * horizontal.x + horizontal.y * horizontal.y);
-				}
-
-				const float incomingZ = entry.lastVelocity.z;
-				float reboundZ = 0.0f;
-				if (!entry.wasGrounded && incomingZ < -45.0f)
-				{
-					// MOVETYPE_TOSS has no restitution. Recreate a damped
-					// floor rebound from the incoming vertical momentum.
-					reboundZ = -incomingZ * 0.35f;
-					if (reboundZ < 55.0f)
-						reboundZ = 0.0f;
-				}
-
-				if (speed > 0.01f)
-				{
-					const float control = speed < stopSpeed ? stopSpeed : speed;
-					float newSpeed = speed - frameTime * control * friction;
-					if (newSpeed < 0.0f)
-						newSpeed = 0.0f;
-					if (newSpeed <= 0.25f)
-						horizontal = g_vecZero;
-					else
-						horizontal = horizontal * (newSpeed / speed);
-				}
-				else
-				{
-					horizontal = g_vecZero;
-				}
-
-				entity->pev->velocity.x = horizontal.x;
-				entity->pev->velocity.y = horizontal.y;
-				entity->pev->velocity.z = reboundZ;
-
-				const float remainingSpeed = std::sqrt(horizontal.x * horizontal.x + horizontal.y * horizontal.y);
-				if (reboundZ > 0.0f || remainingSpeed > 0.5f)
-				{
-					// Keep the toss simulation active while the object rebounds
-					// or slides. This avoids the engine's permanent on-ground
-					// early-out without changing the entity to MOVETYPE_BOUNCE.
-					entity->pev->flags &= ~FL_ONGROUND;
-					entity->pev->groundentity = nullptr;
-				}
-				else
-				{
-					entity->pev->velocity = g_vecZero;
-				}
-
-				entry.lastVelocity = entity->pev->velocity;
-				entry.wasGrounded = true;
-			}
-			else
-			{
-				entry.lastVelocity = entity->pev->velocity;
-				entry.wasGrounded = false;
-			}
-
-			++i;
-		}
-
-		pev->nextthink = gpGlobals->time + 0.01f;
-	}
-};
-
-LINK_ENTITY_TO_CLASS(gunmod_toss_motion_controller, CGunmodTossMotionController);
-
-static void GunmodTrackTossEntity(CBaseEntity* entity)
-{
-	if (!entity || !entity->pev || entity->pev->movetype != MOVETYPE_TOSS)
-		return;
-
-	for (GunmodTossMotionEntry& entry : g_GunmodTossMotionEntries)
-	{
-		if (entry.entity.Entity<CBaseEntity>() == entity)
-			return;
-	}
-
-	GunmodTossMotionEntry entry;
-	entry.entity = entity;
-	entry.lastVelocity = entity->pev->velocity;
-	entry.wasGrounded = FBitSet(entity->pev->flags, FL_ONGROUND);
-	g_GunmodTossMotionEntries.push_back(entry);
-
-	if (!g_hGunmodTossMotionController)
-	{
-		CGunmodTossMotionController* controller =
-			GetClassPtr(static_cast<CGunmodTossMotionController*>(nullptr));
-		if (controller)
-		{
-			controller->Spawn();
-			g_hGunmodTossMotionController = controller;
-		}
-	}
-}
-
 static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
 {
 	if (!target || !target->pev || !attacker || !attacker->pev)
@@ -288,14 +133,15 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	if (FBitSet(target->pev->flags, FL_KILLME))
 		return 0.0f;
 
-	// Keep ordinary loose entities on MOVETYPE_TOSS. Its collision response
-	// slides along walls; the controller supplies damped floor rebound and
-	// ground friction without switching them to MOVETYPE_BOUNCE.
+	// Use the same native bounce movement as Gunmod grenades and satchels.
+	// Do not replace the entity's existing Touch callback: its own class may
+	// need that callback for damage, pickup, or other gameplay behavior.
 	if (stage == 3 && !isPickupEntity && !isPushableBrush &&
 		!GunmodHasNativeProjectilePhysics(targetClass) &&
 		target->pev->movetype == MOVETYPE_TOSS)
 	{
-		GunmodTrackTossEntity(target);
+		target->pev->movetype = MOVETYPE_BOUNCE;
+		target->pev->friction = 1.0f;
 	}
 	if (stage == 2)
 	{
