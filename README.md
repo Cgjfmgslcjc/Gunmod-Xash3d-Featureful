@@ -80,7 +80,7 @@ See [PORTING_MATRIX.md](PORTING_MATRIX.md) for the source-by-source inventory of
 - [x] Previously compiled the partial server-side slice with the pinned Android toolchain (historical compile result only; not a playable build).
 - [ ] Complete server/client/resource/map integration, then package and validate the complete mod in Xash3D FWGS 0.21 on-device.
 
-Older partial-slice APK artifacts are historical only and are not suitable for gameplay testing. APK packaging is currently paused (workflow is manual-only) until the port and runtime checks are ready. Full Gunmod feature parity remains in progress.
+The APK workflow now packages a multi-ABI partial test build on relevant integration changes. It is not a complete standalone game: the installed Xash3D FWGS 0.21 runtime and the user's base Valve game assets are still required. Full Gunmod feature parity and on-device runtime validation remain in progress.
 
 
 ## Featureful SDK immutability
