@@ -147,8 +147,10 @@ def main() -> int:
         "m_flTeleportCooldown[clientIndex]",
         "hullHalfSize",
         "supportRadius(m_vecNormal)",
-        "previous <= entryRadius || currentDistance > entryRadius",
-        "crossingFraction = (previous - entryRadius) / denominator",
+        "currentDistance > entryRadius + 4.0f",
+        "movedIntoPortal",
+        "velocityIntoPortal",
+        "pressingIntoPortal",
         "void GunmodPortalGun_OnMapTransition()",
     ):
         if token not in portal:
