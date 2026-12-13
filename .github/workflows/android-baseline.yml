@@ -66,7 +66,7 @@ jobs:
       - name: Upload universal Gunmod APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-featureful-universal-all-abis-extra-pak
+          name: gunmod-featureful-universal-all-abis
           path: |
             dist/gunmod-featureful-universal-debug.apk
             dist/apk-entries.txt
