@@ -835,6 +835,13 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 		CheckRotate();
 		if (m_shape == SHAPE_CYL_H)
 		{
+			// The horizontal-cylinder branch previously damped only X/Y and
+			// left Z untouched. A barrel lying on its side therefore retained
+			// the engine's full vertical rebound on every floor contact.
+			if (fabs(pev->velocity.z) < 35.0f)
+				pev->velocity.z = 0.0f;
+			else
+				pev->velocity.z *= 0.45f;
 
 			pev->velocity.x *= fabs(dp) * 0.8 + 0.2;
 			pev->velocity.y *= fabs(dp) * 0.8 + 0.2;
