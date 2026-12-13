@@ -268,3 +268,58 @@ void GunmodStartFlyingCrowbarInputMonitor()
 
     monitor = CBaseEntity::Create("gunmod_crowbar_input_monitor", g_vecZero, g_vecZero);
 }
+
+
+// Called directly by Featureful's native CCrowbar::SecondaryAttack. The
+// native weapon input pipeline owns button timing; no polling thinker is used.
+void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon)
+{
+#ifndef CLIENT_DLL
+    if (!player || !player->pev || !weapon ||
+        player->pev->deadflag != DEAD_NO ||
+        player->pev->waterlevel == 3 ||
+        !(player->m_afButtonPressed & IN_ATTACK2))
+        return;
+
+    UTIL_MakeVectors(player->pev->v_angle);
+    const Vector origin = player->GetGunPosition() +
+        gpGlobals->v_right * 8.0f + gpGlobals->v_forward * 16.0f;
+    const int spin = RANDOM_LONG(-1000, -500);
+    CBaseEntity* projectile = CBaseEntity::Create(
+        "flying_crowbar", origin, g_vecZero, player->edict());
+    if (!projectile)
+        return;
+
+    projectile->pev->velocity =
+        gpGlobals->v_forward * static_cast<float>(-(spin / 2)) + player->pev->velocity;
+    projectile->pev->angles = player->pev->v_angle + player->pev->punchangle;
+    projectile->pev->angles.z = -90.0f;
+    projectile->pev->avelocity = Vector(
+        static_cast<float>(spin),
+        static_cast<float>(RANDOM_LONG(-50, 50)),
+        static_cast<float>(RANDOM_LONG(-25, 25)));
+    projectile->pev->gravity = 0.5f;
+    projectile->pev->dmg = static_cast<float>(-(spin / 10));
+
+    player->SetAnimation(PLAYER_ATTACK1);
+    MESSAGE_BEGIN(MSG_ONE, SVC_WEAPONANIM, NULL, player->pev);
+    WRITE_BYTE(4);
+    WRITE_BYTE(0);
+    MESSAGE_END();
+    EMIT_SOUND_DYN(ENT(player->pev), CHAN_WEAPON, "weapons/cbar_miss1.wav",
+        1.0f, ATTN_NORM, 0, 94 + RANDOM_LONG(0, 15));
+
+    if (player->RemovePlayerItem(weapon, false))
+    {
+        player->pev->weapons &= ~(1 << weapon->WeaponId());
+        if (player->m_pActiveItem == weapon)
+            player->m_pActiveItem = nullptr;
+        weapon->DestroyItem();
+        player->m_flNextAttack = gpGlobals->time + 0.25f;
+    }
+    else
+    {
+        UTIL_Remove(projectile);
+    }
+#endif
+}
