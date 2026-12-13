@@ -955,8 +955,8 @@ void CProp::Spawn(void)
 		minsH = Vector(-10, -10, -10);
 		maxsH = Vector(10, 10, 13);
 	}
-	m_flCollideFriction = 0.9;
-	m_flFloorFriction = 0.95;
+	m_flCollideFriction = 0.75;
+	m_flFloorFriction = 0.68;
 	if( !(pev->spawnflags & SF_PROP_FIXED ) )
 	{
 		UTIL_SetSize( pev, minsH, maxsH );
