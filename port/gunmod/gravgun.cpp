@@ -263,7 +263,12 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 
 	const char* classname = STRING(target->pev->classname);
 	if (classname && !strcmp(classname, "prop"))
-		return static_cast<CProp*>(target)->TouchGravGun(attacker, stage);
+	{
+		const float speed = static_cast<CProp*>(target)->TouchGravGun(attacker, stage);
+		if (stage == 3 && speed > 0.0f)
+			GunmodScheduleDropAlignment(target);
+		return speed;
+	}
 	if (classname && !strcmp(classname, "ar2grenade"))
 		return static_cast<CAR2Ball*>(target)->TouchGravGun(attacker, stage);
 	if (classname && !strcmp(classname, "gateofbabylon_bolt"))
