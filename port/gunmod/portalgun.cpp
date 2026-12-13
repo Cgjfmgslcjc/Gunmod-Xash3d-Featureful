@@ -65,7 +65,7 @@ public:
     bool IsPlaced() const { return m_bPlaced; }
 
 private:
-    bool TryTeleport(CBasePlayer* player, int clientIndex, float currentDistance);
+    bool TryTeleport(CBasePlayer* player, int clientIndex, const Vector& currentCenter, float currentDistance);
     void PlaceOnSurface(const TraceResult& trace);
     EHANDLE m_hWeapon;
     EHANDLE m_hPartner;
@@ -73,6 +73,7 @@ private:
     Vector m_vecRight;
     Vector m_vecUp;
     float m_flPreviousDistance[PORTAL_MAX_CLIENTS + 1]{};
+    Vector m_vecPreviousCenter[PORTAL_MAX_CLIENTS + 1]{};
     float m_flTeleportCooldown[PORTAL_MAX_CLIENTS + 1]{};
     bool m_bInitialized[PORTAL_MAX_CLIENTS + 1]{};
     int m_iColor{0}; // 0 = blue, 1 = orange
@@ -199,7 +200,7 @@ void CPortalSurface::ProjectileTouch(CBaseEntity* other)
     PlaceOnSurface(trace);
 }
 
-bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, float currentDistance)
+bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vector& currentCenter, float currentDistance)
 {
     CPortalSurface* partner = m_hPartner.Entity<CPortalSurface>();
     if (!player || !partner || !partner->m_bPlaced || clientIndex < 1 ||
@@ -207,13 +208,18 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, float cur
         return false;
 
     const float previous = m_flPreviousDistance[clientIndex];
+    const Vector previousCenter = m_vecPreviousCenter[clientIndex];
     m_flPreviousDistance[clientIndex] = currentDistance;
+    m_vecPreviousCenter[clientIndex] = currentCenter;
     if (!m_bInitialized[clientIndex])
     {
         m_bInitialized[clientIndex] = true;
         return false;
     }
 
+    // A valid front-to-back crossing moves from positive to non-positive
+    // signed distance. The old comparison was reversed and rejected every
+    // normal entry into the portal.
     if (m_flTeleportCooldown[clientIndex] > gpGlobals->time ||
         partner->m_flTeleportCooldown[clientIndex] > gpGlobals->time ||
         previous <= 0.0f || currentDistance > 0.0f)
@@ -227,8 +233,11 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, float cur
     if (denominator <= 0.001f)
         return false;
 
-    const Vector playerCenter = player->pev->origin + Vector(0, 0, 36);
-    const Vector crossing = playerCenter - m_vecNormal * currentDistance;
+    // Interpolate the actual center position at the plane crossing. Projecting
+    // the current center onto the plane loses lateral motion during the step.
+    const float crossingFraction = previous / denominator;
+    const Vector crossing = previousCenter +
+        (currentCenter - previousCenter) * crossingFraction;
     const Vector relative = crossing - pev->origin;
     const float horizontal = Dot(relative, m_vecRight);
     const float vertical = Dot(relative, m_vecUp);
@@ -297,8 +306,7 @@ void CPortalSurface::PortalThink()
 
         const Vector center = player->pev->origin + Vector(0, 0, 36);
         const float distance = Dot(center - pev->origin, m_vecNormal);
-        if (!TryTeleport(player, i, distance))
-            m_flPreviousDistance[i] = distance;
+        TryTeleport(player, i, center, distance);
     }
 
     pev->nextthink = gpGlobals->time + PORTAL_THINK_INTERVAL;
