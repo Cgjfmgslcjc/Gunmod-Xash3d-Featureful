@@ -221,10 +221,10 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
         return false;
     }
 
-    // A player cannot move their origin/center through a solid wall. Trigger
-    // when the leading face of the player's hull reaches the portal plane,
-    // rather than waiting for the center to cross it (which never happens
-    // against ordinary BSP walls).
+    if (m_flTeleportCooldown[clientIndex] > gpGlobals->time ||
+        partner->m_flTeleportCooldown[clientIndex] > gpGlobals->time)
+        return false;
+
     const Vector hullCenterOffset =
         (player->pev->mins + player->pev->maxs) * 0.5f;
     const Vector hullHalfSize =
@@ -235,27 +235,28 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
                std::fabs(axis.y) * hullHalfSize.y +
                std::fabs(axis.z) * hullHalfSize.z;
     };
+
+    // The portal is mounted on a solid BSP wall, so the player's origin
+    // cannot cross its plane. Treat the expanded portal volume as an entry
+    // zone and teleport when the player is pressing/looking into it. This
+    // also works when the player was already standing close to the wall
+    // before the second portal was placed.
     const float entryRadius = supportRadius(m_vecNormal);
-
-    if (m_flTeleportCooldown[clientIndex] > gpGlobals->time ||
-        partner->m_flTeleportCooldown[clientIndex] > gpGlobals->time ||
-        previous <= entryRadius || currentDistance > entryRadius)
+    if (currentDistance > entryRadius + 4.0f)
         return false;
 
-    const Vector crossingDelta = currentCenter - previousCenter;
-    if (Dot(crossingDelta, m_vecNormal) >= -0.001f)
+    UTIL_MakeVectors(player->pev->v_angle);
+    const bool movedIntoPortal =
+        Dot(currentCenter - previousCenter, m_vecNormal) < -0.001f;
+    const bool velocityIntoPortal =
+        Dot(player->pev->velocity, m_vecNormal) < -1.0f;
+    const bool pressingIntoPortal =
+        (player->pev->button & IN_FORWARD) &&
+        Dot(gpGlobals->v_forward, m_vecNormal) < -0.2f;
+    if (!movedIntoPortal && !velocityIntoPortal && !pressingIntoPortal)
         return false;
 
-    const Vector velocity = player->pev->velocity;
-    const float denominator = previous - currentDistance;
-    if (denominator <= 0.001f)
-        return false;
-
-    // Interpolate to the instant the leading hull face reaches the portal.
-    const float crossingFraction = (previous - entryRadius) / denominator;
-    const Vector crossing = previousCenter +
-        (currentCenter - previousCenter) * crossingFraction;
-    const Vector relative = crossing - pev->origin;
+    const Vector relative = currentCenter - pev->origin;
     const float horizontal = Dot(relative, m_vecRight);
     const float vertical = Dot(relative, m_vecUp);
     const float clearHalfWidth = PORTAL_HALF_WIDTH - supportRadius(m_vecRight);
@@ -268,6 +269,7 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
     if (ellipse > 1.0f)
         return false;
 
+    const Vector velocity = player->pev->velocity;
     const float vx = Dot(velocity, m_vecRight);
     const float vy = Dot(velocity, m_vecUp);
     const float vn = Dot(velocity, m_vecNormal);
@@ -283,7 +285,6 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
     player->pev->velocity = exitVelocity;
     UTIL_SetOrigin(player->pev, exitPosition - hullCenterOffset);
 
-    UTIL_MakeVectors(player->pev->v_angle);
     const Vector viewForward = gpGlobals->v_forward;
     const Vector exitForward =
         partner->m_vecRight * Dot(viewForward, m_vecRight) +
@@ -296,6 +297,7 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
     m_flTeleportCooldown[clientIndex] = gpGlobals->time + 0.25f;
     partner->m_flTeleportCooldown[clientIndex] = gpGlobals->time + 0.25f;
     partner->m_flPreviousDistance[clientIndex] = PORTAL_EXIT_OFFSET;
+    partner->m_vecPreviousCenter[clientIndex] = exitPosition;
     partner->m_bInitialized[clientIndex] = true;
     EMIT_SOUND_DYN(ENT(player->pev), CHAN_ITEM, "weapons/xbow_hit1.wav",
         0.8f, ATTN_NORM, 0, PITCH_NORM);
