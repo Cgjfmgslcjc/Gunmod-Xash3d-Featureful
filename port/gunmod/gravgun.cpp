@@ -769,15 +769,14 @@ void CGravGun::Pull(CBaseEntity* ent)
 	if( ent->IsBSPModel())
 		origin = VecBModelOrigin(ent->pev);
 	UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
-	// Keep held objects farther in front of the player. The old 75/110
-	// unit offsets let large props overlap the player hull when looking down.
-	Vector target = PredictTarget( 145 );
-	target.z += 40;
+	// Keep held objects close enough to reach and step onto, while leaving
+	// a modest clearance from the player's hull.
+	Vector target = PredictTarget( 95 );
+	target.z += 25;
 	if ((target - origin).Length() > 60){
-		target = PredictTarget(165);
+		target = PredictTarget(115);
+		target.z += 40;
 		Vector diff = target - origin;
-
-		target.z += 65;
 		
 
 		//ALERT(at_console, "%s 1 %d : %f\n", STRING(ent->pev->classname), m_iStage, ((target - VecBModelOrigin(ent->pev)).Length()));
