@@ -61,6 +61,26 @@ static bool GunmodIsPickupEntityClass(const char* classname)
 		!strcmp(classname, "weaponbox");
 }
 
+static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity)
+{
+	if (!entity || !entity->pev || !entity->edict())
+		return;
+
+	TraceResult trace;
+	const Vector traceStart = entity->pev->origin + Vector(0.0f, 0.0f, 8.0f);
+	const Vector traceEnd = entity->pev->origin - Vector(0.0f, 0.0f, 128.0f);
+	UTIL_TraceLine(traceStart, traceEnd, ignore_monsters, entity->edict(), &trace);
+	if (trace.flFraction >= 1.0f || trace.fAllSolid || trace.vecPlaneNormal.z < 0.25f)
+		return;
+
+	// Keep the object's existing heading, but align its local up axis with
+	// the supporting surface. This avoids preserving the pitch/roll added
+	// while the Gravity Gun was steering the object.
+	const float radiansToDegrees = 57.29577951308232f;
+	entity->pev->angles.x = static_cast<float>(atan2(-trace.vecPlaneNormal.x, trace.vecPlaneNormal.z) * radiansToDegrees);
+	entity->pev->angles.z = static_cast<float>(atan2(trace.vecPlaneNormal.y, trace.vecPlaneNormal.z) * radiansToDegrees);
+}
+
 static bool GunmodHasNativeProjectilePhysics(const char* classname)
 {
 	return classname &&
@@ -962,6 +982,7 @@ void CGravGun::SecondaryAttack(void)
 		{
 			m_hAimentEntity->pev->velocity = g_vecZero;
 			m_hAimentEntity->pev->avelocity = g_vecZero;
+			GunmodAlignDroppedEntityToGround(m_hAimentEntity);
 			UTIL_SetOrigin(m_hAimentEntity->pev, m_hAimentEntity->pev->origin);
 		}
 		StopGrab(false);
