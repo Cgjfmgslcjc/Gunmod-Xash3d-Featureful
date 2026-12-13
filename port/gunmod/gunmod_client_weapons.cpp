@@ -40,3 +40,37 @@ public:
 };
 
 LINK_WEAPON_TO_CLASS(weapon_gravgun, CGravGunClient)
+
+// Server-authoritative Portal Gun; the client keeps its weapon slot and model
+// metadata registered while all portal placement and movement remain server-side.
+class CPortalGunClient final : public CConfigurableWeapon
+{
+public:
+    int WeaponId() const override { return WEAPON_PORTALGUN; }
+    bool IsEnabledInMod() override { return true; }
+    bool UseDecrement() override { return false; }
+
+    bool GetItemInfo(ItemInfo* info) override
+    {
+        if (!info)
+            return false;
+        info->iSlot = 4;
+        info->iPosition = 5;
+        return true;
+    }
+
+    WeaponParameters GetDefaultParameters() const override
+    {
+        WeaponParameters params;
+        params.maxClip = WEAPON_NOCLIP;
+        params.viewModel = "models/v_gauss.mdl";
+        params.playerModel = "models/p_gauss.mdl";
+        params.worldModel = "models/w_gauss.mdl";
+        params.playerAnimExt = "gauss";
+        params.priority = 30;
+        params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;
+        return params;
+    }
+};
+
+LINK_WEAPON_TO_CLASS(weapon_portalgun, CPortalGunClient)
