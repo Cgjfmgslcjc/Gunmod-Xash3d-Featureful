@@ -122,6 +122,16 @@ public:
         m_flTimeWeaponIdle = UTIL_WeaponTimeBase();
     }
     CBasePlayer* GetOwnerPlayer() const { return m_pPlayer; }
+    void OnPlayerRestore(CBasePlayer* player)
+    {
+        if (!player)
+            return;
+        m_pPlayer = player;
+        EnsureRestoredSpawners();
+        m_flNextPrimaryAttack = UTIL_WeaponTimeBase();
+        m_flNextSecondaryAttack = UTIL_WeaponTimeBase();
+        m_flTimeWeaponIdle = UTIL_WeaponTimeBase();
+    }
     bool IsActiveForPlayer() const;
 
 private:
@@ -803,4 +813,20 @@ float GunmodGateBoltTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int
     if (!target || !target->pev || !FClassnameIs(target->pev, "gateofbabylon_bolt"))
         return 0.0f;
     return static_cast<CGateOfBabylonBolt*>(target)->TouchGravGun(attacker, stage);
+}
+
+
+void GunmodGateOfBabylon_OnPlayerRestore(CBasePlayer* player)
+{
+    if (!player)
+        return;
+    for (int i = 0; i < MAX_WEAPONS; ++i)
+    {
+        CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[i];
+        if (weapon && FClassnameIs(weapon->pev, "weapon_gateofbabylon"))
+        {
+            static_cast<CGateOfBabylon*>(weapon)->OnPlayerRestore(player);
+            return;
+        }
+    }
 }
