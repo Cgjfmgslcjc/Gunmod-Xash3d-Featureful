@@ -23,8 +23,6 @@ def transform(source: str) -> str:
     if body.count(assignment) != 1:
         raise SystemExit(f"expected one m_flNextAttack reset in Restore, found {body.count(assignment)}")
     pos = body.index(assignment)
-    if "Always release the player-wide attack gate after a level transition." in body:
-        return source
     if_start = body.rfind("#if CLIENT_WEAPONS", 0, pos)
     if_end_marker = "#endif"
     if_end = body.find(if_end_marker, pos)
@@ -38,7 +36,9 @@ def transform(source: str) -> str:
     renew = "RenewItems();"
     if body.count(renew) != 1:
         raise SystemExit(f"expected one RenewItems() call in Restore, found {body.count(renew)}")
-    body = body.replace(renew, renew + "\\n" + "\t// Gunmod repairs restored weapon references only after inventory relinking.\n\tGameDLL_ExtensionPlayerRestore(this);", 1)
+    body = body.replace(renew, renew + "\\n" + "\t// Gunmod repairs restored weapon references only after inventory relinking.\\n\\tGameDLL_ExtensionPlayerRestore(this);", 1)
+    source = source.replace('#include "weapon_carry_categories.h"',
+        '#include "weapon_carry_categories.h"\\n\\nextern void GameDLL_ExtensionPlayerRestore(CBasePlayer* player);', 1)
     return source[:start] + body + source[end:]
 
 def main() -> int:
