@@ -36,126 +36,6 @@ Created by Solexid
 #define EGON_SWITCH_NARROW_TIME			0.75			// Time it takes to switch fire modes
 
 
-struct GunmodPhysicsEntity
-{
-    EHANDLE handle;
-    bool dampVerticalBounce{false};
-    bool thrownByGravityGun{false};
-};
-
-static std::vector<GunmodPhysicsEntity> g_GunmodPhysicsEntities;
-
-void GunmodRegisterPhysicsEntity(CBaseEntity* entity)
-{
-    if (!entity || !entity->pev) return;
-    const char* classname = STRING(entity->pev->classname);
-    if (classname && !strcmp(classname, "ar2grenade")) return; // preserve AR2 energy-ball physics
-    if (entity->pev->movetype != MOVETYPE_TOSS && entity->pev->movetype != MOVETYPE_BOUNCE) return;
-    for (GunmodPhysicsEntity& entry : g_GunmodPhysicsEntities)
-        if ((CBaseEntity*)entry.handle == entity) return;
-    GunmodPhysicsEntity entry;
-    entry.handle = entity;
-    g_GunmodPhysicsEntities.push_back(entry);
-}
-
-void GunmodMarkPhysicsBounce(CBaseEntity* entity)
-{
-    if (!entity) return;
-    GunmodRegisterPhysicsEntity(entity);
-    for (GunmodPhysicsEntity& entry : g_GunmodPhysicsEntities)
-    {
-        if ((CBaseEntity*)entry.handle == entity)
-        {
-            entry.dampVerticalBounce = true;
-            return;
-        }
-    }
-}
-
-// Gravity-Gun-thrown props should lose most of their vertical energy on the
-// first collision instead of behaving like highly elastic bouncing objects.
-void GunmodMarkGravityGunThrown(CBaseEntity* entity)
-{
-    if (!entity) return;
-    GunmodRegisterPhysicsEntity(entity);
-    for (GunmodPhysicsEntity& entry : g_GunmodPhysicsEntities)
-    {
-        if ((CBaseEntity*)entry.handle == entity)
-        {
-            entry.thrownByGravityGun = true;
-            return;
-        }
-    }
-}
-
-void GunmodApplyPhysicsFriction()
-{
-    if (!gpGlobals) return;
-    const float dt = gpGlobals->frametime > 0.1f ? 0.1f : gpGlobals->frametime;
-    if (dt <= 0.0f) return;
-
-    // Do not register every MOVETYPE_TOSS/BOUNCE entity here.
-    // Projectiles (MP5 grenades, hand grenades, etc.) must retain engine physics.
-    // Gunmod props and entities explicitly handled by the Gravity Gun register
-    // themselves through their own touch/interaction paths.
-
-    for (auto it = g_GunmodPhysicsEntities.begin(); it != g_GunmodPhysicsEntities.end(); )
-    {
-        CBaseEntity* entity = it->handle;
-        if (!entity || !entity->pev || FBitSet(entity->pev->flags, FL_KILLME))
-        {
-            it = g_GunmodPhysicsEntities.erase(it);
-            continue;
-        }
-        entvars_t* pev = entity->pev;
-        if (pev->movetype != MOVETYPE_TOSS && pev->movetype != MOVETYPE_BOUNCE)
-        {
-            it = g_GunmodPhysicsEntities.erase(it);
-            continue;
-        }
-        if (pev->iuser4 != 0) { ++it; continue; } // actively held by Gravity Gun
-
-        // StartFrame runs before entity physics. A touch callback marks the
-        // impact during the previous physics pass, so this applies restitution
-        // damping to the engine's final post-collision velocity this frame.
-        if (it->dampVerticalBounce)
-        {
-            if (pev->velocity.z > 0.0f)
-            {
-                pev->velocity.z *= it->thrownByGravityGun ? 0.05f : 0.3f;
-                if (it->thrownByGravityGun && pev->velocity.z < 55.0f)
-                    pev->velocity.z = 0.0f;
-            }
-            it->dampVerticalBounce = false;
-        }
-
-        const bool onGround = FBitSet(pev->flags, FL_ONGROUND);
-        const float damping = (float)std::exp(-(onGround ? 5.0f : 0.15f) * dt);
-        pev->velocity.x *= damping;
-        pev->velocity.y *= damping;
-
-        // Never apply continuous vertical damping: it counteracts engine gravity
-        // and breaks projectile trajectories. Bounce restitution is handled only
-        // by the explicit impact marker above for Gunmod props.
-        if (onGround)
-        {
-            pev->avelocity = pev->avelocity * (float)std::exp(-7.0f * dt);
-            if (pev->velocity.x * pev->velocity.x + pev->velocity.y * pev->velocity.y < 64.0f)
-            {
-                pev->velocity.x = 0.0f;
-                pev->velocity.y = 0.0f;
-            }
-            if (pev->avelocity.Length() < 3.0f) pev->avelocity = g_vecZero;
-            if (pev->velocity.x == 0.0f && pev->velocity.y == 0.0f && pev->avelocity.Length() < 0.01f)
-            {
-                it = g_GunmodPhysicsEntities.erase(it);
-                continue;
-            }
-        }
-        ++it;
-    }
-}
-
 static void GunmodClearGravGunOwnerMarker(CBaseEntity* target, CBaseEntity* player)
 {
 	if (!target || !target->pev || !player || !player->pev)
@@ -171,10 +51,6 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 {
 	if (!target || !target->pev || !attacker || !attacker->pev)
 		return 0.0f;
-
-	// Reject removed or invisible targets before special-case dispatch. In
-	// particular, players/monsters must not bypass these checks.
-	GunmodRegisterPhysicsEntity(target);
 
 	if (FBitSet(target->pev->flags, FL_KILLME) ||
 		FBitSet(target->pev->effects, EF_NODRAW))
@@ -590,7 +466,6 @@ void CGravGun::Attack(void)
 			pusher.x = pusher.x * m_fPushSpeed;
 			pusher.y = pusher.y * m_fPushSpeed;
 			pusher.z = pusher.z * m_fPushSpeed * 0.7;
-			GunmodMarkGravityGunThrown(crossent);
 			crossent->pev->velocity = pusher+m_pPlayer->pev->velocity;
 		}
 		else
