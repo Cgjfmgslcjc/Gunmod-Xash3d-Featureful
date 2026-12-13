@@ -61,43 +61,6 @@ static bool GunmodIsPickupEntityClass(const char* classname)
 		!strcmp(classname, "weaponbox");
 }
 
-static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity, const Vector& originalHeading)
-{
-	if (!entity || !entity->pev || !entity->edict())
-		return;
-
-	TraceResult trace;
-	const Vector traceStart = entity->pev->origin + Vector(0.0f, 0.0f, 8.0f);
-	const Vector traceEnd = entity->pev->origin - Vector(0.0f, 0.0f, 128.0f);
-	UTIL_TraceLine(traceStart, traceEnd, ignore_monsters, entity->edict(), &trace);
-	if (trace.flFraction >= 1.0f || trace.fAllSolid || trace.vecPlaneNormal.z < 0.25f)
-		return;
-
-	// Build a complete orientation from the support-plane normal and the
-	// object's previous heading projected onto that plane. This corrects
-	// pitch, yaw and roll; changing only pitch/roll leaves the heading wrong
-	// on sloped or sideways surfaces.
-	const float radiansToDegrees = 57.29577951308232f;
-	const Vector normal = trace.vecPlaneNormal.Normalize();
-	Vector forward = originalHeading - normal * DotProduct(originalHeading, normal);
-	if (forward.LengthSqr() < 0.0001f)
-	{
-		Vector right = gpGlobals->v_right - normal * DotProduct(gpGlobals->v_right, normal);
-		forward = CrossProduct(normal, right);
-	}
-	if (forward.LengthSqr() < 0.0001f)
-		return;
-
-	forward = forward.Normalize();
-	Vector right = CrossProduct(forward, normal).Normalize();
-	const float horizontalLength = sqrt(forward.x * forward.x + forward.y * forward.y);
-	entity->pev->angles.x = static_cast<float>(atan2(-forward.z, horizontalLength) * radiansToDegrees);
-	entity->pev->angles.y = static_cast<float>(atan2(forward.y, forward.x) * radiansToDegrees);
-	entity->pev->angles.z = static_cast<float>(atan2(-right.z, normal.z) * radiansToDegrees);
-	entity->pev->avelocity = g_vecZero;
-	entity->pev->fixangle = 1;
-}
-
 class CGravGunDropAlign : public CBaseEntity
 {
 public:
@@ -107,7 +70,6 @@ public:
 	int m_iOriginalMoveType;
 	int m_iOriginalSolid;
 	int m_iRestFrames;
-	Vector m_vecOriginalHeading;
 	Vector m_vecPreviousVelocity;
 
 	void Spawn() override
@@ -214,10 +176,10 @@ public:
 					m_iRestFrames = 0;
 
 				// Four quiet samples (about 0.2 s) are required before restoring
-				// the original movement type and settling the visual orientation.
+				// the original movement type. Preserve the angles reached through
+				// actual bounce physics; do not rotate pickups upright on settling.
 				if (m_iRestFrames >= 4)
 				{
-					GunmodAlignDroppedEntityToGround(m_hTarget, m_vecOriginalHeading);
 					RestoreMovementType();
 					UTIL_Remove(this);
 					return;
@@ -255,8 +217,6 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 	monitor->m_iOriginalSolid = target->pev->solid;
 	monitor->m_flOriginalFriction = target->pev->friction;
 	monitor->m_vecPreviousVelocity = target->pev->velocity;
-	UTIL_MakeVectors(target->pev->angles);
-	monitor->m_vecOriginalHeading = gpGlobals->v_forward;
 
 	// MOVETYPE_TOSS stops dead on its first ground contact. Temporarily use
 	// GoldSrc's native bounce physics while the dropped object lands/slides.
