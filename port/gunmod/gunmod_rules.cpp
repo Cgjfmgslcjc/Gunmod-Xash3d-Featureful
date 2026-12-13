@@ -34,7 +34,7 @@ GunmodWeaponRule g_weapons[] =
 {
     {"weapon_crowbar", "weapon_crowbar", true},
     {"weapon_knife", "weapon_knife", false},
-    {"weapon_gravgun", "weapon_gravgun", false},
+    {"weapon_gravgun", "weapon_gravgun", true},
     {"weapon_glock", "weapon_9mmhandgun", true},
     {"weapon_python", "weapon_357", false},
     {"weapon_mp5", "weapon_9mmAR", false},
@@ -54,7 +54,7 @@ GunmodWeaponRule g_weapons[] =
     {"weapon_shockrifle", "weapon_shockrifle", false},
     {"weapon_big_cock", "weapon_big_cock", false},
     {"weapon_gateofbabylon", "weapon_gateofbabylon", false},
-    {"weapon_portalgun", "weapon_portalgun", false}
+    {"weapon_portalgun", "weapon_portalgun", true}
 };
 
 // Only Gunmod-defined ammo types belong here. Featureful owns all native
