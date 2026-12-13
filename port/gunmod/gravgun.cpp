@@ -36,6 +36,90 @@ Created by Solexid
 #define EGON_SWITCH_NARROW_TIME			0.75			// Time it takes to switch fire modes
 
 
+namespace
+{
+struct GunmodBounceRestoreEntry
+{
+	EHANDLE entity;
+	int originalMoveType;
+	float originalFriction;
+};
+
+std::vector<GunmodBounceRestoreEntry> g_GunmodBounceRestoreEntries;
+EHANDLE g_GunmodBounceRestoreMonitor;
+}
+
+class CGunmodBounceRestoreMonitor : public CBaseEntity
+{
+public:
+	void Spawn() override
+	{
+		pev->classname = MAKE_STRING("gunmod_bounce_restore_monitor");
+		pev->solid = SOLID_NOT;
+		pev->movetype = MOVETYPE_NONE;
+		SetThink(&CGunmodBounceRestoreMonitor::MonitorThink);
+		pev->nextthink = gpGlobals->time + 0.05f;
+	}
+
+	void EXPORT MonitorThink()
+	{
+		for (auto it = g_GunmodBounceRestoreEntries.begin();
+			it != g_GunmodBounceRestoreEntries.end(); )
+		{
+			CBaseEntity* entity = it->entity;
+			if (!entity || !entity->pev ||
+				FBitSet(entity->pev->flags, FL_KILLME))
+			{
+				it = g_GunmodBounceRestoreEntries.erase(it);
+				continue;
+			}
+
+			// Restore only after the object has actually settled on the ground.
+			// This leaves MOVETYPE_BOUNCE active throughout its flight and rebound.
+			if (FBitSet(entity->pev->flags, FL_ONGROUND) &&
+				entity->pev->velocity.LengthSqr() <= 25.0f)
+			{
+				entity->pev->movetype = it->originalMoveType;
+				entity->pev->friction = it->originalFriction;
+				it = g_GunmodBounceRestoreEntries.erase(it);
+				continue;
+			}
+			++it;
+		}
+
+		pev->nextthink = gpGlobals->time + 0.05f;
+	}
+};
+
+LINK_ENTITY_TO_CLASS(gunmod_bounce_restore_monitor, CGunmodBounceRestoreMonitor);
+
+static void GunmodEnsureBounceRestoreMonitor(CBaseEntity* target)
+{
+	if (!target || !target->pev)
+		return;
+
+	for (const GunmodBounceRestoreEntry& entry : g_GunmodBounceRestoreEntries)
+	{
+		CBaseEntity* tracked = entry.entity;
+		if (tracked && tracked->edict() == target->edict())
+			return;
+	}
+
+	GunmodBounceRestoreEntry entry;
+	entry.entity = target;
+	entry.originalMoveType = target->pev->movetype;
+	entry.originalFriction = target->pev->friction;
+	g_GunmodBounceRestoreEntries.push_back(entry);
+
+	if (!g_GunmodBounceRestoreMonitor)
+	{
+		CBaseEntity* monitor = CBaseEntity::Create(
+			"gunmod_bounce_restore_monitor", target->pev->origin, g_vecZero);
+		if (monitor)
+			g_GunmodBounceRestoreMonitor = monitor;
+	}
+}
+
 static void GunmodClearGravGunOwnerMarker(CBaseEntity* target, CBaseEntity* player)
 {
 	if (!target || !target->pev || !player || !player->pev)
@@ -112,6 +196,10 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		!GunmodHasNativeProjectilePhysics(targetClass) &&
 		target->pev->movetype == MOVETYPE_TOSS)
 	{
+		// Remember the entity's native physics before temporarily enabling
+		// rebound. A lightweight map-local monitor restores both properties
+		// once the object has settled, without cutting off any active bounce.
+		GunmodEnsureBounceRestoreMonitor(target);
 		target->pev->movetype = MOVETYPE_BOUNCE;
 		// Xash3D bounce backoff is (2 - friction). 1.2929 retains
 		// sqrt(0.5) of vertical speed, equivalent to half rebound height.
