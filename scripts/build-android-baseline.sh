@@ -45,16 +45,22 @@ GAME_FILE="$FEATUREFUL/dlls/game.cpp"
 MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
 WORLD_FILE="$FEATUREFUL/dlls/world.cpp"
 PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
+CROWBAR_FILE="$FEATUREFUL/dlls/wpn_shared/crowbar.cpp"
+PHYSICS_FILE="$FEATUREFUL/dlls/client.cpp"
  GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
 WORLD_BACKUP="$(mktemp)"
 PLAYER_BACKUP="$(mktemp)"
+CROWBAR_BACKUP="$(mktemp)"
+PHYSICS_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
 cp "$MULTIPLAY_FILE" "$MULTIPLAY_BACKUP"
 cp "$WORLD_FILE" "$WORLD_BACKUP"
 cp "$PLAYER_FILE" "$PLAYER_BACKUP"
+cp "$CROWBAR_FILE" "$CROWBAR_BACKUP"
+cp "$PHYSICS_FILE" "$PHYSICS_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_BACKUP" "$ROOT_GRADLE_FILE"
@@ -62,7 +68,9 @@ restore_featureful_gradle() {
   cp "$MULTIPLAY_BACKUP" "$MULTIPLAY_FILE"
   cp "$WORLD_BACKUP" "$WORLD_FILE"
   cp "$PLAYER_BACKUP" "$PLAYER_FILE"
-   rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP"
+  cp "$CROWBAR_BACKUP" "$CROWBAR_FILE"
+  cp "$PHYSICS_BACKUP" "$PHYSICS_FILE"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$PHYSICS_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
@@ -98,6 +106,10 @@ PY
 python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
+# Wire the stock crowbar's alternative-fire input to the server-only throw entity.
+python3 "$ROOT/scripts/apply-featureful-crowbar-input.py" "$CROWBAR_FILE"
+# Install the server-frame friction hook used by released loose physics entities.
+python3 "$ROOT/scripts/apply-gunmod-physics-friction.py" "$PHYSICS_FILE"
  
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
