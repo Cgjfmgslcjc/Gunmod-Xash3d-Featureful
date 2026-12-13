@@ -14,20 +14,20 @@ INCLUDE_ANCHOR = '#include "weapon_ids.h"\n'
 INCLUDE_ADD = '#include "gunmod_weapon_ids.h"\n#include "gunmod_rules.h"\n'
 NAME_ANCHOR = '\t\tWeaponNameAndId("grenadelauncher", WEAPON_GRENADE_LAUNCHER),\n'
 NAME_ADD = (
-    '\t\tWeaponNameAndId("gravgun", WEAPON_GRAVGUN),\n'
-    '\t\tWeaponNameAndId("ar2", WEAPON_AR2),\n'
-    '\t\tWeaponNameAndId("big_cock", WEAPON_BIG_COCK),\n'
-    '\t\tWeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON),
-		WeaponNameAndId("portalgun", WEAPON_PORTALGUN),\n'
+    '\\t\\tWeaponNameAndId("gravgun", WEAPON_GRAVGUN),\\n'
+    '\\t\\tWeaponNameAndId("ar2", WEAPON_AR2),\\n'
+    '\\t\\tWeaponNameAndId("big_cock", WEAPON_BIG_COCK),\\n'
+    '\\t\\tWeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON),\\n'
+    '\\t\\tWeaponNameAndId("portalgun", WEAPON_PORTALGUN),\\n'
 )
 DEFAULT_ANCHOR = '\tweapons[WEAPON_SNARK] = true;\n'
 DEFAULT_ADD = (
-    '\t// Gunmod-only weapons use extension IDs outside Featureful native slots.\n'
-    '\tweapons[WEAPON_GRAVGUN] = true;\n'
-    '\tweapons[WEAPON_AR2] = true;\n'
-    '\tweapons[WEAPON_BIG_COCK] = true;\n'
-    '\tweapons[WEAPON_GATEOFBABYLON] = true;
-	weapons[WEAPON_PORTALGUN] = true;\n'
+    '\\t// Gunmod-only weapons use extension IDs outside Featureful native slots.\\n'
+    '\\tweapons[WEAPON_GRAVGUN] = true;\\n'
+    '\\tweapons[WEAPON_AR2] = true;\\n'
+    '\\tweapons[WEAPON_BIG_COCK] = true;\\n'
+    '\\tweapons[WEAPON_GATEOFBABYLON] = true;\\n'
+    '\\tweapons[WEAPON_PORTALGUN] = true;\\n'
 )
 CVAR_ANCHOR = '\tCVAR_REGISTER( &allow_spectators );\n'
 CVAR_ADD = '\tGunmodRules_RegisterCVars();\n'
@@ -84,7 +84,7 @@ def main() -> int:
         print("OK: Featureful game.cpp accepts the Gunmod weapon-registry adapter")
     else:
         args.game_cpp.write_text(updated, encoding="utf-8")
-        print("Applied Gunmod weapon registry: gravgun, ar2, big_cock, gateofbabylon")
+        print("Applied Gunmod weapon registry: gravgun, ar2, big_cock, gateofbabylon, portalgun")
     return 0
 
 if __name__ == "__main__":
