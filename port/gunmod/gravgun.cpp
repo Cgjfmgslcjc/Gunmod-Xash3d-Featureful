@@ -61,7 +61,7 @@ static bool GunmodIsPickupEntityClass(const char* classname)
 		!strcmp(classname, "weaponbox");
 }
 
-static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity)
+static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity, const Vector& originalHeading)
 {
 	if (!entity || !entity->pev || !entity->edict())
 		return;
@@ -79,8 +79,7 @@ static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity)
 	// on sloped or sideways surfaces.
 	const float radiansToDegrees = 57.29577951308232f;
 	const Vector normal = trace.vecPlaneNormal.Normalize();
-	UTIL_MakeVectors(entity->pev->angles);
-	Vector forward = gpGlobals->v_forward - normal * DotProduct(gpGlobals->v_forward, normal);
+	Vector forward = originalHeading - normal * DotProduct(originalHeading, normal);
 	if (forward.LengthSqr() < 0.0001f)
 	{
 		Vector right = gpGlobals->v_right - normal * DotProduct(gpGlobals->v_right, normal);
@@ -107,6 +106,7 @@ public:
 	float m_flOriginalFriction;
 	int m_iOriginalMoveType;
 	int m_iRestFrames;
+	Vector m_vecOriginalHeading;
 
 	void Spawn() override
 	{
@@ -157,7 +157,7 @@ public:
 			// has genuinely settled, rather than on its first ground contact.
 			if (m_iRestFrames >= 4)
 			{
-				GunmodAlignDroppedEntityToGround(m_hTarget);
+				GunmodAlignDroppedEntityToGround(m_hTarget, m_vecOriginalHeading);
 				RestoreMovementType();
 				UTIL_Remove(this);
 				return;
@@ -183,6 +183,8 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 	monitor->m_hTarget = target;
 	monitor->m_iOriginalMoveType = target->pev->movetype;
 	monitor->m_flOriginalFriction = target->pev->friction;
+	UTIL_MakeVectors(target->pev->angles);
+	monitor->m_vecOriginalHeading = gpGlobals->v_forward;
 
 	// MOVETYPE_TOSS stops dead on its first ground contact. Temporarily use
 	// GoldSrc's native bounce physics while the dropped object lands/slides;
@@ -193,6 +195,54 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 		target->pev->friction = 1.0f;
 	}
 }
+
+
+#ifndef CLIENT_DLL
+// Apply tangential ground drag to ordinary loose entities. GoldSrc's
+// MOVETYPE_TOSS has almost no post-impact slide damping, so released objects
+// can skate indefinitely even after their vertical motion has settled.
+void GunmodApplyPhysicsFriction()
+{
+	if (!gpGlobals || gpGlobals->frametime <= 0.0f)
+		return;
+
+	const float frameTime = Q_min(gpGlobals->frametime, 0.1f);
+	edict_t* edict = g_engfuncs.pfnPEntityOfEntIndex(1);
+	for (int index = 1; index < gpGlobals->maxEntities; ++index, ++edict)
+	{
+		if (!edict || edict->free)
+			continue;
+		entvars_t* vars = &edict->v;
+		if (FBitSet(vars->flags, FL_KILLME) ||
+			!FBitSet(vars->flags, FL_ONGROUND) ||
+			(vars->flags & (FL_CLIENT | FL_MONSTER)) ||
+			(vars->movetype != MOVETYPE_TOSS && vars->movetype != MOVETYPE_BOUNCE) ||
+			(vars->solid != SOLID_BBOX && vars->solid != SOLID_SLIDEBOX))
+			continue;
+
+		const char* classname = STRING(vars->classname);
+		if (classname && (!strcmp(classname, "prop") ||
+			!strcmp(classname, "grenade") ||
+			!strcmp(classname, "monster_satchel") ||
+			!strcmp(classname, "mp5grenade") ||
+			!strcmp(classname, "flying_crowbar") ||
+			!strcmp(classname, "gateofbabylon_bolt")))
+			continue;
+
+		const float entityFriction = Q_max(0.1f, Q_min(vars->friction, 2.0f));
+		const float damping = exp(-6.0f * entityFriction * frameTime);
+		vars->velocity.x *= damping;
+		vars->velocity.y *= damping;
+		if (vars->velocity.x * vars->velocity.x +
+			vars->velocity.y * vars->velocity.y < 64.0f)
+		{
+			vars->velocity.x = 0.0f;
+			vars->velocity.y = 0.0f;
+		}
+		vars->avelocity = vars->avelocity * exp(-3.0f * frameTime);
+	}
+}
+#endif
 
 static bool GunmodHasNativeProjectilePhysics(const char* classname)
 {
