@@ -47,6 +47,20 @@ static void GunmodClearGravGunOwnerMarker(CBaseEntity* target, CBaseEntity* play
 		target->pev->iuser4 = 0;
 }
 
+static bool GunmodIsPickupEntityClass(const char* classname)
+{
+	if (!classname)
+		return false;
+
+	// GoldSrc world pickups commonly use trigger solids. Restrict this
+	// exception to actual pickup class families so map triggers remain
+	// ineligible for Gravity Gun acquisition.
+	return !strncmp(classname, "weapon_", 7) ||
+		!strncmp(classname, "ammo_", 5) ||
+		!strncmp(classname, "item_", 5) ||
+		!strcmp(classname, "weaponbox");
+}
+
 static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
 {
 	if (!target || !target->pev || !attacker || !attacker->pev)
@@ -80,6 +94,7 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		return 0.0f;
 	const char* targetClass = STRING(target->pev->classname);
 	const bool isPushableBrush = targetClass && !strcmp(targetClass, "func_pushable");
+	const bool isPickupEntity = GunmodIsPickupEntityClass(targetClass);
 
 	// Generic MOVETYPE_FLY entities deliberately receive no gravity, while
 	// generic MOVETYPE_BOUNCE entities may have no Touch callback to dissipate
@@ -110,7 +125,9 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	}
 	// The fallback line trace can hit world brushes and map helper entities.
 	// Never let those bypass GetCrossEnt's stricter candidate filtering.
-	if (target->pev->solid != SOLID_BBOX && target->pev->solid != SOLID_SLIDEBOX)
+	if (target->pev->solid != SOLID_BBOX &&
+		target->pev->solid != SOLID_SLIDEBOX &&
+		!(isPickupEntity && target->pev->solid == SOLID_TRIGGER))
 		return 0.0f;
 	if (target->pev->movetype != MOVETYPE_TOSS &&
 		target->pev->movetype != MOVETYPE_BOUNCE &&
@@ -120,7 +137,10 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	// Keep the entity's original movement type while held. Converting every
 	// MOVETYPE_TOSS object to MOVETYPE_BOUNCE made thrown objects keep bouncing
 	// after release instead of following their normal toss physics.
-	if (stage == 2 && (attacker->pev->origin - target->pev->origin).Length() < 90.0f)
+	// Do not invoke pickup Touch callbacks while holding an item: doing
+	// so would immediately collect batteries/weapons instead of carrying them.
+	if (!isPickupEntity && stage == 2 &&
+		(attacker->pev->origin - target->pev->origin).Length() < 90.0f)
 		target->Touch(attacker);
 	if (FBitSet(target->pev->flags, FL_KILLME))
 		return 0.0f;
@@ -636,6 +656,7 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 			(!strcmp(candidateClass, "prop") ||
 			 !strcmp(candidateClass, "ar2grenade") ||
 			 !strcmp(candidateClass, "gateofbabylon_bolt"));
+		const bool isPickupEntity = GunmodIsPickupEntityClass(candidateClass);
 		const bool isPlayerOrMonster = (pEdict->v.flags & (FL_CLIENT | FL_MONSTER)) != 0;
 
 		// Do not acquire arbitrary map entities (triggers, trains, invisible
@@ -650,7 +671,10 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 			pEdict->v.movetype != MOVETYPE_FLY &&
 			pEdict->v.movetype != MOVETYPE_STEP)
 			continue;
-		if (pEdict->v.solid != SOLID_BBOX && pEdict->v.solid != SOLID_SLIDEBOX && !isPushableBrush)
+		if (pEdict->v.solid != SOLID_BBOX &&
+			pEdict->v.solid != SOLID_SLIDEBOX &&
+			!(isPickupEntity && pEdict->v.solid == SOLID_TRIGGER) &&
+			!isPushableBrush)
 			continue;
 		// GoldSrc pushable crates use BSP/PUSHSTEP; allow only func_pushable.
 		if ((pEdict->v.solid == SOLID_BSP || pEdict->v.movetype == MOVETYPE_PUSHSTEP) && !isPushableBrush)
