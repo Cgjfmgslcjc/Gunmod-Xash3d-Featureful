@@ -145,10 +145,10 @@ def main() -> int:
         "Vector exitVelocity",
         "player->pev->velocity = exitVelocity;",
         "m_flTeleportCooldown[clientIndex]",
-        "PORTAL_PLAYER_HALF_WIDTH",
-        "m_vecPreviousCenter",
-        "previous <= 0.0f || currentDistance > 0.0f",
-        "crossingFraction = previous / denominator",
+        "hullHalfSize",
+        "supportRadius(m_vecNormal)",
+        "previous <= entryRadius || currentDistance > entryRadius",
+        "crossingFraction = (previous - entryRadius) / denominator",
         "void GunmodPortalGun_OnMapTransition()",
     ):
         if token not in portal:
