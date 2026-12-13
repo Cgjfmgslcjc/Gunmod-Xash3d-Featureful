@@ -18,17 +18,16 @@ constexpr int AR2_BEAM_FLAG_SINE = 0x10;
 
 void GunmodAR2_RegisterServerAmmo()
 {
-    static bool registered = false;
-    if (registered)
-        return;
+    // AmmoRegistry::Register is idempotent for an existing name. The ammo
+    // registry lives for the DLL lifetime, but model/sound indices are
+    // map-local: W_Precache must precache these entities again on every map.
     g_AmmoRegistry.Register("AR2", 120);
     g_AmmoRegistry.Register("AR2grenades", 3);
     UTIL_PrecacheOther("ammo_ar2");
     UTIL_PrecacheOther("ammo_ar2_altfire");
-    // CAR2Ball::Spawn precaches the sphere model, shockwave sprite and all
-    // impact/gravgun sounds. Force that work into map precache, not first fire.
+    // CAR2Ball::Spawn relies on this per-map precache for its model, shockwave
+    // sprite and impact/gravgun sounds. Never guard it with a process flag.
     UTIL_PrecacheOther("ar2grenade");
-    registered = true;
 }
 
 void GunmodAR2_CreateFireBeam(entvars_t* weaponVars, CBasePlayer* player)
