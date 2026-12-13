@@ -108,7 +108,10 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		 target->pev->movetype == MOVETYPE_STEP))
 	{
 		target->pev->movetype = MOVETYPE_TOSS;
-		target->pev->gravity = 0.5f;
+		// Match the engine's normal grenade/satchel world-gravity scale.
+		// A 0.5 multiplier made ordinary physics entities fall noticeably
+		// slower and feel weightless after Gravity Gun interaction.
+		target->pev->gravity = 1.0f;
 		target->pev->friction = 0.8f;
 	}
 	if (target->pev->movetype == MOVETYPE_PUSHSTEP)
