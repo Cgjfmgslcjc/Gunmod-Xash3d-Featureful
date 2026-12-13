@@ -2,7 +2,7 @@
 set -euo pipefail
 
 NATIVE_ONLY=false
-ABI_FILTERS="arm64-v8a armeabi-v7a x86 x86_64"
+ABI_FILTERS="arm64-v8a"
 while (($#)); do
   case "$1" in
     --native-only) NATIVE_ONLY=true ;;
@@ -28,7 +28,7 @@ bash "$ROOT/scripts/verify-upstreams.sh"
 FEATUREFUL="$ROOT/upstream/halflife-featureful"
 ANDROID_DIR="$FEATUREFUL/android"
 APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
-APK_NAME="gunmod-featureful-partial-multiabi-debug.apk"
+APK_NAME="gunmod-featureful-partial-arm64-debug.apk"
 
 [[ -f "$ANDROID_DIR/gradlew" ]] || {
   echo "Featureful Android submodule is missing. Run git submodule update --init upstream/halflife-featureful." >&2
@@ -46,7 +46,7 @@ MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
 WORLD_FILE="$FEATUREFUL/dlls/world.cpp"
 PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
 CROWBAR_FILE="$FEATUREFUL/dlls/crowbar.cpp"
- GAME_BACKUP="$(mktemp)"
+GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
 WORLD_BACKUP="$(mktemp)"
 PLAYER_BACKUP="$(mktemp)"
@@ -104,7 +104,7 @@ python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
 # Wire the stock crowbar's alternative-fire input to the server-only throw entity.
 python3 "$ROOT/scripts/apply-featureful-crowbar-input.py" "$CROWBAR_FILE"
- 
+
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
     echo "Featureful SDK C++/CMake source was modified by the Gunmod build" >&2
@@ -151,7 +151,7 @@ else
 fi
 
 # Select the requested ABI set in this temporary submodule worktree.
-# The default APK contains all four supported Android ABIs.
+# Functional-test builds default to ARM64; pass an explicit --abi list for release builds.
 python3 - "$ANDROID_DIR/app/build.gradle" "$ABI_FILTERS" <<'PY'
 from pathlib import Path
 import re
@@ -235,4 +235,4 @@ done
 # The launcher starts Xash3D directly; missing game resources do not block startup.
 
 finish_featureful_build
-echo "Partial Gunmod multi-ABI APK built; Featureful client remains stock and Gunmod is server-only."
+echo "Partial Gunmod ARM64 APK built; Featureful client remains stock and Gunmod is server-only."
