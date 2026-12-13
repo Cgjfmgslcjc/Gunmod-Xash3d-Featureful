@@ -131,6 +131,11 @@ public:
 		m_hTarget->pev->movetype = m_iOriginalMoveType;
 		m_hTarget->pev->solid = m_iOriginalSolid;
 		m_hTarget->pev->friction = m_flOriginalFriction;
+
+		// Changing SOLID_TRIGGER/SOLID_BBOX directly leaves the edict in
+		// whichever engine area-node list it was linked into previously.
+		// Relink it immediately so the trigger list and clipping list agree.
+		UTIL_SetOrigin(m_hTarget->pev, m_hTarget->pev->origin);
 	}
 
 	void EXPORT AlignThink()
@@ -266,7 +271,12 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 		// physics so gravity, collision response and ground contact all run.
 		target->pev->movetype = MOVETYPE_BOUNCE;
 		if (target->pev->solid == SOLID_TRIGGER)
+		{
 			target->pev->solid = SOLID_BBOX;
+			// Re-link after changing the solid type; otherwise Xash may keep
+			// this edict in the trigger list while treating it as a clip entity.
+			UTIL_SetOrigin(target->pev, target->pev->origin);
+		}
 		target->pev->friction = 1.0f;
 	}
 }
@@ -1389,6 +1399,5 @@ void CGravGun::EndAttack(void)
 	if( m_pfnThink == &CGravGun::PullThink )
 		SetThink( NULL );
 }
-
 
 
