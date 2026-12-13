@@ -143,6 +143,8 @@ def main() -> int:
     package_script = (ROOT / "scripts" / "package-gunmod-assets.py").read_text(encoding="utf-8")
     if '"sprites/weapon_portalgun.txt"' not in package_script:
         failures.append("Portal Gun HUD metadata is missing from Android PAK requirements")
+    if not (GUNMOD / "assets" / "sprites" / "weapon_portalgun.txt").is_file():
+        failures.append("Portal Gun HUD sprite manifest file is missing")
     client = (GUNMOD / "gunmod_client_weapons.cpp").read_text(encoding="utf-8")
     if "LINK_WEAPON_TO_CLASS(weapon_portalgun, CPortalGunClient)" not in client:
         failures.append("Portal Gun client weapon metadata registration is missing")
