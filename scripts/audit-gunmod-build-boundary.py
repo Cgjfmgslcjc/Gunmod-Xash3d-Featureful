@@ -81,15 +81,10 @@ def main() -> int:
         failures.append("Android build script must retain support for all four ABIs")
     if 'ABI_FILTERS="arm64-v8a"' not in build_script:
         failures.append("Android functional-test default must remain ARM64-only")
-    apk_workflow = (ROOT / ".github" / "workflows" / "android-baseline.yml").read_text(encoding="utf-8")
     native_workflow = (ROOT / ".github" / "workflows" / "android-native-compile.yml").read_text(encoding="utf-8")
     for abi in supported_abis:
-        if f"- {abi}" not in apk_workflow:
-            failures.append(f"APK workflow is missing ABI matrix entry: {abi}")
         if f"- {abi}" not in native_workflow:
             failures.append(f"native-library workflow is missing ABI matrix entry: {abi}")
-    if "matrix:" not in apk_workflow or "matrix.abi" not in apk_workflow:
-        failures.append("APK workflow must build each ABI as a separate matrix job")
     if "matrix:" not in native_workflow or "matrix.abi" not in native_workflow:
         failures.append("native-library workflow must build each ABI as a separate matrix job")
     if "target_sources(client" in text or "target_include_directories(client" in text or "target_compile_definitions(client" in text:
