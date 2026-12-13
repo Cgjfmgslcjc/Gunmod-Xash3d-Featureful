@@ -293,6 +293,7 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	if (FBitSet(target->pev->flags, FL_KILLME))
 		return 0.0f;
 
+	// Use the same native bounce movement as Gunmod grenades and satchels.
 	// A Gravity Gun launch must enter real physics for ordinary loose
 	// entities, including objects whose map defaults are FLY or STEP.
 	// Keep pickups, pushable BSP brushes and Gunmod-native projectiles on
