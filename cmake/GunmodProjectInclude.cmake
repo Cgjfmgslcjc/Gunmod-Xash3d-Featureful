@@ -65,9 +65,18 @@ function(_gunmod_attach_extension_targets)
     target_compile_definitions(server PRIVATE
         GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_SERVER=1)
 
-    # Keep the Featureful SDK client DLL untouched. Gunmod gameplay and
-    # weapon prediction are authoritative in the server DLL for this port;
-    # the launcher should ship/use the SDK client library unchanged.
+    # Compile prediction/HUD weapon registrations into the client as well.
+    # The gameplay entities and authoritative portal/physics logic remain
+    # server-only; these client translation units contain weapon metadata or
+    # CLIENT_DLL-aware shared weapon code only.
+    target_sources(client PRIVATE \${_gunmod_shared_weapon_sources} \${_gunmod_client_sources})
+    target_include_directories(client PRIVATE
+        "\${_gunmod_root}" "\${CMAKE_SOURCE_DIR}/dlls"
+        "\${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "\${CMAKE_SOURCE_DIR}/common"
+        "\${CMAKE_SOURCE_DIR}/engine" "\${CMAKE_SOURCE_DIR}/pm_shared"
+        "\${CMAKE_SOURCE_DIR}/game_shared" "\${CMAKE_SOURCE_DIR}/public")
+    target_compile_definitions(client PRIVATE
+        GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_CLIENT=1)
 
     message(STATUS "Gunmod shared weapon sources: ${_gunmod_shared_weapon_sources}")
     message(STATUS "Gunmod server-only sources: ${_gunmod_server_sources}")
