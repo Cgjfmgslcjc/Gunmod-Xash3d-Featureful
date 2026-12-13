@@ -72,10 +72,13 @@ public:
 	float TouchGravGun(CBaseEntity *attacker, int stage)
 	{
 		float speed = 2500;
-		if( !attacker || !attacker->pev || pev->deadflag || (pev->spawnflags & SF_PROP_FIXED))
+		if( !attacker || !attacker->pev || pev->deadflag)
 			return 0;
 
-		// Do not steal a prop that another Gravity Gun is actively holding.
+		// SF_PROP_FIXED means this prop starts anchored; it must not make an
+		// explicitly defined Gunmod physics prop indistinguishable from world
+		// geometry. Gravity Gun acquisition temporarily gives it native prop
+		// bounce physics. Do not schedule the normal respawn think for it.
 		// m_attacker/m_owner2 can outlive ordinary impacts and must not make
 		// an otherwise free physical barrel permanently ungrabbable.
 		const int holder = pev->iuser4;
@@ -83,7 +86,9 @@ public:
 			return 0;
 
 		pev->movetype = MOVETYPE_BOUNCE;
-		if(stage)
+		if( pev->spawnflags & SF_PROP_FIXED )
+			SetTouch( &CProp::BounceTouch );
+		if(stage && !(pev->spawnflags & SF_PROP_FIXED))
 		{
 			pev->nextthink = gpGlobals->time + m_flRespawnTime;
 			SetThink( &CProp::RespawnThink );
