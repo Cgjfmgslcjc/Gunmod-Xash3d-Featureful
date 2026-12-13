@@ -709,10 +709,27 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 			continue;
 		const char* candidateClass = STRING(pEdict->v.classname);
 		const bool isPushableBrush = candidateClass && !strcmp(candidateClass, "func_pushable");
-		// GoldSrc pushable crates are commonly BSP/PUSHSTEP entities. They
-		// must be considered explicitly; ordinary world brushes remain excluded.
-		if (pEdict->v.solid == SOLID_NOT ||
-			((pEdict->v.solid == SOLID_BSP || pEdict->v.movetype == MOVETYPE_PUSHSTEP) && !isPushableBrush))
+		const bool isKnownGunmodObject = candidateClass &&
+			(!strcmp(candidateClass, "prop") ||
+			 !strcmp(candidateClass, "ar2grenade") ||
+			 !strcmp(candidateClass, "gateofbabylon_bolt"));
+		const bool isPlayerOrMonster = (pEdict->v.flags & (FL_CLIENT | FL_MONSTER)) != 0;
+
+		// Do not acquire arbitrary map entities (triggers, trains, invisible
+		// helpers, etc.). Only accept real actors, explicit Gunmod physics
+		// entities, pushable crates, or ordinary toss/bounce physics.
+		if (FBitSet(pEdict->v.flags, FL_KILLME) ||
+			FBitSet(pEdict->v.effects, EF_NODRAW) || pEdict->v.solid == SOLID_NOT)
+			continue;
+		if (!isPlayerOrMonster && !isKnownGunmodObject && !isPushableBrush &&
+			pEdict->v.movetype != MOVETYPE_TOSS &&
+			pEdict->v.movetype != MOVETYPE_BOUNCE &&
+			pEdict->v.movetype != MOVETYPE_FLY)
+			continue;
+		if (pEdict->v.solid != SOLID_BBOX && pEdict->v.solid != SOLID_SLIDEBOX && !isPushableBrush)
+			continue;
+		// GoldSrc pushable crates use BSP/PUSHSTEP; allow only func_pushable.
+		if ((pEdict->v.solid == SOLID_BSP || pEdict->v.movetype == MOVETYPE_PUSHSTEP) && !isPushableBrush)
 			continue;
 
 		Vector origin = VecBModelOrigin(&pEdict->v);
@@ -726,7 +743,7 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 		const float nearestDistance = nearest.Length();
 		if (nearestDistance <= 0.001f || nearestDistance > radius)
 			continue;
-		if (DotProduct(nearest / nearestDistance, aim) < 0.90f)
+		if (DotProduct(nearest / nearestDistance, aim) < 0.96f)
 			continue;
 
 		// Prefer the nearest valid target along the view direction. The old
@@ -810,13 +827,15 @@ void CGravGun::Pull(CBaseEntity* ent)
 	if( ent->IsBSPModel())
 		origin = VecBModelOrigin(ent->pev);
 	UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
-	Vector target = PredictTarget( 75 );
-	target.z += 32;
+	// Keep held objects farther in front of the player. The old 75/110
+	// unit offsets let large props overlap the player hull when looking down.
+	Vector target = PredictTarget( 145 );
+	target.z += 40;
 	if ((target - origin).Length() > 60){
-		target = PredictTarget(110);
+		target = PredictTarget(165);
 		Vector diff = target - origin;
 
-		target.z += 60;
+		target.z += 65;
 		
 
 		//ALERT(at_console, "%s 1 %d : %f\n", STRING(ent->pev->classname), m_iStage, ((target - VecBModelOrigin(ent->pev)).Length()));
