@@ -15,10 +15,10 @@ Half-Life Featureful is the game-DLL SDK and Android mod-extension project. Its 
 The pinned Featureful source snapshot is:
 
 ```
-bd4ef3abccb37023c775439ba73fdcf44c5c1e66
+069f754d87b6a0a8005458dae844b63610d42571
 ```
 
-The engine snapshot is from 2026-10-21; the Featureful snapshot is from 2026-12-05. Keep these pins explicit and review compatibility changes before advancing either one. See [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md) for the engine callback-table comparison and the remaining declaration-level ABI caveat.
+The engine snapshot is from 2026-10-21; the Featureful snapshot is from 2026-12-11 (latest upstream `featureful` branch commit at the time of this update). Keep these pins explicit and review compatibility changes before advancing either one. See [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md) for the engine callback-table comparison and the remaining declaration-level ABI caveat.
 
 ## Native game libraries
 
@@ -66,9 +66,9 @@ git submodule update --init --recursive upstream/halflife-featureful
 bash scripts/verify-upstreams.sh
 ```
 
-The APK workflow applies the Featureful source adapters, replaces the original launcher with the Chinese Gunmod UI, generates `extras.pak` from the pinned Gunmod Android assets, compiles the ARM64 libraries, assembles the APK, and verifies that it contains both game libraries and the resource archive.
+The APK workflow applies the Featureful source adapters, preserves the original Featureful SDK launcher, compiles the ARM64 libraries, assembles the APK, and verifies that it contains both game libraries. Gradle's standard `assembleDebug` configuration applies the normal Android debug signing key; no custom release keystore or signing secret is used.
 
-The fixed Chinese-launcher APK build passed in run [48561778581](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48561778581), commit `5f3c42d25efb6ffb12d2f140abe606b67db85049`. [Download the fixed ARM64 test APK](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48561778581/artifacts/16411264474): artifact ID `16411264474`, 8,855,562 bytes, expires 2026-12-24. The APK contains `libhl_android_arm64.so`, `libclient_android_arm64.so`, and `assets/extras.pak` (104 PAK entries, 9,899,947 bytes). The compiled manifest uses application ID `com.cgjfmgslcjc.gunmod`; the launcher sets `gamedir=valve` and does not create or copy any files into the game-data directory. Device runtime testing is still required to confirm the crash is resolved on hardware.
+A new ARM64 test APK will be uploaded as a GitHub Actions artifact after the workflow completes. The APK retains the original Featureful SDK launcher and contains the compiled game libraries. Device runtime testing is still required.
 
 Native compilation and APK packaging are now verified. Full Gunmod parity and in-game behavior are still being tested feature by feature.
 

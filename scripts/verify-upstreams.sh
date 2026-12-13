@@ -15,7 +15,7 @@ check_repo() {
 }
 
 check_repo upstream/xash3d-fwgs d6b54aaf6c1d8518e08404a842f3f6ee02cef3cc "Xash3D FWGS 0.21"
-check_repo upstream/halflife-featureful bd4ef3abccb37023c775439ba73fdcf44c5c1e66 "Featureful"
+check_repo upstream/halflife-featureful 069f754d87b6a0a8005458dae844b63610d42571 "Featureful"
 check_repo upstream/gunmod efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1 "Gunmod"
 
 git -C upstream/halflife-featureful diff --quiet || fail "Featureful tracked source has been modified"
