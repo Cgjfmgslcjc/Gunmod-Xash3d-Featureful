@@ -104,21 +104,6 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	const bool isPushableBrush = targetClass && !strcmp(targetClass, "func_pushable");
 	const bool isPickupEntity = GunmodIsPickupEntityClass(targetClass);
 
-	// Do not alter ordinary entity physics while merely searching for or
-	// holding a target (stages 0-2). Switch TOSS to BOUNCE only when the
-	// Gravity Gun actually launches it (stage 3), so the held object retains
-	// its native movement and friction until release.
-	// Custom props and native projectiles keep their own collision response.
-	if (stage == 3 && !isPickupEntity && !isPushableBrush &&
-		!GunmodHasNativeProjectilePhysics(targetClass) &&
-		target->pev->movetype == MOVETYPE_TOSS)
-	{
-		target->pev->movetype = MOVETYPE_BOUNCE;
-		// Xash3D uses (2 - friction) as the collision backoff.
-		// 1.29289322 retains about 70.7% of the impact-normal velocity.
-		target->pev->friction = 1.29289322f;
-	}
-
 	if (target->pev->movetype == MOVETYPE_PUSHSTEP)
 	{
 		if (!isPushableBrush)
@@ -147,6 +132,18 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		target->Touch(attacker);
 	if (FBitSet(target->pev->flags, FL_KILLME))
 		return 0.0f;
+
+	// Only mutate ordinary loose-object physics after every eligibility check
+	// has passed. Earlier placement changed MOVETYPE_TOSS entities even when
+	// they were subsequently rejected as non-grabbable.
+	if (stage == 3 && !isPickupEntity && !isPushableBrush &&
+		!GunmodHasNativeProjectilePhysics(targetClass) &&
+		target->pev->movetype == MOVETYPE_TOSS)
+	{
+		target->pev->movetype = MOVETYPE_BOUNCE;
+		// Xash3D uses (2 - friction) as the collision backoff.
+		target->pev->friction = 1.29289322f;
+	}
 	if (stage == 2)
 	{
 		UTIL_MakeVectors(attacker->pev->v_angle + attacker->pev->punchangle);
@@ -489,9 +486,18 @@ void CGravGun::Attack(void)
 		m_hAimentEntity = NULL;
 		if( !crossent )
 			crossent = GetCrossEnt(vecSrc, gpGlobals->v_forward, dist + 30);
-		if( !crossent || !( m_fPushSpeed = GunmodTouchGravGun(crossent, m_pPlayer, 3) ) )
+
+		// GunmodTouchGravGun(stage 3) changes movement type and angular
+		// velocity; it is an action, not a pure eligibility query. Execute it
+		// exactly once for each candidate so the launch impulse/spin is not
+		// applied twice.
+		m_fPushSpeed = crossent ? GunmodTouchGravGun(crossent, m_pPlayer, 3) : 0.0f;
+		if( !crossent || m_fPushSpeed <= 0.0f )
+		{
 			crossent = TraceForward(m_pPlayer, 1000);
-		if(crossent && (m_fPushSpeed = GunmodTouchGravGun(crossent, m_pPlayer, 3) ) )
+			m_fPushSpeed = crossent ? GunmodTouchGravGun(crossent, m_pPlayer, 3) : 0.0f;
+		}
+		if(crossent && m_fPushSpeed > 0.0f)
 		{
 			m_flNextGravgunAttack = gpGlobals->time + 0.8;
 			DestroyEffect();
@@ -504,9 +510,9 @@ void CGravGun::Attack(void)
 
 			EMIT_SOUND_DYN(ENT(pev), CHAN_VOICE, GRAV_SOUND_STARTUP, 0.1, ATTN_NORM, 0, 70 + RANDOM_LONG(0, 34));
 
-			// Preserve native entity physics. Do not convert ordinary objects
-			// to MOVETYPE_BOUNCE: that changes their ground friction and
-			// leaves them sliding after the Gravity Gun interaction.
+			// Ordinary loose objects are switched to MOVETYPE_BOUNCE by
+			// the validated stage-3 launch path above. Custom props and native
+			// projectiles retain their class-specific physics.
 			Vector pusher = vecAiming;
 			pusher.x = pusher.x * m_fPushSpeed;
 			pusher.y = pusher.y * m_fPushSpeed;
