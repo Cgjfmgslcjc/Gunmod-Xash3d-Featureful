@@ -1,6 +1,5 @@
-name: Gunmod Android ARM64 APK packaging
+name: Gunmod Android multi-ABI APK packaging
 
-# Functional-test builds are ARM64-only. Restore the full ABI matrix for release builds.
 on:
   workflow_dispatch:
   push:
@@ -18,8 +17,17 @@ permissions:
   contents: read
 
 jobs:
-  android-arm64:
+  android-apk:
+    name: APK (${{ matrix.abi }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        abi:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86
+          - x86_64
     steps:
       - name: Checkout integration repository
         uses: actions/checkout@v4
@@ -60,15 +68,15 @@ jobs:
           yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
           set -o pipefail
 
-      - name: Build partial Gunmod Android ARM64 port
-        run: bash scripts/build-android-baseline.sh --abi arm64-v8a
+      - name: Build partial Gunmod Android APK
+        run: bash scripts/build-android-baseline.sh --abi "${{ matrix.abi }}"
 
-      - name: Upload partial Gunmod ARM64 APK and ABI inspection
+      - name: Upload partial Gunmod APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-featureful-partial-arm64
+          name: gunmod-featureful-partial-${{ matrix.abi }}
           path: |
-            dist/gunmod-featureful-partial-arm64-debug.apk
+            dist/gunmod-featureful-partial-${{ matrix.abi }}-debug.apk
             dist/apk-entries.txt
           if-no-files-found: error
           retention-days: 14
