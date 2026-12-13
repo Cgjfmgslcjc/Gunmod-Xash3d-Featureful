@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "upstream" / "gunmod" / "android" / "pak"
 INTEGRATION_ASSETS = ROOT / "port" / "gunmod" / "assets"
-DEST = ROOT / "upstream" / "halflife-featureful" / "android" / "app" / "src" / "main" / "assets" / "extras.pak"
+DEST = ROOT / "upstream" / "halflife-featureful" / "android" / "app" / "src" / "main" / "assets" / "extra.pak"
 
 REQUIRED = (
     # Every Gunmod-owned model, sprite and sound reported missing in the supplied engine.log.
