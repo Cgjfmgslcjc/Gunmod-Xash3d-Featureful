@@ -96,22 +96,17 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	const bool isPushableBrush = targetClass && !strcmp(targetClass, "func_pushable");
 	const bool isPickupEntity = GunmodIsPickupEntityClass(targetClass);
 
-	// Generic MOVETYPE_FLY entities deliberately receive no gravity, while
-	// generic MOVETYPE_BOUNCE entities may have no Touch callback to dissipate
-	// impact energy. Keep native explosives and Gunmod objects on their own
-	// handlers; give otherwise-generic objects stable toss physics instead.
+	// Preserve native BOUNCE physics: converting it to TOSS makes objects
+	// stop on contact instead of rebounding. FLY/STEP map objects still need
+	// temporary toss physics while controlled by the Gravity Gun.
 	const bool hasNativePhysicsHandler = targetClass &&
 		(!strcmp(targetClass, "grenade") ||
 		 !strcmp(targetClass, "monster_satchel") ||
 		 !strcmp(targetClass, "mp5grenade"));
 	if (!hasNativePhysicsHandler &&
 		(target->pev->movetype == MOVETYPE_FLY ||
-		 target->pev->movetype == MOVETYPE_BOUNCE ||
 		 target->pev->movetype == MOVETYPE_STEP))
 	{
-		// Some ordinary map objects are spawned as STEP entities rather than
-		// TOSS entities. Once acquired, give these non-actor objects actual
-		// toss physics so gravity and the held-object velocity are honored.
 		target->pev->movetype = MOVETYPE_TOSS;
 		target->pev->gravity = 0.5f;
 		target->pev->friction = 0.8f;
