@@ -11,7 +11,7 @@
 
 namespace
 {
-constexpr float PORTAL_PROJECTILE_SPEED = 1200.0f;
+constexpr float PORTAL_PROJECTILE_SPEED = 1800.0f;
 constexpr float PORTAL_HALF_WIDTH = 40.0f;
 constexpr float PORTAL_HALF_HEIGHT = 56.0f;
 constexpr float PORTAL_EXIT_OFFSET = 48.0f;
