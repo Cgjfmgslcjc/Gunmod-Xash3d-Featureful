@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Route Featureful alternative-fire input through the crowbar primary-attack pipeline."""
+"""Route Featureful secondary-fire input through the crowbar throw handler."""
 from __future__ import annotations
 
 import argparse
@@ -14,16 +14,11 @@ CLASS_ANCHOR = "class CCrowbar : public CConfigurableWeapon\n{\npublic:"
 CLASS_ADD = """class CCrowbar : public CConfigurableWeapon
 {
 public:
-    void PrimaryAttack() override
+    void SecondaryAttack() override
     {
 #ifndef CLIENT_DLL
-        if (m_pPlayer && (m_pPlayer->m_afButtonPressed & IN_ATTACK2))
-        {
-            GunmodCrowbarSecondaryAttack(m_pPlayer, this);
-            return;
-        }
+        GunmodCrowbarSecondaryAttack(m_pPlayer, this);
 #endif
-        CConfigurableWeapon::PrimaryAttack();
     }"""
 
 def transform(source: str) -> str:
@@ -52,10 +47,10 @@ def main() -> int:
     original = args.crowbar_cpp.read_text(encoding="utf-8")
     updated = transform(original)
     if args.check:
-        print("OK: native crowbar secondary attack is wired to Gunmod throwing")
+        print("OK: native crowbar SecondaryAttack is wired to Gunmod throwing")
     else:
         args.crowbar_cpp.write_text(updated, encoding="utf-8")
-        print("Patched Featureful crowbar alternative-fire path to call Gunmod's projectile handler")
+        print("Patched Featureful crowbar SecondaryAttack to call Gunmod's projectile handler")
     return 0
 
 if __name__ == "__main__":
