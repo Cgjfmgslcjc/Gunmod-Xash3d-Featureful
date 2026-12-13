@@ -208,13 +208,25 @@ public:
 					m_hTarget->pev->velocity.z = 0.0f;
 
 				velocity = m_hTarget->pev->velocity;
-				if (velocity.LengthSqr() < 225.0f)
-					++m_iRestFrames;
-				else
+				const float speedSqr = velocity.LengthSqr();
+				if (speedSqr > 1.0f)
+				{
+					// While the object is in ground contact and still moving faster
+					// than 1 unit/s, keep correcting its pose to the support plane.
+					// Airborne motion is deliberately left to native bounce physics.
+					GunmodAlignDroppedEntityToGround(m_hTarget, m_vecOriginalHeading);
 					m_iRestFrames = 0;
+				}
+				else
+				{
+					// Below 1 unit/s, remove the remaining numerical drift and let
+					// several quiet samples confirm that the object has settled.
+					m_hTarget->pev->velocity = g_vecZero;
+					m_hTarget->pev->avelocity = g_vecZero;
+					++m_iRestFrames;
+				}
 
-				// Four quiet samples (about 0.2 s) are required before restoring
-				// the original movement type and correcting the final landing pose.
+				// Four consecutive quiet samples (about 0.2 s) confirm rest.
 				if (m_iRestFrames >= 4)
 				{
 					GunmodAlignDroppedEntityToGround(m_hTarget, m_vecOriginalHeading);
