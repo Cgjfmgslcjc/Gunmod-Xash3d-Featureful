@@ -185,19 +185,14 @@ def main() -> int:
     if "GunmodGateBoltTouchGravGun(target, attacker, stage)" not in gravgun:
         failures.append("Gravity Gun does not dispatch Gate of Babylon bolt interaction")
     for token in (
-        "class CGunmodTossMotionController",
-        'CVAR_GET_FLOAT("sv_friction")',
-        'CVAR_GET_FLOAT("sv_stopspeed")',
-        "entry.lastVelocity",
-        "GunmodTrackTossEntity(target);",
-        "reboundZ = -incomingZ * 0.35f",
-        "entity->pev->flags &= ~FL_ONGROUND",
-        "entity->pev->movetype != MOVETYPE_TOSS",
+        "target->pev->movetype = MOVETYPE_BOUNCE;",
+        "target->pev->friction = 1.0f;",
+        "Use the same native bounce movement as Gunmod grenades and satchels.",
     ):
         if token not in gravgun:
-            failures.append(f"Gravity Gun toss-motion handling is missing: {token}")
-    if "target->pev->movetype = MOVETYPE_BOUNCE" in gravgun:
-        failures.append("ordinary Gravity Gun loose entities must not be converted to MOVETYPE_BOUNCE")
+            failures.append(f"Gravity Gun grenade-style movement is missing: {token}")
+    if "CGunmodTossMotionController" in gravgun or "GunmodTrackTossEntity" in gravgun:
+        failures.append("obsolete custom toss-motion controller must be removed")
 
     ar2ball = (GUNMOD / "ar2ball.cpp").read_text(encoding="utf-8")
     for token in (
