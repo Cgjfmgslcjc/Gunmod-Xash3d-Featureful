@@ -67,6 +67,7 @@ REQUIRED = (
     "sprites/weapon_m249.txt",
     "sprites/weapon_shockrifle.txt",
     "sprites/weapon_gateofbabylon.txt",
+    "sprites/weapon_portalgun.txt",
     "sound/ar2/ar2launch1.wav",
     "sound/ar2/ar2launch2.wav",
     "sound/ar2/ar2gravgun.wav",
