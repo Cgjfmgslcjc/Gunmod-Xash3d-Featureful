@@ -659,13 +659,13 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 		if (pEdict->free || pEdict == player)
 			continue;
 
-		// Never acquire entities owned by the player. Weapon attachments,
-		// view-related helpers and other player-owned entities can sit above
-		// the camera and become misleading candidates when looking down.
-		if (pEdict->v.owner == player || pEdict->v.aiment == player)
-			continue;
-
 		const char* candidateClass = STRING(pEdict->v.classname);
+		// Native projectiles retain their launcher/player in pev->owner.
+		// They are valid Gravity Gun targets; only exclude player-owned
+		// attachments and view helpers from the ordinary candidate pool.
+		if (!GunmodHasNativeProjectilePhysics(candidateClass) &&
+			(pEdict->v.owner == player || pEdict->v.aiment == player))
+			continue;
 		// World weapon pickups may also use weapon_* classnames. Do not
 		// reject that namespace: player-held weapon entities are already
 		// excluded by the owner/aiment check above.
@@ -757,9 +757,12 @@ CBaseEntity* CGravGun::TraceForward(CBaseEntity *pMe,float radius)
 	CBaseEntity* hit = CBaseEntity::Instance(tr.pHit);
 	if (!hit || !hit->pev || hit == pMe)
 		return NULL;
-	// The fallback trace must obey the same ownership restrictions as the
-	// entity scan; otherwise it can reacquire a player-attached helper.
-	if (hit->pev->owner == pMe->edict() || hit->pev->aiment == pMe->edict())
+	// Native grenades/rockets keep their launcher in pev->owner; that
+	// ownership is gameplay state, not a player attachment. Preserve the
+	// helper-entity exclusion for every other class.
+	const char* hitClass = STRING(hit->pev->classname);
+	if (!GunmodHasNativeProjectilePhysics(hitClass) &&
+		(hit->pev->owner == pMe->edict() || hit->pev->aiment == pMe->edict()))
 		return NULL;
 	return hit;
 }
