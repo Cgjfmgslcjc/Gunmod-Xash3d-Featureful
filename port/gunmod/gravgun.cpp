@@ -73,12 +73,60 @@ static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity)
 	if (trace.flFraction >= 1.0f || trace.fAllSolid || trace.vecPlaneNormal.z < 0.25f)
 		return;
 
-	// Keep the object's existing heading, but align its local up axis with
-	// the supporting surface. This avoids preserving the pitch/roll added
-	// while the Gravity Gun was steering the object.
+	// Preserve heading while aligning the object's up axis to the actual
+	// support plane. The trace is performed only after the object lands.
 	const float radiansToDegrees = 57.29577951308232f;
 	entity->pev->angles.x = static_cast<float>(atan2(-trace.vecPlaneNormal.x, trace.vecPlaneNormal.z) * radiansToDegrees);
 	entity->pev->angles.z = static_cast<float>(atan2(trace.vecPlaneNormal.y, trace.vecPlaneNormal.z) * radiansToDegrees);
+	entity->pev->avelocity = g_vecZero;
+	entity->pev->fixangle = TRUE;
+}
+
+class CGravGunDropAlign : public CBaseEntity
+{
+public:
+	EHANDLE m_hTarget;
+	float m_flExpireTime;
+
+	void Spawn() override
+	{
+		pev->classname = MAKE_STRING("gunmod_gravgun_dropalign");
+		pev->solid = SOLID_NOT;
+		pev->movetype = MOVETYPE_NONE;
+		m_flExpireTime = gpGlobals->time + 8.0f;
+		SetThink(&CGravGunDropAlign::AlignThink);
+		pev->nextthink = gpGlobals->time + 0.05f;
+	}
+
+	void EXPORT AlignThink()
+	{
+		if (!m_hTarget || !m_hTarget->pev || FBitSet(m_hTarget->pev->flags, FL_KILLME) ||
+			gpGlobals->time >= m_flExpireTime)
+		{
+			UTIL_Remove(this);
+			return;
+		}
+
+		if (FBitSet(m_hTarget->pev->flags, FL_ONGROUND))
+		{
+			GunmodAlignDroppedEntityToGround(m_hTarget);
+			UTIL_Remove(this);
+			return;
+		}
+
+		pev->nextthink = gpGlobals->time + 0.05f;
+	}
+};
+LINK_ENTITY_TO_CLASS(gunmod_gravgun_dropalign, CGravGunDropAlign);
+
+static void GunmodScheduleDropAlignment(CBaseEntity* target)
+{
+	if (!target || !target->pev || FBitSet(target->pev->flags, FL_KILLME))
+		return;
+
+	CGravGunDropAlign* monitor = GetClassPtr((CGravGunDropAlign*)nullptr);
+	monitor->Spawn();
+	monitor->m_hTarget = target;
 }
 
 static bool GunmodHasNativeProjectilePhysics(const char* classname)
@@ -982,7 +1030,7 @@ void CGravGun::SecondaryAttack(void)
 		{
 			m_hAimentEntity->pev->velocity = g_vecZero;
 			m_hAimentEntity->pev->avelocity = g_vecZero;
-			GunmodAlignDroppedEntityToGround(m_hAimentEntity);
+			GunmodScheduleDropAlignment(m_hAimentEntity);
 			UTIL_SetOrigin(m_hAimentEntity->pev, m_hAimentEntity->pev->origin);
 		}
 		StopGrab(false);
