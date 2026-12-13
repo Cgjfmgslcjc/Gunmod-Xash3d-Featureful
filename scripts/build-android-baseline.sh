@@ -29,7 +29,7 @@ FEATUREFUL="$ROOT/upstream/halflife-featureful"
 ANDROID_DIR="$FEATUREFUL/android"
 APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 ABI_LABEL="${ABI_FILTERS// /-}"
-APK_NAME="gunmod-featureful-partial-${ABI_LABEL}-debug.apk"
+if [[ "$ABI_FILTERS" == "arm64-v8a armeabi-v7a x86 x86_64" ]]; then\n  APK_NAME="gunmod-featureful-universal-debug.apk"\nelse\n  APK_NAME="gunmod-featureful-partial-${ABI_LABEL}-debug.apk"\nfi
 
 [[ -f "$ANDROID_DIR/gradlew" ]] || {
   echo "Featureful Android submodule is missing. Run git submodule update --init upstream/halflife-featureful." >&2
@@ -258,4 +258,4 @@ print(f"Verified APK assets/extra.pak: {len(data)} bytes, {directory_size // 64}
 PY
 
 finish_featureful_build
-echo "Partial Gunmod APK built for ${ABI_FILTERS}; Featureful client remains stock and Gunmod is server-only."
+echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; Featureful client remains stock and Gunmod is server-only."

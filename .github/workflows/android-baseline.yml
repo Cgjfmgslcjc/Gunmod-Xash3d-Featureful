@@ -1,4 +1,4 @@
-name: Gunmod Android multi-ABI APK packaging
+name: Gunmod Android universal multi-ABI APK packaging
 
 on:
   workflow_dispatch:
@@ -18,16 +18,8 @@ permissions:
 
 jobs:
   android-apk:
-    name: APK (${{ matrix.abi }})
+    name: Universal APK (all four ABIs)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        abi:
-          - arm64-v8a
-          - armeabi-v7a
-          - x86
-          - x86_64
     steps:
       - name: Checkout integration repository
         uses: actions/checkout@v4
@@ -68,15 +60,15 @@ jobs:
           yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
           set -o pipefail
 
-      - name: Build partial Gunmod Android APK
-        run: bash scripts/build-android-baseline.sh --abi "${{ matrix.abi }}"
+      - name: Build universal Gunmod Android APK
+        run: bash scripts/build-android-baseline.sh --abi "arm64-v8a armeabi-v7a x86 x86_64"
 
-      - name: Upload partial Gunmod APK and ABI inspection
+      - name: Upload universal Gunmod APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-featureful-${{ matrix.abi }}-extra-pak
+          name: gunmod-featureful-universal-all-abis-extra-pak
           path: |
-            dist/gunmod-featureful-partial-${{ matrix.abi }}-debug.apk
+            dist/gunmod-featureful-universal-debug.apk
             dist/apk-entries.txt
           if-no-files-found: error
           retention-days: 14
