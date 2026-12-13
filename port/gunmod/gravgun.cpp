@@ -146,7 +146,9 @@ public:
 				if (speed > 0.01f)
 				{
 					const float control = speed < stopSpeed ? stopSpeed : speed;
-					const float newSpeed = Q_max(0.0f, speed - frameTime * control * friction);
+					float newSpeed = speed - frameTime * control * friction;
+					if (newSpeed < 0.0f)
+						newSpeed = 0.0f;
 					if (newSpeed <= 0.25f)
 						horizontal = g_vecZero;
 					else
