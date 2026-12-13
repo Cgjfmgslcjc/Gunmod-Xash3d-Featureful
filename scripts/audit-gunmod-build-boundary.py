@@ -72,6 +72,8 @@ def main() -> int:
 
     if lists["shared_weapon"] & (lists["server"] | lists["client"]):
         failures.append("shared weapon source is redundantly listed in a private source set")
+    if "target_sources(client PRIVATE ${_gunmod_shared_weapon_sources} ${_gunmod_client_sources})" not in text:
+        failures.append("Gunmod shared weapon and metadata sources are not compiled into the client target")
     if len(lists["server"] | lists["client"] | lists["shared_weapon"]) != sum(map(len, lists.values())):
         failures.append("a translation unit is assigned to multiple ownership sets")
 
