@@ -72,13 +72,18 @@ public:
 	float TouchGravGun(CBaseEntity *attacker, int stage)
 	{
 		float speed = 2500;
-		if( pev->deadflag )
+		if( !attacker || !attacker->pev || pev->deadflag || (pev->spawnflags & SF_PROP_FIXED))
 			return 0;
+
+		// Do not steal a prop that another Gravity Gun is actively holding.
+		// m_attacker/m_owner2 can outlive ordinary impacts and must not make
+		// an otherwise free physical barrel permanently ungrabbable.
+		const int holder = pev->iuser4;
+		if( holder && holder != ENTINDEX(attacker->edict()) )
+			return 0;
+
 		pev->movetype = MOVETYPE_BOUNCE;
-		// Fixed map props are normally immovable, but the Gravity Gun may
-		// temporarily take control of them. Preserve their non-respawning
-		// behavior; ordinary props keep their original respawn timer.
-		if(stage && !(pev->spawnflags & SF_PROP_FIXED))
+		if(stage)
 		{
 			pev->nextthink = gpGlobals->time + m_flRespawnTime;
 			SetThink( &CProp::RespawnThink );
@@ -102,24 +107,11 @@ public:
 			pev->avelocity.y = pev->avelocity.y*1.5 + RANDOM_FLOAT(100, -100);
 			pev->avelocity.x = pev->avelocity.x*1.5 + RANDOM_FLOAT(100, -100);
 		}
-		if( !m_attacker || m_attacker == this )
-		{
-			m_owner2 = attacker;
-			m_attacker = attacker;
-			return speed;
-		}
-		if( !m_owner2 && m_attacker && ( pev->velocity.Length() < 400) )
-		{
-			m_attacker = attacker;
-			return speed;
-		}
-		if( ( stage == 2 ) && ( m_attacker == attacker ) )
-		{
-			m_owner2 = attacker;
-
-			return speed;
-		}
-		return 0;
+		// Refresh Gravity Gun ownership on each acquisition; stale damage or
+		// touch ownership from an earlier interaction must not block pickup.
+		m_owner2 = attacker;
+		m_attacker = attacker;
+		return speed;
 	}
 	void CheckRotate();
 	void EXPORT RespawnThink();
