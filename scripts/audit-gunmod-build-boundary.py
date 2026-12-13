@@ -73,6 +73,21 @@ def main() -> int:
         failures.append("Gunmod must not modify the Featureful client target")
     if len(lists["server"] | lists["client"]) != sum(map(len, lists.values())):
         failures.append("a translation unit is assigned to multiple ownership sets")
+    # The stock-client contract and four-ABI coverage are build gates, not documentation only.
+    build_script = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
+    required_abis = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+    if not all(abi in build_script for abi in required_abis):
+        failures.append("Android build script does not allow all four required ABIs")
+    if 'ABI_FILTERS="arm64-v8a armeabi-v7a x86 x86_64"' not in build_script:
+        failures.append("Android APK default ABI set must include arm64-v8a, armeabi-v7a, x86 and x86_64")
+    native_workflow = (ROOT / ".github" / "workflows" / "android-native-compile.yml").read_text(encoding="utf-8")
+    if "abi: [arm64-v8a, armeabi-v7a, x86, x86_64]" not in native_workflow:
+        failures.append("native-library workflow must build all four Android ABIs")
+    if "target_sources(client" in text or "target_include_directories(client" in text or "target_compile_definitions(client" in text:
+        failures.append("client target must remain the unmodified Featureful SDK target")
+    for forbidden in ("gunmod_client_weapons.cpp", "GUNMOD_EXTENSION_BUILD", "GUNMOD_EXTENSION_SERVER"):
+        if forbidden in text.split("target_sources(server", 1)[-1].split(")", 1)[0]:
+            failures.append(f"client must not receive Gunmod source or compile flag: {forbidden}")
 
     for name in ("ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp"):
         source = (GUNMOD / name).read_text(encoding="utf-8")
