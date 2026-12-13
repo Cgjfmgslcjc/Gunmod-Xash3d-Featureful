@@ -156,10 +156,13 @@ void CPortalSurface::PlaceOnSurface(const TraceResult& trace)
     // Move the entire portal out from the wall. Its center plane is now\n    // reachable by the player hull instead of being buried in BSP geometry.\n    pev->origin = trace.vecEndPos + m_vecNormal * 1.5f;
     pev->angles = UTIL_VecToAngles(m_vecNormal);
     pev->movetype = MOVETYPE_NONE;
-    pev->solid = SOLID_NOT;
+    pev->solid = SOLID_TRIGGER;
     pev->velocity = g_vecZero;
     pev->avelocity = g_vecZero;
     UTIL_SetOrigin(pev, pev->origin);
+    UTIL_SetSize(pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),
+        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
+    SetTouch(&CPortalSurface::ProjectileTouch);
     m_bPlaced = true;
 
     CPortalGun* weapon = m_hWeapon.Entity<CPortalGun>();
@@ -410,7 +413,7 @@ void CPortalGun::FirePortal(int color)
     projectile->pev->movetype = MOVETYPE_FLY;
     projectile->pev->solid = SOLID_BBOX;
     projectile->pev->velocity = direction * PORTAL_PROJECTILE_SPEED;
-    UTIL_SetSize(projectile->pev, Vector(-2, -2, -2), Vector(2, 2, 2));
+    UTIL_SetSize(projectile->pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),\n        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
     projectile->SetTouch(&CPortalSurface::ProjectileTouch);
     ReplacePortal(color, projectile);
 
