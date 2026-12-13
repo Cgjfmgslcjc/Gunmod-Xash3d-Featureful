@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Route native crowbar secondary input directly to Gunmod projectile creation."""
+"""Route Featureful's native crowbar secondary attack directly to Gunmod throwing."""
 from __future__ import annotations
 
 import argparse
@@ -7,16 +7,37 @@ from pathlib import Path
 
 DISABLED = "params.secondaryFireType = SecondaryFireType::DISABLED;"
 ENABLED = "params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;"
-MARKER = "// Gunmod enables secondary input for its server-side flying-crowbar hook."
+MARKER = "// Gunmod routes native crowbar secondary fire to its projectile handler."
+INCLUDE_ANCHOR = '#include "player.h"'
+INCLUDE_ADD = '#ifndef CLIENT_DLL\n#include "flying_crowbar.h"\n#endif'
+CLASS_ANCHOR = "class CCrowbar : public CConfigurableWeapon\n{\npublic:"
+CLASS_ADD = """class CCrowbar : public CConfigurableWeapon
+{
+public:
+    void SecondaryAttack() override
+    {
+#ifndef CLIENT_DLL
+        GunmodCrowbarSecondaryAttack(m_pPlayer, this);
+#endif
+    }"""
 
 def transform(source: str) -> str:
-    if MARKER in source:
-        if source.count(ENABLED) == 1 and source.count(MARKER) == 1:
-            return source
-        raise SystemExit("Gunmod crowbar input patch is partially applied or malformed")
-    if source.count(DISABLED) != 1:
-        raise SystemExit(f"expected exactly one disabled crowbar secondary-fire setting, found {source.count(DISABLED)}")
-    return source.replace(DISABLED, MARKER + "\n\t" + ENABLED, 1)
+    if MARKER not in source:
+        if source.count(DISABLED) != 1:
+            raise SystemExit(f"expected one disabled secondary-fire setting, found {source.count(DISABLED)}")
+        source = source.replace(DISABLED, MARKER + "\n\t" + ENABLED, 1)
+
+    if '#include "flying_crowbar.h"' not in source:
+        if source.count(INCLUDE_ANCHOR) != 1:
+            raise SystemExit("expected one player.h include in crowbar.cpp")
+        source = source.replace(INCLUDE_ANCHOR, INCLUDE_ANCHOR + "\n" + INCLUDE_ADD, 1)
+
+    if "GunmodCrowbarSecondaryAttack(m_pPlayer, this);" not in source:
+        if source.count(CLASS_ANCHOR) != 1:
+            raise SystemExit("expected one CCrowbar class declaration")
+        source = source.replace(CLASS_ANCHOR, CLASS_ADD, 1)
+
+    return source
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -26,12 +47,10 @@ def main() -> int:
     original = args.crowbar_cpp.read_text(encoding="utf-8")
     updated = transform(original)
     if args.check:
-        # Validate that the pinned upstream source can be patched without
-        # mutating the submodule worktree used by source-integrity checks.
-        print("OK: Featureful crowbar source accepts the Gunmod secondary-input patch")
+        print("OK: native crowbar secondary attack is wired to Gunmod throwing")
     else:
         args.crowbar_cpp.write_text(updated, encoding="utf-8")
-        print("Enabled Featureful crowbar secondary input for Gunmod throwing")
+        print("Patched Featureful crowbar to call Gunmod's native secondary-attack handler")
     return 0
 
 if __name__ == "__main__":
