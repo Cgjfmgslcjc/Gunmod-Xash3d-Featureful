@@ -72,3 +72,5 @@ python3 scripts/audit-gunmod-hud.py || fail "Gunmod HUD manifest audit failed"
 echo "OK: upstream pins, immutable Featureful source, extension overlay, and Gunmod source audits passed."
 echo "Launcher and Android package configuration are intentionally left to the original Featureful SDK launcher."
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
+
+python3 scripts/apply-featureful-player-transition.py upstream/halflife-featureful/dlls/player.cpp --check || fail "Featureful player transition adapter cannot apply cleanly"
