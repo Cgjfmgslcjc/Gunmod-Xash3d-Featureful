@@ -146,6 +146,19 @@ public:
 
 		if (FBitSet(m_hTarget->pev->flags, FL_ONGROUND))
 		{
+			// Damp only entities released by this Gravity Gun monitor. Do not
+			// globally alter every map pickup, grenade or moving brush.
+			const float entityFriction = Q_max(1.0f, Q_min(m_hTarget->pev->friction, 2.0f));
+			const float damping = exp(-6.0f * entityFriction * 0.05f);
+			m_hTarget->pev->velocity.x *= damping;
+			m_hTarget->pev->velocity.y *= damping;
+			m_hTarget->pev->avelocity = m_hTarget->pev->avelocity * exp(-3.0f * 0.05f);
+			if (m_hTarget->pev->velocity.x * m_hTarget->pev->velocity.x +
+				m_hTarget->pev->velocity.y * m_hTarget->pev->velocity.y < 64.0f)
+			{
+				m_hTarget->pev->velocity.x = 0.0f;
+				m_hTarget->pev->velocity.y = 0.0f;
+			}
 			const Vector velocity = m_hTarget->pev->velocity;
 			if (velocity.LengthSqr() < 400.0f)
 				++m_iRestFrames;
@@ -202,52 +215,6 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 }
 
 
-#ifndef CLIENT_DLL
-// Apply tangential ground drag to ordinary loose entities. GoldSrc's
-// MOVETYPE_TOSS has almost no post-impact slide damping, so released objects
-// can skate indefinitely even after their vertical motion has settled.
-void GunmodApplyPhysicsFriction()
-{
-	if (!gpGlobals || gpGlobals->frametime <= 0.0f)
-		return;
-
-	const float frameTime = Q_min(gpGlobals->frametime, 0.1f);
-	edict_t* edict = g_engfuncs.pfnPEntityOfEntIndex(1);
-	for (int index = 1; index < gpGlobals->maxEntities; ++index, ++edict)
-	{
-		if (!edict || edict->free)
-			continue;
-		entvars_t* vars = &edict->v;
-		if (FBitSet(vars->flags, FL_KILLME) ||
-			!FBitSet(vars->flags, FL_ONGROUND) ||
-			(vars->flags & (FL_CLIENT | FL_MONSTER)) ||
-			(vars->movetype != MOVETYPE_TOSS && vars->movetype != MOVETYPE_BOUNCE) ||
-			(vars->solid != SOLID_BBOX && vars->solid != SOLID_SLIDEBOX))
-			continue;
-
-		const char* classname = STRING(vars->classname);
-		if (classname && (!strcmp(classname, "prop") ||
-			!strcmp(classname, "grenade") ||
-			!strcmp(classname, "monster_satchel") ||
-			!strcmp(classname, "mp5grenade") ||
-			!strcmp(classname, "flying_crowbar") ||
-			!strcmp(classname, "gateofbabylon_bolt")))
-			continue;
-
-		const float entityFriction = Q_max(1.0f, Q_min(vars->friction, 2.0f));
-		const float damping = exp(-6.0f * entityFriction * frameTime);
-		vars->velocity.x *= damping;
-		vars->velocity.y *= damping;
-		if (vars->velocity.x * vars->velocity.x +
-			vars->velocity.y * vars->velocity.y < 64.0f)
-		{
-			vars->velocity.x = 0.0f;
-			vars->velocity.y = 0.0f;
-		}
-		vars->avelocity = vars->avelocity * exp(-3.0f * frameTime);
-	}
-}
-#endif
 
 static bool GunmodHasNativeProjectilePhysics(const char* classname)
 {
