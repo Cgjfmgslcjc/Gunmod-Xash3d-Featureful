@@ -69,12 +69,12 @@ function(_gunmod_attach_extension_targets)
     # The gameplay entities and authoritative portal/physics logic remain
     # server-only; these client translation units contain weapon metadata or
     # CLIENT_DLL-aware shared weapon code only.
-    target_sources(client PRIVATE \${_gunmod_shared_weapon_sources} \${_gunmod_client_sources})
+    target_sources(client PRIVATE ${_gunmod_shared_weapon_sources} ${_gunmod_client_sources})
     target_include_directories(client PRIVATE
-        "\${_gunmod_root}" "\${CMAKE_SOURCE_DIR}/dlls"
-        "\${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "\${CMAKE_SOURCE_DIR}/common"
-        "\${CMAKE_SOURCE_DIR}/engine" "\${CMAKE_SOURCE_DIR}/pm_shared"
-        "\${CMAKE_SOURCE_DIR}/game_shared" "\${CMAKE_SOURCE_DIR}/public")
+        "${_gunmod_root}" "${CMAKE_SOURCE_DIR}/dlls"
+        "${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "${CMAKE_SOURCE_DIR}/common"
+        "${CMAKE_SOURCE_DIR}/engine" "${CMAKE_SOURCE_DIR}/pm_shared"
+        "${CMAKE_SOURCE_DIR}/game_shared" "${CMAKE_SOURCE_DIR}/public")
     target_compile_definitions(client PRIVATE
         GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_CLIENT=1)
 
