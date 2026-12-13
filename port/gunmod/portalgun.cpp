@@ -373,9 +373,9 @@ WeaponParameters CPortalGun::GetDefaultParameters() const
 {
     WeaponParameters params;
     params.maxClip = WEAPON_NOCLIP;
-    params.viewModel = "models/v_gauss.mdl";
-    params.playerModel = "models/p_gauss.mdl";
-    params.worldModel = "models/w_gauss.mdl";
+    params.viewModel = "models/v_portalgun.mdl";
+    params.playerModel = "models/p_portalgun.mdl";
+    params.worldModel = "models/w_portalgun.mdl";
     params.playerAnimExt = "gauss";
     params.priority = 30;
     params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;
