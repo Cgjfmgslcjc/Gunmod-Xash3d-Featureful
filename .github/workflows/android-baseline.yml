@@ -65,6 +65,38 @@ jobs:
       - name: Build partial Gunmod Android ARM64 port
         run: bash scripts/build-android-baseline.sh
 
+      - name: Sign APK with the persistent Gunmod release key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64 repository secret}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD repository secret}"
+          : "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS repository secret}"
+          : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD repository secret}"
+
+          KEYSTORE="$RUNNER_TEMP/gunmod-release.jks"
+          SIGNED_APK="$RUNNER_TEMP/gunmod-release-signed.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          trap 'rm -f "$KEYSTORE" "$SIGNED_APK"' EXIT
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "$SIGNED_APK" \
+            dist/gunmod-featureful-partial-arm64-debug.apk
+          mv "$SIGNED_APK" dist/gunmod-featureful-partial-arm64-debug.apk
+          "$APKSIGNER" verify --verbose --print-certs dist/gunmod-featureful-partial-arm64-debug.apk
+          echo "APK signed and certificate verified with the persistent Gunmod key."
+
       - name: Upload partial Gunmod APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
