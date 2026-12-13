@@ -244,7 +244,12 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
         // A short cooldown alone is insufficient when the player is still
         // overlapping the exit portal. Require a clear step away from its
         // plane before this portal can accept another entry.
-        if (currentDistance <= entryRadius + 48.0f)
+        // The exit placement already puts the player's hull just beyond
+        // the portal plane. Requiring another 48 units of clearance can leave
+        // the block latched forever in tight rooms or against nearby geometry.
+        // A small hull-clearance margin is enough; the shared cooldown and
+        // outward exit velocity prevent immediate portal ping-pong.
+        if (currentDistance <= entryRadius + 8.0f)
             return false;
         m_bTeleportBlocked[clientIndex] = false;
     }
