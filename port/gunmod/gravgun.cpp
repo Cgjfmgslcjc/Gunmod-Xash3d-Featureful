@@ -87,6 +87,9 @@ class CGravGunDropAlign : public CBaseEntity
 public:
 	EHANDLE m_hTarget;
 	float m_flExpireTime;
+	float m_flOriginalFriction;
+	int m_iOriginalMoveType;
+	int m_iRestFrames;
 
 	void Spawn() override
 	{
@@ -94,24 +97,58 @@ public:
 		pev->solid = SOLID_NOT;
 		pev->movetype = MOVETYPE_NONE;
 		m_flExpireTime = gpGlobals->time + 8.0f;
+		m_flOriginalFriction = 1.0f;
+		m_iOriginalMoveType = MOVETYPE_TOSS;
+		m_iRestFrames = 0;
 		SetThink(&CGravGunDropAlign::AlignThink);
 		pev->nextthink = gpGlobals->time + 0.05f;
 	}
 
+	void RestoreMovementType()
+	{
+		if (!m_hTarget || !m_hTarget->pev)
+			return;
+		m_hTarget->pev->movetype = m_iOriginalMoveType;
+		m_hTarget->pev->friction = m_flOriginalFriction;
+	}
+
 	void EXPORT AlignThink()
 	{
-		if (!m_hTarget || !m_hTarget->pev || FBitSet(m_hTarget->pev->flags, FL_KILLME) ||
-			gpGlobals->time >= m_flExpireTime)
+		if (!m_hTarget || !m_hTarget->pev || FBitSet(m_hTarget->pev->flags, FL_KILLME))
 		{
+			UTIL_Remove(this);
+			return;
+		}
+
+		if (gpGlobals->time >= m_flExpireTime)
+		{
+			RestoreMovementType();
 			UTIL_Remove(this);
 			return;
 		}
 
 		if (FBitSet(m_hTarget->pev->flags, FL_ONGROUND))
 		{
-			GunmodAlignDroppedEntityToGround(m_hTarget);
-			UTIL_Remove(this);
-			return;
+			const Vector velocity = m_hTarget->pev->velocity;
+			if (velocity.LengthSqr() < 400.0f)
+				++m_iRestFrames;
+			else
+				m_iRestFrames = 0;
+
+			// Let bounce physics resolve the landing and residual slide first.
+			// Align and restore the entity's original MOVETYPE only after it
+			// has genuinely settled, rather than on its first ground contact.
+			if (m_iRestFrames >= 4)
+			{
+				GunmodAlignDroppedEntityToGround(m_hTarget);
+				RestoreMovementType();
+				UTIL_Remove(this);
+				return;
+			}
+		}
+		else
+		{
+			m_iRestFrames = 0;
 		}
 
 		pev->nextthink = gpGlobals->time + 0.05f;
@@ -127,6 +164,17 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 	CGravGunDropAlign* monitor = GetClassPtr((CGravGunDropAlign*)nullptr);
 	monitor->Spawn();
 	monitor->m_hTarget = target;
+	monitor->m_iOriginalMoveType = target->pev->movetype;
+	monitor->m_flOriginalFriction = target->pev->friction;
+
+	// MOVETYPE_TOSS stops dead on its first ground contact. Temporarily use
+	// GoldSrc's native bounce physics while the dropped object lands/slides;
+	// the monitor restores its original movement type once it comes to rest.
+	if (target->pev->movetype == MOVETYPE_TOSS)
+	{
+		target->pev->movetype = MOVETYPE_BOUNCE;
+		target->pev->friction = 1.0f;
+	}
 }
 
 static bool GunmodHasNativeProjectilePhysics(const char* classname)
