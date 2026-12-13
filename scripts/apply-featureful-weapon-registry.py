@@ -17,7 +17,8 @@ NAME_ADD = (
     '\t\tWeaponNameAndId("gravgun", WEAPON_GRAVGUN),\n'
     '\t\tWeaponNameAndId("ar2", WEAPON_AR2),\n'
     '\t\tWeaponNameAndId("big_cock", WEAPON_BIG_COCK),\n'
-    '\t\tWeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON),\n'
+    '\t\tWeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON),
+		WeaponNameAndId("portalgun", WEAPON_PORTALGUN),\n'
 )
 DEFAULT_ANCHOR = '\tweapons[WEAPON_SNARK] = true;\n'
 DEFAULT_ADD = (
@@ -25,7 +26,8 @@ DEFAULT_ADD = (
     '\tweapons[WEAPON_GRAVGUN] = true;\n'
     '\tweapons[WEAPON_AR2] = true;\n'
     '\tweapons[WEAPON_BIG_COCK] = true;\n'
-    '\tweapons[WEAPON_GATEOFBABYLON] = true;\n'
+    '\tweapons[WEAPON_GATEOFBABYLON] = true;
+	weapons[WEAPON_PORTALGUN] = true;\n'
 )
 CVAR_ANCHOR = '\tCVAR_REGISTER( &allow_spectators );\n'
 CVAR_ADD = '\tGunmodRules_RegisterCVars();\n'
@@ -43,6 +45,7 @@ ENABLED_NEW = """bool ModFeatures::IsWeaponEnabled(int weaponId) const
 \t\tcase WEAPON_AR2:
 \t\tcase WEAPON_BIG_COCK:
 \t\tcase WEAPON_GATEOFBABYLON:
+		case WEAPON_PORTALGUN:
 \t\t\treturn false;
 \t\t}
 \t}
