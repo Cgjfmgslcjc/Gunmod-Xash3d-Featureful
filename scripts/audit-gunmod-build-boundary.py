@@ -145,12 +145,9 @@ def main() -> int:
         failures.append("Portal Gun HUD metadata is missing from Android PAK requirements")
     if not (GUNMOD / "assets" / "sprites" / "weapon_portalgun.txt").is_file():
         failures.append("Portal Gun HUD sprite manifest file is missing")
-    client = (GUNMOD / "gunmod_client_weapons.cpp").read_text(encoding="utf-8")
-    if "LINK_WEAPON_TO_CLASS(weapon_portalgun, CPortalGunClient)" not in client:
-        failures.append("Portal Gun client weapon metadata registration is missing")
     ar2 = (GUNMOD / "ar2.cpp").read_text(encoding="utf-8")
     if '#include "ar2_server.h"' not in ar2:
-        failures.append("shared ar2.cpp does not use isolated AR2 server service API")
+        failures.append("server-only ar2.cpp does not use isolated AR2 server service API")
     for name in ("ar2.cpp", "big_cock.cpp", "ar2ball.cpp"):
         if name not in lists["server"] or name in lists["client"]:
             failures.append(f"{name} must be compiled only into the server library")
@@ -236,7 +233,7 @@ def main() -> int:
         for failure in failures:
             print("FAIL:", failure, file=sys.stderr)
         return 1
-    print("OK: Gunmod shared weapon and client/server source ownership matches Featureful's model")
+    print("OK: Gunmod is server-only; the Featureful client target remains unchanged")
     print(f"Server-only units: {len(lists['server'])}; client extension units: {len(lists['client'])}")
     return 0
 
