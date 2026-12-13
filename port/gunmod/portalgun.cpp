@@ -17,7 +17,7 @@ constexpr float PORTAL_HALF_HEIGHT = 56.0f;
 constexpr float PORTAL_EXIT_OFFSET = 48.0f;
 // Keep the portal plane and its visual/interaction volume in front of the BSP wall.
 constexpr float PORTAL_HALF_DEPTH = 24.0f;
-constexpr float PORTAL_THINK_INTERVAL = 0.01f;
+constexpr float PORTAL_THINK_INTERVAL = 0.02f;
 constexpr int PORTAL_MAX_CLIENTS = 32;
 
 float Dot(const Vector& a, const Vector& b)
@@ -75,6 +75,7 @@ private:
     Vector m_vecPreviousCenter[PORTAL_MAX_CLIENTS + 1]{};
     float m_flTeleportCooldown[PORTAL_MAX_CLIENTS + 1]{};
     bool m_bInitialized[PORTAL_MAX_CLIENTS + 1]{};
+    bool m_bTeleportBlocked[PORTAL_MAX_CLIENTS + 1]{};
     int m_iColor{0}; // 0 = blue, 1 = orange
     bool m_bPlaced{false};
     float m_flExpireTime{0.0f};
@@ -221,10 +222,6 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
         return false;
     }
 
-    if (m_flTeleportCooldown[clientIndex] > gpGlobals->time ||
-        partner->m_flTeleportCooldown[clientIndex] > gpGlobals->time)
-        return false;
-
     const Vector hullCenterOffset =
         (player->pev->mins + player->pev->maxs) * 0.5f;
     const Vector hullHalfSize =
@@ -242,6 +239,20 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
     // also works when the player was already standing close to the wall
     // before the second portal was placed.
     const float entryRadius = supportRadius(m_vecNormal);
+    if (m_bTeleportBlocked[clientIndex])
+    {
+        // A short cooldown alone is insufficient when the player is still
+        // overlapping the exit portal. Require a clear step away from its
+        // plane before this portal can accept another entry.
+        if (currentDistance <= entryRadius + 48.0f)
+            return false;
+        m_bTeleportBlocked[clientIndex] = false;
+    }
+
+    if (m_flTeleportCooldown[clientIndex] > gpGlobals->time ||
+        partner->m_flTeleportCooldown[clientIndex] > gpGlobals->time)
+        return false;
+
     if (currentDistance > entryRadius + 4.0f)
         return false;
 
@@ -294,8 +305,13 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
     player->pev->angles = player->pev->v_angle;
     player->pev->fixangle = 1;
 
-    m_flTeleportCooldown[clientIndex] = gpGlobals->time + 0.25f;
-    partner->m_flTeleportCooldown[clientIndex] = gpGlobals->time + 0.25f;
+    // Block both ends until the player has physically cleared the exit
+    // volume. This prevents a low-speed player from being ping-ponged between
+    // paired portals after the time-based cooldown expires.
+    m_bTeleportBlocked[clientIndex] = true;
+    partner->m_bTeleportBlocked[clientIndex] = true;
+    m_flTeleportCooldown[clientIndex] = gpGlobals->time + 0.18f;
+    partner->m_flTeleportCooldown[clientIndex] = gpGlobals->time + 0.18f;
     partner->m_flPreviousDistance[clientIndex] = PORTAL_EXIT_OFFSET;
     partner->m_vecPreviousCenter[clientIndex] = exitPosition;
     partner->m_bInitialized[clientIndex] = true;
