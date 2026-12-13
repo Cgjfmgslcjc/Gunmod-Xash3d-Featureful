@@ -29,7 +29,11 @@ FEATUREFUL="$ROOT/upstream/halflife-featureful"
 ANDROID_DIR="$FEATUREFUL/android"
 APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 ABI_LABEL="${ABI_FILTERS// /-}"
-if [[ "$ABI_FILTERS" == "arm64-v8a armeabi-v7a x86 x86_64" ]]; then\n  APK_NAME="gunmod-featureful-universal-debug.apk"\nelse\n  APK_NAME="gunmod-featureful-partial-${ABI_LABEL}-debug.apk"\nfi
+if [[ "$ABI_FILTERS" == "arm64-v8a armeabi-v7a x86 x86_64" ]]; then
+  APK_NAME="gunmod-featureful-universal-debug.apk"
+else
+  APK_NAME="gunmod-featureful-partial-${ABI_LABEL}-debug.apk"
+fi
 
 [[ -f "$ANDROID_DIR/gradlew" ]] || {
   echo "Featureful Android submodule is missing. Run git submodule update --init upstream/halflife-featureful." >&2
@@ -147,12 +151,7 @@ PY
 if [[ "$NATIVE_ONLY" == false ]]; then
   python3 "$ROOT/scripts/apply-gunmod-launcher.py"
   python3 "$ROOT/scripts/apply-gunmod-android-fixes.py"
-  # Build the pinned original Gunmod asset archive directly into Android assets/.
-  python3 "$ROOT/scripts/package-gunmod-assets.py"
-  [[ -s "$ANDROID_DIR/app/src/main/assets/extra.pak" ]] || {
-    echo "Generated assets/extra.pak is missing or empty" >&2
-    exit 9
-  }
+  # Runtime resources are installed separately; APK does not bundle extra.pak.
 else
   echo "Native-only mode: skip launcher installation."
 fi
@@ -238,24 +237,5 @@ for abi in $ABI_FILTERS; do
   fi
   echo "Verified $abi: $count native libraries packaged"
 done
-# Require the generated Gunmod PAK to be present in the installable APK assets.
-python3 - "$ROOT/dist/$APK_NAME" <<'PY'
-import sys, zipfile, struct
-from pathlib import Path
-apk = Path(sys.argv[1])
-with zipfile.ZipFile(apk) as z:
-    names = set(z.namelist())
-    target = "assets/extra.pak"
-    if target not in names:
-        raise SystemExit("APK is missing assets/extra.pak")
-    data = z.read(target)
-if len(data) < 12:
-    raise SystemExit("Packaged extra.pak is truncated")
-magic, directory_offset, directory_size = struct.unpack_from("<4sii", data, 0)
-if magic != b"PACK" or directory_offset < 12 or directory_size <= 0 or directory_offset + directory_size != len(data) or directory_size % 64:
-    raise SystemExit("Packaged assets/extra.pak has an invalid GoldSrc PAK header or directory")
-print(f"Verified APK assets/extra.pak: {len(data)} bytes, {directory_size // 64} entries")
-PY
-
 finish_featureful_build
 echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; Featureful client remains stock and Gunmod is server-only."
