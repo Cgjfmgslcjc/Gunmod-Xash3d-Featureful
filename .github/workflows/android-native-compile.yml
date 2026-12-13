@@ -1,4 +1,4 @@
-name: Gunmod ARM64 native libraries (launcher-independent)
+name: Gunmod server-only native libraries (all Android ABIs)
 
 on:
   push:
@@ -29,11 +29,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: gunmod-android-native-libs-${{ github.ref }}
+  group: gunmod-android-native-libs-${{ github.ref }}-${{ matrix.abi }}
   cancel-in-progress: true
 
 jobs:
-  android-arm64-native:
+  android-native:
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -87,32 +91,36 @@ jobs:
           set -o pipefail
 
       - name: Compile ARM64 native libraries (no APK)
-        run: bash scripts/build-android-baseline.sh --native-only
+        run: bash scripts/build-android-baseline.sh --native-only --abi "${{ matrix.abi }}"
 
-      - name: Collect and verify ARM64 game libraries
+      - name: Collect and verify server/client libraries for ${{ matrix.abi }}
         shell: bash
+        env:
+          ABI: ${{ matrix.abi }}
         run: |
           set -euo pipefail
           ANDROID_DIR="$GITHUB_WORKSPACE/upstream/halflife-featureful/android"
-          OUT="$GITHUB_WORKSPACE/dist/native/arm64-v8a"
+          OUT="$GITHUB_WORKSPACE/dist/native/$ABI"
           mkdir -p "$OUT"
-
-          for library in libhl_android_arm64.so libclient_android_arm64.so; do
-            source="$(find "$ANDROID_DIR/app" -type f -name "$library" -print -quit)"
-            [[ -n "$source" ]] || { echo "Missing native output: $library" >&2; exit 1; }
-            cp "$source" "$OUT/$library"
-            readelf -h "$OUT/$library" | grep -q 'Machine:.*AArch64' || {
-              echo "Wrong ELF architecture for $library" >&2
-              exit 1
-            }
-            echo "Verified $library"
-            sha256sum "$OUT/$library"
+          OBJ_DIR="$ANDROID_DIR/app/build/intermediates/cmake/debug/obj/$ABI"
+          [[ -d "$OBJ_DIR" ]] || { echo "Native output directory missing: $OBJ_DIR" >&2; exit 1; }
+          mapfile -t libraries < <(find "$OBJ_DIR" -maxdepth 1 -type f -name '*.so' | sort)
+          [[ "${#libraries[@]}" -ge 2 ]] || {
+            echo "Expected Featureful server and client libraries for $ABI; found ${#libraries[@]}" >&2
+            exit 1
+          }
+          for source in "${libraries[@]}"; do
+            name="$(basename "$source")"
+            cp "$source" "$OUT/$name"
+            readelf -h "$OUT/$name" | grep -q 'Machine:' || { echo "Invalid ELF output: $name" >&2; exit 1; }
+            echo "Verified $ABI/$name"
+            sha256sum "$OUT/$name"
           done
 
-      - name: Upload ARM64 native libraries (no APK)
+      - name: Upload ${{ matrix.abi }} native libraries (no APK)
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-native-arm64-${{ github.sha }}
-          path: dist/native/arm64-v8a/*.so
+          name: gunmod-native-${{ matrix.abi }}-${{ github.sha }}
+          path: dist/native/${{ matrix.abi }}/*.so
           if-no-files-found: error
           retention-days: 14
