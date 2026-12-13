@@ -707,8 +707,12 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 	{
 		if (pEdict->free || pEdict == player)
 			continue;
-		if (pEdict->v.solid == SOLID_NOT || pEdict->v.solid == SOLID_BSP ||
-			pEdict->v.movetype == MOVETYPE_PUSHSTEP)
+		const char* candidateClass = STRING(pEdict->v.classname);
+		const bool isPushableBrush = candidateClass && !strcmp(candidateClass, "func_pushable");
+		// GoldSrc pushable crates are commonly BSP/PUSHSTEP entities. They
+		// must be considered explicitly; ordinary world brushes remain excluded.
+		if (pEdict->v.solid == SOLID_NOT ||
+			((pEdict->v.solid == SOLID_BSP || pEdict->v.movetype == MOVETYPE_PUSHSTEP) && !isPushableBrush))
 			continue;
 
 		Vector origin = VecBModelOrigin(&pEdict->v);
