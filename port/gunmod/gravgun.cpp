@@ -91,8 +91,12 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		 !strcmp(targetClass, "mp5grenade"));
 	if (!hasNativePhysicsHandler &&
 		(target->pev->movetype == MOVETYPE_FLY ||
-		 target->pev->movetype == MOVETYPE_BOUNCE))
+		 target->pev->movetype == MOVETYPE_BOUNCE ||
+		 target->pev->movetype == MOVETYPE_STEP))
 	{
+		// Some ordinary map objects are spawned as STEP entities rather than
+		// TOSS entities. Once acquired, give these non-actor objects actual
+		// toss physics so gravity and the held-object velocity are honored.
 		target->pev->movetype = MOVETYPE_TOSS;
 		target->pev->gravity = 0.5f;
 		target->pev->friction = 0.8f;
@@ -110,7 +114,8 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		return 0.0f;
 	if (target->pev->movetype != MOVETYPE_TOSS &&
 		target->pev->movetype != MOVETYPE_BOUNCE &&
-		target->pev->movetype != MOVETYPE_FLY)
+		target->pev->movetype != MOVETYPE_FLY &&
+		target->pev->movetype != MOVETYPE_STEP)
 		return 0.0f;
 	// Keep the entity's original movement type while held. Converting every
 	// MOVETYPE_TOSS object to MOVETYPE_BOUNCE made thrown objects keep bouncing
@@ -642,7 +647,8 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 		if (!isPlayerOrMonster && !isKnownGunmodObject && !isPushableBrush &&
 			pEdict->v.movetype != MOVETYPE_TOSS &&
 			pEdict->v.movetype != MOVETYPE_BOUNCE &&
-			pEdict->v.movetype != MOVETYPE_FLY)
+			pEdict->v.movetype != MOVETYPE_FLY &&
+			pEdict->v.movetype != MOVETYPE_STEP)
 			continue;
 		if (pEdict->v.solid != SOLID_BBOX && pEdict->v.solid != SOLID_SLIDEBOX && !isPushableBrush)
 			continue;
