@@ -869,11 +869,20 @@ void CGravGun::SecondaryAttack(void)
 		m_bAttack2Latched = false;
 		return;
 	}
+	// Once the press has started, keep advancing the charge/acquisition logic
+	// at its normal cooldown. Do not treat engine per-frame callbacks as new
+	// presses, but do not freeze Attack2 either: its FIRE_OFF -> FIRE_CHARGE
+	// transition happens on the first frame and target acquisition happens on
+	// subsequent frames.
 	if (m_bAttack2Latched)
+	{
+		if (!m_iStage && !m_hAimentEntity &&
+			m_fireState == FIRE_CHARGE && m_flNextGravgunAttack < gpGlobals->time)
+			Attack2();
 		return;
+	}
 
-	// A second click always releases an acquired or currently pulling target;
-	// it must not depend on the charge/cooldown state.
+	// A new physical press while holding/pulling releases the current target.
 	if (m_iStage || m_hAimentEntity)
 	{
 		m_bAttack2Latched = true;
