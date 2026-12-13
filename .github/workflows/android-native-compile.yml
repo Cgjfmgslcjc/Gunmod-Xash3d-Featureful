@@ -1,4 +1,4 @@
-name: Gunmod server-only ARM64 native libraries
+name: Gunmod Android multi-ABI native libraries
 
 on:
   push:
@@ -20,8 +20,6 @@ on:
       - "scripts/build-android-baseline.sh"
       - "scripts/verify-upstreams.sh"
       - "scripts/audit-gunmod-hud.py"
-      - "scripts/apply-gunmod-rules.py"
-      - "scripts/apply-gunmod-crowbar.py"
       - ".github/workflows/android-native-compile.yml"
       - "upstream/**"
 
@@ -29,11 +27,20 @@ permissions:
   contents: read
 
 jobs:
-  android-native-arm64:
+  android-native:
+    name: Native libraries (${{ matrix.abi }})
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        abi:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86
+          - x86_64
     concurrency:
-      group: gunmod-android-native-libs-${{ github.ref }}-arm64-v8a
+      group: gunmod-android-native-libs-${{ github.ref }}-${{ matrix.abi }}
       cancel-in-progress: true
     steps:
       - name: Checkout integration repository
@@ -85,13 +92,13 @@ jobs:
           yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
           set -o pipefail
 
-      - name: Compile ARM64 native libraries (no APK)
-        run: bash scripts/build-android-baseline.sh --native-only --abi arm64-v8a
+      - name: Compile native libraries
+        run: bash scripts/build-android-baseline.sh --native-only --abi "${{ matrix.abi }}"
 
-      - name: Collect and verify server/client libraries for ARM64
+      - name: Collect and verify server/client libraries
         shell: bash
         env:
-          ABI: arm64-v8a
+          ABI: ${{ matrix.abi }}
         run: |
           set -euo pipefail
           ANDROID_DIR="$GITHUB_WORKSPACE/upstream/halflife-featureful/android"
@@ -102,21 +109,29 @@ jobs:
             echo "Expected Featureful server and client libraries for $ABI; found ${#libraries[@]}" >&2
             exit 1
           }
+          case "$ABI" in
+            arm64-v8a) expected_machine="AArch64" ;;
+            armeabi-v7a) expected_machine="ARM" ;;
+            x86) expected_machine="Intel 80386" ;;
+            x86_64) expected_machine="Advanced Micro Devices X86-64" ;;
+            *) echo "Unsupported ABI: $ABI" >&2; exit 2 ;;
+          esac
           for source in "${libraries[@]}"; do
             name="$(basename "$source")"
             cp "$source" "$OUT/$name"
-            readelf -h "$OUT/$name" | grep -q "Machine:.*AArch64" || {
+            readelf -h "$OUT/$name" | grep -Fq "Machine:                           $expected_machine" || {
               echo "Wrong ELF machine for $ABI: $name" >&2
+              readelf -h "$OUT/$name" | grep "Machine:" >&2 || true
               exit 1
             }
             echo "Verified $ABI/$name"
             sha256sum "$OUT/$name"
           done
 
-      - name: Upload ARM64 native libraries (no APK)
+      - name: Upload native libraries
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-native-arm64-v8a-${{ github.sha }}
-          path: dist/native/arm64-v8a/*.so
+          name: gunmod-native-${{ matrix.abi }}-${{ github.sha }}
+          path: dist/native/${{ matrix.abi }}/*.so
           if-no-files-found: error
           retention-days: 14
