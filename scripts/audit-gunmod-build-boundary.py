@@ -130,6 +130,9 @@ def main() -> int:
         "player->pev->velocity = exitVelocity;",
         "m_flTeleportCooldown[clientIndex]",
         "PORTAL_PLAYER_HALF_WIDTH",
+        "m_vecPreviousCenter",
+        "previous <= 0.0f || currentDistance > 0.0f",
+        "crossingFraction = previous / denominator",
         "void GunmodPortalGun_OnMapTransition()",
     ):
         if token not in portal:
@@ -182,15 +185,19 @@ def main() -> int:
     if "GunmodGateBoltTouchGravGun(target, attacker, stage)" not in gravgun:
         failures.append("Gravity Gun does not dispatch Gate of Babylon bolt interaction")
     for token in (
-        "class CGunmodBounceFrictionMonitor",
+        "class CGunmodTossMotionController",
         'CVAR_GET_FLOAT("sv_friction")',
         'CVAR_GET_FLOAT("sv_stopspeed")',
-        "entry.lastHorizontalVelocity",
-        "GunmodTrackBounceEntity(target);",
-        "newSpeed < 0.25f",
+        "entry.lastVelocity",
+        "GunmodTrackTossEntity(target);",
+        "reboundZ = -incomingZ * 0.35f",
+        "entity->pev->flags &= ~FL_ONGROUND",
+        "entity->pev->movetype != MOVETYPE_TOSS",
     ):
         if token not in gravgun:
-            failures.append(f"Gravity Gun released-object friction handling is missing: {token}")
+            failures.append(f"Gravity Gun toss-motion handling is missing: {token}")
+    if "target->pev->movetype = MOVETYPE_BOUNCE" in gravgun:
+        failures.append("ordinary Gravity Gun loose entities must not be converted to MOVETYPE_BOUNCE")
 
     ar2ball = (GUNMOD / "ar2ball.cpp").read_text(encoding="utf-8")
     for token in (
