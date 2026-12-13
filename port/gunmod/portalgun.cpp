@@ -14,9 +14,6 @@ namespace
 constexpr float PORTAL_PROJECTILE_SPEED = 1200.0f;
 constexpr float PORTAL_HALF_WIDTH = 40.0f;
 constexpr float PORTAL_HALF_HEIGHT = 56.0f;
-// Keep the complete player hull inside the aperture, not just its center.
-constexpr float PORTAL_PLAYER_HALF_WIDTH = 16.0f;
-constexpr float PORTAL_PLAYER_HALF_HEIGHT = 36.0f;
 constexpr float PORTAL_EXIT_OFFSET = 48.0f;
 constexpr float PORTAL_THINK_INTERVAL = 0.01f;
 constexpr int PORTAL_MAX_CLIENTS = 32;
@@ -218,17 +215,27 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
         return false;
     }
 
-    // A valid front-to-back crossing moves from positive to non-positive
-    // signed distance. The old comparison was reversed and rejected every
-    // normal entry into the portal.
+    // A player cannot move their origin/center through a solid wall. Trigger
+    // when the leading face of the player's hull reaches the portal plane,
+    // rather than waiting for the center to cross it (which never happens
+    // against ordinary BSP walls).
+    const Vector hullCenterOffset =
+        (player->pev->mins + player->pev->maxs) * 0.5f;
+    const Vector hullHalfSize =
+        (player->pev->maxs - player->pev->mins) * 0.5f;
+    const auto supportRadius = [&hullHalfSize](const Vector& axis) -> float
+    {
+        return std::fabs(axis.x) * hullHalfSize.x +
+               std::fabs(axis.y) * hullHalfSize.y +
+               std::fabs(axis.z) * hullHalfSize.z;
+    };
+    const float entryRadius = supportRadius(m_vecNormal);
+
     if (m_flTeleportCooldown[clientIndex] > gpGlobals->time ||
         partner->m_flTeleportCooldown[clientIndex] > gpGlobals->time ||
-        previous <= 0.0f || currentDistance > 0.0f)
+        previous <= entryRadius || currentDistance > entryRadius)
         return false;
 
-    // The signed-distance crossing is authoritative. pev->velocity can
-    // still contain the previous movement frame when this think callback runs,
-    // so using it here incorrectly rejects legitimate slow/diagonal entries.
     const Vector crossingDelta = currentCenter - previousCenter;
     if (Dot(crossingDelta, m_vecNormal) >= -0.001f)
         return false;
@@ -238,16 +245,15 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
     if (denominator <= 0.001f)
         return false;
 
-    // Interpolate the actual center position at the plane crossing. Projecting
-    // the current center onto the plane loses lateral motion during the step.
-    const float crossingFraction = previous / denominator;
+    // Interpolate to the instant the leading hull face reaches the portal.
+    const float crossingFraction = (previous - entryRadius) / denominator;
     const Vector crossing = previousCenter +
         (currentCenter - previousCenter) * crossingFraction;
     const Vector relative = crossing - pev->origin;
     const float horizontal = Dot(relative, m_vecRight);
     const float vertical = Dot(relative, m_vecUp);
-    const float clearHalfWidth = PORTAL_HALF_WIDTH - PORTAL_PLAYER_HALF_WIDTH;
-    const float clearHalfHeight = PORTAL_HALF_HEIGHT - PORTAL_PLAYER_HALF_HEIGHT;
+    const float clearHalfWidth = PORTAL_HALF_WIDTH - supportRadius(m_vecRight);
+    const float clearHalfHeight = PORTAL_HALF_HEIGHT - supportRadius(m_vecUp);
     if (clearHalfWidth <= 0.0f || clearHalfHeight <= 0.0f)
         return false;
     const float ellipse =
@@ -263,12 +269,13 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
                           partner->m_vecUp * vy -
                           partner->m_vecNormal * vn;
 
+    const float exitRadius = supportRadius(partner->m_vecNormal);
     const Vector exitPosition = partner->pev->origin +
         partner->m_vecRight * horizontal +
         partner->m_vecUp * vertical +
-        partner->m_vecNormal * PORTAL_EXIT_OFFSET;
+        partner->m_vecNormal * Q_max(PORTAL_EXIT_OFFSET, exitRadius + 4.0f);
     player->pev->velocity = exitVelocity;
-    UTIL_SetOrigin(player->pev, exitPosition - Vector(0, 0, 36));
+    UTIL_SetOrigin(player->pev, exitPosition - hullCenterOffset);
 
     UTIL_MakeVectors(player->pev->v_angle);
     const Vector viewForward = gpGlobals->v_forward;
@@ -309,7 +316,9 @@ void CPortalSurface::PortalThink()
         if (!player || !player->IsFullyAlive() || player->IsObserver())
             continue;
 
-        const Vector center = player->pev->origin + Vector(0, 0, 36);
+        const Vector hullCenterOffset =
+            (player->pev->mins + player->pev->maxs) * 0.5f;
+        const Vector center = player->pev->origin + hullCenterOffset;
         const float distance = Dot(center - pev->origin, m_vecNormal);
         TryTeleport(player, i, center, distance);
     }
