@@ -147,6 +147,12 @@ PY
 if [[ "$NATIVE_ONLY" == false ]]; then
   python3 "$ROOT/scripts/apply-gunmod-launcher.py"
   python3 "$ROOT/scripts/apply-gunmod-android-fixes.py"
+  # Build the pinned original Gunmod asset archive directly into Android assets/.
+  python3 "$ROOT/scripts/package-gunmod-assets.py"
+  [[ -s "$ANDROID_DIR/app/src/main/assets/extra.pak" ]] || {
+    echo "Generated assets/extra.pak is missing or empty" >&2
+    exit 9
+  }
 else
   echo "Native-only mode: skip launcher installation."
 fi
@@ -232,8 +238,24 @@ for abi in $ABI_FILTERS; do
   fi
   echo "Verified $abi: $count native libraries packaged"
 done
-# Resource archives are intentionally not bundled or extracted by the launcher.
-# The launcher starts Xash3D directly; missing game resources do not block startup.
+# Require the generated Gunmod PAK to be present in the installable APK assets.
+python3 - "$ROOT/dist/$APK_NAME" <<'PY'
+import sys, zipfile, struct
+from pathlib import Path
+apk = Path(sys.argv[1])
+with zipfile.ZipFile(apk) as z:
+    names = set(z.namelist())
+    target = "assets/extra.pak"
+    if target not in names:
+        raise SystemExit("APK is missing assets/extra.pak")
+    data = z.read(target)
+if len(data) < 12:
+    raise SystemExit("Packaged extra.pak is truncated")
+magic, directory_offset, directory_size = struct.unpack_from("<4sii", data, 0)
+if magic != b"PACK" or directory_offset < 12 or directory_size <= 0 or directory_offset + directory_size != len(data) or directory_size % 64:
+    raise SystemExit("Packaged assets/extra.pak has an invalid GoldSrc PAK header or directory")
+print(f"Verified APK assets/extra.pak: {len(data)} bytes, {directory_size // 64} entries")
+PY
 
 finish_featureful_build
 echo "Partial Gunmod APK built for ${ABI_FILTERS}; Featureful client remains stock and Gunmod is server-only."
