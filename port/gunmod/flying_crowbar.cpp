@@ -162,8 +162,7 @@ void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon
 #ifndef CLIENT_DLL
     if (!player || !player->pev || !weapon ||
         player->pev->deadflag != DEAD_NO ||
-        player->pev->waterlevel == 3 ||
-        !(player->m_afButtonPressed & IN_ATTACK2))
+        player->pev->waterlevel == 3)
         return;
 
     UTIL_MakeVectors(player->pev->v_angle);
