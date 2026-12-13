@@ -929,14 +929,22 @@ void CGravGun::SecondaryAttack(void)
 	// subsequent frames.
 	if (m_bAttack2Latched)
 	{
-		// Allow one follow-up frame to enter FIRE_CHARGE and search for a
-		// target. A held button must never trigger repeated grab attempts.
+		// Search only once per physical press, but keep the idle beam attached
+		// to the current aim point while the player continues holding attack2.
+		// The old implementation called Fire() through Attack2() repeatedly;
+		// the input latch stopped those calls and accidentally froze the beam.
 		if (!m_bAttack2SearchAttempted && !m_iStage && !m_hAimentEntity &&
 			m_fireState == FIRE_CHARGE && m_flNextGravgunAttack < gpGlobals->time)
 		{
 			m_bAttack2SearchAttempted = true;
 			Attack2();
 			m_flNextGravgunAttack = gpGlobals->time + 0.55f;
+		}
+		else if (m_bAttack2SearchAttempted && !m_iStage && !m_hAimentEntity &&
+			m_fireState == FIRE_CHARGE)
+		{
+			UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
+			Fire(m_pPlayer->GetGunPosition(), gpGlobals->v_forward);
 		}
 		return;
 	}
