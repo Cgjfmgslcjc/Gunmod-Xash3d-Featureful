@@ -40,6 +40,7 @@ struct GunmodPhysicsEntity
 {
     EHANDLE handle;
     bool dampVerticalBounce{false};
+    bool thrownByGravityGun{false};
 };
 
 static std::vector<GunmodPhysicsEntity> g_GunmodPhysicsEntities;
@@ -66,6 +67,22 @@ void GunmodMarkPhysicsBounce(CBaseEntity* entity)
         if ((CBaseEntity*)entry.handle == entity)
         {
             entry.dampVerticalBounce = true;
+            return;
+        }
+    }
+}
+
+// Gravity-Gun-thrown props should lose most of their vertical energy on the
+// first collision instead of behaving like highly elastic bouncing objects.
+void GunmodMarkGravityGunThrown(CBaseEntity* entity)
+{
+    if (!entity) return;
+    GunmodRegisterPhysicsEntity(entity);
+    for (GunmodPhysicsEntity& entry : g_GunmodPhysicsEntities)
+    {
+        if ((CBaseEntity*)entry.handle == entity)
+        {
+            entry.thrownByGravityGun = true;
             return;
         }
     }
@@ -104,7 +121,11 @@ void GunmodApplyPhysicsFriction()
         if (it->dampVerticalBounce)
         {
             if (pev->velocity.z > 0.0f)
-                pev->velocity.z *= 0.3f;
+            {
+                pev->velocity.z *= it->thrownByGravityGun ? 0.05f : 0.3f;
+                if (it->thrownByGravityGun && pev->velocity.z < 55.0f)
+                    pev->velocity.z = 0.0f;
+            }
             it->dampVerticalBounce = false;
         }
 
@@ -186,11 +207,9 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		target->pev->framerate = 1.0f;
 		return 200.0f;
 	}
-	if (stage > 1 && target->pev->movetype == MOVETYPE_TOSS)
-	{
-		target->pev->movetype = MOVETYPE_BOUNCE;
-		target->pev->velocity = g_vecZero;
-	}
+	// Keep the entity's original movement type while held. Converting every
+	// MOVETYPE_TOSS object to MOVETYPE_BOUNCE made thrown objects keep bouncing
+	// after release instead of following their normal toss physics.
 	if (stage == 2 && (attacker->pev->origin - target->pev->origin).Length() < 90.0f)
 		target->Touch(attacker);
 	if (FBitSet(target->pev->flags, FL_KILLME))
@@ -559,6 +578,7 @@ void CGravGun::Attack(void)
 			pusher.x = pusher.x * m_fPushSpeed;
 			pusher.y = pusher.y * m_fPushSpeed;
 			pusher.z = pusher.z * m_fPushSpeed * 0.7;
+			GunmodMarkGravityGunThrown(crossent);
 			crossent->pev->velocity = pusher+m_pPlayer->pev->velocity;
 		}
 		else
