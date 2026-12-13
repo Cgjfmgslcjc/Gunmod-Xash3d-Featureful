@@ -105,6 +105,7 @@ public:
 	float m_flExpireTime;
 	float m_flOriginalFriction;
 	int m_iOriginalMoveType;
+	int m_iOriginalSolid;
 	int m_iRestFrames;
 	Vector m_vecOriginalHeading;
 	Vector m_vecPreviousVelocity;
@@ -128,6 +129,7 @@ public:
 		if (!m_hTarget || !m_hTarget->pev)
 			return;
 		m_hTarget->pev->movetype = m_iOriginalMoveType;
+		m_hTarget->pev->solid = m_iOriginalSolid;
 		m_hTarget->pev->friction = m_flOriginalFriction;
 	}
 
@@ -230,14 +232,16 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 	monitor->Spawn();
 	monitor->m_hTarget = target;
 	monitor->m_iOriginalMoveType = target->pev->movetype;
+	monitor->m_iOriginalSolid = target->pev->solid;
 	monitor->m_flOriginalFriction = target->pev->friction;
 	monitor->m_vecPreviousVelocity = target->pev->velocity;
 	UTIL_MakeVectors(target->pev->angles);
 	monitor->m_vecOriginalHeading = gpGlobals->v_forward;
 
 	// MOVETYPE_TOSS stops dead on its first ground contact. Temporarily use
-	// GoldSrc's native bounce physics while the dropped object lands/slides;
-	// the monitor restores its original movement type once it comes to rest.
+	// GoldSrc's native bounce physics while the dropped object lands/slides.
+	// Trigger-based pickups (weapon_*, item_*, ammo_*) do not collide with the
+	// world while SOLID_TRIGGER, so promote them to SOLID_BBOX for the flight.
 	if (target->pev->movetype == MOVETYPE_TOSS ||
 		target->pev->movetype == MOVETYPE_FLY ||
 		target->pev->movetype == MOVETYPE_STEP)
@@ -246,6 +250,8 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 		// assignment. Normalize ordinary movable entities to native bounce
 		// physics so gravity, collision response and ground contact all run.
 		target->pev->movetype = MOVETYPE_BOUNCE;
+		if (target->pev->solid == SOLID_TRIGGER)
+			target->pev->solid = SOLID_BBOX;
 		target->pev->friction = 1.0f;
 	}
 }
@@ -334,7 +340,7 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	// entities, including objects whose map defaults are FLY or STEP.
 	// Keep pickups, pushable BSP brushes and Gunmod-native projectiles on
 	// their class-specific movement paths.
-	if (stage == 3 && !isPickupEntity && !isPushableBrush &&
+	if (stage == 3 && !isPushableBrush &&
 		!GunmodHasNativeProjectilePhysics(targetClass) &&
 		(target->pev->movetype == MOVETYPE_TOSS ||
 		 target->pev->movetype == MOVETYPE_FLY ||
