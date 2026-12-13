@@ -107,6 +107,8 @@ public:
 	int m_iOriginalMoveType;
 	int m_iRestFrames;
 	Vector m_vecOriginalHeading;
+	Vector m_vecPreviousVelocity;
+	bool m_bHadGroundContact;
 
 	void Spawn() override
 	{
@@ -117,6 +119,8 @@ public:
 		m_flOriginalFriction = 1.0f;
 		m_iOriginalMoveType = MOVETYPE_TOSS;
 		m_iRestFrames = 0;
+		m_vecPreviousVelocity = g_vecZero;
+		m_bHadGroundContact = false;
 		SetThink(&CGravGunDropAlign::AlignThink);
 		pev->nextthink = gpGlobals->time + 0.05f;
 	}
@@ -144,14 +148,35 @@ public:
 			return;
 		}
 
+		const Vector velocityBeforeContact = m_vecPreviousVelocity;
+		Vector velocity = m_hTarget->pev->velocity;
+		const Vector velocityChange = velocity - velocityBeforeContact;
+		// MOVETYPE_BOUNCE supplies the collision response. Match the physical
+		// barrel's tangential collision friction by damping only the component
+		// parallel to the contacted surface; never erase the rebound normal.
+		if (velocityBeforeContact.LengthSqr() > 10000.0f &&
+			velocityChange.LengthSqr() > 6400.0f)
+		{
+			const Vector contactNormal = velocityChange.Normalize();
+			const float normalSpeed = DotProduct(velocity, contactNormal);
+			const Vector normalVelocity = contactNormal * normalSpeed;
+			const Vector tangentVelocity = velocity - normalVelocity;
+			velocity = normalVelocity + tangentVelocity * 0.75f;
+			m_hTarget->pev->velocity = velocity;
+		}
+
 		if (FBitSet(m_hTarget->pev->flags, FL_ONGROUND))
 		{
-			// Damp only entities released by this Gravity Gun monitor. Do not
-			// globally alter every map pickup, grenade or moving brush.
-			const float entityFriction = Q_max(1.0f, Q_min(m_hTarget->pev->friction, 2.0f));
-			const float damping = exp(-6.0f * entityFriction * 0.05f);
-			m_hTarget->pev->velocity.x *= damping;
-			m_hTarget->pev->velocity.y *= damping;
+			// CProp uses 0.68 floor friction and damps vertical restitution to
+			// 45% (or settles small rebounds). Apply the same response to loose
+			// objects released by the Gravity Gun, without changing map pickups.
+			const float floorDamping = 0.68f;
+			m_hTarget->pev->velocity.x *= floorDamping;
+			m_hTarget->pev->velocity.y *= floorDamping;
+			if (fabs(m_hTarget->pev->velocity.z) < 35.0f)
+				m_hTarget->pev->velocity.z = 0.0f;
+			else
+				m_hTarget->pev->velocity.z *= 0.45f;
 			m_hTarget->pev->avelocity = m_hTarget->pev->avelocity * exp(-3.0f * 0.05f);
 			if (m_hTarget->pev->velocity.x * m_hTarget->pev->velocity.x +
 				m_hTarget->pev->velocity.y * m_hTarget->pev->velocity.y < 64.0f)
@@ -159,7 +184,7 @@ public:
 				m_hTarget->pev->velocity.x = 0.0f;
 				m_hTarget->pev->velocity.y = 0.0f;
 			}
-			const Vector velocity = m_hTarget->pev->velocity;
+			velocity = m_hTarget->pev->velocity;
 			if (velocity.LengthSqr() < 400.0f)
 				++m_iRestFrames;
 			else
@@ -180,6 +205,7 @@ public:
 		{
 			m_iRestFrames = 0;
 		}
+		m_vecPreviousVelocity = m_hTarget->pev->velocity;
 
 		pev->nextthink = gpGlobals->time + 0.05f;
 	}
