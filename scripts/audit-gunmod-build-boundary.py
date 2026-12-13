@@ -9,13 +9,13 @@ CMAKE = ROOT / "cmake" / "GunmodProjectInclude.cmake"
 GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
-    "shared_weapon": {"ar2.cpp", "big_cock.cpp"},
     "server": {
-        "gunmod_rules.cpp", "prop.cpp", "gravgun.cpp", "ar2ball.cpp",
-        "ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp",
-        "flying_crowbar.cpp", "bottle.cpp", "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "prop.cpp",
+        "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
+        "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
+        "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp",
     },
-    "client": {"gunmod_client_weapons.cpp"},
+    "client": set(),
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
@@ -57,7 +57,6 @@ def check_preprocessor_balance(path: Path) -> list[str]:
 def main() -> int:
     text = CMAKE.read_text(encoding="utf-8")
     lists = {
-        "shared_weapon": source_list(text, "shared_weapon"),
         "server": source_list(text, "server"),
         "client": source_list(text, "client"),
     }
@@ -70,11 +69,9 @@ def main() -> int:
             if not (GUNMOD / source).is_file():
                 failures.append(f"{name} source does not exist: {source}")
 
-    if lists["shared_weapon"] & (lists["server"] | lists["client"]):
-        failures.append("shared weapon source is redundantly listed in a private source set")
-    if "target_sources(client PRIVATE ${_gunmod_shared_weapon_sources} ${_gunmod_client_sources})" not in text:
-        failures.append("Gunmod shared weapon and metadata sources are not compiled into the client target")
-    if len(lists["server"] | lists["client"] | lists["shared_weapon"]) != sum(map(len, lists.values())):
+    if "target_sources(client" in text or "target_include_directories(client" in text or "target_compile_definitions(client" in text:
+        failures.append("Gunmod must not modify the Featureful client target")
+    if len(lists["server"] | lists["client"]) != sum(map(len, lists.values())):
         failures.append("a translation unit is assigned to multiple ownership sets")
 
     for name in ("ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp"):
@@ -88,8 +85,8 @@ def main() -> int:
 
     for name in ("ar2.cpp", "big_cock.cpp"):
         source = (GUNMOD / name).read_text(encoding="utf-8")
-        if "LINK_WEAPON_TO_CLASS" not in source or "CLIENT_DLL" not in source:
-            failures.append(f"{name} is not a CLIENT_DLL-aware shared weapon translation unit")
+        if "LINK_WEAPON_TO_CLASS" not in source:
+            failures.append(f"{name} does not register its server weapon class")
 
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
     if "GameDLL_ExtensionImpulse101" in rules:
@@ -154,12 +151,9 @@ def main() -> int:
     ar2 = (GUNMOD / "ar2.cpp").read_text(encoding="utf-8")
     if '#include "ar2_server.h"' not in ar2:
         failures.append("shared ar2.cpp does not use isolated AR2 server service API")
-    if "ar2.cpp" not in lists["shared_weapon"] or "ar2.cpp" in lists["server"] | lists["client"]:
-        failures.append("AR2 weapon implementation must be shared between client and server")
-    if "big_cock.cpp" not in lists["shared_weapon"] or "big_cock.cpp" in lists["server"] | lists["client"]:
-        failures.append("Big Cock weapon implementation must be shared between client and server")
-    if "ar2ball.cpp" not in lists["server"] or "ar2ball.cpp" in lists["client"] | lists["shared_weapon"]:
-        failures.append("AR2 energy-ball implementation must be server-only")
+    for name in ("ar2.cpp", "big_cock.cpp", "ar2ball.cpp"):
+        if name not in lists["server"] or name in lists["client"]:
+            failures.append(f"{name} must be compiled only into the server library")
 
     gate = (GUNMOD / "gateofbabylon.cpp").read_text(encoding="utf-8")
     for token in (
@@ -232,12 +226,8 @@ def main() -> int:
         if token not in packager:
             failures.append(f"AR2 resource packaging requirement is missing: {token}")
 
-    client = (GUNMOD / "gunmod_client_weapons.cpp").read_text(encoding="utf-8")
-    if "LINK_WEAPON_TO_CLASS(weapon_gravgun, CGravGunClient)" not in client:
-        failures.append("Gravity Gun client metadata mirror is missing")
-    for forbidden in ("CAR2Client", "CBigCockClient", "weapon_ar2", "weapon_big_cock"):
-        if forbidden in client:
-            failures.append(f"shared weapon class incorrectly replaced by a client mirror: {forbidden}")
+    # The legacy client metadata mirror is intentionally not part of either
+    # native target. Keep the Featureful client library strictly stock.
 
     if "if(NOT TARGET server)" not in text or "if(NOT TARGET client)" not in text:
         failures.append("CMake does not fail when required targets are absent")
@@ -247,7 +237,7 @@ def main() -> int:
             print("FAIL:", failure, file=sys.stderr)
         return 1
     print("OK: Gunmod shared weapon and client/server source ownership matches Featureful's model")
-    print(f"Shared weapons: {len(lists['shared_weapon'])}; server-only units: {len(lists['server'])}; client-only metadata units: {len(lists['client'])}")
+    print(f"Server-only units: {len(lists['server'])}; client extension units: {len(lists['client'])}")
     return 0
 
 if __name__ == "__main__":
