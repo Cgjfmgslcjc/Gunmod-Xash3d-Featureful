@@ -15,6 +15,9 @@ constexpr float PORTAL_PROJECTILE_SPEED = 1200.0f;
 constexpr float PORTAL_HALF_WIDTH = 40.0f;
 constexpr float PORTAL_HALF_HEIGHT = 56.0f;
 constexpr float PORTAL_EXIT_OFFSET = 48.0f;
+// Keep the portal plane and its visual/interaction volume in front of the BSP wall.
+constexpr float PORTAL_SURFACE_OFFSET = 24.0f;
+constexpr float PORTAL_HALF_DEPTH = 24.0f;
 constexpr float PORTAL_THINK_INTERVAL = 0.01f;
 constexpr int PORTAL_MAX_CLIENTS = 32;
 
@@ -142,7 +145,7 @@ void CPortalSurface::Spawn()
     pev->angles = UTIL_VecToAngles(m_vecNormal);
     pev->avelocity = Vector(0, 0, 0);
     UTIL_SetOrigin(pev, pev->origin);
-    UTIL_SetSize(pev, Vector(-2, -2, -2), Vector(2, 2, 2));
+    UTIL_SetSize(pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),\n        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
     SetThink(&CPortalSurface::PortalThink);
     pev->nextthink = gpGlobals->time + PORTAL_THINK_INTERVAL;
 }
@@ -151,7 +154,7 @@ void CPortalSurface::PlaceOnSurface(const TraceResult& trace)
 {
     m_vecNormal = Normalize(trace.vecPlaneNormal);
     BuildPortalBasis(m_vecNormal, m_vecRight, m_vecUp);
-    pev->origin = trace.vecEndPos + m_vecNormal * 1.5f;
+    // Move the entire portal out from the wall. Its center plane is now\n    // reachable by the player hull instead of being buried in BSP geometry.\n    pev->origin = trace.vecEndPos + m_vecNormal * PORTAL_SURFACE_OFFSET;
     pev->angles = UTIL_VecToAngles(m_vecNormal);
     pev->movetype = MOVETYPE_NONE;
     pev->solid = SOLID_NOT;
