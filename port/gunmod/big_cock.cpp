@@ -39,7 +39,8 @@ public:
     {
 #ifndef CLIENT_DLL
         GunmodRules_RegisterCVars();
-        g_AmmoRegistry.SetMaxAmmo("9mm", 1250);
+        // 9mm is a Featureful-owned ammo type. Its max carry is controlled
+        // by features/maxammo.cfg; this weapon must not override it globally.
 #endif
         PRECACHE_SOUND("items/9mmclip1.wav");
         PRECACHE_SOUND("items/9mmclip2.wav");
