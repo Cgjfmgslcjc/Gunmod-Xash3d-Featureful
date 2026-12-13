@@ -98,7 +98,15 @@ static void GunmodEnsureBounceRestoreMonitor(CBaseEntity* target)
 	if (!target || !target->pev)
 		return;
 
-	for (const GunmodBounceRestoreEntry& entry : g_GunmodBounceRestoreEntries)
+	if (!g_GunmodBounceRestoreMonitor)
+	{
+		CBaseEntity* monitor = CBaseEntity::Create(
+			"gunmod_bounce_restore_monitor", target->pev->origin, g_vecZero);
+		if (monitor)
+			g_GunmodBounceRestoreMonitor = monitor;
+	}
+
+	for (GunmodBounceRestoreEntry& entry : g_GunmodBounceRestoreEntries)
 	{
 		CBaseEntity* tracked = entry.entity;
 		if (tracked && tracked->edict() == target->edict())
@@ -111,13 +119,6 @@ static void GunmodEnsureBounceRestoreMonitor(CBaseEntity* target)
 	entry.originalFriction = target->pev->friction;
 	g_GunmodBounceRestoreEntries.push_back(entry);
 
-	if (!g_GunmodBounceRestoreMonitor)
-	{
-		CBaseEntity* monitor = CBaseEntity::Create(
-			"gunmod_bounce_restore_monitor", target->pev->origin, g_vecZero);
-		if (monitor)
-			g_GunmodBounceRestoreMonitor = monitor;
-	}
 }
 
 static void GunmodClearGravGunOwnerMarker(CBaseEntity* target, CBaseEntity* player)
