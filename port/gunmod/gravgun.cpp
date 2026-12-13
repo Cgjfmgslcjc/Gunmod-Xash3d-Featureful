@@ -229,7 +229,7 @@ void GunmodApplyPhysicsFriction()
 			!strcmp(classname, "gateofbabylon_bolt")))
 			continue;
 
-		const float entityFriction = Q_max(0.1f, Q_min(vars->friction, 2.0f));
+		const float entityFriction = Q_max(1.0f, Q_min(vars->friction, 2.0f));
 		const float damping = exp(-6.0f * entityFriction * frameTime);
 		vars->velocity.x *= damping;
 		vars->velocity.y *= damping;
