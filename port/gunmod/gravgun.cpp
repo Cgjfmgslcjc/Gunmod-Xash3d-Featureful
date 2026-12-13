@@ -202,11 +202,23 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	if (target->pev->movetype == MOVETYPE_FOLLOW ||
 		target->pev->movetype == MOVETYPE_NONE)
 		return 0.0f;
+	const char* targetClass = STRING(target->pev->classname);
+	const bool isPushableBrush = targetClass && !strcmp(targetClass, "func_pushable");
 	if (target->pev->movetype == MOVETYPE_PUSHSTEP)
 	{
+		if (!isPushableBrush)
+			return 0.0f;
 		target->pev->framerate = 1.0f;
 		return 200.0f;
 	}
+	// The fallback line trace can hit world brushes and map helper entities.
+	// Never let those bypass GetCrossEnt's stricter candidate filtering.
+	if (target->pev->solid != SOLID_BBOX && target->pev->solid != SOLID_SLIDEBOX)
+		return 0.0f;
+	if (target->pev->movetype != MOVETYPE_TOSS &&
+		target->pev->movetype != MOVETYPE_BOUNCE &&
+		target->pev->movetype != MOVETYPE_FLY)
+		return 0.0f;
 	// Keep the entity's original movement type while held. Converting every
 	// MOVETYPE_TOSS object to MOVETYPE_BOUNCE made thrown objects keep bouncing
 	// after release instead of following their normal toss physics.
