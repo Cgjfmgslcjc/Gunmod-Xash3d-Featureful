@@ -52,9 +52,6 @@ class CPortalSurface;
 class CPortalSurface final : public CBaseEntity
 {
 public:
-    static CPortalSurface* Create(CPortalGun* weapon, CBasePlayer* owner,
-        const Vector& origin, const Vector& normal, int color);
-
     void Spawn() override;
     void Precache() override;
     int ObjectCaps() override { return FCAP_DONT_SAVE; }
@@ -100,8 +97,8 @@ public:
     void ReplacePortal(int color, CPortalSurface* portal);
     CPortalSurface* GetPortal(int color) const
     {
-        return color == 0 ? static_cast<CPortalSurface*>(m_hBluePortal.GetEntity())
-                          : static_cast<CPortalSurface*>(m_hOrangePortal.GetEntity());
+        return color == 0 ? m_hBluePortal.Entity<CPortalSurface>()
+                          : m_hOrangePortal.Entity<CPortalSurface>();
     }
     void RemovePortal(int color);
 
@@ -120,35 +117,6 @@ TYPEDESCRIPTION CPortalGun::m_SaveData[] =
 
 LINK_ENTITY_TO_CLASS(portal_surface, CPortalSurface);
 LINK_WEAPON_TO_CLASS(weapon_portalgun, CPortalGun);
-
-CPortalSurface* CPortalSurface::Create(CPortalGun* weapon, CBasePlayer* owner,
-    const Vector& origin, const Vector& normal, int color)
-{
-    if (!weapon || !owner)
-        return nullptr;
-
-    CPortalSurface* portal = GetClassPtr(static_cast<CPortalSurface*>(nullptr));
-    if (!portal)
-        return nullptr;
-
-    portal->pev->classname = MAKE_STRING("portal_surface");
-    portal->pev->owner = owner->edict();
-    portal->m_hWeapon = weapon;
-    portal->m_iColor = color;
-    portal->pev->origin = origin;
-    portal->m_vecNormal = Normalize(normal);
-    BuildPortalBasis(portal->m_vecNormal, portal->m_vecRight, portal->m_vecUp);
-    portal->Spawn();
-    portal->m_bPlaced = true;
-
-    CPortalSurface* partner = weapon->GetPortal(1 - color);
-    if (partner && partner->IsPlaced())
-    {
-        portal->SetPartner(partner);
-        partner->SetPartner(portal);
-    }
-    return portal;
-}
 
 void CPortalSurface::Precache()
 {
@@ -190,7 +158,7 @@ void CPortalSurface::PlaceOnSurface(const TraceResult& trace)
     UTIL_SetOrigin(pev, pev->origin);
     m_bPlaced = true;
 
-    CPortalGun* weapon = static_cast<CPortalGun*>(m_hWeapon.GetEntity());
+    CPortalGun* weapon = m_hWeapon.Entity<CPortalGun>();
     CPortalSurface* partner = weapon ? weapon->GetPortal(1 - m_iColor) : nullptr;
     if (partner && partner != this && partner->IsPlaced())
     {
@@ -230,7 +198,7 @@ void CPortalSurface::ProjectileTouch(CBaseEntity* other)
 
 bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, float currentDistance)
 {
-    CPortalSurface* partner = static_cast<CPortalSurface*>(m_hPartner.GetEntity());
+    CPortalSurface* partner = m_hPartner.Entity<CPortalSurface>();
     if (!player || !partner || !partner->m_bPlaced || clientIndex < 1 ||
         clientIndex > PORTAL_MAX_CLIENTS)
         return false;
@@ -256,7 +224,6 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, float cur
     if (denominator <= 0.001f)
         return false;
 
-    const float fraction = previous / denominator;
     const Vector playerCenter = player->pev->origin + Vector(0, 0, 36);
     const Vector crossing = playerCenter - m_vecNormal * currentDistance;
     const Vector relative = crossing - pev->origin;
@@ -363,7 +330,7 @@ void CPortalGun::PrecacheDefaultModelSounds()
 void CPortalGun::RemovePortal(int color)
 {
     EHANDLE& handle = color == 0 ? m_hBluePortal : m_hOrangePortal;
-    CBaseEntity* oldPortal = handle.GetEntity();
+    CPortalSurface* oldPortal = handle.Entity<CPortalSurface>();
     if (oldPortal)
         UTIL_Remove(oldPortal);
     handle = nullptr;
