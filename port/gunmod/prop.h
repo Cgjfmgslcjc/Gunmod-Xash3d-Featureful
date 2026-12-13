@@ -72,10 +72,13 @@ public:
 	float TouchGravGun(CBaseEntity *attacker, int stage)
 	{
 		float speed = 2500;
-		if( pev->deadflag || (pev->spawnflags & SF_PROP_FIXED))
+		if( pev->deadflag )
 			return 0;
 		pev->movetype = MOVETYPE_BOUNCE;
-		if(stage)
+		// Fixed map props are normally immovable, but the Gravity Gun may
+		// temporarily take control of them. Preserve their non-respawning
+		// behavior; ordinary props keep their original respawn timer.
+		if(stage && !(pev->spawnflags & SF_PROP_FIXED))
 		{
 			pev->nextthink = gpGlobals->time + m_flRespawnTime;
 			SetThink( &CProp::RespawnThink );
