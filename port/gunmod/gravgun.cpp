@@ -115,7 +115,7 @@ public:
 
 			Vector horizontalVelocity = entity->pev->velocity;
 			horizontalVelocity.z = 0.0f;
-			float speed = horizontalVelocity.Length2D();
+			float speed = std::sqrt(horizontalVelocity.x * horizontalVelocity.x + horizontalVelocity.y * horizontalVelocity.y);
 
 			if (FBitSet(entity->pev->flags, FL_ONGROUND) && entity->pev->groundentity)
 			{
@@ -125,7 +125,7 @@ public:
 				if (speed < 0.01f)
 				{
 					horizontalVelocity = entry.lastHorizontalVelocity;
-					speed = horizontalVelocity.Length2D();
+					speed = std::sqrt(horizontalVelocity.x * horizontalVelocity.x + horizontalVelocity.y * horizontalVelocity.y);
 				}
 
 				if (speed > 0.01f)
