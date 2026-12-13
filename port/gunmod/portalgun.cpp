@@ -77,6 +77,7 @@ private:
     bool m_bInitialized[PORTAL_MAX_CLIENTS + 1]{};
     int m_iColor{0}; // 0 = blue, 1 = orange
     bool m_bPlaced{false};
+    float m_flExpireTime{0.0f};
     friend class CPortalGun;
 };
 
@@ -163,9 +164,11 @@ void CPortalSurface::Spawn()
     pev->solid = SOLID_NOT;
     pev->rendermode = kRenderTransAdd;
     pev->renderamt = 255.0f;
+    pev->rendercolor = m_iColor == 0 ? Vector(55, 145, 255) : Vector(255, 135, 35);
     pev->scale = 0.65f;
     pev->framerate = 10.0f;
     pev->frame = 0.0f;
+    m_flExpireTime = gpGlobals->time + 8.0f;
     pev->angles = UTIL_VecToAngles(m_vecNormal);
     pev->avelocity = Vector(0, 0, 0);
     UTIL_SetOrigin(pev, pev->origin);
@@ -302,6 +305,11 @@ void CPortalSurface::PortalThink()
 {
     if (!m_bPlaced)
     {
+        if (gpGlobals->time >= m_flExpireTime)
+        {
+            UTIL_Remove(this);
+            return;
+        }
         pev->nextthink = gpGlobals->time + PORTAL_THINK_INTERVAL;
         return;
     }
@@ -348,6 +356,8 @@ void CPortalGun::PrecacheDefaultModelSounds()
 {
     PRECACHE_MODEL("sprites/tele1.spr");
     PRECACHE_SOUND("weapons/xbow_hit1.wav");
+    PRECACHE_SOUND("weapons/xbow_fire1.wav");
+    PRECACHE_GENERIC("sprites/weapon_portalgun.txt");
 }
 
 void CPortalGun::RemovePortal(int color)
@@ -399,10 +409,9 @@ void CPortalGun::FirePortal(int color)
     projectile->pev->velocity = direction * PORTAL_PROJECTILE_SPEED;
     UTIL_SetSize(projectile->pev, Vector(-2, -2, -2), Vector(2, 2, 2));
     projectile->SetTouch(&CPortalSurface::ProjectileTouch);
-    projectile->SetThink(nullptr);
-    projectile->pev->nextthink = 0.0f;
     ReplacePortal(color, projectile);
 
+    EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, "weapons/xbow_fire1.wav", 0.8f, ATTN_NORM, 0, PITCH_NORM);
     m_pPlayer->SetAnimation(PLAYER_ATTACK1);
     m_flNextPrimaryAttack = gpGlobals->time + 0.35f;
     m_flNextSecondaryAttack = gpGlobals->time + 0.35f;
