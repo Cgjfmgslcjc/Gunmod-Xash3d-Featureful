@@ -648,7 +648,7 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 			continue;
 		if (forwardDistance > radius)
 			continue;
-		const float perpendicularSq = (toEntity - aim * forwardDistance).LengthSquared();
+		const float perpendicularSq = (toEntity - aim * forwardDistance).LengthSqr();
 		const float allowedOffset = 18.0f + centerDistance * 0.035f;
 		if (perpendicularSq > allowedOffset * allowedOffset)
 			continue;
@@ -679,7 +679,7 @@ CBaseEntity* CGravGun::TraceForward(CBaseEntity *pMe,float radius)
 		return NULL;
 	TraceResult tr;
 	UTIL_MakeVectors(pMe->pev->v_angle + pMe->pev->punchangle);
-	const Vector start = pMe->GetGunPosition();
+	const Vector start = pMe->pev->origin + pMe->pev->view_ofs;
 	const Vector end = start + gpGlobals->v_forward * radius;
 	UTIL_TraceLine(start, end, missile, pMe->edict(), &tr);
 	if (tr.flFraction == 1.0 || FNullEnt(tr.pHit))
