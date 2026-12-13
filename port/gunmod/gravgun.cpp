@@ -177,31 +177,46 @@ public:
 
 		if (FBitSet(m_hTarget->pev->flags, FL_ONGROUND))
 		{
-			// Continuous ground drag is time-based and deliberately mild. The
-			// old per-think 0.68 multiplier acted 20 times per second and made
-			// objects lose all sliding energy almost immediately.
-			const float groundDrag = exp(-1.5f * frameTime);
-			m_hTarget->pev->velocity.x *= groundDrag;
-			m_hTarget->pev->velocity.y *= groundDrag;
-			m_hTarget->pev->avelocity = m_hTarget->pev->avelocity * exp(-2.0f * frameTime);
-
-			if (fabs(m_hTarget->pev->velocity.z) < 12.0f)
-				m_hTarget->pev->velocity.z = 0.0f;
-
-			velocity = m_hTarget->pev->velocity;
-			if (velocity.LengthSqr() < 225.0f)
-				++m_iRestFrames;
-			else
-				m_iRestFrames = 0;
-
-			// Four quiet samples (about 0.2 s) are required before restoring
-			// the original movement type and settling the visual orientation.
-			if (m_iRestFrames >= 4)
+			// Some pickup entities use a trigger hull and their engine touch
+			// path can report ground contact without retaining a rebound speed.
+			// Recover the incoming vertical speed sampled before contact and
+			// provide a small, damped floor bounce. Native MOVETYPE_BOUNCE
+			// objects that already left the floor never enter this fallback.
+			const float incomingZ = m_vecPreviousVelocity.z;
+			if (incomingZ < -55.0f)
 			{
-				GunmodAlignDroppedEntityToGround(m_hTarget, m_vecOriginalHeading);
-				RestoreMovementType();
-				UTIL_Remove(this);
-				return;
+				m_hTarget->pev->velocity.z = fabs(incomingZ) * 0.42f;
+				m_hTarget->pev->flags &= ~FL_ONGROUND;
+				m_iRestFrames = 0;
+			}
+			else
+			{
+				// Continuous ground drag is time-based and deliberately mild.
+				// The old per-think 0.68 multiplier acted 20 times per second
+				// and made objects lose all sliding energy almost immediately.
+				const float groundDrag = exp(-1.5f * frameTime);
+				m_hTarget->pev->velocity.x *= groundDrag;
+				m_hTarget->pev->velocity.y *= groundDrag;
+				m_hTarget->pev->avelocity = m_hTarget->pev->avelocity * exp(-2.0f * frameTime);
+
+				if (fabs(m_hTarget->pev->velocity.z) < 12.0f)
+					m_hTarget->pev->velocity.z = 0.0f;
+
+				velocity = m_hTarget->pev->velocity;
+				if (velocity.LengthSqr() < 225.0f)
+					++m_iRestFrames;
+				else
+					m_iRestFrames = 0;
+
+				// Four quiet samples (about 0.2 s) are required before restoring
+				// the original movement type and settling the visual orientation.
+				if (m_iRestFrames >= 4)
+				{
+					GunmodAlignDroppedEntityToGround(m_hTarget, m_vecOriginalHeading);
+					RestoreMovementType();
+					UTIL_Remove(this);
+					return;
+				}
 			}
 		}
 		else
