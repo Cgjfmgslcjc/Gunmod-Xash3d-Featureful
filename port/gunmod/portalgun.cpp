@@ -16,7 +16,8 @@ constexpr float PORTAL_HALF_WIDTH = 40.0f;
 constexpr float PORTAL_HALF_HEIGHT = 56.0f;
 constexpr float PORTAL_EXIT_OFFSET = 48.0f;
 // Keep the portal plane and its visual/interaction volume in front of the BSP wall.
-constexpr float PORTAL_HALF_DEPTH = 24.0f;
+constexpr float PORTAL_HALF_DEPTH = 2.0f;
+constexpr float PORTAL_PROJECTILE_HALF_SIZE = 3.0f;
 constexpr float PORTAL_THINK_INTERVAL = 0.02f;
 constexpr int PORTAL_MAX_CLIENTS = 32;
 
@@ -138,15 +139,17 @@ void CPortalSurface::Spawn()
     pev->rendermode = kRenderTransAdd;
     pev->renderamt = 255.0f;
     pev->rendercolor = m_iColor == 0 ? Vector(55, 145, 255) : Vector(255, 135, 35);
-    pev->scale = 0.65f;
+    // In flight the portal is only a small projectile. It expands visually
+    // after mounting on a valid BSP surface.
+    pev->scale = m_bPlaced ? 0.65f : 0.12f;
     pev->framerate = 10.0f;
     pev->frame = 0.0f;
     m_flExpireTime = gpGlobals->time + 8.0f;
     pev->angles = UTIL_VecToAngles(m_vecNormal);
     pev->avelocity = Vector(0, 0, 0);
     UTIL_SetOrigin(pev, pev->origin);
-    UTIL_SetSize(pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),
-        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
+    UTIL_SetSize(pev, Vector(-PORTAL_PROJECTILE_HALF_SIZE, -PORTAL_PROJECTILE_HALF_SIZE, -PORTAL_PROJECTILE_HALF_SIZE),
+        Vector(PORTAL_PROJECTILE_HALF_SIZE, PORTAL_PROJECTILE_HALF_SIZE, PORTAL_PROJECTILE_HALF_SIZE));
     SetThink(&CPortalSurface::PortalThink);
     pev->nextthink = gpGlobals->time + PORTAL_THINK_INTERVAL;
 }
@@ -162,8 +165,15 @@ void CPortalSurface::PlaceOnSurface(const TraceResult& trace)
     pev->velocity = g_vecZero;
     pev->avelocity = g_vecZero;
     UTIL_SetOrigin(pev, pev->origin);
-    UTIL_SetSize(pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),
-        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
+    // GoldSrc entity bounds are axis-aligned. Compute the world-space AABB
+    // of the oriented portal rectangle, keeping only a very thin depth along
+    // the wall normal instead of the old large cube.
+    const Vector bounds(
+        std::fabs(m_vecRight.x) * PORTAL_HALF_WIDTH + std::fabs(m_vecUp.x) * PORTAL_HALF_HEIGHT + std::fabs(m_vecNormal.x) * PORTAL_HALF_DEPTH,
+        std::fabs(m_vecRight.y) * PORTAL_HALF_WIDTH + std::fabs(m_vecUp.y) * PORTAL_HALF_HEIGHT + std::fabs(m_vecNormal.y) * PORTAL_HALF_DEPTH,
+        std::fabs(m_vecRight.z) * PORTAL_HALF_WIDTH + std::fabs(m_vecUp.z) * PORTAL_HALF_HEIGHT + std::fabs(m_vecNormal.z) * PORTAL_HALF_DEPTH);
+    UTIL_SetSize(pev, -bounds, bounds);
+    pev->scale = 0.65f;
     SetTouch(&CPortalSurface::ProjectileTouch);
     m_bPlaced = true;
 
@@ -437,8 +447,9 @@ void CPortalGun::FirePortal(int color)
     projectile->pev->movetype = MOVETYPE_FLY;
     projectile->pev->solid = SOLID_BBOX;
     projectile->pev->velocity = direction * PORTAL_PROJECTILE_SPEED;
-    UTIL_SetSize(projectile->pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),
-        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
+    UTIL_SetSize(projectile->pev, Vector(-PORTAL_PROJECTILE_HALF_SIZE, -PORTAL_PROJECTILE_HALF_SIZE, -PORTAL_PROJECTILE_HALF_SIZE),
+        Vector(PORTAL_PROJECTILE_HALF_SIZE, PORTAL_PROJECTILE_HALF_SIZE, PORTAL_PROJECTILE_HALF_SIZE));
+    projectile->pev->scale = 0.12f;
     projectile->SetTouch(&CPortalSurface::ProjectileTouch);
     ReplacePortal(color, projectile);
 
