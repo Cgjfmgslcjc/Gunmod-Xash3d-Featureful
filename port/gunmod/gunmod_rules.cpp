@@ -54,18 +54,14 @@ GunmodWeaponRule g_weapons[] =
     {"weapon_gateofbabylon", "weapon_gateofbabylon", false}
 };
 
+// Only Gunmod-defined ammo types belong here. Featureful owns all native
+// ammo types (9mm, 556, rockets, uranium, bolts, 357, buckshot, ARgrenades)
+// and their max-carry values through features/maxammo.cfg. Do not expose
+// native ammo through mp_allow_ammo, which would bypass that configuration.
 GunmodAmmoRule g_ammo[] =
 {
     {"AR2", 0},
-    {"9mm", 0},
-    {"rockets", 0},
-    {"uranium", 0},
-    {"bolts", 0},
-    {"357", 0},
-    {"556", 0},
-    {"ARgrenades", 0},
-    {"AR2grenades", 0},
-    {"buckshot", 0}
+    {"AR2grenades", 0}
 };
 
 cvar_t mp_gunmod = {"mp_gunmod", "1", FCVAR_SERVER};
