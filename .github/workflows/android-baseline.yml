@@ -18,10 +18,16 @@ permissions:
 
 jobs:
   android-apk:
-    name: Multi-ABI APK
+    name: APK (${{ matrix.abi }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      matrix:
+        abi:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86
+          - x86_64
     steps:
       - name: Checkout integration repository
         uses: actions/checkout@v4
@@ -63,14 +69,14 @@ jobs:
           set -o pipefail
 
       - name: Build partial Gunmod Android APK
-        run: bash scripts/build-android-baseline.sh --abi "arm64-v8a armeabi-v7a x86 x86_64"
+        run: bash scripts/build-android-baseline.sh --abi "${{ matrix.abi }}"
 
       - name: Upload partial Gunmod APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
-          name: gunmod-featureful-multiabi-extra-pak
+          name: gunmod-featureful-${{ matrix.abi }}-extra-pak
           path: |
-            dist/gunmod-featureful-arm64-v8a-armeabi-v7a-x86-x86_64-debug.apk
+            dist/gunmod-featureful-partial-${{ matrix.abi }}-debug.apk
             dist/apk-entries.txt
           if-no-files-found: error
           retention-days: 14
