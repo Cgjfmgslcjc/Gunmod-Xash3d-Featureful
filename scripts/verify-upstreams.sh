@@ -45,15 +45,9 @@ grep -Fq 'GameDLL_ExtensionPlayerSpawn(pPlayer);' scripts/apply-featureful-exten
 grep -Fq 'apply-featureful-world-precache.py' scripts/build-android-baseline.sh || fail "Android build does not apply the per-map weapon initialization hook"
 grep -Fq 'GunmodRules_PrecacheWeapons();' scripts/apply-featureful-world-precache.py || fail "Per-map weapon initialization callback is missing"
 [[ -f scripts/apply-featureful-player-transition.py ]] || fail "Temporary Featureful player transition fix is missing"
-[[ -f scripts/apply-featureful-crowbar-input.py ]] || fail "Temporary Featureful crowbar input adapter is missing"
-grep -Fq 'apply-featureful-crowbar-input.py' scripts/build-android-baseline.sh || fail "Android build does not enable native crowbar secondary input"
-grep -Fq 'void SecondaryAttack() override' scripts/apply-featureful-crowbar-input.py || fail "Crowbar throw is not routed through SecondaryAttack"
-grep -Fq 'GunmodCrowbarSecondaryAttack(m_pPlayer, this)' scripts/apply-featureful-crowbar-input.py || fail "Crowbar SecondaryAttack is not routed to the Gunmod throw handler"
 ! grep -Fq 'CGunmodCrowbarInputMonitor' port/gunmod/flying_crowbar.cpp || fail "Obsolete crowbar polling monitor is still present"
 grep -Fq 'GameDLL_ExtensionPlayerRestore(this);' scripts/apply-featureful-player-transition.py || fail "Player restore does not invoke Gunmod weapon transition repair"
-grep -Fq 'CROWBAR_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore the pinned Featureful crowbar source"
 grep -Fq 'apply-featureful-player-transition.py' scripts/build-android-baseline.sh || fail "Android build does not apply the player transition fix"
-python3 scripts/apply-featureful-crowbar-input.py upstream/halflife-featureful/dlls/crowbar.cpp --check || fail "Featureful crowbar input adapter cannot apply cleanly"
 if grep -R -nE 'git apply|apply-gunmod-rules|apply-ar2-disintegration|apply-ar2-ammo|apply-gunmod-crowbar|GUNMOD_PORT_ENABLE_GRAVGUN' scripts/build-android-baseline.sh patches 2>/dev/null; then
   fail "Build still contains a Featureful source patching step"
 fi
@@ -71,7 +65,7 @@ python3 scripts/audit-gunmod-source-parity.py || fail "Gunmod full-source parity
 python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset reference audit failed"
 python3 scripts/audit-gunmod-hud.py || fail "Gunmod HUD manifest audit failed"
 
-echo "OK: upstream pins, immutable Featureful source, extension overlay, and Gunmod source audits passed."
+echo "OK: upstream pins, immutable Featureful source, server-only extension overlay, and Gunmod source audits passed."
 echo "Launcher and Android package configuration are intentionally left to the original Featureful SDK launcher."
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
 
