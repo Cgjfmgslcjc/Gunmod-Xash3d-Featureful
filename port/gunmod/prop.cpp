@@ -32,9 +32,6 @@
 #include "shake.h"
 #include "prop.h"
 
-extern void GunmodRegisterPhysicsEntity(CBaseEntity* entity);
-extern void GunmodMarkPhysicsBounce(CBaseEntity* entity);
-
 extern void respawn( entvars_t *pev, bool fCopyCorpse );
 
 Vector UTIL_AngleVectorsF(const Vector &angles)
@@ -760,10 +757,6 @@ void CProp::DeployThink( void )
 
 void CProp::BounceTouch(CBaseEntity *pOther)
 {
-    // The engine performs its MOVETYPE_BOUNCE velocity reflection after the
-    // touch callback. Defer vertical restitution damping to the next StartFrame
-    // so it affects the final reflected velocity rather than being overwritten.
-    GunmodMarkPhysicsBounce(this);
 	if( pev->health <= 0 )
 	{
 		DieThink();
@@ -986,8 +979,6 @@ void CProp::PropRespawn()
 		SetTouch( &CProp::TolchokTouch );
 	pev->framerate = 1.0f;
 	UTIL_SetOrigin( pev, spawnOrigin );
-	if (!(pev->spawnflags & SF_PROP_FIXED))
-		GunmodRegisterPhysicsEntity(this);
 	m_owner2 = NULL;
 	m_attacker = NULL;
 }
