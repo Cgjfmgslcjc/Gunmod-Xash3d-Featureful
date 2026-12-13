@@ -146,12 +146,15 @@ public:
 			return;
 		}
 
+		const float frameTime = 0.05f;
 		const Vector velocityBeforeContact = m_vecPreviousVelocity;
 		Vector velocity = m_hTarget->pev->velocity;
 		const Vector velocityChange = velocity - velocityBeforeContact;
-		// MOVETYPE_BOUNCE supplies the collision response. Match the physical
-		// barrel's tangential collision friction by damping only the component
-		// parallel to the contacted surface; never erase the rebound normal.
+
+		// Detect a real impact from the velocity discontinuity. Gravity alone
+		// changes velocity only slightly over one monitor interval, so it does
+		// not trigger this response. Apply restitution once per impact rather
+		// than multiplying vertical speed on every grounded think.
 		if (velocityBeforeContact.LengthSqr() > 10000.0f &&
 			velocityChange.LengthSqr() > 6400.0f)
 		{
@@ -159,38 +162,38 @@ public:
 			const float normalSpeed = DotProduct(velocity, contactNormal);
 			const Vector normalVelocity = contactNormal * normalSpeed;
 			const Vector tangentVelocity = velocity - normalVelocity;
-			velocity = normalVelocity + tangentVelocity * 0.75f;
+			const float restitution = 0.45f;
+			const float impactFriction = 0.75f;
+			velocity = normalVelocity * restitution + tangentVelocity * impactFriction;
+
+			// Kill only tiny rebound energy; retain enough normal velocity for
+			// several visible, progressively smaller hops after a hard throw.
+			if (fabs(normalSpeed) < 22.0f)
+				velocity -= normalVelocity * restitution;
 			m_hTarget->pev->velocity = velocity;
 		}
 
 		if (FBitSet(m_hTarget->pev->flags, FL_ONGROUND))
 		{
-			// CProp uses 0.68 floor friction and damps vertical restitution to
-			// 45% (or settles small rebounds). Apply the same response to loose
-			// objects released by the Gravity Gun, without changing map pickups.
-			const float floorDamping = 0.68f;
-			m_hTarget->pev->velocity.x *= floorDamping;
-			m_hTarget->pev->velocity.y *= floorDamping;
-			if (fabs(m_hTarget->pev->velocity.z) < 35.0f)
+			// Continuous ground drag is time-based and deliberately mild. The
+			// old per-think 0.68 multiplier acted 20 times per second and made
+			// objects lose all sliding energy almost immediately.
+			const float groundDrag = exp(-1.5f * frameTime);
+			m_hTarget->pev->velocity.x *= groundDrag;
+			m_hTarget->pev->velocity.y *= groundDrag;
+			m_hTarget->pev->avelocity = m_hTarget->pev->avelocity * exp(-2.0f * frameTime);
+
+			if (fabs(m_hTarget->pev->velocity.z) < 12.0f)
 				m_hTarget->pev->velocity.z = 0.0f;
-			else
-				m_hTarget->pev->velocity.z *= 0.45f;
-			m_hTarget->pev->avelocity = m_hTarget->pev->avelocity * exp(-3.0f * 0.05f);
-			if (m_hTarget->pev->velocity.x * m_hTarget->pev->velocity.x +
-				m_hTarget->pev->velocity.y * m_hTarget->pev->velocity.y < 64.0f)
-			{
-				m_hTarget->pev->velocity.x = 0.0f;
-				m_hTarget->pev->velocity.y = 0.0f;
-			}
+
 			velocity = m_hTarget->pev->velocity;
-			if (velocity.LengthSqr() < 400.0f)
+			if (velocity.LengthSqr() < 225.0f)
 				++m_iRestFrames;
 			else
 				m_iRestFrames = 0;
 
-			// Let bounce physics resolve the landing and residual slide first.
-			// Align and restore the entity's original MOVETYPE only after it
-			// has genuinely settled, rather than on its first ground contact.
+			// Four quiet samples (about 0.2 s) are required before restoring
+			// the original movement type and settling the visual orientation.
 			if (m_iRestFrames >= 4)
 			{
 				GunmodAlignDroppedEntityToGround(m_hTarget, m_vecOriginalHeading);
