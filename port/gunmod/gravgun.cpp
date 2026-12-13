@@ -73,11 +73,28 @@ static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity)
 	if (trace.flFraction >= 1.0f || trace.fAllSolid || trace.vecPlaneNormal.z < 0.25f)
 		return;
 
-	// Preserve heading while aligning the object's up axis to the actual
-	// support plane. The trace is performed only after the object lands.
+	// Build a complete orientation from the support-plane normal and the
+	// object's previous heading projected onto that plane. This corrects
+	// pitch, yaw and roll; changing only pitch/roll leaves the heading wrong
+	// on sloped or sideways surfaces.
 	const float radiansToDegrees = 57.29577951308232f;
-	entity->pev->angles.x = static_cast<float>(atan2(-trace.vecPlaneNormal.x, trace.vecPlaneNormal.z) * radiansToDegrees);
-	entity->pev->angles.z = static_cast<float>(atan2(trace.vecPlaneNormal.y, trace.vecPlaneNormal.z) * radiansToDegrees);
+	const Vector normal = trace.vecPlaneNormal.Normalize();
+	UTIL_MakeVectors(entity->pev->angles);
+	Vector forward = gpGlobals->v_forward - normal * DotProduct(gpGlobals->v_forward, normal);
+	if (forward.LengthSqr() < 0.0001f)
+	{
+		Vector right = gpGlobals->v_right - normal * DotProduct(gpGlobals->v_right, normal);
+		forward = CrossProduct(normal, right);
+	}
+	if (forward.LengthSqr() < 0.0001f)
+		return;
+
+	forward = forward.Normalize();
+	Vector right = CrossProduct(forward, normal).Normalize();
+	const float horizontalLength = sqrt(forward.x * forward.x + forward.y * forward.y);
+	entity->pev->angles.x = static_cast<float>(atan2(-forward.z, horizontalLength) * radiansToDegrees);
+	entity->pev->angles.y = static_cast<float>(atan2(forward.y, forward.x) * radiansToDegrees);
+	entity->pev->angles.z = static_cast<float>(atan2(-right.z, normal.z) * radiansToDegrees);
 	entity->pev->avelocity = g_vecZero;
 	entity->pev->fixangle = 1;
 }
@@ -249,16 +266,15 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	if (FBitSet(target->pev->flags, FL_KILLME))
 		return 0.0f;
 
-	// Use the same native bounce movement as Gunmod grenades and satchels.
-	// Do not replace the entity's existing Touch callback: its own class may
-	// need that callback for damage, pickup, or other gameplay behavior.
+	// Every ordinary object leaving the Gravity Gun through the launch
+	// path must enter the same temporary bounce/settle lifecycle as a normal
+	// drop. Schedule before changing movetype so the monitor remembers the
+	// original TOSS mode and can restore it after the object comes to rest.
+	// Do not replace the entity's existing Touch callback.
 	if (stage == 3 && !isPickupEntity && !isPushableBrush &&
 		!GunmodHasNativeProjectilePhysics(targetClass) &&
 		target->pev->movetype == MOVETYPE_TOSS)
-	{
-		target->pev->movetype = MOVETYPE_BOUNCE;
-		target->pev->friction = 1.0f;
-	}
+		GunmodScheduleDropAlignment(target);
 	if (stage == 2)
 	{
 		UTIL_MakeVectors(attacker->pev->v_angle + attacker->pev->punchangle);
