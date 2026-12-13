@@ -771,7 +771,9 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 				UTIL_PropMoveUp( pOther->pev, 1.5 );
 				//if( Intersects( pOther ) )
 					//pOther->pev->origin.z += pOther->pev->size.z;
-				pev->velocity = pev->avelocity = g_vecZero;
+				// Move the obstructing entity out of the prop instead of
+				// zeroing the prop's velocity. Stopping the prop here made any
+				// repeated contact look like a hard freeze.
 				UTIL_SetOrigin( pOther->pev, pOther->pev->origin );
 
 				m_iTouchCounter = 0;
@@ -819,7 +821,11 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 	// the other entity's complete velocity: that injects unrelated momentum.
 
 	float dp = cos(M_PI / 180 * UTIL_AngleDiff(UTIL_VecToAngles(pev->velocity).y, pev->angles.y));
-	if (pev->flags & FL_ONGROUND || fabs(pev->velocity.z) < 40)
+	const TraceResult touchTrace = UTIL_GetGlobalTrace();
+	// A wall impact with little vertical velocity is still a wall impact.
+	// Use the collision plane (or FL_ONGROUND) instead of guessing from vz.
+	const bool floorContact = (pev->flags & FL_ONGROUND) || touchTrace.vecPlaneNormal.z > 0.7f;
+	if (floorContact)
 	{
 		CheckRotate();
 		if (m_shape == SHAPE_CYL_H)
@@ -827,7 +833,6 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 
 			pev->velocity.x *= fabs(dp) * 0.8 + 0.2;
 			pev->velocity.y *= fabs(dp) * 0.8 + 0.2;
-			pev->velocity.z -= 20;
 			pev->avelocity.x = -dp*pev->velocity.Length()* 1.5;
 			pev->avelocity.y = 0;
 			pev->avelocity.z = 0;
@@ -843,7 +848,6 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 			pev->velocity.z *= m_flFloorFriction;
 			pev->velocity.x *= m_flFloorFriction;
 			pev->velocity.y *= m_flFloorFriction;
-			pev->velocity.z -= 10;
 			pev->avelocity.y = pev->avelocity.y*0.4 + RANDOM_FLOAT(30, -30);
 		}
 		else if( m_shape == SHAPE_SPHERE )
@@ -865,7 +869,9 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 	else
 	{
 		{
-			pev->velocity.z *= 0.3;
+			// MOVETYPE_BOUNCE has already reflected the impact velocity
+			// against the collision plane. Damp only tangential motion; scaling
+			// vz here erased wall/floor rebounds and made props stick.
 			pev->velocity.y *= m_flCollideFriction;
 			pev->velocity.x *= m_flCollideFriction;
 			if( m_shape != SHAPE_SPHERE )
@@ -926,8 +932,8 @@ void CProp::Spawn(void)
 		minsH = Vector(-10, -10, -10);
 		maxsH = Vector(10, 10, 13);
 	}
-	m_flCollideFriction = 0.7;
-	m_flFloorFriction = 0.5;
+	m_flCollideFriction = 0.9;
+	m_flFloorFriction = 0.82;
 	if( !(pev->spawnflags & SF_PROP_FIXED ) )
 	{
 		UTIL_SetSize( pev, minsH, maxsH );
