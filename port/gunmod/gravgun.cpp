@@ -61,6 +61,42 @@ static bool GunmodIsPickupEntityClass(const char* classname)
 		!strcmp(classname, "weaponbox");
 }
 
+static bool GunmodHasNativeProjectilePhysics(const char* classname)
+{
+	return classname &&
+		(!strcmp(classname, "grenade") ||
+		 !strcmp(classname, "monster_satchel") ||
+		 !strcmp(classname, "mp5grenade"));
+}
+
+// Xash3D's MOVETYPE_BOUNCE uses backoff = 2 - friction. Therefore,
+// friction = 2 - sqrt(0.2) gives a normal rebound speed whose kinetic
+// energy is 20% of the incoming normal kinetic energy.
+static void GunmodPrepareGravGunBounce(CBaseEntity* ent)
+{
+	if (!ent || !ent->pev)
+		return;
+
+	const char* classname = STRING(ent->pev->classname);
+	if (GunmodHasNativeProjectilePhysics(classname) ||
+		ent->IsPlayer() || FBitSet(ent->pev->flags, FL_MONSTER))
+		return;
+
+	if (ent->pev->solid == SOLID_TRIGGER)
+		ent->pev->solid = SOLID_BBOX;
+
+	if (ent->pev->movetype == MOVETYPE_TOSS ||
+		ent->pev->movetype == MOVETYPE_BOUNCE ||
+		ent->pev->movetype == MOVETYPE_FLY ||
+		ent->pev->movetype == MOVETYPE_STEP)
+	{
+		ent->pev->movetype = MOVETYPE_BOUNCE;
+		ent->pev->gravity = 1.0f;
+		ent->pev->friction = 1.5527864f;
+		UTIL_SetOrigin(ent->pev, ent->pev->origin);
+	}
+}
+
 static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
 {
 	if (!target || !target->pev || !attacker || !attacker->pev)
@@ -489,6 +525,7 @@ void CGravGun::Attack(void)
 			//if (crosent->pev->flags& FL_ONGROUND) { pev->velocity = pev->velocity * 0.95; };
 
 			//GunmodTouchGravGun(crossent, m_pPlayer, 3);
+			GunmodPrepareGravGunBounce(crossent);
 			Vector pusher = vecAiming;
 			pusher.x = pusher.x * m_fPushSpeed;
 			pusher.y = pusher.y * m_fPushSpeed;
@@ -925,12 +962,7 @@ void CGravGun::SecondaryAttack(void)
 		{
 			CBaseEntity* pickup = m_hAimentEntity;
 			UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
-			pickup->pev->solid = SOLID_BBOX;
-			// Keep pickups on ordinary toss physics after release. Forcing
-			// MOVETYPE_BOUNCE plus a custom friction value made them retain
-			// excessive rebound energy instead of settling naturally.
-			pickup->pev->movetype = MOVETYPE_TOSS;
-			pickup->pev->gravity = 1.0f;
+			GunmodPrepareGravGunBounce(pickup);
 			pickup->pev->velocity = gpGlobals->v_forward * 340.0f +
 				m_pPlayer->pev->velocity;
 			pickup->pev->velocity.z += 90.0f;
@@ -938,6 +970,8 @@ void CGravGun::SecondaryAttack(void)
 				RANDOM_FLOAT(-120, 120), RANDOM_FLOAT(-90, 90));
 			UTIL_SetOrigin(pickup->pev, pickup->pev->origin);
 		}
+		if (m_hAimentEntity)
+			GunmodPrepareGravGunBounce(m_hAimentEntity);
 		StopGrab(false);
 		m_flNextGravgunAttack = gpGlobals->time + 0.75;
 		return;
