@@ -104,17 +104,18 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	const bool isPushableBrush = targetClass && !strcmp(targetClass, "func_pushable");
 	const bool isPickupEntity = GunmodIsPickupEntityClass(targetClass);
 
-	// Give ordinary loose objects persistent bounce physics after Gravity
-	// Gun interaction. MOVETYPE_TOSS stops on its first floor contact, while
-	// MOVETYPE_BOUNCE preserves rebound and lets horizontal momentum continue.
-	// Do not restore TOSS on landing: that was cutting off the first bounce.
+	// Do not alter ordinary entity physics while merely searching for or
+	// holding a target (stages 0-2). Switch TOSS to BOUNCE only when the
+	// Gravity Gun actually launches it (stage 3), so the held object retains
+	// its native movement and friction until release.
 	// Custom props and native projectiles keep their own collision response.
-	if (!isPickupEntity && !isPushableBrush &&
+	if (stage == 3 && !isPickupEntity && !isPushableBrush &&
 		!GunmodHasNativeProjectilePhysics(targetClass) &&
 		target->pev->movetype == MOVETYPE_TOSS)
 	{
 		target->pev->movetype = MOVETYPE_BOUNCE;
-		// Xash3D bounce backoff is (2 - friction).
+		// Xash3D uses (2 - friction) as the collision backoff.
+		// 1.29289322 retains about 70.7% of the impact-normal velocity.
 		target->pev->friction = 1.29289322f;
 	}
 
