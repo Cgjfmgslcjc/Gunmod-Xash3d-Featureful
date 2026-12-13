@@ -189,8 +189,13 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 	// MOVETYPE_TOSS stops dead on its first ground contact. Temporarily use
 	// GoldSrc's native bounce physics while the dropped object lands/slides;
 	// the monitor restores its original movement type once it comes to rest.
-	if (target->pev->movetype == MOVETYPE_TOSS)
+	if (target->pev->movetype == MOVETYPE_TOSS ||
+		target->pev->movetype == MOVETYPE_FLY ||
+		target->pev->movetype == MOVETYPE_STEP)
 	{
+		// A Gravity Gun launch is a physics impulse, not merely a velocity
+		// assignment. Normalize ordinary movable entities to native bounce
+		// physics so gravity, collision response and ground contact all run.
 		target->pev->movetype = MOVETYPE_BOUNCE;
 		target->pev->friction = 1.0f;
 	}
@@ -321,15 +326,15 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	if (FBitSet(target->pev->flags, FL_KILLME))
 		return 0.0f;
 
-	// Use the same native bounce movement as Gunmod grenades and satchels.
-	// Every ordinary object leaving the Gravity Gun through the launch path
-	// enters the same temporary bounce/settle lifecycle as a normal drop.
-	// Schedule before changing movetype so the monitor remembers the original
-	// TOSS mode and can restore it after the object comes to rest.
-	// Do not replace the entity's existing Touch callback.
+	// A Gravity Gun launch must enter real physics for ordinary loose
+	// entities, including objects whose map defaults are FLY or STEP.
+	// Keep pickups, pushable BSP brushes and Gunmod-native projectiles on
+	// their class-specific movement paths.
 	if (stage == 3 && !isPickupEntity && !isPushableBrush &&
 		!GunmodHasNativeProjectilePhysics(targetClass) &&
-		target->pev->movetype == MOVETYPE_TOSS)
+		(target->pev->movetype == MOVETYPE_TOSS ||
+		 target->pev->movetype == MOVETYPE_FLY ||
+		 target->pev->movetype == MOVETYPE_STEP))
 		GunmodScheduleDropAlignment(target);
 	if (stage == 2)
 	{
