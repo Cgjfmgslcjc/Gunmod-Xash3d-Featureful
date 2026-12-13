@@ -191,6 +191,14 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 	if (!target || !target->pev || FBitSet(target->pev->flags, FL_KILLME))
 		return;
 
+	// CProp already owns its complete bounce/touch/settling lifecycle through
+	// BounceTouch() and AngleThink(). A second drop monitor would damp its
+	// velocity and rewrite its orientation concurrently with that native
+	// prop logic, producing conflicting landing behavior.
+	const char* targetClass = STRING(target->pev->classname);
+	if (targetClass && !strcmp(targetClass, "prop"))
+		return;
+
 	CGravGunDropAlign* monitor = GetClassPtr((CGravGunDropAlign*)nullptr);
 	monitor->Spawn();
 	monitor->m_hTarget = target;
