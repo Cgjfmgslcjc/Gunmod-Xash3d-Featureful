@@ -69,6 +69,128 @@ static bool GunmodHasNativeProjectilePhysics(const char* classname)
 		 !strcmp(classname, "mp5grenade"));
 }
 
+struct GunmodBounceMotionEntry
+{
+	EHANDLE entity;
+	Vector lastHorizontalVelocity;
+};
+
+static std::vector<GunmodBounceMotionEntry> g_GunmodBounceMotionEntries;
+static EHANDLE g_hGunmodBounceFrictionMonitor;
+
+class CGunmodBounceFrictionMonitor final : public CBaseEntity
+{
+public:
+	void Spawn() override
+	{
+		pev->classname = MAKE_STRING("gunmod_bounce_friction_monitor");
+		pev->movetype = MOVETYPE_NONE;
+		pev->solid = SOLID_NOT;
+		SetThink(&CGunmodBounceFrictionMonitor::MonitorThink);
+		pev->nextthink = gpGlobals->time + 0.01f;
+	}
+
+	int ObjectCaps() override { return FCAP_DONT_SAVE; }
+
+	void EXPORT MonitorThink()
+	{
+		const float frameTime = gpGlobals->frametime > 0.0f ? gpGlobals->frametime : 0.01f;
+		float friction = CVAR_GET_FLOAT("sv_friction");
+		float stopSpeed = CVAR_GET_FLOAT("sv_stopspeed");
+		if (friction <= 0.0f)
+			friction = 4.0f;
+		if (stopSpeed <= 0.0f)
+			stopSpeed = 100.0f;
+
+		for (size_t i = 0; i < g_GunmodBounceMotionEntries.size();)
+		{
+			GunmodBounceMotionEntry& entry = g_GunmodBounceMotionEntries[i];
+			CBaseEntity* entity = entry.entity.Entity<CBaseEntity>();
+			if (!entity || !entity->pev || entity->pev->movetype != MOVETYPE_BOUNCE ||
+				FBitSet(entity->pev->flags, FL_KILLME))
+			{
+				g_GunmodBounceMotionEntries.erase(g_GunmodBounceMotionEntries.begin() + i);
+				continue;
+			}
+
+			Vector horizontalVelocity = entity->pev->velocity;
+			horizontalVelocity.z = 0.0f;
+			float speed = horizontalVelocity.Length2D();
+
+			if (FBitSet(entity->pev->flags, FL_ONGROUND) && entity->pev->groundentity)
+			{
+				// Xash3D's toss physics clears the entire velocity vector below
+				// 30 units/s. Recover the cached tangent velocity, then apply
+				// ordinary sv_friction deceleration instead of an abrupt stop.
+				if (speed < 0.01f)
+				{
+					horizontalVelocity = entry.lastHorizontalVelocity;
+					speed = horizontalVelocity.Length2D();
+				}
+
+				if (speed > 0.01f)
+				{
+					const float control = speed < stopSpeed ? stopSpeed : speed;
+					float newSpeed = speed - frameTime * control * friction;
+					if (newSpeed < 0.25f)
+					{
+						horizontalVelocity = g_vecZero;
+						entry.lastHorizontalVelocity = g_vecZero;
+					}
+					else
+					{
+						horizontalVelocity = horizontalVelocity * (newSpeed / speed);
+						entry.lastHorizontalVelocity = horizontalVelocity;
+					}
+					entity->pev->velocity.x = horizontalVelocity.x;
+					entity->pev->velocity.y = horizontalVelocity.y;
+				}
+			}
+			else if (speed > 0.01f)
+			{
+				// Preserve the last in-flight tangent component for the frame
+				// in which the engine's low-speed ground stop clears velocity.
+				entry.lastHorizontalVelocity = horizontalVelocity;
+			}
+
+			++i;
+		}
+
+		pev->nextthink = gpGlobals->time + 0.01f;
+	}
+};
+
+LINK_ENTITY_TO_CLASS(gunmod_bounce_friction_monitor, CGunmodBounceFrictionMonitor);
+
+static void GunmodTrackBounceEntity(CBaseEntity* entity)
+{
+	if (!entity || !entity->pev || entity->pev->movetype != MOVETYPE_BOUNCE)
+		return;
+
+	for (GunmodBounceMotionEntry& entry : g_GunmodBounceMotionEntries)
+	{
+		if (entry.entity.Entity<CBaseEntity>() == entity)
+			return;
+	}
+
+	GunmodBounceMotionEntry entry;
+	entry.entity = entity;
+	entry.lastHorizontalVelocity = entity->pev->velocity;
+	entry.lastHorizontalVelocity.z = 0.0f;
+	g_GunmodBounceMotionEntries.push_back(entry);
+
+	if (!g_hGunmodBounceFrictionMonitor)
+	{
+		CGunmodBounceFrictionMonitor* monitor =
+			GetClassPtr(static_cast<CGunmodBounceFrictionMonitor*>(nullptr));
+		if (monitor)
+		{
+			monitor->Spawn();
+			g_hGunmodBounceFrictionMonitor = monitor;
+		}
+	}
+}
+
 static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
 {
 	if (!target || !target->pev || !attacker || !attacker->pev)
@@ -143,6 +265,7 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		target->pev->movetype = MOVETYPE_BOUNCE;
 		// Xash3D uses (2 - friction) as the collision backoff.
 		target->pev->friction = 1.29289322f;
+		GunmodTrackBounceEntity(target);
 	}
 	if (stage == 2)
 	{
