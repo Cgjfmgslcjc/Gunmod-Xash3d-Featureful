@@ -108,7 +108,6 @@ public:
 	int m_iRestFrames;
 	Vector m_vecOriginalHeading;
 	Vector m_vecPreviousVelocity;
-	bool m_bHadGroundContact;
 
 	void Spawn() override
 	{
@@ -120,7 +119,6 @@ public:
 		m_iOriginalMoveType = MOVETYPE_TOSS;
 		m_iRestFrames = 0;
 		m_vecPreviousVelocity = g_vecZero;
-		m_bHadGroundContact = false;
 		SetThink(&CGravGunDropAlign::AlignThink);
 		pev->nextthink = gpGlobals->time + 0.05f;
 	}
@@ -230,6 +228,7 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 	monitor->m_hTarget = target;
 	monitor->m_iOriginalMoveType = target->pev->movetype;
 	monitor->m_flOriginalFriction = target->pev->friction;
+	monitor->m_vecPreviousVelocity = target->pev->velocity;
 	UTIL_MakeVectors(target->pev->angles);
 	monitor->m_vecOriginalHeading = gpGlobals->v_forward;
 
