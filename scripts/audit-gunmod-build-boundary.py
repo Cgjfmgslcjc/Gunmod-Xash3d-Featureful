@@ -130,7 +130,7 @@ def main() -> int:
         "LINK_ENTITY_TO_CLASS(gateofbabylon_bolt, CGateOfBabylonBolt)",
         "MAX_GATE_SPAWNERS = 7",
         "SecondaryFireType::ALTERNATIVE_FIRE",
-        "FireBolt(false)",
+        "FireBolt(true)",
         "GATE_BOLT_AIR_SPEED = 2700.0f",
         "GATE_BOLT_WATER_SPEED = 2000.0f",
         "GunmodGateBoltTouchGravGun",
