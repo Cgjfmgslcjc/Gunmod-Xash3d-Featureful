@@ -9,6 +9,7 @@
 #include "gunmod_weapon_ids.h"
 #include "flying_crowbar.h"
 #include "gateofbabylon.h"
+#include "ar2_server.h"
 
 bool UTIL_PrecacheOtherWeapon(const char* szClassname);
 
@@ -279,7 +280,6 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 bool GunmodRules_PrecacheWeapons()
 {
     // These are map-lifetime services, not conditional weapon grants.
-    GunmodStartFlyingCrowbarInputMonitor();
     GunmodGateOfBabylon_OnMapTransition();
 
     if (!GunmodRules_CustomWeaponsEnabled())
@@ -334,4 +334,18 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
     // This callback is invoked only for non-Co-op multiplayer spawns. It
     // restores Gunmod's mp_allow_weapon/mp_allow_ammo-driven starting kit.
     GunmodRules_GiveSpawnLoadout(player);
+}
+
+
+void GameDLL_ExtensionPlayerRestore(CBasePlayer* player)
+{
+#ifndef CLIENT_DLL
+    if (!player)
+        return;
+    // Run after Featureful RenewItems() has reattached the restored inventory.
+    // Re-resolve AR2 ammo slots against this map's registry and rebuild Gate
+    // spawners only after the owner/player pointers are valid.
+    GunmodAR2_OnPlayerRestore(player);
+    GunmodGateOfBabylon_OnPlayerRestore(player);
+#endif
 }
