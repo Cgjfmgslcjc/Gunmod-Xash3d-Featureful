@@ -112,13 +112,14 @@ public:
     bool IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner);
     void ResetAfterMapTransition()
     {
-        // The weapon itself crosses levels, but its portal entities do not.
-        // Clear all stale EHANDLEs so secondary fire can create fresh portals.
+        // Called from Restore, after the weapon's saved portal count and
+        // handles have been read. Portal entities are map-local and cannot be
+        // trusted across a level transition, so remember how many to rebuild.
+        m_iPendingSpawnerCount = Q_max(0, Q_min(m_iSpawnerCount, MAX_GATE_SPAWNERS));
         RemoveAllSpawners();
-        m_iSpawnerCount = 0;
-        m_flNextPrimaryAttack = 0.0f;
-        m_flNextSecondaryAttack = 0.0f;
-        m_flTimeWeaponIdle = 0.0f;
+        m_flNextPrimaryAttack = UTIL_WeaponTimeBase();
+        m_flNextSecondaryAttack = UTIL_WeaponTimeBase();
+        m_flTimeWeaponIdle = UTIL_WeaponTimeBase();
     }
     CBasePlayer* GetOwnerPlayer() const { return m_pPlayer; }
     bool IsActiveForPlayer() const;
@@ -127,8 +128,10 @@ private:
     void RemoveAllSpawners();
     void CompactSpawnerList();
     bool AddSpawner();
+    void EnsureRestoredSpawners();
 
     int m_iSpawnerCount{0};
+    int m_iPendingSpawnerCount{0};
     EHANDLE m_hSpawners[MAX_GATE_SPAWNERS];
     static TYPEDESCRIPTION m_SaveData[];
 
@@ -595,7 +598,10 @@ bool CGateOfBabylon::AddToPlayer(CBasePlayer* player)
 
 bool CGateOfBabylon::Deploy()
 {
-    return CConfigurableWeapon::Deploy();
+    const bool deployed = CConfigurableWeapon::Deploy();
+    if (deployed)
+        EnsureRestoredSpawners();
+    return deployed;
 }
 
 void CGateOfBabylon::Holster()
@@ -653,6 +659,19 @@ bool CGateOfBabylon::AddSpawner()
     return true;
 }
 
+void CGateOfBabylon::EnsureRestoredSpawners()
+{
+    if (!m_pPlayer || m_iPendingSpawnerCount <= 0)
+        return;
+
+    while (m_iPendingSpawnerCount > 0 && m_iSpawnerCount < MAX_GATE_SPAWNERS)
+    {
+        if (!AddSpawner())
+            return;
+        --m_iPendingSpawnerCount;
+    }
+}
+
 bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner)
 {
     if (!spawner)
@@ -675,6 +694,7 @@ bool CGateOfBabylon::IntersectsOtherSpawner(const CGateOfBabylonSpawner* spawner
 
 void CGateOfBabylon::PrimaryAttack()
 {
+    EnsureRestoredSpawners();
     CompactSpawnerList();
     bool fired = false;
 
@@ -712,6 +732,7 @@ void CGateOfBabylon::PrimaryAttack()
 
 void CGateOfBabylon::SecondaryAttack()
 {
+    EnsureRestoredSpawners();
     CompactSpawnerList();
     if (m_iSpawnerCount >= MAX_GATE_SPAWNERS)
         RemoveAllSpawners();
@@ -744,10 +765,17 @@ int CGateOfBabylon::Restore(CRestore& restore)
     if (!CConfigurableWeapon::Restore(restore))
         return 0;
     const int result = restore.ReadFields("CGateOfBabylon", this, m_SaveData, ARRAYSIZE(m_SaveData));
+    if (!result)
+        return 0;
     if (m_iSpawnerCount < 0)
         m_iSpawnerCount = 0;
     if (m_iSpawnerCount > MAX_GATE_SPAWNERS)
         m_iSpawnerCount = MAX_GATE_SPAWNERS;
+
+    // W_Precache runs before transition entities are restored. Do the actual
+    // portal cleanup here, then lazily recreate the same number on Deploy or
+    // the first attack after the player/weapon references are fully restored.
+    ResetAfterMapTransition();
     return result;
 }
 } // namespace
