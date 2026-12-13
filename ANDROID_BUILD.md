@@ -20,19 +20,21 @@ The pinned Featureful source snapshot is:
 
 The engine snapshot is from 2026-10-21; the Featureful snapshot is from 2026-12-11 (latest upstream `featureful` branch commit at the time of this update). Keep these pins explicit and review compatibility changes before advancing either one. See [ENGINE_ABI_AUDIT.md](ENGINE_ABI_AUDIT.md) for the engine callback-table comparison and the remaining declaration-level ABI caveat.
 
-## Native game libraries
+## Native game libraries and strict client/server boundary
 
 Featureful's CMake build creates two independent shared libraries:
 
-- Server game DLL target: `server`, with `SERVER_LIBRARY_NAME=hl`.
-- Client game DLL target: `client`.
+- Server game target: `server`. The external Gunmod overlay adds all Gunmod gameplay, weapons, entities and server rules here.
+- Client game target: `client`. It receives **no Gunmod additions**: no Gunmod translation units, metadata mirrors, include directories or compile definitions. Its sources remain the pinned Featureful SDK client sources.
 
-On Android, Xash3D's library naming scheme requires the OS and architecture suffix, and the APK must retain the `lib` prefix. For the primary ABI, the expected packaged paths are:
+The build-time adapters modify only server-side Featureful translation units (`game.cpp`, `multiplay_gamerules.cpp`, `world.cpp` and `player.cpp`). The shared `dlls/crowbar.cpp` adapter is deliberately disabled because Featureful also compiles that source into its client library.
+
+On Android, Xash3D's library naming scheme requires the OS and architecture suffix, and the APK retains the `lib` prefix. ARM64 paths include:
 
 - `lib/arm64-v8a/libhl_android_arm64.so`
 - `lib/arm64-v8a/libclient_android_arm64.so`
 
-These are actual ELF shared objects. A Windows `.dll` is not renamed or loaded on Android.
+The same two SDK game-library targets are built for `armeabi-v7a`, `x86` and `x86_64` when the pinned SDK and NDK support them. These are ELF shared objects; Windows `.dll` files are not used on Android.
 
 ## Runtime assets
 
@@ -48,13 +50,13 @@ The integration build replaces Featureful's original minimal English launcher wi
 
 ## Android native compile workflow
 
-A separate GitHub Actions workflow, `.github/workflows/android-native-compile.yml`, compiles the ARM64 server and client native libraries when port sources or integration patches change. It runs:
+The separate `.github/workflows/android-native-compile.yml` workflow builds each supported Android ABI in its own matrix job. Each job compiles the Featureful server and stock client libraries; the artifact contains both outputs for that ABI. The build command is:
 
 ```sh
-bash scripts/build-android-baseline.sh --native-only
+bash scripts/build-android-baseline.sh --native-only --abi arm64-v8a
 ```
 
-This mode applies the ordered Featureful patches and source adapters, enables the Gunmod server source target, adds the Big Cock configurable weapon parameters to the Featureful client target, and invokes Gradle's `:app:externalNativeBuildDebug` task. It deliberately skips the launcher asset patch, `extras.pak` generation, APK assembly, and APK inspection. The workflow then collects `libhl_android_arm64.so` and `libclient_android_arm64.so`, checks their ELF machine type is AArch64, and uploads them as a 14-day GitHub Actions artifact named `gunmod-native-arm64-<commit>`. The latest complete ARM64 native-only build was validated by run [48561778675](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48561778675), commit `5f3c42d25efb6ffb12d2f140abe606b67db85049`. [Download the ARM64 native libraries](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48561778675/artifacts/16413044222): artifact ID `16413044222`, 30,924,168 bytes, expires 2026-12-24. This build includes the thrown-crowbar secondary-attack integration. The server library SHA-256 is `b797798efbcc2112b4cdbfbde6686e142bbb5270af7d75bbe2aaca102a528ac9`; the client library SHA-256 is `a8205c5b4657a5204a8190524132e88979cd0e5dc7b09b471a8e68cf6fa38e43`; archive SHA-256 is `ae01134ff2aea650e75e071853f1358cb00fdfccc9f5926b62d50f9f65612ea1`. ELF inspection confirms ARM64 shared objects and expected GameDLL entry points. It remains a native-library artifact; the Chinese launcher and direct-launch APK are built separately, and gameplay still requires device testing.
+Replace the ABI with `armeabi-v7a`, `x86` or `x86_64` to build the other targets. Native-only mode skips APK packaging. The workflow verifies the ELF machine type for each ABI and uploads a separate 14-day artifact named `gunmod-native-<abi>-<commit>`. These are native-library artifacts, not installable APKs.
 
 ## Android APK packaging and test build
 
@@ -66,17 +68,20 @@ git submodule update --init --recursive upstream/halflife-featureful
 bash scripts/verify-upstreams.sh
 ```
 
-The APK workflow applies the Featureful source adapters, preserves the original Featureful SDK launcher, compiles the ARM64 libraries, assembles the APK, and verifies that it contains both game libraries. Gradle's standard `assembleDebug` configuration applies the normal Android debug signing key; no custom release keystore or signing secret is used.
+The APK workflow applies only server-side Featureful adapters, preserves the original Featureful SDK launcher and client sources, compiles the server extension plus stock client library for all four Android ABIs, assembles the APK, and verifies that both game libraries are present for each ABI. Gradle's standard `assembleDebug` configuration applies the normal Android debug signing key; no custom release keystore or signing secret is used.
 
-A new ARM64 test APK will be uploaded as a GitHub Actions artifact after the workflow completes. The APK retains the original Featureful SDK launcher and contains the compiled game libraries. Device runtime testing is still required.
+A multi-ABI test APK is uploaded as the GitHub Actions artifact `gunmod-featureful-partial-multiabi` after the workflow completes. The APK retains the original Featureful SDK launcher and contains the compiled game libraries. Device runtime testing is still required.
 
 Native compilation and APK packaging are now verified. Full Gunmod parity and in-game behavior are still being tested feature by feature.
 
-## ABI rollout
+## Android ABI targets
 
-1. `arm64-v8a`: required first target.
-2. `armeabi-v7a`: add after the ARM64 game libraries and gameplay port are stable.
-3. `x86`: optional; not a release blocker.
+1. `arm64-v8a`: primary 64-bit ARM target.
+2. `armeabi-v7a`: 32-bit ARM compatibility.
+3. `x86`: 32-bit Intel/AMD compatibility.
+4. `x86_64`: 64-bit Intel/AMD compatibility.
+
+Each ABI is compiled and ELF-checked independently. An ABI is only considered supported after its native build job succeeds; unsupported upstream dependencies must be reported rather than silently omitted.
 
 The APK uses Featureful's existing `useLegacyPackaging = true` setting, which preserves the game libraries in the expected APK layout.
 
