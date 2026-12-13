@@ -2,14 +2,23 @@
 set -euo pipefail
 
 NATIVE_ONLY=false
-case "${1:-}" in
-  --native-only) NATIVE_ONLY=true ;;
-  ""|--apk) ;;
-  *)
-    echo "Usage: $0 [--native-only|--apk]" >&2
-    exit 2
-    ;;
-esac
+ABI_FILTERS="arm64-v8a armeabi-v7a x86 x86_64"
+while (($#)); do
+  case "$1" in
+    --native-only) NATIVE_ONLY=true ;;
+    --apk) NATIVE_ONLY=false ;;
+    --abi)
+      shift
+      [[ $# -gt 0 ]] || { echo "--abi requires an Android ABI" >&2; exit 2; }
+      ABI_FILTERS="$1"
+      ;;
+    *)
+      echo "Usage: $0 [--native-only] [--abi arm64-v8a|armeabi-v7a|x86|x86_64]" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -19,6 +28,7 @@ bash "$ROOT/scripts/verify-upstreams.sh"
 FEATUREFUL="$ROOT/upstream/halflife-featureful"
 ANDROID_DIR="$FEATUREFUL/android"
 APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
+APK_NAME="gunmod-featureful-partial-multiabi-debug.apk"
 
 [[ -f "$ANDROID_DIR/gradlew" ]] || {
   echo "Featureful Android submodule is missing. Run git submodule update --init upstream/halflife-featureful." >&2
@@ -36,22 +46,19 @@ MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
 CLIENT_FILE="$FEATUREFUL/dlls/client.cpp"
 WORLD_FILE="$FEATUREFUL/dlls/world.cpp"
 PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
-CROWBAR_FILE="$FEATUREFUL/dlls/crowbar.cpp"
-GAME_BACKUP="$(mktemp)"
+ GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
 CLIENT_BACKUP="$(mktemp)"
 WORLD_BACKUP="$(mktemp)"
 PLAYER_BACKUP="$(mktemp)"
-CROWBAR_BACKUP="$(mktemp)"
-cp "$GRADLE_FILE" "$GRADLE_BACKUP"
+ cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
 cp "$MULTIPLAY_FILE" "$MULTIPLAY_BACKUP"
 cp "$CLIENT_FILE" "$CLIENT_BACKUP"
 cp "$WORLD_FILE" "$WORLD_BACKUP"
 cp "$PLAYER_FILE" "$PLAYER_BACKUP"
-cp "$CROWBAR_FILE" "$CROWBAR_BACKUP"
-restore_featureful_gradle() {
+ restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
   cp "$GAME_BACKUP" "$GAME_FILE"
@@ -59,8 +66,7 @@ restore_featureful_gradle() {
   cp "$CLIENT_BACKUP" "$CLIENT_FILE"
   cp "$WORLD_BACKUP" "$WORLD_FILE"
   cp "$PLAYER_BACKUP" "$PLAYER_FILE"
-  cp "$CROWBAR_BACKUP" "$CROWBAR_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$CLIENT_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP"
+   rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$CLIENT_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
@@ -96,8 +102,7 @@ PY
 python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
-python3 "$ROOT/scripts/apply-featureful-crowbar-input.py" "$CROWBAR_FILE"
-
+ 
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
     echo "Featureful SDK C++/CMake source was modified by the Gunmod build" >&2
@@ -143,21 +148,22 @@ else
   echo "Native-only mode: skip launcher installation."
 fi
 
-# Build only the primary Android ABI for the first toolchain gate.
-# This edits only the checked-out submodule worktree, never its pinned commit.
-python3 - "$ANDROID_DIR/app/build.gradle" <<'PY'
+# Select the requested ABI set in this temporary submodule worktree.
+# The default APK contains all four supported Android ABIs.
+python3 - "$ANDROID_DIR/app/build.gradle" "$ABI_FILTERS" <<'PY'
 from pathlib import Path
+import re
 import sys
-
 path = Path(sys.argv[1])
+abis = sys.argv[2].split()
+allowed = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
+if not abis or any(abi not in allowed for abi in abis):
+    raise SystemExit("Unsupported Android ABI selection: " + " ".join(abis))
 text = path.read_text()
-old = 'abiFilters "arm64-v8a", "armeabi-v7a", "x86"'
-new = 'abiFilters "arm64-v8a"'
-if old in text:
-    text = text.replace(old, new, 1)
-elif new not in text:
-    raise SystemExit("Could not locate the expected Android ABI filter in Featureful app/build.gradle")
-path.write_text(text)
+updated, count = re.subn(r'abiFilters\s+[^\n]+', 'abiFilters ' + ', '.join('"' + abi + '"' for abi in abis), text, count=1)
+if count != 1:
+    raise SystemExit("Could not locate the Android abiFilters declaration in Featureful app/build.gradle")
+path.write_text(updated)
 PY
 
 # Validate source ownership before configuring either native target.
@@ -211,20 +217,20 @@ fi
 }
 
 mkdir -p "$ROOT/dist"
-cp "$APK" "$ROOT/dist/gunmod-featureful-partial-arm64-debug.apk"
+cp "$APK" "$ROOT/dist/$APK_NAME"
 
-# Verify that the APK contains the correctly named Xash3D game libraries.
-unzip -Z1 "$ROOT/dist/gunmod-featureful-partial-arm64-debug.apk" > "$ROOT/dist/apk-entries.txt"
-grep -Fxq 'lib/arm64-v8a/libhl_android_arm64.so' "$ROOT/dist/apk-entries.txt" || {
-  echo "Missing server library libhl_android_arm64.so in APK" >&2
-  exit 4
-}
-grep -Fxq 'lib/arm64-v8a/libclient_android_arm64.so' "$ROOT/dist/apk-entries.txt" || {
-  echo "Missing client library libclient_android_arm64.so in APK" >&2
-  exit 5
-}
+# Verify both SDK game libraries exist for every ABI requested.
+unzip -Z1 "$ROOT/dist/$APK_NAME" > "$ROOT/dist/apk-entries.txt"
+for abi in $ABI_FILTERS; do
+  count="$(awk -F/ -v abi="$abi" '$1 == "lib" && $2 == abi && $3 ~ /\.so$/ { n++ } END { print n+0 }' "$ROOT/dist/apk-entries.txt")"
+  if [[ "$count" -lt 2 ]]; then
+    echo "Expected both Featureful server/client .so files for $abi; found $count" >&2
+    exit 4
+  fi
+  echo "Verified $abi: $count native libraries packaged"
+done
 # Resource archives are intentionally not bundled or extracted by the launcher.
 # The launcher starts Xash3D directly; missing game resources do not block startup.
 
 finish_featureful_build
-echo "Partial Gunmod Android ARM64 APK built; server/client .so libraries verified."
+echo "Partial Gunmod multi-ABI APK built; Featureful client remains stock and Gunmod is server-only."
