@@ -95,7 +95,7 @@ public:
     int ObjectCaps() override { return FCAP_ACROSS_TRANSITION; }
 
     void ReplacePortal(int color, CPortalSurface* portal);
-    CPortalSurface* GetPortal(int color) const
+    CPortalSurface* GetPortal(int color)
     {
         return color == 0 ? m_hBluePortal.Entity<CPortalSurface>()
                           : m_hOrangePortal.Entity<CPortalSurface>();
