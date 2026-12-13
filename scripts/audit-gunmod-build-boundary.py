@@ -13,7 +13,7 @@ EXPECTED = {
     "server": {
         "gunmod_rules.cpp", "prop.cpp", "gravgun.cpp", "ar2ball.cpp",
         "ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp",
-        "flying_crowbar.cpp", "bottle.cpp", "gmgrenade.cpp", "gateofbabylon.cpp",
+        "flying_crowbar.cpp", "bottle.cpp", "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp",
     },
     "client": {"gunmod_client_weapons.cpp"},
 }
@@ -103,16 +103,47 @@ def main() -> int:
         'WeaponNameAndId("ar2", WEAPON_AR2)',
         'WeaponNameAndId("big_cock", WEAPON_BIG_COCK)',
         'WeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON)',
+        'WeaponNameAndId("portalgun", WEAPON_PORTALGUN)',
         "weapons[WEAPON_GRAVGUN] = true;",
         "weapons[WEAPON_AR2] = true;",
         "weapons[WEAPON_BIG_COCK] = true;",
         "weapons[WEAPON_GATEOFBABYLON] = true;",
+        "weapons[WEAPON_PORTALGUN] = true;",
         "GunmodRules_RegisterCVars();",
         "GunmodRules_CustomWeaponsEnabled()",
     ):
         if token not in registry:
             failures.append(f"Featureful native weapon-registry adapter is missing: {token}")
 
+    portal = (GUNMOD / "portalgun.cpp").read_text(encoding="utf-8")
+    for token in (
+        "LINK_ENTITY_TO_CLASS(portal_surface, CPortalSurface)",
+        "LINK_WEAPON_TO_CLASS(weapon_portalgun, CPortalGun)",
+        "void CPortalGun::PrimaryAttack()",
+        "FirePortal(0);",
+        "void CPortalGun::SecondaryAttack()",
+        "FirePortal(1);",
+        "m_vecNormal = Normalize(trace.vecPlaneNormal)",
+        "const Vector exitVelocity",
+        "player->pev->velocity = exitVelocity;",
+        "m_flTeleportCooldown[clientIndex]",
+        "PORTAL_PLAYER_HALF_WIDTH",
+        "void GunmodPortalGun_OnMapTransition()",
+    ):
+        if token not in portal:
+            failures.append(f"Portal Gun implementation is missing: {token}")
+    if "portalgun.cpp" not in lists["server"]:
+        failures.append("Portal Gun implementation must be server-authoritative")
+    if "WEAPON_PORTALGUN 36" not in (GUNMOD / "gunmod_weapon_ids.h").read_text(encoding="utf-8"):
+        failures.append("Portal Gun extension weapon ID is missing")
+    if "weapon_portalgun" not in rules or "GunmodPortalGun_OnMapTransition();" not in rules:
+        failures.append("Portal Gun map lifecycle or spawn allow-list integration is missing")
+    package_script = (ROOT / "scripts" / "package-gunmod-assets.py").read_text(encoding="utf-8")
+    if '"sprites/weapon_portalgun.txt"' not in package_script:
+        failures.append("Portal Gun HUD metadata is missing from Android PAK requirements")
+    client = (GUNMOD / "gunmod_client_weapons.cpp").read_text(encoding="utf-8")
+    if "LINK_WEAPON_TO_CLASS(weapon_portalgun, CPortalGunClient)" not in client:
+        failures.append("Portal Gun client weapon metadata registration is missing")
     ar2 = (GUNMOD / "ar2.cpp").read_text(encoding="utf-8")
     if '#include "ar2_server.h"' not in ar2:
         failures.append("shared ar2.cpp does not use isolated AR2 server service API")
