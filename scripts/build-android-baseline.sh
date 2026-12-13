@@ -95,7 +95,6 @@ python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-featureful-crowbar-input.py" "$CROWBAR_FILE"
-python3 "$ROOT/scripts/apply-gunmod-physics-friction.py" "$CLIENT_FILE"
 
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
