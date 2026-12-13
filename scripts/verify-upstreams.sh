@@ -47,6 +47,8 @@ grep -Fq 'GunmodRules_PrecacheWeapons();' scripts/apply-featureful-world-precach
 [[ -f scripts/apply-featureful-player-transition.py ]] || fail "Temporary Featureful player transition fix is missing"
 [[ -f scripts/apply-featureful-crowbar-input.py ]] || fail "Temporary Featureful crowbar input adapter is missing"
 grep -Fq 'apply-featureful-crowbar-input.py' scripts/build-android-baseline.sh || fail "Android build does not enable native crowbar secondary input"
+grep -Fq 'GunmodCrowbarSecondaryAttack(m_pPlayer, this)' scripts/apply-featureful-crowbar-input.py || fail "Native crowbar secondary attack is not routed to the Gunmod throw handler"
+grep -Fq 'GameDLL_ExtensionPlayerRestore(this);' scripts/apply-featureful-player-transition.py || fail "Player restore does not invoke Gunmod weapon transition repair"
 grep -Fq 'CROWBAR_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore the pinned Featureful crowbar source"
 grep -Fq 'apply-featureful-player-transition.py' scripts/build-android-baseline.sh || fail "Android build does not apply the player transition fix"
 python3 scripts/apply-featureful-crowbar-input.py upstream/halflife-featureful/dlls/crowbar.cpp --check || fail "Featureful crowbar input adapter cannot apply cleanly"
