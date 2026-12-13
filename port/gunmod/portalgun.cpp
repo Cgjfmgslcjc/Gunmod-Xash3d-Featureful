@@ -144,7 +144,8 @@ void CPortalSurface::Spawn()
     pev->angles = UTIL_VecToAngles(m_vecNormal);
     pev->avelocity = Vector(0, 0, 0);
     UTIL_SetOrigin(pev, pev->origin);
-    UTIL_SetSize(pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),\n        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
+    UTIL_SetSize(pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),
+        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
     SetThink(&CPortalSurface::PortalThink);
     pev->nextthink = gpGlobals->time + PORTAL_THINK_INTERVAL;
 }
@@ -413,7 +414,8 @@ void CPortalGun::FirePortal(int color)
     projectile->pev->movetype = MOVETYPE_FLY;
     projectile->pev->solid = SOLID_BBOX;
     projectile->pev->velocity = direction * PORTAL_PROJECTILE_SPEED;
-    UTIL_SetSize(projectile->pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),\n        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
+    UTIL_SetSize(projectile->pev, Vector(-PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH, -PORTAL_HALF_DEPTH),
+        Vector(PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH, PORTAL_HALF_DEPTH));
     projectile->SetTouch(&CPortalSurface::ProjectileTouch);
     ReplacePortal(color, projectile);
 
