@@ -12,12 +12,12 @@
 namespace
 {
 constexpr float PORTAL_PROJECTILE_SPEED = 1200.0f;
-constexpr float PORTAL_HALF_WIDTH = 32.0f;
-constexpr float PORTAL_HALF_HEIGHT = 48.0f;
+constexpr float PORTAL_HALF_WIDTH = 40.0f;
+constexpr float PORTAL_HALF_HEIGHT = 56.0f;
 // Keep the complete player hull inside the aperture, not just its center.
 constexpr float PORTAL_PLAYER_HALF_WIDTH = 16.0f;
 constexpr float PORTAL_PLAYER_HALF_HEIGHT = 36.0f;
-constexpr float PORTAL_EXIT_OFFSET = 40.0f;
+constexpr float PORTAL_EXIT_OFFSET = 48.0f;
 constexpr float PORTAL_THINK_INTERVAL = 0.01f;
 constexpr int PORTAL_MAX_CLIENTS = 32;
 
@@ -225,10 +225,14 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
         previous <= 0.0f || currentDistance > 0.0f)
         return false;
 
-    const Vector velocity = player->pev->velocity;
-    if (Dot(velocity, m_vecNormal) >= -1.0f)
+    // The signed-distance crossing is authoritative. pev->velocity can
+    // still contain the previous movement frame when this think callback runs,
+    // so using it here incorrectly rejects legitimate slow/diagonal entries.
+    const Vector crossingDelta = currentCenter - previousCenter;
+    if (Dot(crossingDelta, m_vecNormal) >= -0.001f)
         return false;
 
+    const Vector velocity = player->pev->velocity;
     const float denominator = previous - currentDistance;
     if (denominator <= 0.001f)
         return false;
