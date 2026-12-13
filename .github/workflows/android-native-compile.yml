@@ -28,10 +28,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: gunmod-android-native-libs-${{ github.ref }}-${{ matrix.abi }}
-  cancel-in-progress: true
-
 jobs:
   android-native:
     strategy:
@@ -40,6 +36,9 @@ jobs:
         abi: [arm64-v8a, armeabi-v7a, x86, x86_64]
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    concurrency:
+      group: gunmod-android-native-libs-${{ github.ref }}-${{ matrix.abi }}
+      cancel-in-progress: true
     steps:
       - name: Checkout integration repository
         uses: actions/checkout@v4
@@ -90,7 +89,7 @@ jobs:
           yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
           set -o pipefail
 
-      - name: Compile ARM64 native libraries (no APK)
+      - name: Compile ${{ matrix.abi }} native libraries (no APK)
         run: bash scripts/build-android-baseline.sh --native-only --abi "${{ matrix.abi }}"
 
       - name: Collect and verify server/client libraries for ${{ matrix.abi }}
