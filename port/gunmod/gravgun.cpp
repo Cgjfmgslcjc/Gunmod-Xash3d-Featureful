@@ -943,8 +943,9 @@ void CGravGun::SecondaryAttack(void)
 			pickup->pev->solid = SOLID_BBOX;
 			pickup->pev->movetype = MOVETYPE_BOUNCE;
 			pickup->pev->gravity = 1.0f;
-			pickup->pev->bounce = 0.28f;
-			pickup->pev->friction = 1.5f;
+			// MOVETYPE_BOUNCE uses the engine's standard damped collision
+			// response; friction reduces the remaining slide after landing.
+			pickup->pev->friction = 0.8f;
 			pickup->pev->velocity = gpGlobals->v_forward * 340.0f +
 				m_pPlayer->pev->velocity;
 			pickup->pev->velocity.z += 90.0f;
