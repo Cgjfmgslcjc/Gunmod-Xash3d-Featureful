@@ -69,34 +69,6 @@ static bool GunmodHasNativeProjectilePhysics(const char* classname)
 		 !strcmp(classname, "mp5grenade"));
 }
 
-// Xash3D's MOVETYPE_BOUNCE uses backoff = 2 - friction. Therefore,
-// friction = 2 - sqrt(0.2) gives a normal rebound speed whose kinetic
-// energy is 20% of the incoming normal kinetic energy.
-static void GunmodPrepareGravGunBounce(CBaseEntity* ent)
-{
-	if (!ent || !ent->pev)
-		return;
-
-	const char* classname = STRING(ent->pev->classname);
-	if (GunmodHasNativeProjectilePhysics(classname) ||
-		ent->IsPlayer() || FBitSet(ent->pev->flags, FL_MONSTER))
-		return;
-
-	if (ent->pev->solid == SOLID_TRIGGER)
-		ent->pev->solid = SOLID_BBOX;
-
-	if (ent->pev->movetype == MOVETYPE_TOSS ||
-		ent->pev->movetype == MOVETYPE_BOUNCE ||
-		ent->pev->movetype == MOVETYPE_FLY ||
-		ent->pev->movetype == MOVETYPE_STEP)
-	{
-		ent->pev->movetype = MOVETYPE_BOUNCE;
-		ent->pev->gravity = 1.0f;
-		ent->pev->friction = 1.5527864f;
-		UTIL_SetOrigin(ent->pev, ent->pev->origin);
-	}
-}
-
 static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int stage)
 {
 	if (!target || !target->pev || !attacker || !attacker->pev)
@@ -522,10 +494,9 @@ void CGravGun::Attack(void)
 
 			EMIT_SOUND_DYN(ENT(pev), CHAN_VOICE, GRAV_SOUND_STARTUP, 0.1, ATTN_NORM, 0, 70 + RANDOM_LONG(0, 34));
 
-			//if (crosent->pev->flags& FL_ONGROUND) { pev->velocity = pev->velocity * 0.95; };
-
-			//GunmodTouchGravGun(crossent, m_pPlayer, 3);
-			GunmodPrepareGravGunBounce(crossent);
+			// Preserve native entity physics. Do not convert ordinary objects
+			// to MOVETYPE_BOUNCE: that changes their ground friction and
+			// leaves them sliding after the Gravity Gun interaction.
 			Vector pusher = vecAiming;
 			pusher.x = pusher.x * m_fPushSpeed;
 			pusher.y = pusher.y * m_fPushSpeed;
