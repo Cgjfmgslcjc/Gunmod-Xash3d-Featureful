@@ -96,24 +96,11 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	const bool isPushableBrush = targetClass && !strcmp(targetClass, "func_pushable");
 	const bool isPickupEntity = GunmodIsPickupEntityClass(targetClass);
 
-	// Preserve native BOUNCE physics: converting it to TOSS makes objects
-	// stop on contact instead of rebounding. FLY/STEP map objects still need
-	// temporary toss physics while controlled by the Gravity Gun.
-	const bool hasNativePhysicsHandler = targetClass &&
-		(!strcmp(targetClass, "grenade") ||
-		 !strcmp(targetClass, "monster_satchel") ||
-		 !strcmp(targetClass, "mp5grenade"));
-	if (!hasNativePhysicsHandler &&
-		(target->pev->movetype == MOVETYPE_FLY ||
-		 target->pev->movetype == MOVETYPE_STEP))
-	{
-		target->pev->movetype = MOVETYPE_TOSS;
-		// Match the engine's normal grenade/satchel world-gravity scale.
-		// A 0.5 multiplier made ordinary physics entities fall noticeably
-		// slower and feel weightless after Gravity Gun interaction.
-		target->pev->gravity = 1.0f;
-		target->pev->friction = 0.8f;
-	}
+	// Do not rewrite an entity's movement type, gravity, or friction when
+	// acquiring it. Pull() controls its velocity while held; changing these
+	// persistent physics properties made released objects retain altered
+	// bounce/drag behavior (and affected native projectile entities).
+
 	if (target->pev->movetype == MOVETYPE_PUSHSTEP)
 	{
 		if (!isPushableBrush)
@@ -939,11 +926,11 @@ void CGravGun::SecondaryAttack(void)
 			CBaseEntity* pickup = m_hAimentEntity;
 			UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
 			pickup->pev->solid = SOLID_BBOX;
-			pickup->pev->movetype = MOVETYPE_BOUNCE;
+			// Keep pickups on ordinary toss physics after release. Forcing
+			// MOVETYPE_BOUNCE plus a custom friction value made them retain
+			// excessive rebound energy instead of settling naturally.
+			pickup->pev->movetype = MOVETYPE_TOSS;
 			pickup->pev->gravity = 1.0f;
-			// MOVETYPE_BOUNCE uses the engine's standard damped collision
-			// response; friction reduces the remaining slide after landing.
-			pickup->pev->friction = 0.8f;
 			pickup->pev->velocity = gpGlobals->v_forward * 340.0f +
 				m_pPlayer->pev->velocity;
 			pickup->pev->velocity.z += 90.0f;
