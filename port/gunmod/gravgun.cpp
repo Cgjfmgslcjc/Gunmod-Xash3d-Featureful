@@ -266,10 +266,11 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	if (FBitSet(target->pev->flags, FL_KILLME))
 		return 0.0f;
 
-	// Every ordinary object leaving the Gravity Gun through the launch
-	// path must enter the same temporary bounce/settle lifecycle as a normal
-	// drop. Schedule before changing movetype so the monitor remembers the
-	// original TOSS mode and can restore it after the object comes to rest.
+	// Use the same native bounce movement as Gunmod grenades and satchels.
+	// Every ordinary object leaving the Gravity Gun through the launch path
+	// enters the same temporary bounce/settle lifecycle as a normal drop.
+	// Schedule before changing movetype so the monitor remembers the original
+	// TOSS mode and can restore it after the object comes to rest.
 	// Do not replace the entity's existing Touch callback.
 	if (stage == 3 && !isPickupEntity && !isPushableBrush &&
 		!GunmodHasNativeProjectilePhysics(targetClass) &&
