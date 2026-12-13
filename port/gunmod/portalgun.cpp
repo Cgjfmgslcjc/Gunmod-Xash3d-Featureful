@@ -284,7 +284,7 @@ void CPortalSurface::PortalThink()
     const int maxClients = Q_min(gpGlobals->maxClients, PORTAL_MAX_CLIENTS);
     for (int i = 1; i <= maxClients; ++i)
     {
-        CBasePlayer* player = UTIL_PlayerByIndex(i);
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (!player || !player->IsFullyAlive() || player->IsObserver())
             continue;
 
