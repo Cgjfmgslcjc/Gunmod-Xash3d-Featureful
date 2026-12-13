@@ -9,6 +9,8 @@
 #include "gunmod_weapon_ids.h"
 #include "flying_crowbar.h"
 #include "gateofbabylon.h"
+
+void GunmodPortalGun_OnMapTransition();
 #include "ar2_server.h"
 
 bool UTIL_PrecacheOtherWeapon(const char* szClassname);
@@ -51,7 +53,8 @@ GunmodWeaponRule g_weapons[] =
     {"weapon_snark", "weapon_snark", false},
     {"weapon_shockrifle", "weapon_shockrifle", false},
     {"weapon_big_cock", "weapon_big_cock", false},
-    {"weapon_gateofbabylon", "weapon_gateofbabylon", false}
+    {"weapon_gateofbabylon", "weapon_gateofbabylon", false},
+    {"weapon_portalgun", "weapon_portalgun", false}
 };
 
 // Only Gunmod-defined ammo types belong here. Featureful owns all native
@@ -277,6 +280,7 @@ bool GunmodRules_PrecacheWeapons()
 {
     // These are map-lifetime services, not conditional weapon grants.
     GunmodGateOfBabylon_OnMapTransition();
+    GunmodPortalGun_OnMapTransition();
 
     if (!GunmodRules_CustomWeaponsEnabled())
         return true;
@@ -292,7 +296,8 @@ bool GunmodRules_PrecacheWeapons()
         {"weapon_gravgun", WEAPON_GRAVGUN},
         {"weapon_ar2", WEAPON_AR2},
         {"weapon_big_cock", WEAPON_BIG_COCK},
-        {"weapon_gateofbabylon", WEAPON_GATEOFBABYLON}
+        {"weapon_gateofbabylon", WEAPON_GATEOFBABYLON},
+        {"weapon_portalgun", WEAPON_PORTALGUN}
     };
 
     bool success = true;
