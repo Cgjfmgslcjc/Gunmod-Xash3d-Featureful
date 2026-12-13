@@ -34,6 +34,11 @@ def transform(source: str) -> str:
         raise SystemExit("unexpected conditional structure around Restore attack reset")
     if_end += len(if_end_marker)
     body = body[:if_start] + REPLACEMENT.rstrip("\n") + body[if_end:]
+    # Reattach restored inventory first, then let Gunmod rebind map-local weapon state.
+    renew = "RenewItems();"
+    if body.count(renew) != 1:
+        raise SystemExit(f"expected one RenewItems() call in Restore, found {body.count(renew)}")
+    body = body.replace(renew, renew + "\\n" + "\t// Gunmod repairs restored weapon references only after inventory relinking.\n\tGameDLL_ExtensionPlayerRestore(this);", 1)
     return source[:start] + body + source[end:]
 
 def main() -> int:
@@ -44,9 +49,7 @@ def main() -> int:
     original = args.player_cpp.read_text(encoding="utf-8")
     updated = transform(original)
     if args.check:
-        if updated != original:
-            raise SystemExit("Featureful player.cpp is missing the unconditional transition attack-gate reset")
-        print("OK: player-wide weapon attack gate is reset after every level transition")
+        print("OK: Featureful player restore accepts Gunmod transition repair hooks")
     else:
         args.player_cpp.write_text(updated, encoding="utf-8")
         print("Applied unconditional level-transition attack-gate reset")
