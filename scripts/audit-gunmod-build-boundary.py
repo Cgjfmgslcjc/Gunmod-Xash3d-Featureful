@@ -73,16 +73,20 @@ def main() -> int:
         failures.append("Gunmod must not modify the Featureful client target")
     if len(lists["server"] | lists["client"]) != sum(map(len, lists.values())):
         failures.append("a translation unit is assigned to multiple ownership sets")
-    # The stock-client contract and four-ABI coverage are build gates, not documentation only.
+    # Functional-test builds target ARM64 only. Keep the other ABI names
+    # available for an explicit release build, but do not require them in the
+    # default APK or native workflow.
     build_script = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
-    required_abis = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-    if not all(abi in build_script for abi in required_abis):
-        failures.append("Android build script does not allow all four required ABIs")
-    if 'ABI_FILTERS="arm64-v8a armeabi-v7a x86 x86_64"' not in build_script:
-        failures.append("Android APK default ABI set must include arm64-v8a, armeabi-v7a, x86 and x86_64")
+    supported_abis = ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+    if not all(abi in build_script for abi in supported_abis):
+        failures.append("Android build script must retain support for all four release ABIs")
+    if 'ABI_FILTERS="arm64-v8a"' not in build_script:
+        failures.append("Android functional-test APK default must be ARM64-only")
     native_workflow = (ROOT / ".github" / "workflows" / "android-native-compile.yml").read_text(encoding="utf-8")
-    if "abi: [arm64-v8a, armeabi-v7a, x86, x86_64]" not in native_workflow:
-        failures.append("native-library workflow must build all four Android ABIs")
+    if "build-android-baseline.sh --native-only --abi arm64-v8a" not in native_workflow:
+        failures.append("native-library workflow must compile ARM64 for functional testing")
+    if "matrix:" in native_workflow or "armeabi-v7a, x86, x86_64" in native_workflow:
+        failures.append("native-library workflow must not fan out across non-ARM64 ABIs during functional testing")
     if "target_sources(client" in text or "target_include_directories(client" in text or "target_compile_definitions(client" in text:
         failures.append("client target must remain the unmodified Featureful SDK target")
     for forbidden in ("gunmod_client_weapons.cpp", "GUNMOD_EXTENSION_BUILD", "GUNMOD_EXTENSION_SERVER"):
