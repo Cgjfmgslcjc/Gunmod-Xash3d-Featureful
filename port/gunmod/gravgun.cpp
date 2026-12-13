@@ -932,7 +932,27 @@ void CGravGun::SecondaryAttack(void)
 		m_bAttack2SearchAttempted = true;
 		if (m_hAimentEntity)
 			EMIT_SOUND(ENT(m_hAimentEntity->pev), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM);
-		StopGrab(true);
+		// Pickup entities are SOLID_TRIGGER while lying in the world.
+		// Give them a short physical throw on release so they can bounce
+		// against the floor/walls instead of silently stopping in mid-air.
+		if (m_hAimentEntity && m_hAimentEntity->pev &&
+			GunmodIsPickupEntityClass(STRING(m_hAimentEntity->pev->classname)))
+		{
+			CBaseEntity* pickup = m_hAimentEntity;
+			UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
+			pickup->pev->solid = SOLID_BBOX;
+			pickup->pev->movetype = MOVETYPE_BOUNCE;
+			pickup->pev->gravity = 1.0f;
+			pickup->pev->bounce = 0.28f;
+			pickup->pev->friction = 1.5f;
+			pickup->pev->velocity = gpGlobals->v_forward * 340.0f +
+				m_pPlayer->pev->velocity;
+			pickup->pev->velocity.z += 90.0f;
+			pickup->pev->avelocity = Vector(RANDOM_FLOAT(-90, 90),
+				RANDOM_FLOAT(-120, 120), RANDOM_FLOAT(-90, 90));
+			UTIL_SetOrigin(pickup->pev, pickup->pev->origin);
+		}
+		StopGrab(false);
 		m_flNextGravgunAttack = gpGlobals->time + 0.75;
 		return;
 	}
