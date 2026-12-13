@@ -278,6 +278,7 @@ public:
 	float m_flNextGravgunAttack;
 	float m_flAmmoUseTime;// since we use < 1 point of ammo per update, we subtract ammo on a timer.
 	bool m_bAttack2Latched{false}; // one grab/release toggle per physical press
+	bool m_bAttack2SearchAttempted{false}; // only one target search per press
 
 
 	void EXPORT GrabThink( void );
@@ -356,6 +357,7 @@ int CGravGun::Restore(CRestore& restore)
     m_flTimeWeaponIdle = UTIL_WeaponTimeBase();
     m_flLastCmd = gpGlobals->time;
     m_bAttack2Latched = false;
+    m_bAttack2SearchAttempted = false;
     m_deployed = false;
     pev->fuser1 = 0.0f;
     SetThink(nullptr);
@@ -451,6 +453,7 @@ bool CGravGun::Deploy(void)
 	const WeaponParameters& params = MyParameters();
 	m_deployed = false;
 	m_bAttack2Latched = false;
+	m_bAttack2SearchAttempted = false;
 	m_fireState = FIRE_OFF;
 	SetThink(NULL);
 	return DefaultDeploy(ViewModelToDeploy(params.ViewModel()), params.PlayerModel(), GRAV_ANIM_DRAW, params.PlayerAnimExt());
@@ -892,6 +895,7 @@ void CGravGun::SecondaryAttack(void)
 	if (!(m_pPlayer->pev->button & IN_ATTACK2))
 	{
 		m_bAttack2Latched = false;
+		m_bAttack2SearchAttempted = false;
 		return;
 	}
 	// Once the press has started, keep advancing the charge/acquisition logic
@@ -901,9 +905,15 @@ void CGravGun::SecondaryAttack(void)
 	// subsequent frames.
 	if (m_bAttack2Latched)
 	{
-		if (!m_iStage && !m_hAimentEntity &&
+		// Allow one follow-up frame to enter FIRE_CHARGE and search for a
+		// target. A held button must never trigger repeated grab attempts.
+		if (!m_bAttack2SearchAttempted && !m_iStage && !m_hAimentEntity &&
 			m_fireState == FIRE_CHARGE && m_flNextGravgunAttack < gpGlobals->time)
+		{
+			m_bAttack2SearchAttempted = true;
 			Attack2();
+			m_flNextGravgunAttack = gpGlobals->time + 0.55f;
+		}
 		return;
 	}
 
@@ -911,16 +921,18 @@ void CGravGun::SecondaryAttack(void)
 	if (m_iStage || m_hAimentEntity)
 	{
 		m_bAttack2Latched = true;
+		m_bAttack2SearchAttempted = true;
 		if (m_hAimentEntity)
 			EMIT_SOUND(ENT(m_hAimentEntity->pev), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM);
 		StopGrab(true);
-		m_flNextGravgunAttack = gpGlobals->time + 0.6;
+		m_flNextGravgunAttack = gpGlobals->time + 0.75;
 		return;
 	}
 
 	if (m_flNextGravgunAttack < gpGlobals->time)
 	{
 		m_bAttack2Latched = true;
+		m_bAttack2SearchAttempted = false;
 		Attack2();
 	}
 }
