@@ -57,7 +57,7 @@ GunmodWeaponRule g_weapons[] =
 GunmodAmmoRule g_ammo[] =
 {
     {"AR2", 0},
-    {"9mm", 68},
+    {"9mm", 0},
     {"rockets", 0},
     {"uranium", 0},
     {"bolts", 0},
