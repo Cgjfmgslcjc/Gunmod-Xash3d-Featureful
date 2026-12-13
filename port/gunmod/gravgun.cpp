@@ -664,6 +664,7 @@ CBaseEntity *CGravGun::GetCrossEnt( Vector gunpos, Vector aim, float radius )
 		// They are valid Gravity Gun targets; only exclude player-owned
 		// attachments and view helpers from the ordinary candidate pool.
 		if (!GunmodHasNativeProjectilePhysics(candidateClass) &&
+			!GunmodIsPickupEntityClass(candidateClass) &&
 			(pEdict->v.owner == player || pEdict->v.aiment == player))
 			continue;
 		// World weapon pickups may also use weapon_* classnames. Do not
@@ -762,6 +763,7 @@ CBaseEntity* CGravGun::TraceForward(CBaseEntity *pMe,float radius)
 	// helper-entity exclusion for every other class.
 	const char* hitClass = STRING(hit->pev->classname);
 	if (!GunmodHasNativeProjectilePhysics(hitClass) &&
+		!GunmodIsPickupEntityClass(hitClass) &&
 		(hit->pev->owner == pMe->edict() || hit->pev->aiment == pMe->edict()))
 		return NULL;
 	return hit;
@@ -957,24 +959,17 @@ void CGravGun::SecondaryAttack(void)
 		m_bAttack2SearchAttempted = true;
 		if (m_hAimentEntity)
 			EMIT_SOUND(ENT(m_hAimentEntity->pev), CHAN_VOICE, "weapons/357_cock1.wav", 0.8, ATTN_NORM);
-		// Pickup entities are SOLID_TRIGGER while lying in the world.
-		// Give them a short physical throw on release so they can bounce
-		// against the floor/walls instead of silently stopping in mid-air.
+		// A normal release is a drop, not a throw. Pull() continuously
+		// drives the held entity toward the player's predicted position and
+		// can leave a large residual velocity. Clear that motion so the
+		// object resumes its own gravity and collision behavior naturally.
 		if (m_hAimentEntity && m_hAimentEntity->pev &&
-			GunmodIsPickupEntityClass(STRING(m_hAimentEntity->pev->classname)))
+			!FBitSet(m_hAimentEntity->pev->flags, FL_KILLME))
 		{
-			CBaseEntity* pickup = m_hAimentEntity;
-			UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
-			GunmodPrepareGravGunBounce(pickup);
-			pickup->pev->velocity = gpGlobals->v_forward * 340.0f +
-				m_pPlayer->pev->velocity;
-			pickup->pev->velocity.z += 90.0f;
-			pickup->pev->avelocity = Vector(RANDOM_FLOAT(-90, 90),
-				RANDOM_FLOAT(-120, 120), RANDOM_FLOAT(-90, 90));
-			UTIL_SetOrigin(pickup->pev, pickup->pev->origin);
+			m_hAimentEntity->pev->velocity = g_vecZero;
+			m_hAimentEntity->pev->avelocity = g_vecZero;
+			UTIL_SetOrigin(m_hAimentEntity->pev, m_hAimentEntity->pev->origin);
 		}
-		if (m_hAimentEntity)
-			GunmodPrepareGravGunBounce(m_hAimentEntity);
 		StopGrab(false);
 		m_flNextGravgunAttack = gpGlobals->time + 0.75;
 		return;
@@ -1181,7 +1176,6 @@ void CGravGun::EndAttack(void)
 	if( m_pfnThink == &CGravGun::PullThink )
 		SetThink( NULL );
 }
-
 
 
 
