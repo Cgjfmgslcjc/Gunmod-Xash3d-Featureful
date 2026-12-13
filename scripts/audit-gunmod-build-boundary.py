@@ -179,6 +179,16 @@ def main() -> int:
     gravgun = (GUNMOD / "gravgun.cpp").read_text(encoding="utf-8")
     if "GunmodGateBoltTouchGravGun(target, attacker, stage)" not in gravgun:
         failures.append("Gravity Gun does not dispatch Gate of Babylon bolt interaction")
+    for token in (
+        "class CGunmodBounceFrictionMonitor",
+        'CVAR_GET_FLOAT("sv_friction")',
+        'CVAR_GET_FLOAT("sv_stopspeed")',
+        "entry.lastHorizontalVelocity",
+        "GunmodTrackBounceEntity(target);",
+        "newSpeed < 0.25f",
+    ):
+        if token not in gravgun:
+            failures.append(f"Gravity Gun released-object friction handling is missing: {token}")
 
     ar2ball = (GUNMOD / "ar2ball.cpp").read_text(encoding="utf-8")
     for token in (
