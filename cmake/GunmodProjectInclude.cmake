@@ -13,6 +13,10 @@ function(_gunmod_attach_extension_targets)
         message(FATAL_ERROR "Gunmod extension root does not exist: ${_gunmod_root}")
     endif()
 
+    # Kept as an explicit empty set so the source-boundary audit can verify
+    # that no Gunmod translation unit is assigned to the client.
+    set(_gunmod_client_sources)
+
     set(_gunmod_server_sources
         "${_gunmod_root}/ar2.cpp"
         "${_gunmod_root}/big_cock.cpp"
