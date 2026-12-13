@@ -81,7 +81,7 @@ def main() -> int:
         print("OK: Featureful game.cpp accepts the Gunmod weapon-registry adapter")
     else:
         args.game_cpp.write_text(updated, encoding="utf-8")
-        print("Applied Gunmod weapon registry: gravgun, ar2, big_cock, gateofbabylon")
+        print("Applied Gunmod weapon registry: gravgun, ar2, big_cock, gateofbabylon, portalgun")
     return 0
 
 if __name__ == "__main__":
