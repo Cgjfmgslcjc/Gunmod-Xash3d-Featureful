@@ -330,12 +330,37 @@ int CGravGun::Restore(CRestore& restore)
         return 0;
 
     const int result = restore.ReadFields("CGravGun", this, m_SaveData, ARRAYSIZE(m_SaveData));
+    if (!result)
+        return 0;
 
-    // These are temporary server entities and are removed by the engine
-    // during save/restore. Never keep their pre-save raw pointers.
+    // Beam/sprite entities are temporary and are removed during restore.
+    // Clear the raw pointers before resetting the weapon state so no cleanup
+    // path can dereference an entity from the previous level/save.
     m_pBeam = nullptr;
     m_pNoise = nullptr;
     m_pSprite = nullptr;
+
+    // A held target may not survive a level transition. Release only this
+    // Gravity Gun's ownership marker; do not alter the target's velocity.
+    if (m_hAimentEntity && m_pPlayer)
+        GunmodClearGravGunOwnerMarker(m_hAimentEntity, m_pPlayer);
+    m_hAimentEntity = nullptr;
+
+    // Restore must never resume a half-finished grab/charge using stale
+    // target handles, think callbacks, or a button latch from the old map.
+    m_iStage = 0;
+    m_iGrabFailures = 0;
+    m_fireState = FIRE_OFF;
+    m_fireMode = FIRE_WIDE;
+    m_flNextGravgunAttack = UTIL_WeaponTimeBase();
+    m_flTimeWeaponIdle = UTIL_WeaponTimeBase();
+    m_flLastCmd = gpGlobals->time;
+    m_bAttack2Latched = false;
+    m_deployed = false;
+    pev->fuser1 = 0.0f;
+    SetThink(nullptr);
+    pev->nextthink = 0.0f;
+
     return result;
 }
 
