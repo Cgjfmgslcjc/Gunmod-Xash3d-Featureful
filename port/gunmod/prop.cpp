@@ -845,7 +845,9 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 			//pev->angles.x *= 0.3;
 			//AngleThink();
 			//CheckRotate();
-			pev->velocity.z *= m_flFloorFriction;
+			// Keep floor sliding relatively free, but attenuate vertical
+			// rebound to sqrt(0.5): the next jump reaches half the height.
+			pev->velocity.z *= 0.70710678f;
 			pev->velocity.x *= m_flFloorFriction;
 			pev->velocity.y *= m_flFloorFriction;
 			pev->avelocity.y = pev->avelocity.y*0.4 + RANDOM_FLOAT(30, -30);
@@ -859,10 +861,11 @@ void CProp::BounceTouch(CBaseEntity *pOther)
 		}
 		else if( m_shape == SHAPE_BOX || m_shape == SHAPE_GENERIC )
 		{
-			pev->velocity.z *= m_flFloorFriction;
+			// Vertical restitution is independent of tangential floor drag.
+			// 0.7071 velocity retention yields 50% rebound height.
+			pev->velocity.z *= 0.70710678f;
 			pev->velocity.x *= m_flFloorFriction;
 			pev->velocity.y *= m_flFloorFriction;
-			pev->velocity.z -= 10;
 		}
 
 	}
@@ -933,7 +936,7 @@ void CProp::Spawn(void)
 		maxsH = Vector(10, 10, 13);
 	}
 	m_flCollideFriction = 0.9;
-	m_flFloorFriction = 0.82;
+	m_flFloorFriction = 0.95;
 	if( !(pev->spawnflags & SF_PROP_FIXED ) )
 	{
 		UTIL_SetSize( pev, minsH, maxsH );
