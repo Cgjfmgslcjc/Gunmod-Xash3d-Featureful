@@ -137,7 +137,7 @@ public:
 private:
     void RemoveAllSpawners();
     void CompactSpawnerList();
-    bool AddSpawner();
+    bool AddSpawner(bool restoring = false);
     void EnsureRestoredSpawners();
 
     int m_iSpawnerCount{0};
@@ -658,12 +658,12 @@ void CGateOfBabylon::RemoveAllSpawners()
     m_iSpawnerCount = 0;
 }
 
-bool CGateOfBabylon::AddSpawner()
+bool CGateOfBabylon::AddSpawner(bool restoring)
 {
     CompactSpawnerList();
     // Seven is a lifetime creation limit, not merely a simultaneous limit.
-    // Firing/consuming a portal never makes another portal slot available.
-    if (m_iSpawnerCreatedCount >= MAX_GATE_SPAWNERS || !m_pPlayer)
+    // Restoring an existing portal after a map transition is not a new creation.
+    if ((!restoring && m_iSpawnerCreatedCount >= MAX_GATE_SPAWNERS) || !m_pPlayer)
         return false;
 
     CGateOfBabylonSpawner* spawner =
@@ -672,7 +672,8 @@ bool CGateOfBabylon::AddSpawner()
         return false;
 
     m_hSpawners[m_iSpawnerCount++] = spawner;
-    ++m_iSpawnerCreatedCount;
+    if (!restoring)
+        ++m_iSpawnerCreatedCount;
     return true;
 }
 
@@ -683,7 +684,7 @@ void CGateOfBabylon::EnsureRestoredSpawners()
 
     while (m_iPendingSpawnerCount > 0 && m_iSpawnerCount < MAX_GATE_SPAWNERS)
     {
-        if (!AddSpawner())
+        if (!AddSpawner(true))
             return;
         --m_iPendingSpawnerCount;
     }
