@@ -80,6 +80,30 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 		return 0.0f;
 	const char* targetClass = STRING(target->pev->classname);
 	const bool isPushableBrush = targetClass && !strcmp(targetClass, "func_pushable");
+
+	// Generic MOVETYPE_FLY entities have collision but deliberately receive
+	// no gravity. Give Gravity-Gun-lifted physical objects the same basic
+	// bounce/gravity profile used by stock grenades and satchels. Keep the
+	// stock explosive classes untouched because their own touch handlers
+	// already implement their settling behavior.
+	const bool isNativeExplosive = targetClass &&
+		(!strcmp(targetClass, "grenade") ||
+		 !strcmp(targetClass, "monster_satchel") ||
+		 !strcmp(targetClass, "mp5grenade"));
+	if (!isNativeExplosive && target->pev->movetype == MOVETYPE_FLY)
+	{
+		target->pev->movetype = MOVETYPE_BOUNCE;
+		target->pev->gravity = 0.5f;
+		target->pev->friction = 0.8f;
+	}
+	else if (!isNativeExplosive && target->pev->movetype == MOVETYPE_BOUNCE)
+	{
+		// A default friction of 1.0 produces an almost lossless bounce in
+		// Xash3D. Match the grenade/satchel coefficients so energy dissipates
+		// instead of leaving generic objects bouncing indefinitely.
+		target->pev->gravity = 0.5f;
+		target->pev->friction = 0.8f;
+	}
 	if (target->pev->movetype == MOVETYPE_PUSHSTEP)
 	{
 		if (!isPushableBrush)
