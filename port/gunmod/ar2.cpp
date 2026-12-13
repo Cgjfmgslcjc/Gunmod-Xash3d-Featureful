@@ -52,6 +52,17 @@ public:
 	}
 	bool UseDecrement() override { return false; }
 	bool GetItemInfo(ItemInfo* info) override;
+	void OnPlayerRestore(CBasePlayer* player)
+	{
+		if (!player)
+			return;
+		m_pPlayer = player;
+		m_iPrimaryAmmoType = player->GetAmmoIndex(pszAmmo1());
+		m_iSecondaryAmmoType = player->GetAmmoIndex(pszAmmo2());
+		m_flNextPrimaryAttack = UTIL_WeaponTimeBase();
+		m_flNextSecondaryAttack = UTIL_WeaponTimeBase();
+		m_flTimeWeaponIdle = UTIL_WeaponTimeBase();
+	}
 	WeaponParameters GetDefaultParameters() const override;
 	void PrimaryAttack() override;
 	void SecondaryAttack() override;
@@ -280,3 +291,21 @@ void CAR2::WeaponIdle()
 	m_flTimeWeaponIdle = gpGlobals->time +
 		UTIL_SharedRandomFloat(m_pPlayer->random_seed, 10.0f, 15.0f);
 }
+
+
+#ifndef CLIENT_DLL
+void GunmodAR2_OnPlayerRestore(CBasePlayer* player)
+{
+	if (!player)
+		return;
+	for (int i = 0; i < MAX_WEAPONS; ++i)
+	{
+		CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[i];
+		if (weapon && FClassnameIs(weapon->pev, "weapon_ar2"))
+		{
+			static_cast<CAR2*>(weapon)->OnPlayerRestore(player);
+			return;
+		}
+	}
+}
+#endif
