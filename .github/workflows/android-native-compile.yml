@@ -101,17 +101,24 @@ jobs:
           ANDROID_DIR="$GITHUB_WORKSPACE/upstream/halflife-featureful/android"
           OUT="$GITHUB_WORKSPACE/dist/native/$ABI"
           mkdir -p "$OUT"
-          OBJ_DIR="$ANDROID_DIR/app/build/intermediates/cmake/debug/obj/$ABI"
-          [[ -d "$OBJ_DIR" ]] || { echo "Native output directory missing: $OBJ_DIR" >&2; exit 1; }
-          mapfile -t libraries < <(find "$OBJ_DIR" -maxdepth 1 -type f -name '*.so' | sort)
+          mapfile -t libraries < <(find "$ANDROID_DIR/app" -type f \\( -name 'libhl_android*.so' -o -name 'libclient_android*.so' \\) | sort)
           [[ "${#libraries[@]}" -ge 2 ]] || {
             echo "Expected Featureful server and client libraries for $ABI; found ${#libraries[@]}" >&2
             exit 1
           }
+          case "$ABI" in
+            arm64-v8a) expected='AArch64' ;;
+            armeabi-v7a) expected='ARM' ;;
+            x86) expected='Intel 80386' ;;
+            x86_64) expected='Advanced Micro Devices X86-64' ;;
+          esac
           for source in "${libraries[@]}"; do
             name="$(basename "$source")"
             cp "$source" "$OUT/$name"
-            readelf -h "$OUT/$name" | grep -q 'Machine:' || { echo "Invalid ELF output: $name" >&2; exit 1; }
+            readelf -h "$OUT/$name" | grep -q "Machine:.*$expected" || {
+              echo "Wrong ELF machine for $ABI: $name" >&2
+              exit 1
+            }
             echo "Verified $ABI/$name"
             sha256sum "$OUT/$name"
           done
