@@ -45,7 +45,11 @@ grep -Fq 'GameDLL_ExtensionPlayerSpawn(pPlayer);' scripts/apply-featureful-exten
 grep -Fq 'apply-featureful-world-precache.py' scripts/build-android-baseline.sh || fail "Android build does not apply the per-map weapon initialization hook"
 grep -Fq 'GunmodRules_PrecacheWeapons();' scripts/apply-featureful-world-precache.py || fail "Per-map weapon initialization callback is missing"
 [[ -f scripts/apply-featureful-player-transition.py ]] || fail "Temporary Featureful player transition fix is missing"
+[[ -f scripts/apply-featureful-crowbar-input.py ]] || fail "Temporary Featureful crowbar input adapter is missing"
+grep -Fq 'apply-featureful-crowbar-input.py' scripts/build-android-baseline.sh || fail "Android build does not enable native crowbar secondary input"
+grep -Fq 'CROWBAR_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore the pinned Featureful crowbar source"
 grep -Fq 'apply-featureful-player-transition.py' scripts/build-android-baseline.sh || fail "Android build does not apply the player transition fix"
+python3 scripts/apply-featureful-crowbar-input.py upstream/halflife-featureful/dlls/crowbar.cpp --check || fail "Featureful crowbar input adapter cannot apply cleanly"
 if grep -R -nE 'git apply|apply-gunmod-rules|apply-ar2-disintegration|apply-ar2-ammo|apply-gunmod-crowbar|GUNMOD_PORT_ENABLE_GRAVGUN' scripts/build-android-baseline.sh patches 2>/dev/null; then
   fail "Build still contains a Featureful source patching step"
 fi
