@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enable native crowbar secondary input so the Gunmod throw hook can receive it."""
+"""Route native crowbar secondary input directly to Gunmod projectile creation."""
 from __future__ import annotations
 
 import argparse
