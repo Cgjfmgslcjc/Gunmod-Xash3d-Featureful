@@ -104,10 +104,19 @@ static float GunmodTouchGravGun(CBaseEntity* target, CBaseEntity* attacker, int 
 	const bool isPushableBrush = targetClass && !strcmp(targetClass, "func_pushable");
 	const bool isPickupEntity = GunmodIsPickupEntityClass(targetClass);
 
-	// Do not rewrite an entity's movement type, gravity, or friction when
-	// acquiring it. Pull() controls its velocity while held; changing these
-	// persistent physics properties made released objects retain altered
-	// bounce/drag behavior (and affected native projectile entities).
+	// Give ordinary loose objects real bounce physics. MOVETYPE_TOSS has
+	// no rebound, so it made released props hit the floor and stop dead.
+	// Keep this limited to ordinary entities: custom props and native
+	// projectiles own their own collision response.
+	if (!isPickupEntity && !isPushableBrush &&
+		!GunmodHasNativeProjectilePhysics(targetClass) &&
+		target->pev->movetype == MOVETYPE_TOSS)
+	{
+		target->pev->movetype = MOVETYPE_BOUNCE;
+		// Xash3D bounce backoff is (2 - friction). 1.2929 retains
+		// sqrt(0.5) of vertical speed, equivalent to half rebound height.
+		target->pev->friction = 1.29289322f;
+	}
 
 	if (target->pev->movetype == MOVETYPE_PUSHSTEP)
 	{
