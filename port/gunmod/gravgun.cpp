@@ -79,7 +79,7 @@ static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity)
 	entity->pev->angles.x = static_cast<float>(atan2(-trace.vecPlaneNormal.x, trace.vecPlaneNormal.z) * radiansToDegrees);
 	entity->pev->angles.z = static_cast<float>(atan2(trace.vecPlaneNormal.y, trace.vecPlaneNormal.z) * radiansToDegrees);
 	entity->pev->avelocity = g_vecZero;
-	entity->pev->fixangle = TRUE;
+	entity->pev->fixangle = 1;
 }
 
 class CGravGunDropAlign : public CBaseEntity
