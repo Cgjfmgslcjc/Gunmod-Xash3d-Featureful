@@ -36,11 +36,13 @@ MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
 CLIENT_FILE="$FEATUREFUL/dlls/client.cpp"
 WORLD_FILE="$FEATUREFUL/dlls/world.cpp"
 PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
+CROWBAR_FILE="$FEATUREFUL/dlls/crowbar.cpp"
 GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
 CLIENT_BACKUP="$(mktemp)"
 WORLD_BACKUP="$(mktemp)"
 PLAYER_BACKUP="$(mktemp)"
+CROWBAR_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
@@ -48,6 +50,7 @@ cp "$MULTIPLAY_FILE" "$MULTIPLAY_BACKUP"
 cp "$CLIENT_FILE" "$CLIENT_BACKUP"
 cp "$WORLD_FILE" "$WORLD_BACKUP"
 cp "$PLAYER_FILE" "$PLAYER_BACKUP"
+cp "$CROWBAR_FILE" "$CROWBAR_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
@@ -56,7 +59,8 @@ restore_featureful_gradle() {
   cp "$CLIENT_BACKUP" "$CLIENT_FILE"
   cp "$WORLD_BACKUP" "$WORLD_FILE"
   cp "$PLAYER_BACKUP" "$PLAYER_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$CLIENT_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP"
+  cp "$CROWBAR_BACKUP" "$CROWBAR_FILE"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$CLIENT_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
@@ -90,6 +94,7 @@ PY
 python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
+python3 "$ROOT/scripts/apply-featureful-crowbar-input.py" "$CROWBAR_FILE"
 python3 "$ROOT/scripts/apply-gunmod-physics-friction.py" "$CLIENT_FILE"
 
 verify_featureful_sdk_clean() {
