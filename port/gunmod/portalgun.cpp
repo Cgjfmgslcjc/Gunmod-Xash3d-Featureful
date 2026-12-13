@@ -77,6 +77,7 @@ private:
     bool m_bInitialized[PORTAL_MAX_CLIENTS + 1]{};
     int m_iColor{0}; // 0 = blue, 1 = orange
     bool m_bPlaced{false};
+    friend class CPortalGun;
 };
 
 class CPortalGun final : public CConfigurableWeapon
@@ -254,7 +255,7 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, float cur
 
     const float fraction = previous / denominator;
     const Vector playerCenter = player->pev->origin + Vector(0, 0, 36);
-    const Vector crossing = playerCenter - velocity * (gpGlobals->frametime * (1.0f - fraction));
+    const Vector crossing = playerCenter - m_vecNormal * currentDistance;
     const Vector relative = crossing - pev->origin;
     const float horizontal = Dot(relative, m_vecRight);
     const float vertical = Dot(relative, m_vecUp);
@@ -398,6 +399,7 @@ void CPortalGun::FirePortal(int color)
     projectile->pev->velocity = direction * PORTAL_PROJECTILE_SPEED;
     projectile->SetTouch(&CPortalSurface::ProjectileTouch);
     projectile->SetThink(nullptr);
+    projectile->pev->nextthink = 0.0f;
     ReplacePortal(color, projectile);
 
     m_pPlayer->SetAnimation(PLAYER_ATTACK1);
