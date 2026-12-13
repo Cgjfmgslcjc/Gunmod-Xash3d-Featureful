@@ -800,14 +800,12 @@ void CGravGun::Pull(CBaseEntity* ent)
 	if( ent->IsBSPModel())
 		origin = VecBModelOrigin(ent->pev);
 	UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
-	// Keep held objects close enough to reach and step onto, while leaving
-	// a modest clearance from the player's hull.
-	Vector target = PredictTarget( 95 );
-	target.z += 25;
+	Vector target = PredictTarget( 75 );
+	target.z += 32;
 	if ((target - origin).Length() > 60){
-		target = PredictTarget(115);
-		target.z += 40;
+		target = PredictTarget(110);
 		Vector diff = target - origin;
+		target.z += 60;
 		
 
 		//ALERT(at_console, "%s 1 %d : %f\n", STRING(ent->pev->classname), m_iStage, ((target - VecBModelOrigin(ent->pev)).Length()));
@@ -857,19 +855,12 @@ void CGravGun::Pull(CBaseEntity* ent)
 	}
 	else if( GunmodTouchGravGun(ent, m_pPlayer, 2) )
 	{	
-		Vector pullVelocity = (target - origin) * 80.0f;
-		const float pullSpeed = pullVelocity.Length();
-		if (pullSpeed > 900.0f)
-			pullVelocity = pullVelocity.Normalize() * 900.0f;
-		// Include player movement before applying the final speed limit.
-		// Previously the player's velocity was added after the 900-unit cap,
-		// allowing held props to receive arbitrarily large impulses while the
-		// player moved quickly or changed direction.
-		pullVelocity += m_pPlayer->pev->velocity;
-		const float totalSpeed = pullVelocity.Length();
-		if (totalSpeed > 900.0f)
-			pullVelocity = pullVelocity.Normalize() * 900.0f;
-		ent->pev->velocity = pullVelocity;
+		ent->pev->velocity = (target - origin) * 80;
+		if (ent->pev->velocity.Length() > 900)
+			ent->pev->velocity = (target - origin).Normalize() * 900;
+		// Preserve the original Gravity Gun behavior: add player velocity
+		// after the object's pull velocity has been capped.
+		ent->pev->velocity = ent->pev->velocity + m_pPlayer->pev->velocity;
 		ent->pev->iuser4 = ENTINDEX(m_pPlayer->edict());
 		m_iStage = 2;
 		SetThink( &CGravGun::GrabThink );
