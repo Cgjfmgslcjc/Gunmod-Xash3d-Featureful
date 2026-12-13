@@ -7,6 +7,7 @@
 class CBasePlayer;
 
 void GunmodAR2_RegisterServerAmmo();
+void GunmodAR2_OnPlayerRestore(CBasePlayer* player);
 void GunmodAR2_CreateFireBeam(entvars_t* weaponVars, CBasePlayer* player);
 bool GunmodAR2_LaunchEnergyBall(CBasePlayer* player, const Vector& origin,
     const Vector& velocity, float fuseTime);
