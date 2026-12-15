@@ -219,7 +219,28 @@ void CPortalSurface::PlaceOnSurface(const TraceResult& trace)
     m_vecNormal = Normalize(trace.vecPlaneNormal);
     BuildPortalBasis(m_vecNormal, m_vecShooterForward, m_vecRight, m_vecUp);
     // Move the entire portal out from the wall. Its center plane is now\n    // reachable by the player hull instead of being buried in BSP geometry.\n    pev->origin = trace.vecEndPos + m_vecNormal * 1.5f;
-    pev->angles = UTIL_VecToAngles(m_vecNormal);
+
+    // Match the entity's rendered orientation to the same basis used by
+    // portal traversal. On a floor, local up follows shooter yaw; on a
+    // ceiling the front face is reversed, so entity yaw is yaw + 180.
+    Vector portalAngles = UTIL_VecToAngles(m_vecNormal);
+    if (m_vecNormal.z > 0.95f || m_vecNormal.z < -0.95f)
+    {
+        float shooterYaw = UTIL_VecToAngles(Vector(
+            m_vecShooterForward.x, m_vecShooterForward.y, 0.0f)).y;
+        portalAngles.y = m_vecNormal.z > 0.0f
+            ? shooterYaw : shooterYaw + 180.0f;
+        portalAngles.z = 0.0f;
+    }
+    else if (std::fabs(m_vecNormal.z) >= 0.10f)
+    {
+        UTIL_MakeVectors(portalAngles);
+        const Vector baseUp = gpGlobals->v_up;
+        const float cosine = Dot(baseUp, m_vecUp);
+        const float sine = Dot(Cross(m_vecUp, baseUp), m_vecNormal);
+        portalAngles.z = std::atan2(sine, cosine) * 57.2957795f;
+    }
+    pev->angles = portalAngles;
     pev->movetype = MOVETYPE_NONE;
     pev->solid = SOLID_TRIGGER;
     pev->velocity = g_vecZero;
