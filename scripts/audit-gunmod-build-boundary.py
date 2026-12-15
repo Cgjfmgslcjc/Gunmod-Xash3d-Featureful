@@ -14,8 +14,9 @@ EXPECTED = {
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "gunmod_placeholder_weapons.cpp",
+        "jumpkit.cpp", "jumpkit_shared.cpp",
     },
-    "client": {"gunmod_client_weapons.cpp", "gunmod_placeholder_weapons.cpp"},
+    "client": {"gunmod_client_weapons.cpp", "gunmod_placeholder_weapons.cpp", "jumpkit_shared.cpp"},
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
@@ -72,7 +73,7 @@ def main() -> int:
     if "target_sources(client PRIVATE ${_gunmod_client_sources})" not in text:
         failures.append("client metadata source attachment is missing")
     shared_units = lists["server"] & lists["client"]
-    if shared_units != {"gunmod_placeholder_weapons.cpp"}:
+    if shared_units != {"gunmod_placeholder_weapons.cpp", "jumpkit_shared.cpp"}:
         failures.append(f"unexpected shared translation units: {sorted(shared_units)}")
     # Functional testing defaults to ARM64, while the CI release matrix
     # independently builds and verifies every supported Android ABI.
@@ -100,7 +101,8 @@ def main() -> int:
             failures.append(f"{name} lacks a compile-time server-only guard")
 
     for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp",
-                 "big_cock.cpp", "big_cock_ammo.cpp", "gunmod_client_weapons.cpp", "gunmod_placeholder_weapons.cpp"):
+                 "big_cock.cpp", "big_cock_ammo.cpp", "gunmod_client_weapons.cpp",
+                 "gunmod_placeholder_weapons.cpp", "jumpkit.cpp", "jumpkit_shared.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
 
     placeholders = (GUNMOD / "gunmod_placeholder_weapons.cpp").read_text(encoding="utf-8")
@@ -263,7 +265,48 @@ def main() -> int:
         if token not in packager:
             failures.append(f"AR2 resource packaging requirement is missing: {token}")
 
-    # Client receives metadata-only class registrators; gameplay remains server-authoritative.
+    # Jump Kit movement is shared by client and server for deterministic prediction.
+    jumpkit_item = (GUNMOD / "jumpkit.cpp").read_text(encoding="utf-8")
+    for token in (
+        "LINK_ENTITY_TO_CLASS(item_jumpkit, CItemJumpKit)",
+        "GUNMOD_JUMPKIT_OWNED",
+        "models/w_longjump.mdl",
+        "NotifyPickup(player, pev->classname)",
+    ):
+        if token not in jumpkit_item:
+            failures.append(f"Jump Kit pickup implementation is missing: {token}")
+
+    jumpkit_shared = (GUNMOD / "jumpkit_shared.cpp").read_text(encoding="utf-8")
+    for token in (
+        "JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f",
+        "JUMPKIT_SLIDE_MIN_SPEED = 250.0f",
+        "JUMPKIT_WALL_DESCENT_DELAY = 0.95f",
+        "JUMPKIT_WALL_MAX_DESCENT = 45.0f",
+        "GUNMOD_JUMPKIT_WALL_LOCKED",
+        "GUNMOD_JUMPKIT_WALL_DESCENDING",
+        "move->vuser3 = move->velocity",
+        "ApplyWallRunTangentDamping",
+        "GunmodJumpKit_PreMove",
+        "GunmodJumpKit_PostMove",
+        "move->gravity = 0.0f",
+    ):
+        if token not in jumpkit_shared:
+            failures.append(f"Jump Kit shared movement implementation is missing: {token}")
+    if "jumpkit_shared.cpp" not in lists["server"] or "jumpkit_shared.cpp" not in lists["client"]:
+        failures.append("Jump Kit shared movement must be compiled into both prediction libraries")
+    if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
+        failures.append("Jump Kit pickup entity must be server-only")
+
+    pm_hook = (ROOT / "scripts" / "apply-gunmod-jumpkit-pm.py").read_text(encoding="utf-8")
+    for token in ("GunmodJumpKit_PreMove(pmove);", "GunmodJumpKit_PostMove(pmove);"):
+        if token not in pm_hook:
+            failures.append(f"Featureful PM_Move Jump Kit hook is missing: {token}")
+    if "apply-gunmod-jumpkit-pm.py" not in build_script:
+        failures.append("Android build does not inject the shared Jump Kit PM_Move hooks")
+    if "PM_SHARED_BACKUP" not in build_script:
+        failures.append("Android build does not restore the pinned pm_shared.cpp after compilation")
+
+    # Existing client weapon registrators remain metadata-only.
 
     if "if(NOT TARGET server)" not in text or "if(NOT TARGET client)" not in text:
         failures.append("CMake does not fail when required targets are absent")
@@ -272,8 +315,8 @@ def main() -> int:
         for failure in failures:
             print("FAIL:", failure, file=sys.stderr)
         return 1
-    print("OK: Gunmod gameplay is server-authoritative; client metadata registrators are isolated")
-    print(f"Server units: {len(lists['server'])}; client metadata units: {len(lists['client'])}")
+    print("OK: Gunmod weapons are server-authoritative; Jump Kit movement is shared/predicted")
+    print(f"Server units: {len(lists['server'])}; client units: {len(lists['client'])}")
     return 0
 
 if __name__ == "__main__":

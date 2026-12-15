@@ -64,11 +64,32 @@ damage players/monsters, stick briefly to world geometry, and can be caught
 and relaunched by the Gravity Gun. Weapon, portal and bolt state use
 save/restore fields with EHANDLE links so portal ownership survives saves.
 
-The source is compiled only into the server extension, preserving the
-previously validated unmodified Featureful client library. The existing
+The Gate of Babylon source is compiled only into the server extension. The
+client library receives no Gate-specific gameplay code; the separate Jump Kit
+movement extension is the only new shared client/server movement unit. The existing
 `weapon_gateofbabylon.txt` HUD manifest is included in the Android extras PAK
 by the asset packager. Stock Half-Life assets (crowbar models, lightning
 sprite, crossbow sounds) are reused rather than duplicated.
+
+## Jump Kit movement integration
+
+The new `item_jumpkit` pickup is implemented in `jumpkit.cpp`. It grants a
+persistent player capability without changing the native GoldSrc jump values.
+The movement implementation in `jumpkit_shared.cpp` is compiled into both
+client and server libraries so prediction uses the same rules on both sides.
+
+The shared PM_Move adapter is applied only to the temporary Featureful build
+worktree by `scripts/apply-gunmod-jumpkit-pm.py`; the build script restores
+the pinned `pm_shared.cpp` on every exit and verifies the upstream worktree is
+clean. The item currently reuses the stock long-jump world model as a
+placeholder until a dedicated Jump Kit model is supplied.
+
+Initial tuning values are a 350 units/s second-jump impulse, a 250 units/s
+slide-entry threshold, a 0.95 second wallrun hang before downward acceleration,
+and a 45-unit maximum wallrun descent. Side-entry wallruns lock the along-wall
+direction; near head-on entries allow tangent-only steering. All movement
+changes preserve horizontal momentum and use acceleration/friction rather than
+assigning a fixed run or slide speed.
 
 ## Current implementation status
 

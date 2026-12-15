@@ -53,6 +53,12 @@ grep -Fq 'GunmodRules_PrecacheWeapons();' scripts/apply-featureful-world-precach
 ! grep -Fq 'CGunmodCrowbarInputMonitor' port/gunmod/flying_crowbar.cpp || fail "Obsolete crowbar polling monitor is still present"
 grep -Fq 'GameDLL_ExtensionPlayerRestore(this);' scripts/apply-featureful-player-transition.py || fail "Player restore does not invoke Gunmod weapon transition repair"
 grep -Fq 'apply-featureful-player-transition.py' scripts/build-android-baseline.sh || fail "Android build does not apply the player transition fix"
+[[ -f scripts/apply-gunmod-jumpkit-pm.py ]] || fail "Temporary shared Jump Kit PM_Move adapter is missing"
+grep -Fq 'apply-gunmod-jumpkit-pm.py' scripts/build-android-baseline.sh || fail "Android build does not apply shared Jump Kit PM_Move hooks"
+grep -Fq 'PM_SHARED_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore the pinned shared movement source"
+grep -Fq 'jumpkit_shared.cpp' cmake/GunmodProjectInclude.cmake || fail "Jump Kit shared movement source is not attached to both prediction targets"
+grep -Fq 'jumpkit.cpp' cmake/GunmodProjectInclude.cmake || fail "Jump Kit pickup entity is not attached to the server target"
+python3 scripts/apply-gunmod-jumpkit-pm.py upstream/halflife-featureful/pm_shared/pm_shared.cpp --check || fail "Featureful shared movement adapter cannot apply cleanly"
 if grep -R -nE 'git apply|apply-gunmod-rules|apply-ar2-disintegration|apply-ar2-ammo|apply-gunmod-crowbar|GUNMOD_PORT_ENABLE_GRAVGUN' scripts/build-android-baseline.sh patches 2>/dev/null; then
   fail "Build still contains a Featureful source patching step"
 fi
@@ -70,7 +76,7 @@ python3 scripts/audit-gunmod-source-parity.py || fail "Gunmod full-source parity
 python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset reference audit failed"
 python3 scripts/audit-gunmod-hud.py || fail "Gunmod HUD manifest audit failed"
 
-echo "OK: upstream pins, immutable Featureful source, server-only extension overlay, and Gunmod source audits passed."
+echo "OK: upstream pins, immutable Featureful source, server-authoritative weapons, shared Jump Kit prediction, and Gunmod source audits passed."
 echo "Launcher and Android package configuration are intentionally left to the original Featureful SDK launcher."
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
 
