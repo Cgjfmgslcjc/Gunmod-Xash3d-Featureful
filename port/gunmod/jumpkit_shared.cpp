@@ -1,0 +1,379 @@
+#include <cmath>
+#include "pm_defs.h"
+#include "pm_shared.h"
+#include "in_defs.h"
+#include "jumpkit_shared.h"
+
+namespace
+{
+constexpr float JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f;
+constexpr float JUMPKIT_SLIDE_MIN_SPEED = 250.0f;
+constexpr float JUMPKIT_SLIDE_FRICTION = 0.20f;
+
+constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 36.0f;
+constexpr float JUMPKIT_WALL_TRACE_HEIGHT = 24.0f;
+constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
+constexpr float JUMPKIT_WALL_LOCK_TANGENT_SPEED = 80.0f;
+
+constexpr float JUMPKIT_WALL_INERTIA_TIME = 0.25f;
+constexpr float JUMPKIT_WALL_INERTIA_DAMP_END = 0.55f;
+constexpr float JUMPKIT_WALL_DESCENT_DELAY = 0.95f;
+constexpr float JUMPKIT_WALL_DESCENT_ACCEL = 30.0f;
+constexpr float JUMPKIT_WALL_MAX_DESCENT = 45.0f;
+constexpr float JUMPKIT_WALL_MAX_DURATION = 3.0f;
+constexpr float JUMPKIT_WALL_REENTRY_DELAY = 0.75f;
+
+constexpr float JUMPKIT_WALL_JUMP_OUTWARD = 220.0f;
+constexpr float JUMPKIT_WALL_JUMP_UPWARD = 250.0f;
+
+float Dot2D(const Vector& a, const Vector& b)
+{
+    return a.x * b.x + a.y * b.y;
+}
+
+float Length2D(const Vector& value)
+{
+    return std::sqrt(Dot2D(value, value));
+}
+
+Vector Normalize2D(Vector value)
+{
+    const float length = Length2D(value);
+    if (length > 0.001f)
+    {
+        value.x /= length;
+        value.y /= length;
+    }
+    value.z = 0.0f;
+    return value;
+}
+
+bool IsValidWallNormal(const Vector& normal)
+{
+    return std::fabs(normal.z) <= JUMPKIT_WALL_NORMAL_Z_LIMIT &&
+           Length2D(normal) > 0.5f;
+}
+
+pmtrace_t* TraceLine(playermove_s* move, const Vector& start, const Vector& end)
+{
+    if (!move || !move->PM_TraceLine)
+        return nullptr;
+
+    return move->PM_TraceLine(
+        const_cast<float*>(&start.x),
+        const_cast<float*>(&end.x),
+        PM_TRACELINE_ANYVISIBLE,
+        move->usehull,
+        -1);
+}
+
+bool FindNearbyWall(playermove_s* move, Vector& normal, float& distance)
+{
+    const Vector start = move->origin + Vector(0.0f, 0.0f, JUMPKIT_WALL_TRACE_HEIGHT);
+    Vector directions[4] =
+    {
+        Normalize2D(move->forward),
+        Normalize2D(move->right),
+        Normalize2D(move->forward * -1.0f),
+        Normalize2D(move->right * -1.0f)
+    };
+
+    float bestFraction = 1.0f;
+    bool found = false;
+
+    for (const Vector& direction : directions)
+    {
+        if (Length2D(direction) < 0.5f)
+            continue;
+
+        const Vector end = start + direction * JUMPKIT_WALL_TRACE_DISTANCE;
+        pmtrace_t* trace = TraceLine(move, start, end);
+        if (!trace || trace->allsolid || trace->startsolid ||
+            trace->fraction >= bestFraction || trace->fraction >= 1.0f ||
+            !IsValidWallNormal(trace->plane.normal))
+        {
+            continue;
+        }
+
+        bestFraction = trace->fraction;
+        normal = Normalize2D(trace->plane.normal);
+        distance = trace->fraction * JUMPKIT_WALL_TRACE_DISTANCE;
+        found = true;
+    }
+
+    return found;
+}
+
+bool FindWallAlongNormal(playermove_s* move, Vector& normal)
+{
+    const Vector start = move->origin + Vector(0.0f, 0.0f, JUMPKIT_WALL_TRACE_HEIGHT);
+    const Vector end = start - normal * JUMPKIT_WALL_TRACE_DISTANCE;
+    pmtrace_t* trace = TraceLine(move, start, end);
+
+    if (!trace || trace->allsolid || trace->startsolid ||
+        trace->fraction >= 1.0f || !IsValidWallNormal(trace->plane.normal))
+    {
+        return false;
+    }
+
+    normal = Normalize2D(trace->plane.normal);
+    return true;
+}
+
+bool IsGrounded(const playermove_s* move)
+{
+    return move->onground != -1;
+}
+
+bool JumpPressed(const playermove_s* move)
+{
+    return (move->cmd.buttons & IN_JUMP) != 0 &&
+           (move->oldbuttons & IN_JUMP) == 0;
+}
+
+void ClearWallRun(playermove_s* move, float reentryDelay)
+{
+    move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED);
+    move->fuser4 = move->time + reentryDelay;
+    move->vuser1 = Vector(0.0f, 0.0f, 0.0f);
+    move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
+}
+
+void StartWallRun(playermove_s* move, const Vector& wallNormal)
+{
+    const Vector normal = Normalize2D(wallNormal);
+    const Vector tangentVelocity(
+        move->velocity.x - normal.x * Dot2D(move->velocity, normal),
+        move->velocity.y - normal.y * Dot2D(move->velocity, normal),
+        0.0f);
+    const float tangentSpeed = Length2D(tangentVelocity);
+
+    Vector tangent(-normal.y, normal.x, 0.0f);
+    if (tangentSpeed > 0.001f)
+        tangent = Normalize2D(tangentVelocity);
+
+    move->iuser4 |= GUNMOD_JUMPKIT_WALLRUN;
+    move->fuser1 = move->time;
+    move->fuser2 = move->origin.z;
+    move->vuser1 = normal;
+    move->vuser2 = tangent;
+
+    if (tangentSpeed >= JUMPKIT_WALL_LOCK_TANGENT_SPEED)
+        move->iuser4 |= GUNMOD_JUMPKIT_WALL_LOCKED;
+    else
+        move->iuser4 &= ~GUNMOD_JUMPKIT_WALL_LOCKED;
+}
+
+void ApplyWallRunInput(playermove_s* move)
+{
+    if (move->iuser4 & GUNMOD_JUMPKIT_WALL_LOCKED)
+    {
+        // A side-entry wallrun carries its entry direction; player steering is disabled.
+        move->cmd.forwardmove = 0.0f;
+        move->cmd.sidemove = 0.0f;
+        move->cmd.upmove = 0.0f;
+        return;
+    }
+
+    // A head-on entry can steer, but only along the wall's horizontal tangent.
+    const Vector tangent = Normalize2D(move->vuser2);
+    const Vector wish(
+        move->forward.x * move->cmd.forwardmove + move->right.x * move->cmd.sidemove,
+        move->forward.y * move->cmd.forwardmove + move->right.y * move->cmd.sidemove,
+        0.0f);
+    const float alongWall = Dot2D(wish, tangent);
+    const Vector allowed = tangent * alongWall;
+
+    move->cmd.forwardmove = Dot2D(allowed, move->forward);
+    move->cmd.sidemove = Dot2D(allowed, move->right);
+    move->cmd.upmove = 0.0f;
+}
+
+void ApplyWallRunVerticalMotion(playermove_s* move)
+{
+    const float elapsed = move->time - move->fuser1;
+
+    // Disable ordinary gravity while attached; vertical motion is handled below.
+    move->gravity = 0.0f;
+
+    if (elapsed <= JUMPKIT_WALL_INERTIA_TIME)
+        return;
+
+    if (elapsed < JUMPKIT_WALL_INERTIA_DAMP_END)
+    {
+        const float step = 600.0f * move->frametime;
+        if (move->velocity.z > 0.0f)
+            move->velocity.z = move->velocity.z > step ? move->velocity.z - step : 0.0f;
+        else if (move->velocity.z < 0.0f)
+            move->velocity.z = move->velocity.z < -step ? move->velocity.z + step : 0.0f;
+        return;
+    }
+
+    if (elapsed < JUMPKIT_WALL_DESCENT_DELAY)
+    {
+        move->velocity.z = 0.0f;
+        return;
+    }
+
+    // After the brief hold, begin a gentle downward acceleration.
+    move->velocity.z -= JUMPKIT_WALL_DESCENT_ACCEL * move->frametime;
+}
+
+void ApplyDoubleJump(playermove_s* move)
+{
+    if (IsGrounded(move))
+    {
+        move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+        return;
+    }
+
+    if (JumpPressed(move) &&
+        !(move->iuser4 & GUNMOD_JUMPKIT_DOUBLE_USED) &&
+        !(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
+    {
+        // Only vertical velocity changes; GoldSrc's horizontal momentum is preserved.
+        if (move->velocity.z < JUMPKIT_DOUBLE_JUMP_SPEED)
+            move->velocity.z = JUMPKIT_DOUBLE_JUMP_SPEED;
+        move->iuser4 |= GUNMOD_JUMPKIT_DOUBLE_USED;
+    }
+}
+
+void ApplySlide(playermove_s* move)
+{
+    const bool grounded = IsGrounded(move);
+    const bool duckHeld = (move->cmd.buttons & IN_DUCK) != 0;
+    const float speed = Length2D(move->velocity);
+
+    if (!(move->iuser4 & GUNMOD_JUMPKIT_SLIDING) &&
+        grounded && duckHeld && !(move->oldbuttons & IN_DUCK) &&
+        speed >= JUMPKIT_SLIDE_MIN_SPEED)
+    {
+        move->iuser4 |= GUNMOD_JUMPKIT_SLIDING;
+    }
+
+    if (!(move->iuser4 & GUNMOD_JUMPKIT_SLIDING))
+        return;
+
+    if (!grounded || !duckHeld || speed < 80.0f)
+    {
+        move->iuser4 &= ~GUNMOD_JUMPKIT_SLIDING;
+        return;
+    }
+
+    // Reduce ground friction instead of assigning a slide speed.
+    move->friction = JUMPKIT_SLIDE_FRICTION;
+}
+}
+
+void GunmodJumpKit_PreMove(playermove_s* move)
+{
+    if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
+        return;
+
+    if (IsGrounded(move))
+    {
+        move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED);
+    }
+
+    if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
+    {
+        Vector normal = Normalize2D(move->vuser1);
+        if (IsGrounded(move) || move->waterlevel >= 2 ||
+            !FindWallAlongNormal(move, normal))
+        {
+            ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+        }
+        else if (JumpPressed(move))
+        {
+            // Jump away from the wall while retaining the along-wall momentum.
+            move->velocity.x += normal.x * JUMPKIT_WALL_JUMP_OUTWARD;
+            move->velocity.y += normal.y * JUMPKIT_WALL_JUMP_OUTWARD;
+            if (move->velocity.z < JUMPKIT_WALL_JUMP_UPWARD)
+                move->velocity.z = JUMPKIT_WALL_JUMP_UPWARD;
+            ClearWallRun(move, 0.15f);
+        }
+        else
+        {
+            move->vuser1 = normal;
+            ApplyWallRunInput(move);
+            ApplyWallRunVerticalMotion(move);
+
+            const float normalSpeed = Dot2D(move->velocity, normal);
+            if (normalSpeed < 0.0f)
+            {
+                move->velocity.x -= normal.x * normalSpeed;
+                move->velocity.y -= normal.y * normalSpeed;
+            }
+            else if (normalSpeed > 40.0f)
+            {
+                ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+            }
+        }
+    }
+
+    if (!(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
+    {
+        ApplyDoubleJump(move);
+        ApplySlide(move);
+    }
+}
+
+void GunmodJumpKit_PostMove(playermove_s* move)
+{
+    if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
+        return;
+
+    if (IsGrounded(move))
+    {
+        move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED);
+        return;
+    }
+
+    if (move->iuser4 & GUNMOD_JUMPKIT_SLIDING)
+        move->iuser4 &= ~GUNMOD_JUMPKIT_SLIDING;
+
+    if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
+    {
+        Vector normal = Normalize2D(move->vuser1);
+        if (!FindWallAlongNormal(move, normal) ||
+            move->origin.z <= move->fuser2 - JUMPKIT_WALL_MAX_DESCENT ||
+            move->time - move->fuser1 >= JUMPKIT_WALL_MAX_DURATION)
+        {
+            ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+        }
+        else
+        {
+            move->vuser1 = normal;
+            const float normalSpeed = Dot2D(move->velocity, normal);
+            if (normalSpeed < 0.0f)
+            {
+                move->velocity.x -= normal.x * normalSpeed;
+                move->velocity.y -= normal.y * normalSpeed;
+            }
+        }
+        return;
+    }
+
+    if (move->waterlevel >= 2 || move->time < move->fuser4)
+        return;
+
+    Vector wallNormal;
+    float wallDistance = 0.0f;
+    if (!FindNearbyWall(move, wallNormal, wallDistance))
+        return;
+
+    const float horizontalSpeed = Length2D(move->velocity);
+    if (horizontalSpeed < 50.0f && std::fabs(move->velocity.z) < 50.0f)
+        return;
+
+    StartWallRun(move, wallNormal);
+
+    const float normalSpeed = Dot2D(move->velocity, wallNormal);
+    if (normalSpeed < 0.0f)
+    {
+        move->velocity.x -= wallNormal.x * normalSpeed;
+        move->velocity.y -= wallNormal.y * normalSpeed;
+    }
+}
