@@ -34,6 +34,7 @@ public:
                                  GUNMOD_JUMPKIT_SLIDING |
                                  GUNMOD_JUMPKIT_WALLRUN |
                                  GUNMOD_JUMPKIT_WALL_LOCKED);
+        player->pev->fuser4 = 0.0f;
 
         NotifyPickup(player, pev->classname);
         EMIT_SOUND(ENT(player->pev), CHAN_ITEM, "items/gunpickup2.wav", 1.0f, ATTN_NORM);
