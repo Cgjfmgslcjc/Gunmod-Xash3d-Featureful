@@ -52,7 +52,7 @@ public:
     bool GetItemInfo(ItemInfo *p) override
     {
         p->iSlot = 2;
-        p->iPosition = 10;
+        p->iPosition = 0;
         return true;
     }
 };
@@ -64,7 +64,7 @@ public:
     bool GetItemInfo(ItemInfo *p) override
     {
         p->iSlot = 2;
-        p->iPosition = 11;
+        p->iPosition = 1;
         return true;
     }
 };
