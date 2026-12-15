@@ -362,6 +362,14 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
         return;
 
+    if (move->dead)
+    {
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
+                          GUNMOD_JUMPKIT_WALLRUN |
+                          GUNMOD_JUMPKIT_WALL_LOCKED);
+        return;
+    }
+
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
         move->gravity = move->fuser3;
 
