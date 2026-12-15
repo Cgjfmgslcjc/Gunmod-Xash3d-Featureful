@@ -1,8 +1,5 @@
-# Gunmod server-only extension build contract.
-#
-# The Featureful client target is deliberately left untouched. Every Gunmod
-# translation unit is attached only to the authoritative server target so
-# libclient remains the byte-for-byte SDK client build for the selected ABI.
+# Gunmod extension build contract.
+# Gameplay is server-authoritative; the client receives only metadata registrators.
 
 set_property(GLOBAL PROPERTY GUNMOD_EXTENSION_ROOT
     "${CMAKE_CURRENT_LIST_DIR}/../port/gunmod")
@@ -13,9 +10,10 @@ function(_gunmod_attach_extension_targets)
         message(FATAL_ERROR "Gunmod extension root does not exist: ${_gunmod_root}")
     endif()
 
-    # Kept as an explicit empty set so the source-boundary audit can verify
-    # that no Gunmod translation unit is assigned to the client.
-    set(_gunmod_client_sources)
+    set(_gunmod_client_sources
+        "${_gunmod_root}/gunmod_client_weapons.cpp"
+        "${_gunmod_root}/gunmod_placeholder_weapons.cpp"
+    )
 
     set(_gunmod_server_sources
         "${_gunmod_root}/ar2.cpp"
@@ -32,6 +30,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/gmgrenade.cpp"
         "${_gunmod_root}/gateofbabylon.cpp"
         "${_gunmod_root}/portalgun.cpp"
+        "${_gunmod_root}/gunmod_placeholder_weapons.cpp"
     )
 
     foreach(_source IN LISTS _gunmod_server_sources)
@@ -48,18 +47,21 @@ function(_gunmod_attach_extension_targets)
     endif()
 
     target_sources(server PRIVATE ${_gunmod_server_sources})
+    target_sources(client PRIVATE ${_gunmod_client_sources})
     target_include_directories(server PRIVATE
         "${_gunmod_root}" "${CMAKE_SOURCE_DIR}/dlls"
         "${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "${CMAKE_SOURCE_DIR}/common"
         "${CMAKE_SOURCE_DIR}/engine" "${CMAKE_SOURCE_DIR}/pm_shared"
         "${CMAKE_SOURCE_DIR}/game_shared" "${CMAKE_SOURCE_DIR}/public")
-    target_compile_definitions(server PRIVATE
-        GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_SERVER=1)
-
-    # No target_sources(), include directories or compile definitions are
-    # added to client. Featureful's original client sources remain untouched.
-    message(STATUS "Gunmod server-only sources: ${_gunmod_server_sources}")
-    message(STATUS "Featureful client target: unchanged")
+    target_include_directories(client PRIVATE
+        "${_gunmod_root}" "${CMAKE_SOURCE_DIR}/dlls"
+        "${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "${CMAKE_SOURCE_DIR}/common"
+        "${CMAKE_SOURCE_DIR}/engine" "${CMAKE_SOURCE_DIR}/pm_shared"
+        "${CMAKE_SOURCE_DIR}/game_shared" "${CMAKE_SOURCE_DIR}/public")
+    target_compile_definitions(server PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_SERVER=1)
+    target_compile_definitions(client PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_CLIENT=1)
+    message(STATUS "Gunmod server sources: ${_gunmod_server_sources}")
+    message(STATUS "Gunmod client metadata sources: ${_gunmod_client_sources}")
 endfunction()
 
 get_property(_gunmod_deferred GLOBAL PROPERTY GUNMOD_EXTENSION_DEFERRED)

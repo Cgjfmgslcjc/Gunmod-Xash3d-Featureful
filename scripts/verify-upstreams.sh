@@ -15,7 +15,7 @@ check_repo() {
 }
 
 check_repo upstream/xash3d-fwgs d6b54aaf6c1d8518e08404a842f3f6ee02cef3cc "Xash3D FWGS 0.21"
-check_repo upstream/halflife-featureful 069f754d87b6a0a8005458dae844b63610d42571 "Featureful"
+check_repo upstream/halflife-featureful 1038c82d9a102f8e30609bb6aff08e1f1612a600 "Featureful 2026-12-13"
 check_repo upstream/gunmod efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1 "Gunmod"
 
 git -C upstream/halflife-featureful diff --quiet || fail "Featureful tracked source has been modified"
@@ -30,6 +30,11 @@ done
 grep -Fq '#define WEAPON_GRAVGUN 32' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Gravity Gun extension slot is missing"
 grep -Fq '#define WEAPON_BIG_COCK 33' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod Big Cock extension slot is missing"
 grep -Fq '#define WEAPON_AR2 34' port/gunmod/gunmod_weapon_ids.h || fail "Gunmod AR2 extension slot is missing"
+grep -Fq '#define WEAPON_PISTOL3 37' port/gunmod/gunmod_weapon_ids.h || fail "weapon_pistol3 slot is missing"
+grep -Fq '#define WEAPON_SMG3 38' port/gunmod/gunmod_weapon_ids.h || fail "weapon_smg3 slot is missing"
+grep -Fq '#define WEAPON_RIFLE3 39' port/gunmod/gunmod_weapon_ids.h || fail "weapon_rifle3 slot is missing"
+grep -Fq '#define WEAPON_SHOTGUN3 40' port/gunmod/gunmod_weapon_ids.h || fail "weapon_shotgun3 slot is missing"
+grep -Fq '#define WEAPON_SNIPERRIFLE3 41' port/gunmod/gunmod_weapon_ids.h || fail "weapon_sniperrifle3 slot is missing"
 
 grep -Fq 'cmake_language(DEFER' cmake/GunmodProjectInclude.cmake || fail "Extension-only deferred CMake integration is missing"
 grep -Fq 'CMAKE_PROJECT_INCLUDE=' scripts/build-android-baseline.sh || fail "Android build does not load the external extension overlay"

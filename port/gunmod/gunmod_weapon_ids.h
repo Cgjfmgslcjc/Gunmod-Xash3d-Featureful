@@ -16,6 +16,11 @@
 #define WEAPON_AR2 34
 #define WEAPON_GATEOFBABYLON 35
 #define WEAPON_PORTALGUN 36
+#define WEAPON_PISTOL3 37
+#define WEAPON_SMG3 38
+#define WEAPON_RIFLE3 39
+#define WEAPON_SHOTGUN3 40
+#define WEAPON_SNIPERRIFLE3 41
 
 // Gunmod AR2-only damage classification. Featureful's existing damage bits
 // are left untouched; this private bit is consumed only by Gunmod extension

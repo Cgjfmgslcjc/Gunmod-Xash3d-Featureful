@@ -15,7 +15,7 @@ EXPECTED = {
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp",
     },
-    "client": set(),
+    "client": {"gunmod_client_weapons.cpp", "gunmod_placeholder_weapons.cpp"},
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
@@ -69,8 +69,8 @@ def main() -> int:
             if not (GUNMOD / source).is_file():
                 failures.append(f"{name} source does not exist: {source}")
 
-    if "target_sources(client" in text or "target_include_directories(client" in text or "target_compile_definitions(client" in text:
-        failures.append("Gunmod must not modify the Featureful client target")
+    if "target_sources(client PRIVATE ${_gunmod_client_sources})" not in text:
+        failures.append("client metadata source attachment is missing")
     if len(lists["server"] | lists["client"]) != sum(map(len, lists.values())):
         failures.append("a translation unit is assigned to multiple ownership sets")
     # Functional testing defaults to ARM64, while the CI release matrix
@@ -82,16 +82,16 @@ def main() -> int:
     if 'ABI_FILTERS="arm64-v8a"' not in build_script:
         failures.append("Android functional-test default must remain ARM64-only")
     native_workflow = (ROOT / ".github" / "workflows" / "android-native-compile.yml").read_text(encoding="utf-8")
-    for abi in supported_abis:
-        if f"- {abi}" not in native_workflow:
-            failures.append(f"native-library workflow is missing ABI matrix entry: {abi}")
-    if "matrix:" not in native_workflow or "matrix.abi" not in native_workflow:
-        failures.append("native-library workflow must build each ABI as a separate matrix job")
-    if "target_sources(client" in text or "target_include_directories(client" in text or "target_compile_definitions(client" in text:
-        failures.append("client target must remain the unmodified Featureful SDK target")
-    for forbidden in ("gunmod_client_weapons.cpp", "GUNMOD_EXTENSION_BUILD", "GUNMOD_EXTENSION_SERVER"):
+    if "- arm64-v8a" not in native_workflow:
+        failures.append("native-library workflow must build ARM64")
+    for abi in supported_abis[1:]:
+        if f"- {abi}" in native_workflow:
+            failures.append(f"Non-ARM64 ABI is forbidden during functional testing: {abi}")
+    if "target_sources(client PRIVATE ${_gunmod_client_sources})" not in text:
+        failures.append("client metadata source attachment is missing")
+    for forbidden in ("gunmod_client_weapons.cpp", "GUNMOD_EXTENSION_CLIENT"):
         if forbidden in text.split("target_sources(server", 1)[-1].split(")", 1)[0]:
-            failures.append(f"client must not receive Gunmod source or compile flag: {forbidden}")
+            failures.append(f"server source list contains client-only metadata: {forbidden}")
 
     for name in ("ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp"):
         source = (GUNMOD / name).read_text(encoding="utf-8")
@@ -99,9 +99,13 @@ def main() -> int:
             failures.append(f"{name} lacks a compile-time server-only guard")
 
     for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp",
-                 "big_cock.cpp", "big_cock_ammo.cpp", "gunmod_client_weapons.cpp"):
+                 "big_cock.cpp", "big_cock_ammo.cpp", "gunmod_client_weapons.cpp", "gunmod_placeholder_weapons.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
 
+    placeholders = (GUNMOD / "gunmod_placeholder_weapons.cpp").read_text(encoding="utf-8")
+    for token in ("weapon_pistol3", "weapon_smg3", "weapon_rifle3", "weapon_shotgun3", "weapon_sniperrifle3", "LINK_WEAPON_TO_CLASS"):
+        if token not in placeholders:
+            failures.append(f"Weapon placeholder registrator is missing: {token}")
     for name in ("ar2.cpp", "big_cock.cpp"):
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "LINK_WEAPON_TO_CLASS" not in source:
@@ -122,11 +126,21 @@ def main() -> int:
         'WeaponNameAndId("big_cock", WEAPON_BIG_COCK)',
         'WeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON)',
         'WeaponNameAndId("portalgun", WEAPON_PORTALGUN)',
+        'WeaponNameAndId("pistol3", WEAPON_PISTOL3)',
+        'WeaponNameAndId("smg3", WEAPON_SMG3)',
+        'WeaponNameAndId("rifle3", WEAPON_RIFLE3)',
+        'WeaponNameAndId("shotgun3", WEAPON_SHOTGUN3)',
+        'WeaponNameAndId("sniperrifle3", WEAPON_SNIPERRIFLE3)',
         "weapons[WEAPON_GRAVGUN] = true;",
         "weapons[WEAPON_AR2] = true;",
         "weapons[WEAPON_BIG_COCK] = true;",
         "weapons[WEAPON_GATEOFBABYLON] = true;",
         "weapons[WEAPON_PORTALGUN] = true;",
+        "weapons[WEAPON_PISTOL3] = true;",
+        "weapons[WEAPON_SMG3] = true;",
+        "weapons[WEAPON_RIFLE3] = true;",
+        "weapons[WEAPON_SHOTGUN3] = true;",
+        "weapons[WEAPON_SNIPERRIFLE3] = true;",
         "GunmodRules_RegisterCVars();",
         "GunmodRules_CustomWeaponsEnabled()",
     ):
@@ -155,6 +169,10 @@ def main() -> int:
     ):
         if token not in portal:
             failures.append(f"Portal Gun implementation is missing: {token}")
+    if "gunmod_placeholder_weapons.cpp" not in lists["server"] or "gunmod_placeholder_weapons.cpp" not in lists["client"]:
+        failures.append("Placeholder weapons must be registered in server and client libraries")
+    if "gunmod_client_weapons.cpp" not in lists["client"]:
+        failures.append("Gravity/Portal Gun client metadata registrators are missing")
     if "portalgun.cpp" not in lists["server"]:
         failures.append("Portal Gun implementation must be server-authoritative")
     if "WEAPON_PORTALGUN 36" not in (GUNMOD / "gunmod_weapon_ids.h").read_text(encoding="utf-8"):
@@ -244,8 +262,7 @@ def main() -> int:
         if token not in packager:
             failures.append(f"AR2 resource packaging requirement is missing: {token}")
 
-    # The legacy client metadata mirror is intentionally not part of either
-    # native target. Keep the Featureful client library strictly stock.
+    # Client receives metadata-only class registrators; gameplay remains server-authoritative.
 
     if "if(NOT TARGET server)" not in text or "if(NOT TARGET client)" not in text:
         failures.append("CMake does not fail when required targets are absent")
@@ -254,8 +271,8 @@ def main() -> int:
         for failure in failures:
             print("FAIL:", failure, file=sys.stderr)
         return 1
-    print("OK: Gunmod is server-only; the Featureful client target remains unchanged")
-    print(f"Server-only units: {len(lists['server'])}; client extension units: {len(lists['client'])}")
+    print("OK: Gunmod gameplay is server-authoritative; client metadata registrators are isolated")
+    print(f"Server units: {len(lists['server'])}; client metadata units: {len(lists['client'])}")
     return 0
 
 if __name__ == "__main__":

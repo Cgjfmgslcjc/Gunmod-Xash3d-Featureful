@@ -29,8 +29,8 @@ FEATUREFUL="$ROOT/upstream/halflife-featureful"
 ANDROID_DIR="$FEATUREFUL/android"
 APK="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 ABI_LABEL="${ABI_FILTERS// /-}"
-if [[ "$ABI_FILTERS" == "arm64-v8a armeabi-v7a x86 x86_64" ]]; then
-  APK_NAME="gunmod-featureful-universal-debug.apk"
+if [[ "$ABI_FILTERS" == "arm64-v8a" ]]; then
+  APK_NAME="gunmod-featureful-arm64-debug.apk"
 else
   APK_NAME="gunmod-featureful-partial-${ABI_LABEL}-debug.apk"
 fi
@@ -89,11 +89,21 @@ required = (
     'WeaponNameAndId("big_cock", WEAPON_BIG_COCK)',
     'WeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON)',
     'WeaponNameAndId("portalgun", WEAPON_PORTALGUN)',
+    'WeaponNameAndId("pistol3", WEAPON_PISTOL3)',
+    'WeaponNameAndId("smg3", WEAPON_SMG3)',
+    'WeaponNameAndId("rifle3", WEAPON_RIFLE3)',
+    'WeaponNameAndId("shotgun3", WEAPON_SHOTGUN3)',
+    'WeaponNameAndId("sniperrifle3", WEAPON_SNIPERRIFLE3)',
     'weapons[WEAPON_GRAVGUN] = true;',
     'weapons[WEAPON_AR2] = true;',
     'weapons[WEAPON_BIG_COCK] = true;',
     'weapons[WEAPON_GATEOFBABYLON] = true;',
     'weapons[WEAPON_PORTALGUN] = true;',
+    'weapons[WEAPON_PISTOL3] = true;',
+    'weapons[WEAPON_SMG3] = true;',
+    'weapons[WEAPON_RIFLE3] = true;',
+    'weapons[WEAPON_SHOTGUN3] = true;',
+    'weapons[WEAPON_SNIPERRIFLE3] = true;',
     'GunmodRules_RegisterCVars();',
     'GunmodRules_CustomWeaponsEnabled()',
 )
@@ -238,4 +248,4 @@ for abi in $ABI_FILTERS; do
   echo "Verified $abi: $count native libraries packaged"
 done
 finish_featureful_build
-echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; Featureful client remains stock and Gunmod is server-only."
+echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; gameplay is server-authoritative with client metadata registration."

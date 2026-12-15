@@ -19,6 +19,11 @@ NAME_ADD = (
     '\t\tWeaponNameAndId("big_cock", WEAPON_BIG_COCK),\n'
     '\t\tWeaponNameAndId("gateofbabylon", WEAPON_GATEOFBABYLON),\n'
     '\t\tWeaponNameAndId("portalgun", WEAPON_PORTALGUN),\n'
+    '\t\tWeaponNameAndId("pistol3", WEAPON_PISTOL3),\n'
+    '\t\tWeaponNameAndId("smg3", WEAPON_SMG3),\n'
+    '\t\tWeaponNameAndId("rifle3", WEAPON_RIFLE3),\n'
+    '\t\tWeaponNameAndId("shotgun3", WEAPON_SHOTGUN3),\n'
+    '\t\tWeaponNameAndId("sniperrifle3", WEAPON_SNIPERRIFLE3),\n'
 )
 DEFAULT_ANCHOR = '\tweapons[WEAPON_SNARK] = true;\n'
 DEFAULT_ADD = (
@@ -28,6 +33,11 @@ DEFAULT_ADD = (
     '\tweapons[WEAPON_BIG_COCK] = true;\n'
     '\tweapons[WEAPON_GATEOFBABYLON] = true;\n'
     '\tweapons[WEAPON_PORTALGUN] = true;\n'
+    '\tweapons[WEAPON_PISTOL3] = true;\n'
+    '\tweapons[WEAPON_SMG3] = true;\n'
+    '\tweapons[WEAPON_RIFLE3] = true;\n'
+    '\tweapons[WEAPON_SHOTGUN3] = true;\n'
+    '\tweapons[WEAPON_SNIPERRIFLE3] = true;\n'
 )
 CVAR_ANCHOR = '\tCVAR_REGISTER( &allow_spectators );\n'
 CVAR_ADD = '\tGunmodRules_RegisterCVars();\n'
@@ -46,6 +56,11 @@ ENABLED_NEW = """bool ModFeatures::IsWeaponEnabled(int weaponId) const
 \t\tcase WEAPON_BIG_COCK:
 \t\tcase WEAPON_GATEOFBABYLON:
 \t\tcase WEAPON_PORTALGUN:
+\t\tcase WEAPON_PISTOL3:
+\t\tcase WEAPON_SMG3:
+\t\tcase WEAPON_RIFLE3:
+\t\tcase WEAPON_SHOTGUN3:
+\t\tcase WEAPON_SNIPERRIFLE3:
 \t\t\treturn false;
 \t\t}
 \t}
@@ -84,7 +99,7 @@ def main() -> int:
         print("OK: Featureful game.cpp accepts the Gunmod weapon-registry adapter")
     else:
         args.game_cpp.write_text(updated, encoding="utf-8")
-        print("Applied Gunmod weapon registry: gravgun, ar2, big_cock, gateofbabylon, portalgun")
+        print("Applied Gunmod weapon registry: gravgun, ar2, big_cock, gateofbabylon, portalgun, pistol3, smg3, rifle3, shotgun3, sniperrifle3")
     return 0
 
 if __name__ == "__main__":

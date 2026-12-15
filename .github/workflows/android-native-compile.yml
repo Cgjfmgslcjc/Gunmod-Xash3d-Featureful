@@ -1,4 +1,4 @@
-name: Gunmod Android multi-ABI native libraries
+name: Gunmod Android ARM64 native libraries
 
 on:
   push:
@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   android-native:
-    name: Native libraries (${{ matrix.abi }})
+    name: ARM64 native libraries
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
@@ -36,9 +36,6 @@ jobs:
       matrix:
         abi:
           - arm64-v8a
-          - armeabi-v7a
-          - x86
-          - x86_64
     concurrency:
       group: gunmod-android-native-libs-${{ github.ref }}-${{ matrix.abi }}
       cancel-in-progress: true
