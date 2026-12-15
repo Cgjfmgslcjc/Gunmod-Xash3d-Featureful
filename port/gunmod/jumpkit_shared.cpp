@@ -328,6 +328,7 @@ void GunmodJumpKit_PreMove(playermove_s* move)
             move->velocity.y += normal.y * JUMPKIT_WALL_JUMP_OUTWARD;
             if (move->velocity.z < JUMPKIT_WALL_JUMP_UPWARD)
                 move->velocity.z = JUMPKIT_WALL_JUMP_UPWARD;
+            move->iuser4 |= GUNMOD_JUMPKIT_DOUBLE_USED;
             ClearWallRun(move, 0.15f);
         }
         else
