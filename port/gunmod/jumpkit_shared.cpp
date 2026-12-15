@@ -415,8 +415,15 @@ void GunmodJumpKit_PostMove(playermove_s* move)
         return;
 
     const float horizontalSpeed = Length2D(move->velocity);
-    if (horizontalSpeed < 50.0f && std::fabs(move->velocity.z) < 50.0f)
+    const float inputSpeed = std::sqrt(
+        move->cmd.forwardmove * move->cmd.forwardmove +
+        move->cmd.sidemove * move->cmd.sidemove);
+    if (horizontalSpeed < 50.0f &&
+        std::fabs(move->velocity.z) < 50.0f &&
+        inputSpeed < 50.0f)
+    {
         return;
+    }
 
     StartWallRun(move, wallNormal);
 
