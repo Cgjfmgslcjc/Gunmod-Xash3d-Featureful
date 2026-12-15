@@ -70,6 +70,26 @@ previously validated unmodified Featureful client library. The existing
 by the asset packager. Stock Half-Life assets (crowbar models, lightning
 sprite, crossbow sounds) are reused rather than duplicated.
 
+## Jump Kit movement integration
+
+The new `item_jumpkit` pickup is implemented in `jumpkit.cpp`. It grants a
+persistent player capability without changing the native GoldSrc jump values.
+The movement implementation in `jumpkit_shared.cpp` is compiled into both
+client and server libraries so prediction uses the same rules on both sides.
+
+The shared PM_Move adapter is applied only to the temporary Featureful build
+worktree by `scripts/apply-gunmod-jumpkit-pm.py`; the build script restores
+the pinned `pm_shared.cpp` on every exit and verifies the upstream worktree is
+clean. The item currently reuses the stock long-jump world model as a
+placeholder until a dedicated Jump Kit model is supplied.
+
+Initial tuning values are a 350 units/s second-jump impulse, a 250 units/s
+slide-entry threshold, a 0.95 second wallrun hang before downward acceleration,
+and a 45-unit maximum wallrun descent. Side-entry wallruns lock the along-wall
+direction; near head-on entries allow tangent-only steering. All movement
+changes preserve horizontal momentum and use acceleration/friction rather than
+assigning a fixed run or slide speed.
+
 ## Current implementation status
 
 The files currently present in this directory are an incomplete implementation,
