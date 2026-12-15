@@ -76,7 +76,7 @@ python3 scripts/audit-gunmod-source-parity.py || fail "Gunmod full-source parity
 python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset reference audit failed"
 python3 scripts/audit-gunmod-hud.py || fail "Gunmod HUD manifest audit failed"
 
-echo "OK: upstream pins, immutable Featureful source, server-only extension overlay, and Gunmod source audits passed."
+echo "OK: upstream pins, immutable Featureful source, server-authoritative weapons, shared Jump Kit prediction, and Gunmod source audits passed."
 echo "Launcher and Android package configuration are intentionally left to the original Featureful SDK launcher."
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
 
