@@ -13,7 +13,7 @@ EXPECTED = {
         "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
-        "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp",
+        "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "gunmod_placeholder_weapons.cpp",
     },
     "client": {"gunmod_client_weapons.cpp", "gunmod_placeholder_weapons.cpp"},
 }
@@ -71,8 +71,9 @@ def main() -> int:
 
     if "target_sources(client PRIVATE ${_gunmod_client_sources})" not in text:
         failures.append("client metadata source attachment is missing")
-    if len(lists["server"] | lists["client"]) != sum(map(len, lists.values())):
-        failures.append("a translation unit is assigned to multiple ownership sets")
+    shared_units = lists["server"] & lists["client"]
+    if shared_units != {"gunmod_placeholder_weapons.cpp"}:
+        failures.append(f"unexpected shared translation units: {sorted(shared_units)}")
     # Functional testing defaults to ARM64, while the CI release matrix
     # independently builds and verifies every supported Android ABI.
     build_script = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
