@@ -51,11 +51,13 @@ MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
 WORLD_FILE="$FEATUREFUL/dlls/world.cpp"
 PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
 CROWBAR_FILE="$FEATUREFUL/dlls/crowbar.cpp"
+WEAPONS_SHARED_FILE="$FEATUREFUL/dlls/weapons_shared.cpp"
 GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
 WORLD_BACKUP="$(mktemp)"
 PLAYER_BACKUP="$(mktemp)"
 CROWBAR_BACKUP="$(mktemp)"
+WEAPONS_SHARED_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
@@ -63,6 +65,7 @@ cp "$MULTIPLAY_FILE" "$MULTIPLAY_BACKUP"
 cp "$WORLD_FILE" "$WORLD_BACKUP"
 cp "$PLAYER_FILE" "$PLAYER_BACKUP"
 cp "$CROWBAR_FILE" "$CROWBAR_BACKUP"
+cp "$WEAPONS_SHARED_FILE" "$WEAPONS_SHARED_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_BACKUP" "$ROOT_GRADLE_FILE"
@@ -71,7 +74,8 @@ restore_featureful_gradle() {
   cp "$WORLD_BACKUP" "$WORLD_FILE"
   cp "$PLAYER_BACKUP" "$PLAYER_FILE"
   cp "$CROWBAR_BACKUP" "$CROWBAR_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP"
+  cp "$WEAPONS_SHARED_BACKUP" "$WEAPONS_SHARED_FILE"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$WEAPONS_SHARED_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
@@ -79,6 +83,7 @@ trap restore_featureful_gradle EXIT
 # uses Featureful's own weapon-info table, so its standard ammo collection is retained.
 # will then discover them through AccessWeaponInfo, as in the original build.
 python3 "$ROOT/scripts/apply-featureful-weapon-registry.py" "$GAME_FILE"
+python3 "$ROOT/scripts/apply-featureful-weapon-placeholders.py" "$WEAPONS_SHARED_FILE"
 python3 - "$GAME_FILE" <<'PY'
 from pathlib import Path
 import sys

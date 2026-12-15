@@ -13,9 +13,9 @@ EXPECTED = {
         "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
-        "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "gunmod_placeholder_weapons.cpp",
+        "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp",
     },
-    "client": {"gunmod_client_weapons.cpp", "gunmod_placeholder_weapons.cpp"},
+    "client": {"gunmod_client_weapons.cpp"},
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
@@ -72,7 +72,7 @@ def main() -> int:
     if "target_sources(client PRIVATE ${_gunmod_client_sources})" not in text:
         failures.append("client metadata source attachment is missing")
     shared_units = lists["server"] & lists["client"]
-    if shared_units != {"gunmod_placeholder_weapons.cpp"}:
+    if shared_units != set():
         failures.append(f"unexpected shared translation units: {sorted(shared_units)}")
     # Functional testing defaults to ARM64, while the CI release matrix
     # independently builds and verifies every supported Android ABI.
@@ -100,13 +100,13 @@ def main() -> int:
             failures.append(f"{name} lacks a compile-time server-only guard")
 
     for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp",
-                 "big_cock.cpp", "big_cock_ammo.cpp", "gunmod_client_weapons.cpp", "gunmod_placeholder_weapons.cpp"):
+                 "big_cock.cpp", "big_cock_ammo.cpp", "gunmod_client_weapons.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
 
-    placeholders = (GUNMOD / "gunmod_placeholder_weapons.cpp").read_text(encoding="utf-8")
-    for token in ("weapon_pistol3", "weapon_smg3", "weapon_rifle3", "weapon_shotgun3", "weapon_sniperrifle3", "LINK_WEAPON_TO_CLASS"):
-        if token not in placeholders:
-            failures.append(f"Weapon placeholder registrator is missing: {token}")
+    placeholder_patch = (ROOT / "scripts" / "apply-featureful-weapon-placeholders.py").read_text(encoding="utf-8")
+    for token in ("class CPistol3 : public CPistol", "class CSMG3 : public CSMG", "class CRifle3 : public CRifle", "class CShotgun3 : public CShotgun2", "class CSniperRifle3 : public CSniperRifle2", "LINK_WEAPON_TO_CLASS(weapon_pistol3", "LINK_WEAPON_TO_CLASS(weapon_smg3", "LINK_WEAPON_TO_CLASS(weapon_rifle3", "LINK_WEAPON_TO_CLASS(weapon_shotgun3", "LINK_WEAPON_TO_CLASS(weapon_sniperrifle3"):
+        if token not in placeholder_patch:
+            failures.append(f"Featureful-style inherited weapon placeholder is missing: {token}")
     for name in ("ar2.cpp", "big_cock.cpp"):
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "LINK_WEAPON_TO_CLASS" not in source:
@@ -170,8 +170,6 @@ def main() -> int:
     ):
         if token not in portal:
             failures.append(f"Portal Gun implementation is missing: {token}")
-    if "gunmod_placeholder_weapons.cpp" not in lists["server"] or "gunmod_placeholder_weapons.cpp" not in lists["client"]:
-        failures.append("Placeholder weapons must be registered in server and client libraries")
     if "gunmod_client_weapons.cpp" not in lists["client"]:
         failures.append("Gravity/Portal Gun client metadata registrators are missing")
     if "portalgun.cpp" not in lists["server"]:

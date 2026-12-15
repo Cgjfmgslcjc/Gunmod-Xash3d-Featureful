@@ -12,7 +12,6 @@ function(_gunmod_attach_extension_targets)
 
     set(_gunmod_client_sources
         "${_gunmod_root}/gunmod_client_weapons.cpp"
-        "${_gunmod_root}/gunmod_placeholder_weapons.cpp"
     )
 
     set(_gunmod_server_sources

@@ -60,15 +60,15 @@ jobs:
           yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
           set -o pipefail
 
-      - name: Build universal Gunmod Android APK
+      - name: Build ARM64 Gunmod Android APK
         run: bash scripts/build-android-baseline.sh --abi "arm64-v8a"
 
-      - name: Upload universal Gunmod APK and ABI inspection
+      - name: Upload ARM64 Gunmod APK and ABI inspection
         uses: actions/upload-artifact@v4
         with:
           name: gunmod-featureful-arm64
           path: |
-            dist/gunmod-featureful-universal-debug.apk
+            dist/gunmod-featureful-arm64-debug.apk
             dist/apk-entries.txt
           if-no-files-found: error
           retention-days: 14

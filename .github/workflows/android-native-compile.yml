@@ -17,6 +17,7 @@ on:
       - "scripts/apply-gunmod-physics-friction.py"
       - "port/gunmod/gravgun_physics.h"
       - "scripts/apply-featureful-weapon-registry.py"
+      - "scripts/apply-featureful-weapon-placeholders.py"
       - "scripts/build-android-baseline.sh"
       - "scripts/verify-upstreams.sh"
       - "scripts/audit-gunmod-hud.py"
