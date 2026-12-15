@@ -307,6 +307,10 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         return;
     }
 
+    // Keep the pre-physics velocity so a direct wall impact is still detectable
+    // after PM_PlayerMove has removed the blocked normal component.
+    move->vuser3 = move->velocity;
+
     if (IsGrounded(move))
     {
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
@@ -421,9 +425,11 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     const float inputSpeed = std::sqrt(
         move->cmd.forwardmove * move->cmd.forwardmove +
         move->cmd.sidemove * move->cmd.sidemove);
+    const float incomingWallSpeed = Dot2D(move->vuser3, wallNormal);
     if (horizontalSpeed < 50.0f &&
         std::fabs(move->velocity.z) < 50.0f &&
-        inputSpeed < 50.0f)
+        inputSpeed < 50.0f &&
+        incomingWallSpeed > -50.0f)
     {
         return;
     }
