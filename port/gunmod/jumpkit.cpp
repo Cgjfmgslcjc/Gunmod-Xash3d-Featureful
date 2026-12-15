@@ -31,7 +31,8 @@ public:
         player->pev->iuser4 &= ~(GUNMOD_JUMPKIT_DOUBLE_USED |
                                  GUNMOD_JUMPKIT_SLIDING |
                                  GUNMOD_JUMPKIT_WALLRUN |
-                                 GUNMOD_JUMPKIT_WALL_LOCKED);
+                                 GUNMOD_JUMPKIT_WALL_LOCKED |
+                                 GUNMOD_JUMPKIT_WALL_DESCENDING);
         player->pev->fuser4 = 0.0f;
 
         NotifyPickup(player, pev->classname);
