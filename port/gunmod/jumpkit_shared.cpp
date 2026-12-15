@@ -14,9 +14,11 @@ constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 24.0f;
 constexpr float JUMPKIT_WALL_TRACE_HEIGHT = 24.0f;
 constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
 constexpr float JUMPKIT_WALL_LOCK_TANGENT_SPEED = 80.0f;
+constexpr float JUMPKIT_WALL_TANGENT_DRAG = 100.0f;
 
-constexpr float JUMPKIT_WALL_INERTIA_TIME = 0.25f;
-constexpr float JUMPKIT_WALL_INERTIA_DAMP_END = 0.55f;
+constexpr float JUMPKIT_WALL_INERTIA_TIME = 0.08f;
+constexpr float JUMPKIT_WALL_INERTIA_DAMP_END = 0.26f;
+constexpr float JUMPKIT_WALL_INERTIA_DECEL = 1500.0f;
 constexpr float JUMPKIT_WALL_DESCENT_DELAY = 0.95f;
 constexpr float JUMPKIT_WALL_DESCENT_ACCEL = 30.0f;
 constexpr float JUMPKIT_WALL_MAX_DESCENT = 45.0f;
@@ -136,7 +138,8 @@ bool JumpPressed(const playermove_s* move)
 
 void ClearWallRun(playermove_s* move, float reentryDelay)
 {
-    move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED);
+    move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED |
+                      GUNMOD_JUMPKIT_WALL_DESCENDING);
     move->fuser4 = move->time + reentryDelay;
     move->vuser1 = Vector(0.0f, 0.0f, 0.0f);
     move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
@@ -157,7 +160,7 @@ void StartWallRun(playermove_s* move, const Vector& wallNormal)
 
     move->iuser4 |= GUNMOD_JUMPKIT_WALLRUN;
     move->fuser1 = move->time;
-    move->fuser2 = move->origin.z;
+    move->fuser2 = 0.0f;
     move->vuser1 = normal;
     move->vuser2 = tangent;
 
@@ -205,7 +208,7 @@ void ApplyWallRunTangentDamping(playermove_s* move)
     {
         // Passive tangential drag lets the player settle into a stationary wall hang.
         const float alongSpeed = Dot2D(move->velocity, tangent);
-        const float delta = 45.0f * move->frametime;
+        const float delta = JUMPKIT_WALL_TANGENT_DRAG * move->frametime;
         float nextSpeed = alongSpeed;
         if (alongSpeed > 0.0f)
             nextSpeed = alongSpeed > delta ? alongSpeed - delta : 0.0f;
@@ -230,7 +233,7 @@ void ApplyWallRunVerticalMotion(playermove_s* move)
 
     if (elapsed < JUMPKIT_WALL_INERTIA_DAMP_END)
     {
-        const float step = 600.0f * move->frametime;
+        const float step = JUMPKIT_WALL_INERTIA_DECEL * move->frametime;
         if (move->velocity.z > 0.0f)
             move->velocity.z = move->velocity.z > step ? move->velocity.z - step : 0.0f;
         else if (move->velocity.z < 0.0f)
@@ -242,6 +245,12 @@ void ApplyWallRunVerticalMotion(playermove_s* move)
     {
         move->velocity.z = 0.0f;
         return;
+    }
+
+    if (!(move->iuser4 & GUNMOD_JUMPKIT_WALL_DESCENDING))
+    {
+        move->iuser4 |= GUNMOD_JUMPKIT_WALL_DESCENDING;
+        move->fuser2 = move->origin.z;
     }
 
     // After the brief hold, begin a gentle downward acceleration.
@@ -314,7 +323,8 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     if (IsGrounded(move))
     {
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
-        move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED);
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED |
+                          GUNMOD_JUMPKIT_WALL_DESCENDING);
     }
 
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
@@ -395,7 +405,8 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     {
         Vector normal = Normalize2D(move->vuser1);
         if (!FindWallAlongNormal(move, normal) ||
-            move->origin.z <= move->fuser2 - JUMPKIT_WALL_MAX_DESCENT ||
+            ((move->iuser4 & GUNMOD_JUMPKIT_WALL_DESCENDING) &&
+             move->origin.z <= move->fuser2 - JUMPKIT_WALL_MAX_DESCENT) ||
             move->time - move->fuser1 >= JUMPKIT_WALL_MAX_DURATION)
         {
             ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
