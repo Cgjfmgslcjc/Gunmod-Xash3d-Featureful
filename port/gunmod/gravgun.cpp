@@ -61,7 +61,7 @@ static bool GunmodIsPickupEntityClass(const char* classname)
 		!strcmp(classname, "weaponbox");
 }
 
-static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity, const Vector& originalHeading)
+static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity)
 {
 	if (!entity || !entity->pev || !entity->edict())
 		return;
@@ -78,10 +78,14 @@ static void GunmodAlignDroppedEntityToGround(CBaseEntity* entity, const Vector& 
 	// that surface. This restores the Gravity Gun's landing-pose correction.
 	const float radiansToDegrees = 57.29577951308232f;
 	const Vector normal = trace.vecPlaneNormal.Normalize();
-	Vector forward = originalHeading - normal * DotProduct(originalHeading, normal);
+	// Preserve the entity's CURRENT yaw, not the heading captured when it
+	// was released. Gravity Gun spin/impact rotation can legitimately change
+	// yaw while the object is bouncing and sliding.
+	UTIL_MakeVectors(Vector(0.0f, entity->pev->angles.y, 0.0f));
+	Vector yawHeading = gpGlobals->v_forward;
+	Vector forward = yawHeading - normal * DotProduct(yawHeading, normal);
 	if (forward.LengthSqr() < 0.0001f)
 	{
-		UTIL_MakeVectors(entity->pev->angles);
 		Vector rightFallback = gpGlobals->v_right - normal * DotProduct(gpGlobals->v_right, normal);
 		forward = CrossProduct(normal, rightFallback);
 	}
@@ -107,7 +111,6 @@ public:
 	int m_iOriginalMoveType;
 	int m_iOriginalSolid;
 	int m_iRestFrames;
-	Vector m_vecOriginalHeading;
 	Vector m_vecPreviousVelocity;
 
 	void Spawn() override
@@ -214,7 +217,7 @@ public:
 					// While the object is in ground contact and still moving faster
 					// than 1 unit/s, keep correcting its pose to the support plane.
 					// Airborne motion is deliberately left to native bounce physics.
-					GunmodAlignDroppedEntityToGround(m_hTarget, m_vecOriginalHeading);
+					GunmodAlignDroppedEntityToGround(m_hTarget);
 					m_iRestFrames = 0;
 				}
 				else
@@ -229,7 +232,7 @@ public:
 				// Four consecutive quiet samples (about 0.2 s) confirm rest.
 				if (m_iRestFrames >= 4)
 				{
-					GunmodAlignDroppedEntityToGround(m_hTarget, m_vecOriginalHeading);
+					GunmodAlignDroppedEntityToGround(m_hTarget);
 					RestoreMovementType();
 					UTIL_Remove(this);
 					return;
@@ -266,8 +269,6 @@ static void GunmodScheduleDropAlignment(CBaseEntity* target)
 	monitor->m_iOriginalMoveType = target->pev->movetype;
 	monitor->m_iOriginalSolid = target->pev->solid;
 	monitor->m_flOriginalFriction = target->pev->friction;
-	UTIL_MakeVectors(target->pev->angles);
-	monitor->m_vecOriginalHeading = gpGlobals->v_forward;
 	monitor->m_vecPreviousVelocity = target->pev->velocity;
 
 	// MOVETYPE_TOSS stops dead on its first ground contact. Temporarily use
