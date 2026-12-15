@@ -29,7 +29,6 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/gmgrenade.cpp"
         "${_gunmod_root}/gateofbabylon.cpp"
         "${_gunmod_root}/portalgun.cpp"
-        "${_gunmod_root}/gunmod_placeholder_weapons.cpp"
     )
 
     foreach(_source IN LISTS _gunmod_server_sources)
