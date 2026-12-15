@@ -1,5 +1,5 @@
 # Gunmod extension build contract.
-# Gameplay is server-authoritative; the client receives only metadata registrators.
+# Weapons remain server-authoritative; Jump Kit movement is shared for prediction.
 
 set_property(GLOBAL PROPERTY GUNMOD_EXTENSION_ROOT
     "${CMAKE_CURRENT_LIST_DIR}/../port/gunmod")
@@ -13,6 +13,7 @@ function(_gunmod_attach_extension_targets)
     set(_gunmod_client_sources
         "${_gunmod_root}/gunmod_client_weapons.cpp"
         "${_gunmod_root}/gunmod_placeholder_weapons.cpp"
+        "${_gunmod_root}/jumpkit_shared.cpp"
     )
 
     set(_gunmod_server_sources
@@ -31,6 +32,8 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/gateofbabylon.cpp"
         "${_gunmod_root}/portalgun.cpp"
         "${_gunmod_root}/gunmod_placeholder_weapons.cpp"
+        "${_gunmod_root}/jumpkit.cpp"
+        "${_gunmod_root}/jumpkit_shared.cpp"
     )
 
     foreach(_source IN LISTS _gunmod_server_sources)
@@ -61,7 +64,7 @@ function(_gunmod_attach_extension_targets)
     target_compile_definitions(server PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_SERVER=1)
     target_compile_definitions(client PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_CLIENT=1)
     message(STATUS "Gunmod server sources: ${_gunmod_server_sources}")
-    message(STATUS "Gunmod client metadata sources: ${_gunmod_client_sources}")
+    message(STATUS "Gunmod client metadata/shared-prediction sources: ${_gunmod_client_sources}")
 endfunction()
 
 get_property(_gunmod_deferred GLOBAL PROPERTY GUNMOD_EXTENSION_DEFERRED)
