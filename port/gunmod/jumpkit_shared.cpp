@@ -189,6 +189,31 @@ void ApplyWallRunInput(playermove_s* move)
     move->cmd.upmove = 0.0f;
 }
 
+void ApplyWallRunTangentDamping(playermove_s* move)
+{
+    const Vector tangent = Normalize2D(move->vuser2);
+    const Vector wish(
+        move->forward.x * move->cmd.forwardmove + move->right.x * move->cmd.sidemove,
+        move->forward.y * move->cmd.forwardmove + move->right.y * move->cmd.sidemove,
+        0.0f);
+    const float alongInput = Dot2D(wish, tangent);
+
+    if ((move->iuser4 & GUNMOD_JUMPKIT_WALL_LOCKED) || std::fabs(alongInput) < 1.0f)
+    {
+        // Passive tangential drag lets the player settle into a stationary wall hang.
+        const float alongSpeed = Dot2D(move->velocity, tangent);
+        const float delta = 45.0f * move->frametime;
+        float nextSpeed = alongSpeed;
+        if (alongSpeed > 0.0f)
+            nextSpeed = alongSpeed > delta ? alongSpeed - delta : 0.0f;
+        else if (alongSpeed < 0.0f)
+            nextSpeed = alongSpeed < -delta ? alongSpeed + delta : 0.0f;
+
+        move->velocity.x += tangent.x * (nextSpeed - alongSpeed);
+        move->velocity.y += tangent.y * (nextSpeed - alongSpeed);
+    }
+}
+
 void ApplyWallRunVerticalMotion(playermove_s* move)
 {
     const float elapsed = move->time - move->fuser1;
@@ -297,6 +322,7 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         {
             move->vuser1 = normal;
             ApplyWallRunInput(move);
+            ApplyWallRunTangentDamping(move);
             ApplyWallRunVerticalMotion(move);
 
             const float normalSpeed = Dot2D(move->velocity, normal);
