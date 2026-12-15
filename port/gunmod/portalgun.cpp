@@ -39,16 +39,43 @@ Vector Cross(const Vector& a, const Vector& b)
                   a.x * b.y - a.y * b.x);
 }
 
-void BuildPortalBasis(const Vector& normal, Vector& right, Vector& up)
+void BuildPortalBasis(const Vector& normal, const Vector& shooterForward,
+                      Vector& right, Vector& up)
 {
-    // Use world up for wall portals. For floor/ceiling portals, use world
-    // forward as the reference so the portal's local up/right axes remain
-    // deterministic instead of flipping at the vertical-axis singularity.
-    Vector referenceUp(0, 0, 1);
-    if (std::fabs(Dot(referenceUp, normal)) > 0.95f)
-        referenceUp = Vector(0, 1, 0);
+    // A genuinely vertical wall always uses world vertical as portal-up.
+    // Floor, ceiling and sloped surfaces use the shooter's horizontal yaw,
+    // projected onto the mounting plane.
+    Vector referenceUp;
+    if (std::fabs(normal.z) < 0.10f)
+    {
+        referenceUp = Vector(0, 0, 1);
+    }
+    else
+    {
+        Vector yawForward(shooterForward.x, shooterForward.y, 0.0f);
+        if (Dot(yawForward, yawForward) < 0.0001f)
+            yawForward = Vector(1, 0, 0);
+        yawForward = Normalize(yawForward);
+        referenceUp = yawForward - normal * Dot(yawForward, normal);
 
-    right = Normalize(Cross(referenceUp, normal));
+        // If yaw is almost perpendicular to the plane, use the player's
+        // horizontal right direction as a stable fallback.
+        if (Dot(referenceUp, referenceUp) < 0.0001f)
+        {
+            const Vector yawRight(-yawForward.y, yawForward.x, 0.0f);
+            referenceUp = yawRight - normal * Dot(yawRight, normal);
+        }
+    }
+
+    if (Dot(referenceUp, referenceUp) < 0.0001f)
+    {
+        const Vector fallback = std::fabs(normal.x) < 0.8f
+            ? Vector(1, 0, 0) : Vector(0, 1, 0);
+        referenceUp = fallback - normal * Dot(fallback, normal);
+    }
+
+    up = Normalize(referenceUp);
+    right = Normalize(Cross(up, normal));
     up = Normalize(Cross(normal, right));
 }
 
@@ -102,6 +129,7 @@ private:
     EHANDLE m_hWeapon;
     EHANDLE m_hPartner;
     Vector m_vecNormal;
+    Vector m_vecShooterForward;
     Vector m_vecRight;
     Vector m_vecUp;
     float m_flPreviousDistance[PORTAL_MAX_CLIENTS + 1]{};
@@ -189,7 +217,7 @@ void CPortalSurface::Spawn()
 void CPortalSurface::PlaceOnSurface(const TraceResult& trace)
 {
     m_vecNormal = Normalize(trace.vecPlaneNormal);
-    BuildPortalBasis(m_vecNormal, m_vecRight, m_vecUp);
+    BuildPortalBasis(m_vecNormal, m_vecShooterForward, m_vecRight, m_vecUp);
     // Move the entire portal out from the wall. Its center plane is now\n    // reachable by the player hull instead of being buried in BSP geometry.\n    pev->origin = trace.vecEndPos + m_vecNormal * 1.5f;
     pev->angles = UTIL_VecToAngles(m_vecNormal);
     pev->movetype = MOVETYPE_NONE;
@@ -389,7 +417,7 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
     m_flTeleportCooldown[clientIndex] = gpGlobals->time + 0.18f;
     partner->m_flTeleportCooldown[clientIndex] = gpGlobals->time + 0.18f;
     partner->m_flPreviousDistance[clientIndex] = PORTAL_EXIT_OFFSET;
-    partner->m_vecPreviousCenter[clientIndex] = exitPosition;
+    partner->m_vecPreviousCenter[clientIndex] = exitOrigin + hullCenterOffset;
     partner->m_bInitialized[clientIndex] = true;
     EMIT_SOUND_DYN(ENT(player->pev), CHAN_ITEM, "weapons/xbow_hit1.wav",
         0.8f, ATTN_NORM, 0, PITCH_NORM);
@@ -496,6 +524,7 @@ void CPortalGun::FirePortal(int color)
     projectile->pev->owner = m_pPlayer->edict();
     projectile->m_hWeapon = this;
     projectile->m_iColor = color;
+    projectile->m_vecShooterForward = direction;
     projectile->m_bPlaced = false;
     projectile->pev->origin = source;
     projectile->pev->angles = UTIL_VecToAngles(direction);
