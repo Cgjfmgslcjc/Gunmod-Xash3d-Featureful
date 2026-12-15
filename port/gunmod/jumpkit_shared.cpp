@@ -10,7 +10,7 @@ constexpr float JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f;
 constexpr float JUMPKIT_SLIDE_MIN_SPEED = 250.0f;
 constexpr float JUMPKIT_SLIDE_FRICTION = 0.20f;
 
-constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 36.0f;
+constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 24.0f;
 constexpr float JUMPKIT_WALL_TRACE_HEIGHT = 24.0f;
 constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
 constexpr float JUMPKIT_WALL_LOCK_TANGENT_SPEED = 80.0f;
@@ -63,19 +63,22 @@ pmtrace_t* TraceLine(playermove_s* move, const Vector& start, const Vector& end)
         const_cast<float*>(&start.x),
         const_cast<float*>(&end.x),
         PM_TRACELINE_ANYVISIBLE,
-        move->usehull,
+        2, // point trace: the player hull is already touching the wall at entry.
         -1);
 }
 
 bool FindNearbyWall(playermove_s* move, Vector& normal, float& distance)
 {
     const Vector start = move->origin + Vector(0.0f, 0.0f, JUMPKIT_WALL_TRACE_HEIGHT);
-    Vector directions[4] =
+    const Vector forward = Normalize2D(move->forward);
+    const Vector right = Normalize2D(move->right);
+    Vector directions[8] =
     {
-        Normalize2D(move->forward),
-        Normalize2D(move->right),
-        Normalize2D(move->forward * -1.0f),
-        Normalize2D(move->right * -1.0f)
+        forward, right, forward * -1.0f, right * -1.0f,
+        Normalize2D(forward + right),
+        Normalize2D(forward - right),
+        Normalize2D(forward * -1.0f + right),
+        Normalize2D(forward * -1.0f - right)
     };
 
     float bestFraction = 1.0f;
@@ -219,6 +222,7 @@ void ApplyWallRunVerticalMotion(playermove_s* move)
     const float elapsed = move->time - move->fuser1;
 
     // Disable ordinary gravity while attached; vertical motion is handled below.
+    move->fuser3 = move->gravity;
     move->gravity = 0.0f;
 
     if (elapsed <= JUMPKIT_WALL_INERTIA_TIME)
@@ -295,6 +299,14 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
         return;
 
+    if (move->dead)
+    {
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
+                          GUNMOD_JUMPKIT_WALLRUN |
+                          GUNMOD_JUMPKIT_WALL_LOCKED);
+        return;
+    }
+
     if (IsGrounded(move))
     {
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
@@ -349,6 +361,9 @@ void GunmodJumpKit_PostMove(playermove_s* move)
 {
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
         return;
+
+    if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
+        move->gravity = move->fuser3;
 
     if (IsGrounded(move))
     {
