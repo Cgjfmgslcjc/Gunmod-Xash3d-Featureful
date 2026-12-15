@@ -158,6 +158,7 @@ void StartWallRun(playermove_s* move, const Vector& wallNormal)
     if (tangentSpeed > 0.001f)
         tangent = Normalize2D(tangentVelocity);
 
+    move->iuser4 &= ~GUNMOD_JUMPKIT_WALL_DESCENDING;
     move->iuser4 |= GUNMOD_JUMPKIT_WALLRUN;
     move->fuser1 = move->time;
     move->fuser2 = 0.0f;
@@ -312,7 +313,8 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     {
         move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
                           GUNMOD_JUMPKIT_WALLRUN |
-                          GUNMOD_JUMPKIT_WALL_LOCKED);
+                          GUNMOD_JUMPKIT_WALL_LOCKED |
+                          GUNMOD_JUMPKIT_WALL_DESCENDING);
         return;
     }
 
@@ -394,7 +396,8 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (IsGrounded(move))
     {
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
-        move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED);
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED |
+                          GUNMOD_JUMPKIT_WALL_DESCENDING);
         return;
     }
 
