@@ -5,8 +5,6 @@
 #include "items.h"
 #include "jumpkit_shared.h"
 
-namespace
-{
 class CItemJumpKit : public CItem
 {
 public:
@@ -41,6 +39,5 @@ public:
         return true;
     }
 };
-}
 
 LINK_ENTITY_TO_CLASS(item_jumpkit, CItemJumpKit)
