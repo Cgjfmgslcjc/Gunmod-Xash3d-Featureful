@@ -64,8 +64,9 @@ damage players/monsters, stick briefly to world geometry, and can be caught
 and relaunched by the Gravity Gun. Weapon, portal and bolt state use
 save/restore fields with EHANDLE links so portal ownership survives saves.
 
-The source is compiled only into the server extension, preserving the
-previously validated unmodified Featureful client library. The existing
+The Gate of Babylon source is compiled only into the server extension. The
+client library receives no Gate-specific gameplay code; the separate Jump Kit
+movement extension is the only new shared client/server movement unit. The existing
 `weapon_gateofbabylon.txt` HUD manifest is included in the Android extras PAK
 by the asset packager. Stock Half-Life assets (crowbar models, lightning
 sprite, crossbow sounds) are reused rather than duplicated.
