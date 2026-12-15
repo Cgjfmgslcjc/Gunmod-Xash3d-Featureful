@@ -336,17 +336,20 @@ void GunmodJumpKit_PreMove(playermove_s* move)
             move->vuser1 = normal;
             ApplyWallRunInput(move);
             ApplyWallRunTangentDamping(move);
-            ApplyWallRunVerticalMotion(move);
 
             const float normalSpeed = Dot2D(move->velocity, normal);
-            if (normalSpeed < 0.0f)
-            {
-                move->velocity.x -= normal.x * normalSpeed;
-                move->velocity.y -= normal.y * normalSpeed;
-            }
-            else if (normalSpeed > 40.0f)
+            if (normalSpeed > 40.0f)
             {
                 ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+            }
+            else
+            {
+                if (normalSpeed < 0.0f)
+                {
+                    move->velocity.x -= normal.x * normalSpeed;
+                    move->velocity.y -= normal.y * normalSpeed;
+                }
+                ApplyWallRunVerticalMotion(move);
             }
         }
     }
@@ -363,6 +366,9 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
         return;
 
+    if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
+        move->gravity = move->fuser3;
+
     if (move->dead)
     {
         move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
@@ -370,9 +376,6 @@ void GunmodJumpKit_PostMove(playermove_s* move)
                           GUNMOD_JUMPKIT_WALL_LOCKED);
         return;
     }
-
-    if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
-        move->gravity = move->fuser3;
 
     if (IsGrounded(move))
     {
