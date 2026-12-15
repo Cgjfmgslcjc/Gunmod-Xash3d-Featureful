@@ -271,7 +271,7 @@ def main() -> int:
         "LINK_ENTITY_TO_CLASS(item_jumpkit, CItemJumpKit)",
         "GUNMOD_JUMPKIT_OWNED",
         "models/w_longjump.mdl",
-        "player->NotifyPickup",
+        "NotifyPickup(player, pev->classname)",
     ):
         if token not in jumpkit_item:
             failures.append(f"Jump Kit pickup implementation is missing: {token}")
