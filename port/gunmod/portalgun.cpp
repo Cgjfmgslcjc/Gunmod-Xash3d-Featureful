@@ -41,12 +41,44 @@ Vector Cross(const Vector& a, const Vector& b)
 
 void BuildPortalBasis(const Vector& normal, Vector& right, Vector& up)
 {
-    const Vector worldUp(0, 0, 1);
-    right = Cross(worldUp, normal);
-    if (Dot(right, right) < 0.01f)
-        right = Cross(Vector(1, 0, 0), normal);
-    right = Normalize(right);
+    // Use world up for wall portals. For floor/ceiling portals, use world
+    // forward as the reference so the portal's local up/right axes remain
+    // deterministic instead of flipping at the vertical-axis singularity.
+    Vector referenceUp(0, 0, 1);
+    if (std::fabs(Dot(referenceUp, normal)) > 0.95f)
+        referenceUp = Vector(0, 1, 0);
+
+    right = Normalize(Cross(referenceUp, normal));
     up = Normalize(Cross(normal, right));
+}
+
+// Check the complete player hull at a proposed exit point. A point-only
+// placement can put the origin outside a wall while the player's shoulders
+// or feet remain embedded in adjacent BSP geometry.
+bool IsPortalExitHullClear(CBasePlayer* player, const Vector& candidateOrigin)
+{
+    if (!player || !player->pev)
+        return false;
+
+    const Vector centerOffset = (player->pev->mins + player->pev->maxs) * 0.5f;
+    const Vector center = candidateOrigin + centerOffset;
+    const Vector half = (player->pev->maxs - player->pev->mins) * 0.5f;
+    const Vector corners[8] = {
+        Vector(-half.x, -half.y, -half.z), Vector(half.x, -half.y, -half.z),
+        Vector(-half.x, half.y, -half.z), Vector(half.x, half.y, -half.z),
+        Vector(-half.x, -half.y, half.z), Vector(half.x, -half.y, half.z),
+        Vector(-half.x, half.y, half.z), Vector(half.x, half.y, half.z)
+    };
+
+    for (int i = 0; i < 8; ++i)
+    {
+        TraceResult trace;
+        UTIL_TraceLine(center, center + corners[i], dont_ignore_monsters,
+            player->edict(), &trace);
+        if (trace.fStartSolid || trace.fAllSolid || trace.flFraction < 0.98f)
+            return false;
+    }
+    return true;
 }
 
 class CPortalGun;
@@ -304,20 +336,49 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
                           partner->m_vecNormal * vn;
 
     const float exitRadius = supportRadius(partner->m_vecNormal);
-    const Vector exitPosition = partner->pev->origin +
+    const Vector exitPlanePosition = partner->pev->origin +
         partner->m_vecRight * horizontal +
-        partner->m_vecUp * vertical +
-        partner->m_vecNormal * Q_max(PORTAL_EXIT_OFFSET, exitRadius + 4.0f);
-    player->pev->velocity = exitVelocity;
-    UTIL_SetOrigin(player->pev, exitPosition - hullCenterOffset);
+        partner->m_vecUp * vertical;
+    const float minimumExitOffset = Q_max(PORTAL_EXIT_OFFSET, exitRadius + 8.0f);
+    Vector exitOrigin = g_vecZero;
+    bool foundClearExit = false;
 
+    // Search progressively farther out from the destination plane. This
+    // handles portals mounted near corners or opposite walls without
+    // teleporting the player's hull into BSP geometry.
+    for (float offset = minimumExitOffset; offset <= minimumExitOffset + 96.0f; offset += 8.0f)
+    {
+        const Vector candidateCenter = exitPlanePosition + partner->m_vecNormal * offset;
+        const Vector candidateOrigin = candidateCenter - hullCenterOffset;
+        if (IsPortalExitHullClear(player, candidateOrigin))
+        {
+            exitOrigin = candidateOrigin;
+            foundClearExit = true;
+            break;
+        }
+    }
+    if (!foundClearExit)
+        return false;
+
+    // Transform both linear velocity and view direction through the portal's
+    // local right/up/normal frames. The normal component is reversed, so a
+    // player looking into the entry portal faces outward from the exit.
     const Vector viewForward = gpGlobals->v_forward;
-    const Vector exitForward =
+    const Vector exitForward = Normalize(
         partner->m_vecRight * Dot(viewForward, m_vecRight) +
         partner->m_vecUp * Dot(viewForward, m_vecUp) -
-        partner->m_vecNormal * Dot(viewForward, m_vecNormal);
-    player->pev->v_angle = UTIL_VecToAngles(Normalize(exitForward));
-    player->pev->angles = player->pev->v_angle;
+        partner->m_vecNormal * Dot(viewForward, m_vecNormal));
+
+    player->pev->velocity = exitVelocity;
+    UTIL_SetOrigin(player->pev, exitOrigin);
+
+    // Rebuild yaw/pitch from the transformed forward vector. Do not carry
+    // source-world yaw or roll across portals; that is what caused the
+    // camera to spin when moving between floor and wall orientations.
+    Vector exitAngles = UTIL_VecToAngles(exitForward);
+    exitAngles.z = 0.0f;
+    player->pev->v_angle = exitAngles;
+    player->pev->angles = exitAngles;
     player->pev->fixangle = 1;
 
     // Block both ends until the player has physically cleared the exit
