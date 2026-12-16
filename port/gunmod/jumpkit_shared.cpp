@@ -67,15 +67,15 @@ pmtrace_t* TraceLine(playermove_s* move, const Vector& start, const Vector& end)
         const_cast<float*>(&start.x),
         const_cast<float*>(&end.x),
         PM_TRACELINE_ANYVISIBLE,
-        2, // point trace: the player hull is already touching the wall at entry.
+        0, // point trace: player hull checks can start inside nearby wall geometry.
         -1);
 }
 
 bool FindNearbyWall(playermove_s* move, Vector& normal, float& distance)
 {
-    const Vector start = move->origin + Vector(0.0f, 0.0f, JUMPKIT_WALL_TRACE_HEIGHT);
     const Vector forward = Normalize2D(move->forward);
     const Vector right = Normalize2D(move->right);
+    const float heights[] = { 12.0f, 28.0f, 44.0f };
     Vector directions[8] =
     {
         forward, right, forward * -1.0f, right * -1.0f,
@@ -85,27 +85,37 @@ bool FindNearbyWall(playermove_s* move, Vector& normal, float& distance)
         Normalize2D(forward * -1.0f - right)
     };
 
-    float bestFraction = 1.0f;
+    float bestDistance = JUMPKIT_WALL_TRACE_DISTANCE + 1.0f;
     bool found = false;
 
-    for (const Vector& direction : directions)
+    // Probe at several body heights so a ledge, step, or crouch-height trace
+    // cannot make a valid vertical wall disappear for the whole player.
+    for (float height : heights)
     {
-        if (Length2D(direction) < 0.5f)
-            continue;
-
-        const Vector end = start + direction * JUMPKIT_WALL_TRACE_DISTANCE;
-        pmtrace_t* trace = TraceLine(move, start, end);
-        if (!trace || trace->allsolid || trace->startsolid ||
-            trace->fraction >= bestFraction || trace->fraction >= 1.0f ||
-            !IsValidWallNormal(trace->plane.normal))
+        const Vector start = move->origin + Vector(0.0f, 0.0f, height);
+        for (const Vector& direction : directions)
         {
-            continue;
-        }
+            if (Length2D(direction) < 0.5f)
+                continue;
 
-        bestFraction = trace->fraction;
-        normal = Normalize2D(trace->plane.normal);
-        distance = trace->fraction * JUMPKIT_WALL_TRACE_DISTANCE;
-        found = true;
+            const Vector end = start + direction * JUMPKIT_WALL_TRACE_DISTANCE;
+            pmtrace_t* trace = TraceLine(move, start, end);
+            if (!trace || trace->allsolid || trace->startsolid ||
+                trace->fraction >= 1.0f ||
+                !IsValidWallNormal(trace->plane.normal))
+            {
+                continue;
+            }
+
+            const float hitDistance = trace->fraction * JUMPKIT_WALL_TRACE_DISTANCE;
+            if (hitDistance >= bestDistance)
+                continue;
+
+            bestDistance = hitDistance;
+            normal = Normalize2D(trace->plane.normal);
+            distance = hitDistance;
+            found = true;
+        }
     }
 
     return found;
@@ -113,18 +123,24 @@ bool FindNearbyWall(playermove_s* move, Vector& normal, float& distance)
 
 bool FindWallAlongNormal(playermove_s* move, Vector& normal)
 {
-    const Vector start = move->origin + Vector(0.0f, 0.0f, JUMPKIT_WALL_TRACE_HEIGHT);
-    const Vector end = start - normal * JUMPKIT_WALL_TRACE_DISTANCE;
-    pmtrace_t* trace = TraceLine(move, start, end);
-
-    if (!trace || trace->allsolid || trace->startsolid ||
-        trace->fraction >= 1.0f || !IsValidWallNormal(trace->plane.normal))
+    const float heights[] = { 12.0f, 28.0f, 44.0f };
+    for (float height : heights)
     {
-        return false;
+        const Vector start = move->origin + Vector(0.0f, 0.0f, height);
+        const Vector end = start - normal * JUMPKIT_WALL_TRACE_DISTANCE;
+        pmtrace_t* trace = TraceLine(move, start, end);
+
+        if (!trace || trace->allsolid || trace->startsolid ||
+            trace->fraction >= 1.0f || !IsValidWallNormal(trace->plane.normal))
+        {
+            continue;
+        }
+
+        normal = Normalize2D(trace->plane.normal);
+        return true;
     }
 
-    normal = Normalize2D(trace->plane.normal);
-    return true;
+    return false;
 }
 
 bool IsGrounded(const playermove_s* move)
