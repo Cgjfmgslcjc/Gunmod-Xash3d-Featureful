@@ -10,7 +10,7 @@ CLASS_ANCHOR = 'LINK_WEAPON_TO_CLASS(weapon_melee, CMelee)\n'
 POSITIONS = {
     "CPistol3": (1, 9),
     "CSMG3": (1, 0),
-    "CRifle3": (7, 0),
+    "CRifle3": (5, 0),
     "CShotgun3": (4, 0),
     "CSniperRifle3": (6, 0),
 }
@@ -46,7 +46,7 @@ public:
     int WeaponId() const override { return WEAPON_RIFLE3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = 7;
+        p->iSlot = 5;
         p->iPosition = 0;
         return true;
     }
