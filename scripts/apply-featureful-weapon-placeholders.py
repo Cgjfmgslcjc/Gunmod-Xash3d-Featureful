@@ -96,8 +96,8 @@ def transform(source: str) -> str:
     else:
         for cls, (slot, position) in POSITIONS.items():
             import re
-            pattern = rf"(class {cls} .*?GetItemInfo\\(ItemInfo \\*p\\) override\\s*\\{{\\s*p->iSlot = )-?\\d+;(\\s*p->iPosition = )-?\\d+;"
-            source, count = re.subn(pattern, rf"\\g<1>{slot};\\g<2>{position};", source, count=1, flags=re.S)
+            pattern = rf"(class {cls} .*?GetItemInfo\(ItemInfo \*p\) override\s*\{\s*p->iSlot = )-?\d+;(\s*p->iPosition = )-?\d+;"
+            source, count = re.subn(pattern, rf"\g<1>{slot};\g<2>{position};", source, count=1, flags=re.S)
             if count != 1:
                 raise SystemExit(f"Could not update HUD position for {cls}")
     if 'LINK_WEAPON_TO_CLASS(weapon_pistol3, CPistol3)' not in source:
