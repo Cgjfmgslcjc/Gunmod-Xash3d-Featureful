@@ -26,6 +26,7 @@ constexpr float JUMPKIT_WALL_DESCENT_ACCEL = 30.0f;
 constexpr float JUMPKIT_WALL_MAX_DESCENT = 45.0f;
 constexpr float JUMPKIT_WALL_MAX_DURATION = 3.0f;
 constexpr float JUMPKIT_WALL_REENTRY_DELAY = 0.75f;
+constexpr float JUMPKIT_WALL_CONTACT_GRACE = 0.12f;
 
 constexpr float JUMPKIT_WALL_JUMP_OUTWARD = 220.0f;
 constexpr float JUMPKIT_WALL_JUMP_UPWARD = 250.0f;
@@ -182,6 +183,8 @@ void StartWallRun(playermove_s* move, const Vector& wallNormal)
     move->fuser2 = 0.0f;
     move->vuser1 = normal;
     move->vuser2 = tangent;
+    // vuser3.x stores the last confirmed wall-contact time while wallrunning.
+    move->vuser3.x = move->time;
 
     if (tangentSpeed >= JUMPKIT_WALL_LOCK_TANGENT_SPEED)
         move->iuser4 |= GUNMOD_JUMPKIT_WALL_LOCKED;
@@ -353,9 +356,10 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         return;
     }
 
-    // Keep the pre-physics velocity so a direct wall impact is still detectable
-    // after PM_PlayerMove has removed the blocked normal component.
-    move->vuser3 = move->velocity;
+    // Keep pre-physics velocity for wall-entry detection. During a wallrun,
+    // vuser3.x is reserved for the last confirmed wall-contact timestamp.
+    if (!(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
+        move->vuser3 = move->velocity;
 
     if (IsGrounded(move))
     {
@@ -367,8 +371,15 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
     {
         Vector normal = Normalize2D(move->vuser1);
+        const bool wallFound = FindWallAlongNormal(move, normal);
+        if (wallFound)
+        {
+            move->vuser1 = normal;
+            move->vuser3.x = move->time;
+        }
+
         if (IsGrounded(move) || move->waterlevel >= 2 ||
-            !FindWallAlongNormal(move, normal))
+            (!wallFound && move->time - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE))
         {
             ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
         }
@@ -384,6 +395,7 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         }
         else
         {
+            // Keep the last valid wall normal for a brief missed trace frame.
             move->vuser1 = normal;
             ApplyWallRunInput(move);
             ApplyWallRunTangentDamping(move);
@@ -442,7 +454,14 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
     {
         Vector normal = Normalize2D(move->vuser1);
-        if (!FindWallAlongNormal(move, normal) ||
+        const bool wallFound = FindWallAlongNormal(move, normal);
+        if (wallFound)
+        {
+            move->vuser1 = normal;
+            move->vuser3.x = move->time;
+        }
+
+        if ((!wallFound && move->time - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE) ||
             ((move->iuser4 & GUNMOD_JUMPKIT_WALL_DESCENDING) &&
              move->origin.z <= move->fuser2 - JUMPKIT_WALL_MAX_DESCENT) ||
             move->time - move->fuser1 >= JUMPKIT_WALL_MAX_DURATION)
@@ -451,7 +470,8 @@ void GunmodJumpKit_PostMove(playermove_s* move)
         }
         else
         {
-            move->vuser1 = normal;
+            // Preserve the last wall normal during a transient trace miss and
+            // remove only velocity directed into the wall, not along it.
             const float normalSpeed = Dot2D(move->velocity, normal);
             if (normalSpeed < 0.0f)
             {
