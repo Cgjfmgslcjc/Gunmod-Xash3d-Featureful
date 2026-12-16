@@ -433,8 +433,15 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
         partner->m_vecUp * Dot(viewForward, m_vecUp) -
         partner->m_vecNormal * Dot(viewForward, m_vecNormal));
 
-    player->pev->velocity = exitVelocity;
+    // Detach the player from the entry-side floor before applying the
+    // transformed momentum. GoldSrc can retain FL_ONGROUND/groundentity for
+    // the current movement frame; when entering a floor portal while falling,
+    // that stale contact state can immediately cancel or overwrite the
+    // upward exit velocity against the source floor.
+    player->pev->flags &= ~FL_ONGROUND;
+    player->pev->groundentity = nullptr;
     UTIL_SetOrigin(player->pev, exitOrigin);
+    player->pev->velocity = exitVelocity;
 
     // Rebuild yaw/pitch from the transformed forward vector. Do not carry
     // source-world yaw or roll across portals; that is what caused the
