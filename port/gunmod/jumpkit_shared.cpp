@@ -261,18 +261,18 @@ void ApplyWallRunVerticalMotion(playermove_s* move)
 
 void ApplyDoubleJump(playermove_s* move)
 {
-    if (IsGrounded(move))
-    {
-        move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
-        return;
-    }
-
     const bool jumpDown = (move->cmd.buttons & IN_JUMP) != 0;
     const bool jumpPressed = jumpDown && !(move->iuser4 & GUNMOD_JUMPKIT_JUMP_HELD);
     if (!jumpDown)
         move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_HELD;
     else if (jumpPressed)
         move->iuser4 |= GUNMOD_JUMPKIT_JUMP_HELD;
+
+    if (IsGrounded(move))
+    {
+        move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+        return;
+    }
 
     if (jumpPressed &&
         !(move->iuser4 & GUNMOD_JUMPKIT_DOUBLE_USED) &&
