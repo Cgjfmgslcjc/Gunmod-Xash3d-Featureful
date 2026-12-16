@@ -7,7 +7,8 @@
 namespace
 {
 constexpr float JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f;
-constexpr float JUMPKIT_SLIDE_MIN_SPEED = 250.0f;
+constexpr float JUMPKIT_SLIDE_MAXSPEED_RATIO = 0.70f;
+constexpr float JUMPKIT_SLIDE_FALLBACK_MIN_SPEED = 250.0f;
 constexpr float JUMPKIT_SLIDE_FRICTION = 0.20f;
 
 constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 24.0f;
@@ -266,7 +267,14 @@ void ApplyDoubleJump(playermove_s* move)
         return;
     }
 
-    if (JumpPressed(move) &&
+    const bool jumpDown = (move->cmd.buttons & IN_JUMP) != 0;
+    const bool jumpPressed = jumpDown && !(move->iuser4 & GUNMOD_JUMPKIT_JUMP_HELD);
+    if (!jumpDown)
+        move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_HELD;
+    else if (jumpPressed)
+        move->iuser4 |= GUNMOD_JUMPKIT_JUMP_HELD;
+
+    if (jumpPressed &&
         !(move->iuser4 & GUNMOD_JUMPKIT_DOUBLE_USED) &&
         !(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
     {
@@ -283,9 +291,14 @@ void ApplySlide(playermove_s* move)
     const bool duckHeld = (move->cmd.buttons & IN_DUCK) != 0;
     const float speed = Length2D(move->velocity);
 
+    const float slideTriggerSpeed = move->maxspeed > 0.0f
+        ? move->maxspeed * JUMPKIT_SLIDE_MAXSPEED_RATIO
+        : JUMPKIT_SLIDE_FALLBACK_MIN_SPEED;
+    const bool duckPressed = duckHeld && !(move->oldbuttons & IN_DUCK);
+
     if (!(move->iuser4 & GUNMOD_JUMPKIT_SLIDING) &&
-        grounded && duckHeld && !(move->oldbuttons & IN_DUCK) &&
-        speed >= JUMPKIT_SLIDE_MIN_SPEED)
+        grounded && duckHeld && duckPressed &&
+        speed >= slideTriggerSpeed)
     {
         move->iuser4 |= GUNMOD_JUMPKIT_SLIDING;
     }
@@ -312,6 +325,7 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     if (move->dead)
     {
         move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
+                          GUNMOD_JUMPKIT_JUMP_HELD |
                           GUNMOD_JUMPKIT_WALLRUN |
                           GUNMOD_JUMPKIT_WALL_LOCKED |
                           GUNMOD_JUMPKIT_WALL_DESCENDING);
