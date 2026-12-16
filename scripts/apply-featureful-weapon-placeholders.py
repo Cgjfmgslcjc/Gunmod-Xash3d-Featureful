@@ -15,8 +15,8 @@ public:
     int WeaponId() const override { return WEAPON_PISTOL3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = 1;
-        p->iPosition = 6;
+        p->iSlot = 3;
+        p->iPosition = 3;
         return true;
     }
 };
@@ -27,8 +27,8 @@ public:
     int WeaponId() const override { return WEAPON_SMG3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = 1;
-        p->iPosition = 8;
+        p->iSlot = 3;
+        p->iPosition = 4;
         return true;
     }
 };
@@ -39,8 +39,8 @@ public:
     int WeaponId() const override { return WEAPON_RIFLE3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = 2;
-        p->iPosition = 2;
+        p->iSlot = 3;
+        p->iPosition = 5;
         return true;
     }
 };
@@ -51,8 +51,8 @@ public:
     int WeaponId() const override { return WEAPON_SHOTGUN3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = 2;
-        p->iPosition = 0;
+        p->iSlot = 3;
+        p->iPosition = 6;
         return true;
     }
 };
@@ -63,8 +63,8 @@ public:
     int WeaponId() const override { return WEAPON_SNIPERRIFLE3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = 2;
-        p->iPosition = 1;
+        p->iSlot = 3;
+        p->iPosition = 7;
         return true;
     }
 };
