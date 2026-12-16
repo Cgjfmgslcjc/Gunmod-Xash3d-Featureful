@@ -7,7 +7,7 @@
 // deploy, ammo, firing, reload, animation and sound behavior from weapon templates.
 // These registrations intentionally add no weapon-specific attack implementation.
 
-#define DEFINE_GUNMOD_PLACEHOLDER(className, entityName, weaponId, slot, position, view, player, world, anim, priority) \
+#define DEFINE_GUNMOD_PLACEHOLDER(className, entityName, weaponId, slot, position, view, player, world, anim, weaponPriority) \
 class className final : public CConfigurableWeapon \
 { \
 public: \
@@ -29,7 +29,7 @@ public: \
         params.playerModel = player; \
         params.worldModel = world; \
         params.playerAnimExt = anim; \
-        params.priority = priority; \
+        params.priority = weaponPriority; \
         return params; \
     } \
 }; \
