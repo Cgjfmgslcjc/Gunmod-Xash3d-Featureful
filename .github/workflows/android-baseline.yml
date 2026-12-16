@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - rewrite/gunmod-runtime-layer
+      - feature/item-jumpkit
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
