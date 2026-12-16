@@ -7,6 +7,13 @@ from pathlib import Path
 INCLUDE = '#include "weapon_templates.h"\n'
 INCLUDE_ADD = '#include "gunmod_weapon_ids.h"\n'
 CLASS_ANCHOR = 'LINK_WEAPON_TO_CLASS(weapon_melee, CMelee)\n'
+POSITIONS = {
+    "CPistol3": (1, 9),
+    "CSMG3": (1, 0),
+    "CRifle3": (2, 0),
+    "CShotgun3": (4, 0),
+    "CSniperRifle3": (6, 0),
+}
 CLASSES = """// Gunmod placeholders mirror Featureful's own *2 pattern: inherit the
 // existing configurable weapon implementation and override only ID/position.
 class CPistol3 : public CPistol
@@ -15,8 +22,8 @@ public:
     int WeaponId() const override { return WEAPON_PISTOL3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = -1;
-        p->iPosition = -1;
+        p->iSlot = 1;
+        p->iPosition = 9;
         return true;
     }
 };
@@ -27,8 +34,8 @@ public:
     int WeaponId() const override { return WEAPON_SMG3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = -1;
-        p->iPosition = -1;
+        p->iSlot = 1;
+        p->iPosition = 0;
         return true;
     }
 };
@@ -39,8 +46,8 @@ public:
     int WeaponId() const override { return WEAPON_RIFLE3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = -1;
-        p->iPosition = -1;
+        p->iSlot = 2;
+        p->iPosition = 0;
         return true;
     }
 };
@@ -51,8 +58,8 @@ public:
     int WeaponId() const override { return WEAPON_SHOTGUN3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = -1;
-        p->iPosition = -1;
+        p->iSlot = 4;
+        p->iPosition = 0;
         return true;
     }
 };
@@ -63,8 +70,8 @@ public:
     int WeaponId() const override { return WEAPON_SNIPERRIFLE3; }
     bool GetItemInfo(ItemInfo *p) override
     {
-        p->iSlot = -1;
-        p->iPosition = -1;
+        p->iSlot = 6;
+        p->iPosition = 0;
         return true;
     }
 };
@@ -86,6 +93,13 @@ def transform(source: str) -> str:
         if source.count(CLASS_ANCHOR) != 1:
             raise SystemExit("Could not locate Featureful weapon registration block")
         source = source.replace(CLASS_ANCHOR, CLASSES + CLASS_ANCHOR, 1)
+    else:
+        for cls, (slot, position) in POSITIONS.items():
+            import re
+            pattern = rf"(class {cls} .*?GetItemInfo\\(ItemInfo \\*p\\) override\\s*\\{{\\s*p->iSlot = )-?\\d+;(\\s*p->iPosition = )-?\\d+;"
+            source, count = re.subn(pattern, rf"\\g<1>{slot};\\g<2>{position};", source, count=1, flags=re.S)
+            if count != 1:
+                raise SystemExit(f"Could not update HUD position for {cls}")
     if 'LINK_WEAPON_TO_CLASS(weapon_pistol3, CPistol3)' not in source:
         if source.count(REG_ANCHOR) != 1:
             raise SystemExit("Could not locate Featureful sniper rifle registration")
@@ -100,7 +114,7 @@ def main() -> int:
     original = args.weapons_shared_cpp.read_text(encoding="utf-8-sig")
     updated = transform(original)
     if args.check:
-        print("OK: five inherited Featureful-style placeholders are patchable")
+        print("OK: five inherited Featureful-style placeholders have configured HUD positions")
     else:
         args.weapons_shared_cpp.write_text(updated, encoding="utf-8")
         print("Applied five inherited Featureful-style Gunmod weapon placeholders")
