@@ -10,6 +10,7 @@ constexpr float JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f;
 constexpr float JUMPKIT_SLIDE_MAXSPEED_RATIO = 0.70f;
 constexpr float JUMPKIT_SLIDE_FALLBACK_MIN_SPEED = 250.0f;
 constexpr float JUMPKIT_SLIDE_FRICTION = 0.20f;
+constexpr float JUMPKIT_SLIDE_SPEED_BOOST = 1.15f;
 
 constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 24.0f;
 constexpr float JUMPKIT_WALL_TRACE_HEIGHT = 24.0f;
@@ -301,6 +302,10 @@ void ApplySlide(playermove_s* move)
         speed >= slideTriggerSpeed)
     {
         move->iuser4 |= GUNMOD_JUMPKIT_SLIDING;
+
+        // Give the slide a noticeable initial burst without changing its direction.
+        move->velocity.x *= JUMPKIT_SLIDE_SPEED_BOOST;
+        move->velocity.y *= JUMPKIT_SLIDE_SPEED_BOOST;
     }
 
     if (!(move->iuser4 & GUNMOD_JUMPKIT_SLIDING))
