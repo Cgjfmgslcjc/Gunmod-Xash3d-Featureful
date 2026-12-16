@@ -8,7 +8,7 @@ namespace
 {
 constexpr float JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f;
 constexpr float JUMPKIT_SLIDE_MAXSPEED_RATIO = 0.70f;
-constexpr float JUMPKIT_SLIDE_FALLBACK_MIN_SPEED = 250.0f;
+constexpr float JUMPKIT_SLIDE_MIN_SPEED = 250.0f;
 constexpr float JUMPKIT_SLIDE_FRICTION = 0.20f;
 constexpr float JUMPKIT_SLIDE_SPEED_BOOST = 1.15f;
 
