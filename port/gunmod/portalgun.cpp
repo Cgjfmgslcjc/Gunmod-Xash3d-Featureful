@@ -16,7 +16,9 @@ constexpr float PORTAL_HALF_WIDTH = 40.0f;
 constexpr float PORTAL_HALF_HEIGHT = 56.0f;
 constexpr float PORTAL_EXIT_OFFSET = 48.0f;
 // Keep the portal plane and its visual/interaction volume in front of the BSP wall.
-constexpr float PORTAL_HALF_DEPTH = 2.0f;
+// The mounted trigger is a thin slab, not a zero-thickness plane. Two units
+// was too narrow for reliable GoldSrc trigger overlap on some surfaces.
+constexpr float PORTAL_HALF_DEPTH = 8.0f;
 constexpr float PORTAL_PROJECTILE_HALF_SIZE = 3.0f;
 constexpr float PORTAL_THINK_INTERVAL = 0.02f;
 constexpr int PORTAL_MAX_CLIENTS = 32;
@@ -217,8 +219,16 @@ void CPortalSurface::Spawn()
 void CPortalSurface::PlaceOnSurface(const TraceResult& trace)
 {
     m_vecNormal = Normalize(trace.vecPlaneNormal);
+
+    // The contact plane should face the incoming projectile. Some collision
+    // paths can expose the opposite plane orientation; correct it before
+    // deriving the portal basis or offsetting the surface from the BSP.
+    if (Dot(m_vecNormal, pev->velocity) > 0.0f)
+        m_vecNormal = -m_vecNormal;
+
     BuildPortalBasis(m_vecNormal, m_vecShooterForward, m_vecRight, m_vecUp);
-    // Move the entire portal out from the wall. Its center plane is now\n    // reachable by the player hull instead of being buried in BSP geometry.\n    pev->origin = trace.vecEndPos + m_vecNormal * 1.5f;
+    // Keep the complete thin portal slab just in front of the contacted face.
+    pev->origin = trace.vecEndPos + m_vecNormal * (PORTAL_HALF_DEPTH + 0.5f);
 
     // Match the entity's rendered orientation to the same basis used by
     // portal traversal. On a floor, local up follows shooter yaw; on a
@@ -249,10 +259,15 @@ void CPortalSurface::PlaceOnSurface(const TraceResult& trace)
     // GoldSrc entity bounds are axis-aligned. Compute the world-space AABB
     // of the oriented portal rectangle, keeping only a very thin depth along
     // the wall normal instead of the old large cube.
-    const Vector bounds(
+    Vector bounds(
         std::fabs(m_vecRight.x) * PORTAL_HALF_WIDTH + std::fabs(m_vecUp.x) * PORTAL_HALF_HEIGHT + std::fabs(m_vecNormal.x) * PORTAL_HALF_DEPTH,
         std::fabs(m_vecRight.y) * PORTAL_HALF_WIDTH + std::fabs(m_vecUp.y) * PORTAL_HALF_HEIGHT + std::fabs(m_vecNormal.y) * PORTAL_HALF_DEPTH,
         std::fabs(m_vecRight.z) * PORTAL_HALF_WIDTH + std::fabs(m_vecUp.z) * PORTAL_HALF_HEIGHT + std::fabs(m_vecNormal.z) * PORTAL_HALF_DEPTH);
+    // Preserve a useful minimum thickness on every world axis. This avoids
+    // degenerate trigger bounds for portals mounted on near-axis-aligned faces.
+    bounds.x = Q_max(bounds.x, 8.0f);
+    bounds.y = Q_max(bounds.y, 8.0f);
+    bounds.z = Q_max(bounds.z, 8.0f);
     UTIL_SetSize(pev, -bounds, bounds);
     pev->scale = 0.65f;
     SetTouch(&CPortalSurface::ProjectileTouch);
