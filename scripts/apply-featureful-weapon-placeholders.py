@@ -40,7 +40,7 @@ public:
     bool GetItemInfo(ItemInfo *p) override
     {
         p->iSlot = 2;
-        p->iPosition = 8;
+        p->iPosition = 2;
         return true;
     }
 };
