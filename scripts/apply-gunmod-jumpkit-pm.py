@@ -9,6 +9,8 @@ HEADER = '#include "jumpkit_shared.h"'
 MOVE_MARKER = '\tPM_PlayerMove( ( server != 0 ) ? true : false );'
 PRE_CALL = '\tGunmodJumpKit_PreMove(pmove);'
 POST_CALL = '\tGunmodJumpKit_PostMove(pmove);'
+SLIDE_DUCK_MARKER = '\t\t\t\tpmove->bInDuck = true;'
+SLIDE_DUCK_INSTANT = SLIDE_DUCK_MARKER + '\n\t\t\t\tif (pmove->iuser4 & GUNMOD_JUMPKIT_SLIDING)\n\t\t\t\t\tpmove->flDuckTime = 600;'
 
 def transform(source: str) -> str:
     if HEADER not in source:
@@ -26,6 +28,11 @@ def transform(source: str) -> str:
         if source.count(MOVE_MARKER) != 1:
             raise SystemExit("PM_PlayerMove call anchor missing or ambiguous")
         source = source.replace(MOVE_MARKER, MOVE_MARKER + "\n\n" + POST_CALL, 1)
+
+    if SLIDE_DUCK_INSTANT not in source:
+        if source.count(SLIDE_DUCK_MARKER) != 1:
+            raise SystemExit("PM_Duck slide instant-crouch anchor missing or ambiguous")
+        source = source.replace(SLIDE_DUCK_MARKER, SLIDE_DUCK_INSTANT, 1)
 
     return source
 
