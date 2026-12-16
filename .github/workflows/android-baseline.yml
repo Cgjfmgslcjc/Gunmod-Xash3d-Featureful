@@ -69,7 +69,7 @@ jobs:
         with:
           name: gunmod-featureful-arm64
           path: |
-            dist/gunmod-featureful-universal-debug.apk
+            dist/gunmod-featureful-arm64-debug.apk
             dist/apk-entries.txt
           if-no-files-found: error
           retention-days: 14
