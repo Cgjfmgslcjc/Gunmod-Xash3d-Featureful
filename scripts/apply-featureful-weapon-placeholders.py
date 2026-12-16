@@ -95,11 +95,19 @@ def transform(source: str) -> str:
         source = source.replace(CLASS_ANCHOR, CLASSES + CLASS_ANCHOR, 1)
     else:
         for cls, (slot, position) in POSITIONS.items():
+            class_start = source.find(f"class {cls} ")
+            if class_start < 0:
+                raise SystemExit(f"Could not find placeholder class {cls}")
+            class_end = source.find("\\n};", class_start)
+            if class_end < 0:
+                raise SystemExit(f"Could not find end of placeholder class {cls}")
+            block = source[class_start:class_end]
             import re
-            pattern = rf"(class {cls} .*?GetItemInfo\(ItemInfo \*p\) override\s*\{\s*p->iSlot = )-?\d+;(\s*p->iPosition = )-?\d+;"
-            source, count = re.subn(pattern, rf"\g<1>{slot};\g<2>{position};", source, count=1, flags=re.S)
-            if count != 1:
+            block, slot_count = re.subn(r"p->iSlot = -?\\d+;", f"p->iSlot = {slot};", block, count=1)
+            block, position_count = re.subn(r"p->iPosition = -?\\d+;", f"p->iPosition = {position};", block, count=1)
+            if slot_count != 1 or position_count != 1:
                 raise SystemExit(f"Could not update HUD position for {cls}")
+            source = source[:class_start] + block + source[class_end:]
     if 'LINK_WEAPON_TO_CLASS(weapon_pistol3, CPistol3)' not in source:
         if source.count(REG_ANCHOR) != 1:
             raise SystemExit("Could not locate Featureful sniper rifle registration")
