@@ -313,7 +313,7 @@ void ApplySlide(playermove_s* move)
 
     const float slideTriggerSpeed = move->maxspeed > 0.0f
         ? move->maxspeed * JUMPKIT_SLIDE_MAXSPEED_RATIO
-        : JUMPKIT_SLIDE_FALLBACK_MIN_SPEED;
+        : JUMPKIT_SLIDE_MIN_SPEED;
     const bool duckPressed = duckHeld && !(move->oldbuttons & IN_DUCK);
 
     if (!(move->iuser4 & GUNMOD_JUMPKIT_SLIDING) &&
