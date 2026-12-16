@@ -629,13 +629,20 @@ bool CGateOfBabylon::IsActiveForPlayer() const
 
 void CGateOfBabylon::CompactSpawnerList()
 {
+    // Rebuild the count from every tracked slot instead of trusting the old
+    // count. EHANDLEs can remain non-null while an entity is pending removal,
+    // so explicitly discard dead/removed portals before deciding capacity.
     int writeIndex = 0;
-    for (int readIndex = 0; readIndex < m_iSpawnerCount; ++readIndex)
+    for (int readIndex = 0; readIndex < MAX_GATE_SPAWNERS; ++readIndex)
     {
-        if (!m_hSpawners[readIndex])
+        CGateOfBabylonSpawner* spawner =
+            m_hSpawners[readIndex].Entity<CGateOfBabylonSpawner>();
+        if (!spawner || FBitSet(spawner->pev->flags, FL_KILLME) ||
+            spawner->m_hWeapon.Entity<CGateOfBabylon>() != this)
             continue;
+
         if (writeIndex != readIndex)
-            m_hSpawners[writeIndex] = m_hSpawners[readIndex];
+            m_hSpawners[writeIndex] = spawner;
         ++writeIndex;
     }
     for (int i = writeIndex; i < MAX_GATE_SPAWNERS; ++i)
