@@ -71,6 +71,13 @@ python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset r
 python3 scripts/audit-gunmod-hud.py || fail "Gunmod HUD manifest audit failed"
 
 echo "OK: upstream pins, immutable Featureful source, server-only extension overlay, and Gunmod source audits passed."
+[[ -f scripts/apply-gunmod-jumpkit-pm.py ]] || fail "Temporary shared Jump Kit PM_Move adapter is missing"
+grep -Fq 'apply-gunmod-jumpkit-pm.py' scripts/build-android-baseline.sh || fail "Android build does not apply shared Jump Kit PM_Move hooks"
+grep -Fq 'PM_SHARED_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore the pinned shared movement source"
+grep -Fq 'jumpkit_shared.cpp' cmake/GunmodProjectInclude.cmake || fail "Jump Kit shared movement source is not attached to both prediction targets"
+grep -Fq 'jumpkit.cpp' cmake/GunmodProjectInclude.cmake || fail "Jump Kit pickup entity is not attached to the server target"
+python3 scripts/apply-gunmod-jumpkit-pm.py upstream/halflife-featureful/pm_shared/pm_shared.cpp --check || fail "Featureful shared movement adapter cannot apply cleanly"
+
 echo "Launcher and Android package configuration are intentionally left to the original Featureful SDK launcher."
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
 
