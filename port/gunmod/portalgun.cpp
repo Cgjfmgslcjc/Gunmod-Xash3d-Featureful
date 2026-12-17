@@ -58,6 +58,15 @@ void BuildPortalBasis(const Vector& normal, const Vector& shooterForward,
         if (Dot(yawForward, yawForward) < 0.0001f)
             yawForward = Vector(1, 0, 0);
         yawForward = Normalize(yawForward);
+
+        // A ceiling portal faces the opposite side of its mounting plane.
+        // Its rendered orientation is yaw + 180 degrees, so its logical
+        // local-up axis must also be reversed. Without this, traversal uses
+        // floor-style view coordinates for ceiling portals, swapping the
+        // floor-to-floor and floor-to-ceiling view behavior.
+        if (normal.z < -0.95f)
+            yawForward = -yawForward;
+
         referenceUp = yawForward - normal * Dot(yawForward, normal);
 
         // If yaw is almost perpendicular to the plane, use the player's
