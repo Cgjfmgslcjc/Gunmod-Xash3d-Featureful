@@ -16,7 +16,7 @@ constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 24.0f;
 constexpr float JUMPKIT_WALL_TRACE_HEIGHT = 24.0f;
 constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
 constexpr float JUMPKIT_WALL_LOCK_TANGENT_SPEED = 80.0f;
-constexpr float JUMPKIT_WALL_TANGENT_DRAG = 100.0f;
+constexpr float JUMPKIT_WALL_TANGENT_DRAG = 65.0f;
 
 constexpr float JUMPKIT_WALL_INERTIA_TIME = 0.08f;
 constexpr float JUMPKIT_WALL_INERTIA_DAMP_END = 0.26f;
@@ -30,6 +30,14 @@ constexpr float JUMPKIT_WALL_CONTACT_GRACE = 0.12f;
 
 constexpr float JUMPKIT_WALL_JUMP_OUTWARD = 220.0f;
 constexpr float JUMPKIT_WALL_JUMP_UPWARD = 250.0f;
+
+float FrameDelta(const playermove_s* move)
+{
+    // PM_Move invokes this hook before PM_PlayerMove initializes frametime.
+    return move && move->cmd.msec > 0
+        ? static_cast<float>(move->cmd.msec) * 0.001f
+        : 0.0f;
+}
 
 float Dot2D(const Vector& a, const Vector& b)
 {
@@ -230,7 +238,7 @@ void ApplyWallRunTangentDamping(playermove_s* move)
     {
         // Passive tangential drag lets the player settle into a stationary wall hang.
         const float alongSpeed = Dot2D(move->velocity, tangent);
-        const float delta = JUMPKIT_WALL_TANGENT_DRAG * move->frametime;
+        const float delta = JUMPKIT_WALL_TANGENT_DRAG * FrameDelta(move);
         float nextSpeed = alongSpeed;
         if (alongSpeed > 0.0f)
             nextSpeed = alongSpeed > delta ? alongSpeed - delta : 0.0f;
@@ -246,16 +254,18 @@ void ApplyWallRunVerticalMotion(playermove_s* move)
 {
     const float elapsed = move->time - move->fuser1;
 
-    // Disable ordinary gravity while attached; vertical motion is handled below.
+    // GoldSrc interprets gravity == 0 as the default 1.0 multiplier.
+    // A near-zero nonzero multiplier is required to suppress gravity while attached.
     move->fuser3 = move->gravity;
-    move->gravity = 0.0f;
+    move->gravity = 0.001f;
+    const float frameTime = FrameDelta(move);
 
     if (elapsed <= JUMPKIT_WALL_INERTIA_TIME)
         return;
 
     if (elapsed < JUMPKIT_WALL_INERTIA_DAMP_END)
     {
-        const float step = JUMPKIT_WALL_INERTIA_DECEL * move->frametime;
+        const float step = JUMPKIT_WALL_INERTIA_DECEL * frameTime;
         if (move->velocity.z > 0.0f)
             move->velocity.z = move->velocity.z > step ? move->velocity.z - step : 0.0f;
         else if (move->velocity.z < 0.0f)
@@ -276,17 +286,14 @@ void ApplyWallRunVerticalMotion(playermove_s* move)
     }
 
     // After the brief hold, begin a gentle downward acceleration.
-    move->velocity.z -= JUMPKIT_WALL_DESCENT_ACCEL * move->frametime;
+    move->velocity.z -= JUMPKIT_WALL_DESCENT_ACCEL * frameTime;
 }
 
 void ApplyDoubleJump(playermove_s* move)
 {
-    const bool jumpDown = (move->cmd.buttons & IN_JUMP) != 0;
-    const bool jumpPressed = jumpDown && !(move->iuser4 & GUNMOD_JUMPKIT_JUMP_HELD);
-    if (!jumpDown)
-        move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_HELD;
-    else if (jumpPressed)
-        move->iuser4 |= GUNMOD_JUMPKIT_JUMP_HELD;
+    // Reuse GoldSrc's own press-edge tracking. PM_Jump sets oldbuttons while
+    // airborne and clears it after release, making the second tap deterministic.
+    const bool jumpPressed = JumpPressed(move);
 
     if (IsGrounded(move))
     {
@@ -349,7 +356,6 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     if (move->dead)
     {
         move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
-                          GUNMOD_JUMPKIT_JUMP_HELD |
                           GUNMOD_JUMPKIT_WALLRUN |
                           GUNMOD_JUMPKIT_WALL_LOCKED |
                           GUNMOD_JUMPKIT_WALL_DESCENDING);
