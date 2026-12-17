@@ -51,6 +51,7 @@ MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
 WORLD_FILE="$FEATUREFUL/dlls/world.cpp"
 PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
 CROWBAR_FILE="$FEATUREFUL/dlls/crowbar.cpp"
+PM_SHARED_FILE="$FEATUREFUL/pm_shared/pm_shared.cpp"
 WEAPONS_SHARED_FILE="$FEATUREFUL/dlls/weapons_shared.cpp"
 GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
@@ -58,6 +59,7 @@ WORLD_BACKUP="$(mktemp)"
 PLAYER_BACKUP="$(mktemp)"
 CROWBAR_BACKUP="$(mktemp)"
 WEAPONS_SHARED_BACKUP="$(mktemp)"
+PM_SHARED_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
@@ -66,6 +68,7 @@ cp "$WORLD_FILE" "$WORLD_BACKUP"
 cp "$PLAYER_FILE" "$PLAYER_BACKUP"
 cp "$CROWBAR_FILE" "$CROWBAR_BACKUP"
 cp "$WEAPONS_SHARED_FILE" "$WEAPONS_SHARED_BACKUP"
+cp "$PM_SHARED_FILE" "$PM_SHARED_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_BACKUP" "$ROOT_GRADLE_FILE"
@@ -75,7 +78,8 @@ restore_featureful_gradle() {
   cp "$PLAYER_BACKUP" "$PLAYER_FILE"
   cp "$CROWBAR_BACKUP" "$CROWBAR_FILE"
   cp "$WEAPONS_SHARED_BACKUP" "$WEAPONS_SHARED_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$WEAPONS_SHARED_BACKUP"
+  cp "$PM_SHARED_BACKUP" "$PM_SHARED_FILE"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$WEAPONS_SHARED_BACKUP" "$PM_SHARED_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
@@ -123,6 +127,8 @@ PY
 python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
+# Apply shared Jump Kit movement hooks temporarily; restore pinned PM source on exit.
+python3 "$ROOT/scripts/apply-gunmod-jumpkit-pm.py" "$PM_SHARED_FILE"
 # Wire the stock crowbar's alternative-fire input to the server-only throw entity.
 python3 "$ROOT/scripts/apply-featureful-crowbar-input.py" "$CROWBAR_FILE"
 

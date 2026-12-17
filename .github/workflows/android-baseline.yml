@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - rewrite/gunmod-runtime-layer
+      - integrate/jumpkit-into-main
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
