@@ -277,6 +277,12 @@ def main() -> int:
         failures.append("Jump Kit movement must be compiled into both prediction libraries")
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
+    if "move->gravity = 0.001f;" not in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
+        failures.append("Wallrun must use near-zero gravity; GoldSrc treats gravity 0 as default gravity")
+    if "const float jumpPressed = JumpPressed(move);" not in jumpkit_shared:
+        failures.append("Double jump must use GoldSrc's released-then-pressed jump edge")
+    if "FrameDelta(move)" not in jumpkit_shared or "move->frametime" in jumpkit_shared:
+        failures.append("Jump Kit pre-move physics must use the current cmd.msec, not stale frametime")
     pm_hook = (ROOT / "scripts" / "apply-gunmod-jumpkit-pm.py").read_text(encoding="utf-8")
     for token in ("GunmodJumpKit_PreMove(pmove);", "GunmodJumpKit_PostMove(pmove);"):
         if token not in pm_hook:
