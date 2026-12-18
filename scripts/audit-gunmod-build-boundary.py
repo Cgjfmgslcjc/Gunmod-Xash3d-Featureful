@@ -116,7 +116,7 @@ def main() -> int:
             failures.append(f"{name} does not register its server weapon class")
 
     coop = (GUNMOD / "coop.cpp").read_text(encoding="utf-8")
-    for token in ("GunmodCoop_OnPlayerSpawn", "GunmodCoop_OnPlayerGotWeapon", "GunmodCoop_OnPlayerGotItem", "GunmodCoop_OnPlayerGotAmmo", "GunmodCoop_ClientCommand", "GunmodCoop_OnPlayerKilled", "coop_checkpoint", "coop_loadcheckpoint", "coop_checkpoint_list", "MAX_GUNMOD_COOP_SHARED_WEAPONS", "GunmodCoopCheckpoint_Push", "GunmodCoopCheckpoint_Read"):
+    for token in ("GunmodCoop_OnPlayerSpawn", "GunmodCoop_OnPlayerGotWeapon", "GunmodCoop_OnPlayerGotItem", "GunmodCoop_OnPlayerGotAmmo", "GunmodCoop_ClientCommand", "GunmodCoop_OnPlayerKilled", "coop_checkpoint", "coop_loadcheckpoint", "coop_checkpoint_list", "MAX_GUNMOD_COOP_SHARED_WEAPONS", "GunmodCoopCheckpoint_Push", "GunmodCoopCheckpoint_Read", "GunmodCoop_OnBeforeChangeLevel"):
         if token not in coop:
             failures.append(f"Co-op pickup-sharing implementation is missing: {token}")
     checkpoint_state = (GUNMOD / "coop_checkpoint_state.cpp").read_text(encoding="utf-8")
@@ -124,7 +124,7 @@ def main() -> int:
         if token not in checkpoint_state:
             failures.append(f"Co-op checkpoint save/transition persistence is missing: {token}")
     coop_patch = (ROOT / "scripts" / "apply-featureful-coop-pickups.py").read_text(encoding="utf-8")
-    for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);", "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);", "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);", "GunmodCoop_OnPlayerSpawn(pPlayer);", "GunmodCoop_ClientCommand(pPlayer, pcmd)", "GunmodCoop_OnPlayerKilled(pVictim);"):
+    for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);", "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);", "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);", "GunmodCoop_OnPlayerSpawn(pPlayer);", "GunmodCoop_ClientCommand(pPlayer, pcmd)", "GunmodCoop_OnPlayerKilled(pVictim);", "GunmodCoop_OnBeforeChangeLevel();"):
         if token not in coop_patch:
             failures.append(f"Featureful Co-op callback adapter is missing: {token}")
 
