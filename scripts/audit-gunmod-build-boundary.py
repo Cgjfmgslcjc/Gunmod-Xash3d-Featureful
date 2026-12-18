@@ -139,6 +139,10 @@ def main() -> int:
         failures.append("Server-side Semiclip rule accessor is missing")
     if "cvar_t mp_coop_noangry" not in rules or "bool GunmodRules_CoopNoAngryEnabled()" not in rules:
         failures.append("Co-op NPC no-angry server CVar/accessor is missing")
+    if 'cvar_t mp_coop_checkpoints = {"mp_coop_checkpoints", "1", FCVAR_SERVER};' not in rules or "GunmodRules_CoopCheckpointsEnabled()" not in rules:
+        failures.append("Co-op checkpoint enable/disable CVar is missing")
+    if "GunmodRules_CoopCheckpointsEnabled()" not in coop:
+        failures.append("Co-op checkpoint commands and respawn do not respect the checkpoint CVar")
     coop_ai_patch = (ROOT / "scripts" / "apply-featureful-coop-ai.py").read_text(encoding="utf-8")
     if "ReactToPlayerHit" not in coop_ai_patch or "GunmodRules_CoopNoAngryEnabled()" not in coop_ai_patch:
         failures.append("Talk-monster no-angry hook is missing")
