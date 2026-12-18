@@ -72,6 +72,7 @@ cvar_t mp_tolchock = {"mp_tolchock", "0", FCVAR_SERVER};
 cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
 cvar_t mp_semclip = {"mp_semclip", "0", FCVAR_SERVER};
 cvar_t mp_coop_noangry = {"mp_coop_noangry", "0", FCVAR_SERVER};
+cvar_t mp_coop_checkpoints = {"mp_coop_checkpoints", "1", FCVAR_SERVER};
 cvar_t mp_unduck = {"mp_unduck", "0", FCVAR_SERVER};
 cvar_t mp_ar2_mp5 = {"mp_ar2_mp5", "0", FCVAR_SERVER};
 }
@@ -221,6 +222,7 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_gravgun_players);
     CVAR_REGISTER(&mp_semclip);
     CVAR_REGISTER(&mp_coop_noangry);
+    CVAR_REGISTER(&mp_coop_checkpoints);
     CVAR_REGISTER(&mp_unduck);
     CVAR_REGISTER(&mp_ar2_mp5);
     // Existing ammo types (including 9mm and 556) remain entirely under
@@ -250,6 +252,11 @@ bool GunmodRules_SemClipEnabled()
 bool GunmodRules_CoopNoAngryEnabled()
 {
     return mp_coop_noangry.value != 0;
+}
+
+bool GunmodRules_CoopCheckpointsEnabled()
+{
+    return mp_coop_checkpoints.value != 0;
 }
 
 bool GunmodRules_TolchockEnabled()
