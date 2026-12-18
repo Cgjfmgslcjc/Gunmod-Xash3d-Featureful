@@ -297,6 +297,10 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 // weapons or ammunition to players and never changes their current ammo.
 bool GunmodRules_PrecacheWeapons()
 {
+    // Register server rules for every game mode, including Co-op. The
+    // non-Co-op spawn hook is intentionally bypassed by Featureful Co-op.
+    GunmodRules_RegisterCVars();
+
     // These are map-lifetime services, not conditional weapon grants.
     GunmodGateOfBabylon_OnMapTransition();
     GunmodPortalGun_OnMapTransition();
