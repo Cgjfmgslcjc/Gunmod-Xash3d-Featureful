@@ -240,6 +240,11 @@ bool GunmodRules_AR2UsesMP5Ammo()
     return mp_ar2_mp5.value != 0;
 }
 
+bool GunmodRules_SemClipEnabled()
+{
+    return mp_semclip.value != 0;
+}
+
 bool GunmodRules_TolchockEnabled()
 {
     return mp_tolchock.value != 0;
