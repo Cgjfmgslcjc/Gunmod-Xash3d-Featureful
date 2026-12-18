@@ -81,6 +81,13 @@ if grep -Eq 'target_sources\(client|target_compile_definitions\(client' cmake/Gu
 fi
 grep -Fq '#ifndef CLIENT_DLL' scripts/apply-gunmod-jumpkit-pm.py || fail "Jump Kit PM hooks are not excluded from the client build"
 grep -Fq '#ifndef CLIENT_DLL' scripts/apply-featureful-weapon-placeholders.py || fail "Gunmod weapon placeholders are not excluded from the client build"
+python3 - <<'PY'
+from pathlib import Path
+for name in ("scripts/apply-featureful-weapon-placeholders.py", "scripts/apply-gunmod-jumpkit-pm.py"):
+    text = Path(name).read_text()
+    if text.count("#ifndef CLIENT_DLL") != text.count("#endif // CLIENT_DLL") and name.endswith("weapon-placeholders.py"):
+        raise SystemExit("Unbalanced server-only weapon placeholder guards")
+PY
 
 echo "OK: upstream pins, immutable Featureful source, server-only extension overlay, and Gunmod source audits passed."
 [[ -f scripts/apply-gunmod-jumpkit-pm.py ]] || fail "Temporary shared Jump Kit PM_Move adapter is missing"
