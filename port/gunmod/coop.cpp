@@ -291,4 +291,21 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
     return false;
 }
 
+
+void GunmodCoop_OnBeforeChangeLevel()
+{
+    if (!GunmodCoopCanShare())
+        return;
+
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (player && player->IsAlive() && player->pev)
+        {
+            GunmodCoopCheckpoint_PrepareTransition(player->pev->origin);
+            return;
+        }
+    }
+}
+
 #endif // CLIENT_DLL
