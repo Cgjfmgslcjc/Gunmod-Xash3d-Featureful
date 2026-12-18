@@ -11,10 +11,10 @@ void GunmodCoop_OnAutosave(CBasePlayer* player);
 """
 SAVE_ANCHOR = 'SERVER_COMMAND( "autosave'
 SAVE_HOOK_PREFIX = """#ifdef GUNMOD_EXTENSION_BUILD
-\\tif (g_pGameRules && g_pGameRules->IsCoOp())
-\\t\\tGunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));
+	if (g_pGameRules && g_pGameRules->IsCoOp())
+		GunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));
 #endif
-\\t"""
+	"""
 
 def transform(source: str) -> str:
     if SAVE_HOOK_PREFIX in source and DECLARATION in source:
