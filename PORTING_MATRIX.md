@@ -9,11 +9,15 @@ Legend:
 
 ## Latest shared ARM64 validation
 
-<badge color="success">ARM64 native build passed</badge>
+**Latest validated source commit:** `fcf4b97c3064dc7e72bb11e772e15669754d149e` on `main`.
 
-Run [48801235607](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48801235607) (run number 403, source commit `1fb5f77bba131ca3bb7fc5c5800ba068dd2a216d`) compiled both `libhl_android_arm64.so` and `libclient_android_arm64.so`, verified both as AArch64 ELF libraries, and uploaded artifact [16530592665](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/48801235607). The source-integrity checks passed, including duplicate-weapon exclusion, immutable Featureful C++/CMake sources, and the post-build check that restores and verifies the temporary Featureful Gradle build configuration. Artifact size: 30,890,471 bytes; expiry: 2026-12-25.
+- [Android port source verification](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/50269083595): passed.
+- [ARM64 native libraries](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/50269083579): passed; both server and client libraries were collected and verified as AArch64 ELF.
+- [ARM64 APK packaging](https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful/actions/runs/50269083774): passed; APK artifact uploaded.
 
-This is a native-library build only. No APK was produced, and no on-device gameplay test is claimed.
+The APK archive and its two native libraries were independently inspected after download. The APK ZIP integrity check passed; `libhl_android_arm64.so` and `libclient_android_arm64.so` are both ELF64/AArch64 shared libraries targeting Android 21. This is a successful build/package validation, **not** an on-device gameplay test. Co-op pickup synchronization, checkpoint Save/Restore, map transitions, Semiclip and NPC behavior remain unverified in live multiplayer.
+
+The APK intentionally does **not** bundle `extra.pak`. Runtime resource installation was removed from the launcher workflow; the APK contains the native libraries and launcher application only. Base-game and Gunmod assets therefore remain external runtime dependencies and must be supplied separately where required.
 
 ## Custom weapons
 
@@ -67,7 +71,7 @@ Gunmod-exclusive weapons are compiled as extension sources: Gravity Gun, AR2, Bi
 |---|---|---|
 | Original Gunmod asset source | Present as pinned submodule | Source is `upstream/gunmod/android/pak/` at the pinned Gunmod commit; keep binary assets out of the public integration repo |
 | Gunmod Android asset inventory | Initial inventory and HUD manifest validation verified | The pinned source contains 103 files (about 9.89 MB). `scripts/audit-gunmod-assets.py` scans literal model/sound/sprite/map-style references and classifies non-PAK references as unclassified; `scripts/audit-gunmod-hud.py` validates all nine custom weapon HUD manifests and sprite-sheet dependencies |
-| Runtime asset delivery | Packaging pipeline implemented; runtime pending | Build script creates the original-compatible `extras.pak` from the pinned submodule, places it in Featureful's Android APK assets, and launcher extracts it to private storage then passes `pakfile` to Xash3D 0.21 (`XASH3D_EXTRAS_PAK2`); verify on-device after APK packaging is reopened |
+| Runtime asset delivery | APK packaging intentionally excludes `extra.pak`; launcher no longer installs a data pack or blocks startup on resource installation | Gunmod runtime assets remain an external dependency and are not present in the current APK. If a future distribution requires a self-contained resource bundle, it must be designed as a separate optional delivery path rather than restoring a mandatory launcher install step |
 | Base-game assets | External dependency | Valve/Half-Life base-game assets are not part of Gunmod's Android PAK and must be supplied by the installed base game |
 | Map/config assets | Pinned repository inventory completed; no map/config bundle found | The pinned Gunmod tree contains no shipped `.bsp`, `.res`, `.wad`, `.nav` or standalone map/config payloads. Maps and map-specific configs are external inputs; continue auditing entity classnames, spawnflags, keyvalues and runtime dependencies for separately supplied maps |
 
