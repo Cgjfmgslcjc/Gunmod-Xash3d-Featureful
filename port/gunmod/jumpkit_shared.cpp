@@ -17,6 +17,10 @@ constexpr float JUMPKIT_WALL_TRACE_HEIGHT = 24.0f;
 constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
 constexpr float JUMPKIT_WALL_LOCK_TANGENT_SPEED = 80.0f;
 constexpr float JUMPKIT_WALL_TANGENT_DRAG = 65.0f;
+constexpr float JUMPKIT_WALL_TARGET_DISTANCE = 16.0f;
+constexpr float JUMPKIT_WALL_ADHESION_STIFFNESS = 500.0f;
+constexpr float JUMPKIT_WALL_ADHESION_DAMPING = 45.0f;
+constexpr float JUMPKIT_WALL_ADHESION_MAX_ACCEL = 1400.0f;
 
 constexpr float JUMPKIT_WALL_INERTIA_TIME = 0.08f;
 constexpr float JUMPKIT_WALL_INERTIA_DAMP_END = 0.26f;
@@ -130,9 +134,12 @@ bool FindNearbyWall(playermove_s* move, Vector& normal, float& distance)
     return found;
 }
 
-bool FindWallAlongNormal(playermove_s* move, Vector& normal)
+bool FindWallAlongNormal(playermove_s* move, Vector& normal, float& distance)
 {
     const float heights[] = { 12.0f, 28.0f, 44.0f };
+    float nearestDistance = JUMPKIT_WALL_TRACE_DISTANCE + 1.0f;
+    bool found = false;
+
     for (float height : heights)
     {
         const Vector start = move->origin + Vector(0.0f, 0.0f, height);
@@ -145,11 +152,18 @@ bool FindWallAlongNormal(playermove_s* move, Vector& normal)
             continue;
         }
 
-        normal = Normalize2D(trace->plane.normal);
-        return true;
+        const float hitDistance = trace->fraction * JUMPKIT_WALL_TRACE_DISTANCE;
+        if (hitDistance < nearestDistance)
+        {
+            nearestDistance = hitDistance;
+            normal = Normalize2D(trace->plane.normal);
+            found = true;
+        }
     }
 
-    return false;
+    if (found)
+        distance = nearestDistance;
+    return found;
 }
 
 bool IsGrounded(const playermove_s* move)
@@ -250,34 +264,48 @@ void ApplyWallRunTangentDamping(playermove_s* move)
     }
 }
 
+void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)
+{
+    // The wall normal points out of the wall. A spring-damper controller
+    // keeps the player's origin at the hull-contact distance without
+    // deleting momentum along the wall.
+    const Vector normal = Normalize2D(move->vuser1);
+    const float normalSpeed = Dot2D(move->velocity, normal);
+    float acceleration =
+        JUMPKIT_WALL_ADHESION_STIFFNESS *
+            (JUMPKIT_WALL_TARGET_DISTANCE - wallDistance) -
+        JUMPKIT_WALL_ADHESION_DAMPING * normalSpeed;
+
+    if (acceleration > JUMPKIT_WALL_ADHESION_MAX_ACCEL)
+        acceleration = JUMPKIT_WALL_ADHESION_MAX_ACCEL;
+    else if (acceleration < -JUMPKIT_WALL_ADHESION_MAX_ACCEL)
+        acceleration = -JUMPKIT_WALL_ADHESION_MAX_ACCEL;
+
+    const float frameTime = FrameDelta(move);
+    move->velocity.x += normal.x * acceleration * frameTime;
+    move->velocity.y += normal.y * acceleration * frameTime;
+}
+
 void ApplyWallRunVerticalMotion(playermove_s* move)
 {
     const float elapsed = move->time - move->fuser1;
-
-    // GoldSrc interprets gravity == 0 as the default 1.0 multiplier.
-    // A near-zero nonzero multiplier is required to suppress gravity while attached.
-    move->fuser3 = move->gravity;
-    move->gravity = 0.001f;
     const float frameTime = FrameDelta(move);
 
+    // Keep normal world gravity. Only damp the initial upward launch;
+    // downward motion is handled by gravity and a terminal descent speed.
     if (elapsed <= JUMPKIT_WALL_INERTIA_TIME)
         return;
 
-    if (elapsed < JUMPKIT_WALL_INERTIA_DAMP_END)
+    if (elapsed < JUMPKIT_WALL_INERTIA_DAMP_END && move->velocity.z > 0.0f)
     {
         const float step = JUMPKIT_WALL_INERTIA_DECEL * frameTime;
-        if (move->velocity.z > 0.0f)
-            move->velocity.z = move->velocity.z > step ? move->velocity.z - step : 0.0f;
-        else if (move->velocity.z < 0.0f)
-            move->velocity.z = move->velocity.z < -step ? move->velocity.z + step : 0.0f;
+        move->velocity.z = move->velocity.z > step
+            ? move->velocity.z - step : 0.0f;
         return;
     }
 
     if (elapsed < JUMPKIT_WALL_DESCENT_DELAY)
-    {
-        move->velocity.z = 0.0f;
         return;
-    }
 
     if (!(move->iuser4 & GUNMOD_JUMPKIT_WALL_DESCENDING))
     {
@@ -285,8 +313,8 @@ void ApplyWallRunVerticalMotion(playermove_s* move)
         move->fuser2 = move->origin.z;
     }
 
-    // After the brief hold, begin a gentle downward acceleration.
-    move->velocity.z -= JUMPKIT_WALL_DESCENT_ACCEL * frameTime;
+    if (move->velocity.z < -JUMPKIT_WALL_MAX_DESCENT)
+        move->velocity.z = -JUMPKIT_WALL_MAX_DESCENT;
 }
 
 void ApplyDoubleJump(playermove_s* move)
@@ -406,19 +434,12 @@ void GunmodJumpKit_PreMove(playermove_s* move)
             ApplyWallRunInput(move);
             ApplyWallRunTangentDamping(move);
 
-            const float normalSpeed = Dot2D(move->velocity, normal);
-            if (normalSpeed > 40.0f)
+            ApplyWallRunVerticalMotion(move);
+            if (wallFound)
             {
-                ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
-            }
-            else
-            {
-                if (normalSpeed < 0.0f)
-                {
-                    move->velocity.x -= normal.x * normalSpeed;
-                    move->velocity.y -= normal.y * normalSpeed;
-                }
-                ApplyWallRunVerticalMotion(move);
+                float wallDistance = 0.0f;
+                if (FindWallAlongNormal(move, normal, wallDistance))
+                    ApplyWallRunAdhesion(move, wallDistance);
             }
         }
     }
@@ -434,9 +455,6 @@ void GunmodJumpKit_PostMove(playermove_s* move)
 {
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
         return;
-
-    if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
-        move->gravity = move->fuser3;
 
     if (move->dead)
     {
@@ -460,7 +478,8 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
     {
         Vector normal = Normalize2D(move->vuser1);
-        const bool wallFound = FindWallAlongNormal(move, normal);
+        float wallDistance = 0.0f;
+        const bool wallFound = FindWallAlongNormal(move, normal, wallDistance);
         if (wallFound)
         {
             move->vuser1 = normal;
@@ -476,14 +495,9 @@ void GunmodJumpKit_PostMove(playermove_s* move)
         }
         else
         {
-            // Preserve the last wall normal during a transient trace miss and
-            // remove only velocity directed into the wall, not along it.
-            const float normalSpeed = Dot2D(move->velocity, normal);
-            if (normalSpeed < 0.0f)
-            {
-                move->velocity.x -= normal.x * normalSpeed;
-                move->velocity.y -= normal.y * normalSpeed;
-            }
+            // Do not erase wall-normal momentum here. The spring-damper
+            // controller corrects separation on the next movement frame;
+            // tangential momentum remains untouched.
         }
         return;
     }
@@ -511,10 +525,4 @@ void GunmodJumpKit_PostMove(playermove_s* move)
 
     StartWallRun(move, wallNormal);
 
-    const float normalSpeed = Dot2D(move->velocity, wallNormal);
-    if (normalSpeed < 0.0f)
-    {
-        move->velocity.x -= wallNormal.x * normalSpeed;
-        move->velocity.y -= wallNormal.y * normalSpeed;
-    }
 }
