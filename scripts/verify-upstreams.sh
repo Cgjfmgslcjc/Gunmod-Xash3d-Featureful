@@ -43,6 +43,8 @@ grep -Fq 'apply-featureful-weapon-registry.py' scripts/build-android-baseline.sh
 grep -Fq 'GAME_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not back up and restore Featureful game.cpp"
 python3 scripts/apply-featureful-weapon-registry.py upstream/halflife-featureful/dlls/game.cpp --check || fail "Featureful weapon-registry adapter cannot apply cleanly"
 [[ -f scripts/apply-featureful-extension-hook.py ]] || fail "Temporary Featureful multiplayer spawn hook is missing"
+[[ -f scripts/apply-featureful-coop-pickups.py ]] || fail "Temporary Featureful Co-op pickup hook is missing"
+grep -Fq 'apply-featureful-coop-pickups.py' scripts/build-android-baseline.sh || fail "Android build does not apply Co-op pickup hooks"
 grep -Fq 'apply-featureful-extension-hook.py' scripts/build-android-baseline.sh || fail "Android build does not apply the multiplayer spawn hook"
 grep -Fq 'MULTIPLAY_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not back up and restore Featureful multiplayer gamerules"
 grep -Fq 'GameDLL_ExtensionPlayerSpawn(pPlayer);' scripts/apply-featureful-extension-hook.py || fail "Temporary Featureful multiplayer spawn callback is missing"
