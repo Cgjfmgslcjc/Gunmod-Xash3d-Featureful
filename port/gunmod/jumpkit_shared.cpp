@@ -429,8 +429,7 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (IsGrounded(move))
     {
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
-        move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED |
-                          GUNMOD_JUMPKIT_WALL_DESCENDING);
+        move->iuser4 &= ~GUNMOD_JUMPKIT_WALLRUN;
         return;
     }
 
