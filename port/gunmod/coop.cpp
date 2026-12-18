@@ -28,7 +28,7 @@ void GunmodCoopRememberWeapon(const char* classname)
 
     if (g_iGunmodCoopSharedWeaponCount >= MAX_GUNMOD_COOP_SHARED_WEAPONS)
     {
-        ALERT(at_error, "Gunmod Co-op: shared weapon list is full; cannot remember %s\\n", classname);
+        ALERT(at_error, "Gunmod Co-op: shared weapon list is full; cannot remember %s\n", classname);
         return;
     }
 
@@ -209,7 +209,7 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
     {
         if (!player->IsAlive())
         {
-            ClientPrint(player->pev, HUD_PRINTTALK, "You must be alive to create a checkpoint.\\n");
+            ClientPrint(player->pev, HUD_PRINTTALK, "You must be alive to create a checkpoint.\n");
             return true;
         }
 
@@ -229,7 +229,7 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         if (g_iGunmodCoopCheckpointCount < MAX_GUNMOD_COOP_CHECKPOINTS)
             ++g_iGunmodCoopCheckpointCount;
 
-        ClientPrint(player->pev, HUD_PRINTTALK, UTIL_VarArgs("Co-op checkpoint created: %s\\n", checkpoint.displayName));
+        ClientPrint(player->pev, HUD_PRINTTALK, UTIL_VarArgs("Co-op checkpoint created: %s\n", checkpoint.displayName));
         return true;
     }
 
@@ -238,7 +238,7 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         const int index = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0;
         if (index < 0 || index >= g_iGunmodCoopCheckpointCount)
         {
-            ClientPrint(player->pev, HUD_PRINTTALK, "Invalid checkpoint index. Use coop_checkpoint_list.\\n");
+            ClientPrint(player->pev, HUD_PRINTTALK, "Invalid checkpoint index. Use coop_checkpoint_list.\n");
             return true;
         }
 
@@ -248,13 +248,13 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
             if (playerIndex > 0 && playerIndex < (int)ARRAYSIZE(g_iGunmodCoopPendingCheckpoint))
             {
                 g_iGunmodCoopPendingCheckpoint[playerIndex] = index + 1;
-                ClientPrint(player->pev, HUD_PRINTTALK, "Checkpoint queued for your next spawn.\\n");
+                ClientPrint(player->pev, HUD_PRINTTALK, "Checkpoint queued for your next spawn.\n");
             }
             return true;
         }
 
         if (!GunmodCoopApplyCheckpoint(player, index))
-            ClientPrint(player->pev, HUD_PRINTTALK, "Checkpoint belongs to another map.\\n");
+            ClientPrint(player->pev, HUD_PRINTTALK, "Checkpoint belongs to another map.\n");
         return true;
     }
 
@@ -262,9 +262,9 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
     {
         for (int i = 0; i < g_iGunmodCoopCheckpointCount; ++i)
             ClientPrint(player->pev, HUD_PRINTTALK,
-                UTIL_VarArgs("%d: %s\\n", i, g_GunmodCoopCheckpoints[i].displayName));
+                UTIL_VarArgs("%d: %s\n", i, g_GunmodCoopCheckpoints[i].displayName));
         if (!g_iGunmodCoopCheckpointCount)
-            ClientPrint(player->pev, HUD_PRINTTALK, "No checkpoints on this map.\\n");
+            ClientPrint(player->pev, HUD_PRINTTALK, "No checkpoints on this map.\n");
         return true;
     }
 
