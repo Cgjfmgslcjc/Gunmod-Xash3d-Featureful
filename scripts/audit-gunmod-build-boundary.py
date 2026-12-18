@@ -136,7 +136,7 @@ def main() -> int:
     if "GunmodRules_GiveSpawnLoadout(player);" not in rules:
         failures.append("Gunmod spawn callback does not invoke its configured loadout helper")
     precache_start = rules.find("bool GunmodRules_PrecacheWeapons()")
-    precache_end = rules.find("\\n}", precache_start)
+    precache_end = rules.find("\n}", precache_start)
     if precache_start < 0 or precache_end < 0 or "GunmodRules_RegisterCVars();" not in rules[precache_start:precache_end]:
         failures.append("Gunmod server CVars are not registered during world initialization for Co-op")
     if "bool GunmodRules_SemClipEnabled()" not in rules or "return mp_semclip.value != 0;" not in rules:
