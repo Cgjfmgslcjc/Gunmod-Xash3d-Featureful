@@ -76,6 +76,13 @@ CGunmodCoopCheckpointState* FindState(const char* mapName, bool create)
 }
 }
 
+void GunmodCoopCheckpoint_PrepareTransition(const Vector& transitionOrigin)
+{
+    CBaseEntity* entity = nullptr;
+    while ((entity = UTIL_FindEntityByClassname(entity, "gunmod_coop_checkpoint_state")) != nullptr)
+        UTIL_SetOrigin(entity->pev, transitionOrigin);
+}
+
 int GunmodCoopCheckpoint_Count(const char* mapName)
 {
     CGunmodCoopCheckpointState* state = FindState(mapName, false);
