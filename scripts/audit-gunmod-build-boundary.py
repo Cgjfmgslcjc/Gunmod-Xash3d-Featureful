@@ -317,6 +317,8 @@ def main() -> int:
     for token in ("JUMPKIT_WALL_ADHESION_STIFFNESS", "JUMPKIT_WALL_ADHESION_DAMPING", "JUMPKIT_WALL_TARGET_DISTANCE", "ApplyWallRunAdhesion(move, wallDistance)", "ApplyWallRunVerticalStabilizer(move)", "move->fuser2 - move->origin.z", "ApplyWallRunTangentControl(move)", "move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE"):
         if token not in jumpkit_shared:
             failures.append(f"Wallrun adhesion, height stabilization, or tangent drive is missing: {token}")
+    if jumpkit_shared.count("ApplyWallRunAdhesion(move, wallDistance)") != 1:
+        failures.append("Wallrun adhesion must be applied exactly once per movement frame")
     if "move->gravity = 0.001f;" in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
         failures.append("Wallrun must preserve world gravity and use force-based vertical stabilization")
     if "JUMPKIT_WALL_MAX_DURATION" in jumpkit_shared or "WALL_LOCKED" in jumpkit_shared:
