@@ -46,6 +46,7 @@ python3 scripts/apply-featureful-weapon-registry.py upstream/halflife-featureful
 [[ -f scripts/apply-featureful-coop-pickups.py ]] || fail "Temporary Featureful Co-op pickup hook is missing"
 grep -Fq 'apply-featureful-coop-pickups.py' scripts/build-android-baseline.sh || fail "Android build does not apply Co-op pickup hooks"
 grep -Fq 'GunmodCoop_OnPlayerSpawn(pPlayer);' scripts/apply-featureful-coop-pickups.py || fail "Co-op spawn does not restore the shared weapon set"
+grep -Fq 'GunmodCoop_ClientCommand(pPlayer, pcmd)' scripts/apply-featureful-coop-pickups.py || fail "Co-op checkpoint commands are not connected to Featureful client commands"
 python3 scripts/apply-featureful-coop-pickups.py upstream/halflife-featureful/dlls/multiplay_gamerules.cpp --check || fail "Featureful Co-op pickup adapter cannot apply cleanly"
 grep -Fq 'apply-featureful-extension-hook.py' scripts/build-android-baseline.sh || fail "Android build does not apply the multiplayer spawn hook"
 grep -Fq 'MULTIPLAY_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not back up and restore Featureful multiplayer gamerules"
