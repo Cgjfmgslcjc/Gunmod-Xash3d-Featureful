@@ -13,6 +13,8 @@ on:
       - "scripts/apply-ar2-ammo.py"
       - "scripts/apply-featureful-extension-hook.py"
       - "scripts/apply-featureful-coop-pickups.py"
+      - "scripts/apply-featureful-coop-ai.py"
+      - "scripts/apply-featureful-semclip.py"
       - "scripts/apply-featureful-world-precache.py"
       - "scripts/apply-featureful-player-transition.py"
       - "scripts/apply-gunmod-jumpkit-pm.py"
