@@ -75,6 +75,7 @@ public:
         return true;
     }
 };
+#endif // CLIENT_DLL
 
 """
 REG_ANCHOR = 'LINK_WEAPON_TO_CLASS(weapon_sniperrifle2, CSniperRifle2)\n'
