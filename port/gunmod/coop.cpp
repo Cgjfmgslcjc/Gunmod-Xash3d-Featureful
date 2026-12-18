@@ -11,6 +11,31 @@
 namespace
 {
 bool g_bGunmodCoopDistributingPickup = false;
+constexpr int MAX_GUNMOD_COOP_SHARED_WEAPONS = 64;
+char g_szGunmodCoopSharedWeapons[MAX_GUNMOD_COOP_SHARED_WEAPONS][32] = {};
+int g_iGunmodCoopSharedWeaponCount = 0;
+
+void GunmodCoopRememberWeapon(const char* classname)
+{
+    if (!classname || !classname[0])
+        return;
+
+    for (int i = 0; i < g_iGunmodCoopSharedWeaponCount; ++i)
+    {
+        if (strcmp(g_szGunmodCoopSharedWeapons[i], classname) == 0)
+            return;
+    }
+
+    if (g_iGunmodCoopSharedWeaponCount >= MAX_GUNMOD_COOP_SHARED_WEAPONS)
+    {
+        ALERT(at_error, "Gunmod Co-op: shared weapon list is full; cannot remember %s\\n", classname);
+        return;
+    }
+
+    strncpy(g_szGunmodCoopSharedWeapons[g_iGunmodCoopSharedWeaponCount],
+        classname, sizeof(g_szGunmodCoopSharedWeapons[0]) - 1);
+    ++g_iGunmodCoopSharedWeaponCount;
+}
 
 bool GunmodCoopCanShare()
 {
@@ -37,6 +62,20 @@ void GunmodCoopDistributeToLivingTeammates(CBasePlayer* source, GivePickup giveP
 }
 }
 
+// Regrant the shared weapon set after a teammate respawns or joins.
+void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
+{
+    if (!player || !GunmodCoopCanShare())
+        return;
+
+    for (int i = 0; i < g_iGunmodCoopSharedWeaponCount; ++i)
+    {
+        const char* classname = g_szGunmodCoopSharedWeapons[i];
+        if (classname[0] && !player->HasNamedPlayerItem(classname))
+            player->GiveNamedItem(classname);
+    }
+}
+
 // A weapon pickup is shared immediately with every living teammate.
 // The guard prevents the teammate's own PlayerGotWeapon callback from
 // recursively distributing the same pickup.
@@ -46,9 +85,10 @@ void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon
         return;
 
     const char* classname = STRING(weapon->pev->classname);
-    if (!classname || !classname[0])
+    if (!classname || !classname[0] || !GunmodCoopCanShare())
         return;
 
+    GunmodCoopRememberWeapon(classname);
     GunmodCoopDistributeToLivingTeammates(player, [classname](CBasePlayer* teammate)
     {
         teammate->GiveNamedItem(classname);
