@@ -62,6 +62,7 @@ void GunmodCoopDistributeToLivingTeammates(CBasePlayer* source, GivePickup giveP
 }
 void GunmodCoopEnsureCheckpointMap();
 bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index);
+extern int g_iGunmodCoopPendingCheckpoint[33];
 } 
 
 // Regrant the shared weapon set after a teammate respawns or joins.
