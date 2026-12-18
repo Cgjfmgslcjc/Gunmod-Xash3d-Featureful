@@ -288,7 +288,7 @@ def main() -> int:
         failures.append("Jump Kit pickup entity must be server-only")
     if "move->gravity = 0.001f;" not in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
         failures.append("Wallrun must use near-zero gravity; GoldSrc treats gravity 0 as default gravity")
-    if "const float jumpPressed = JumpPressed(move);" not in jumpkit_shared:
+    if "const bool jumpPressed = JumpPressed(move);" not in jumpkit_shared:
         failures.append("Double jump must use GoldSrc's released-then-pressed jump edge")
     if "FrameDelta(move)" not in jumpkit_shared or "move->frametime" in jumpkit_shared:
         failures.append("Jump Kit pre-move physics must use the current cmd.msec, not stale frametime")
