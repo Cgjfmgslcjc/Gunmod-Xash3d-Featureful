@@ -24,6 +24,8 @@ public:
     }
 
     static TYPEDESCRIPTION m_SaveData[];
+    int Save(CSave& save) override;
+    int Restore(CRestore& restore) override;
 
     char m_szMapName[32] = {};
     int m_iCount = 0;
@@ -124,6 +126,7 @@ bool GunmodCoopCheckpoint_Push(const char* mapName, const GunmodCoopCheckpointDa
     int count = state->m_iCount;
     if (count < 0) count = 0;
     if (count > MAX_GUNMOD_COOP_CHECKPOINTS) count = MAX_GUNMOD_COOP_CHECKPOINTS;
+    state->m_iCount = count;
     const int last = (count < MAX_GUNMOD_COOP_CHECKPOINTS)
         ? count
         : MAX_GUNMOD_COOP_CHECKPOINTS - 1;
