@@ -76,6 +76,12 @@ python3 scripts/audit-gunmod-source-parity.py || fail "Gunmod full-source parity
 python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset reference audit failed"
 python3 scripts/audit-gunmod-hud.py || fail "Gunmod HUD manifest audit failed"
 
+if grep -Eq 'target_sources\(client|target_compile_definitions\(client' cmake/GunmodProjectInclude.cmake; then
+  fail "Gunmod CMake overlay modifies the Featureful client target"
+fi
+grep -Fq '#ifndef CLIENT_DLL' scripts/apply-gunmod-jumpkit-pm.py || fail "Jump Kit PM hooks are not excluded from the client build"
+grep -Fq '#ifndef CLIENT_DLL' scripts/apply-featureful-weapon-placeholders.py || fail "Gunmod weapon placeholders are not excluded from the client build"
+
 echo "OK: upstream pins, immutable Featureful source, server-only extension overlay, and Gunmod source audits passed."
 [[ -f scripts/apply-gunmod-jumpkit-pm.py ]] || fail "Temporary shared Jump Kit PM_Move adapter is missing"
 grep -Fq 'apply-gunmod-jumpkit-pm.py' scripts/build-android-baseline.sh || fail "Android build does not apply shared Jump Kit PM_Move hooks"
