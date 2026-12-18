@@ -196,6 +196,27 @@ bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
 }
 }
 
+
+void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
+{
+    if (!player || !GunmodCoopCanShare())
+        return;
+
+    GunmodCoopEnsureCheckpointMap();
+    if (!g_iGunmodCoopCheckpointCount)
+    {
+        ClientPrint(player->pev, HUD_PRINTTALK, "No Co-op checkpoints are available.\\n");
+        return;
+    }
+
+    ClientPrint(player->pev, HUD_PRINTTALK, "You died. Available Co-op checkpoints:\\n");
+    for (int i = 0; i < g_iGunmodCoopCheckpointCount; ++i)
+        ClientPrint(player->pev, HUD_PRINTTALK,
+            UTIL_VarArgs("%d: %s\\n", i, g_GunmodCoopCheckpoints[i].displayName));
+    ClientPrint(player->pev, HUD_PRINTTALK, "Use coop_loadcheckpoint <index> to respawn at one.\\n");
+}
+
+
 // Map-local checkpoints are deliberately separate from Featureful's
 // keepinventory transition save/restore system.
 bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
