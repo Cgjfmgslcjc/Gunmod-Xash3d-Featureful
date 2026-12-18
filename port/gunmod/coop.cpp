@@ -68,12 +68,20 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     if (!player || !GunmodCoopCanShare())
         return;
 
+    if (g_bGunmodCoopDistributingPickup)
+        return;
+
+    // GiveNamedItem() re-enters PlayerGotWeapon. Suppress redistribution
+    // during this restore so one player's respawn cannot duplicate weapons
+    // for every other teammate.
+    g_bGunmodCoopDistributingPickup = true;
     for (int i = 0; i < g_iGunmodCoopSharedWeaponCount; ++i)
     {
         const char* classname = g_szGunmodCoopSharedWeapons[i];
         if (classname[0] && !player->HasNamedPlayerItem(classname))
             player->GiveNamedItem(classname);
     }
+    g_bGunmodCoopDistributingPickup = false;
 }
 
 // A weapon pickup is shared immediately with every living teammate.
