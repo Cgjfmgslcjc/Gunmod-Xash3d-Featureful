@@ -125,6 +125,7 @@ PY
 
 # Keep the separate non-Co-op multiplayer spawn-loadout hook.
 python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
+python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
 # Apply shared Jump Kit movement hooks temporarily; restore pinned PM source on exit.
