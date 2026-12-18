@@ -184,7 +184,6 @@ void ClearWallRun(playermove_s* move, float reentryDelay)
 void StartWallRun(playermove_s* move, const Vector& wallNormal)
 {
     const Vector normal = Normalize2D(wallNormal);
-    move->iuser4 &= ~(0);
     move->iuser4 |= GUNMOD_JUMPKIT_WALLRUN;
     move->fuser1 = move->time;
     // fuser2 is the height target for the wallrun's vertical stabilizer.
@@ -370,8 +369,7 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     if (IsGrounded(move))
     {
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
-        move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED |
-                          GUNMOD_JUMPKIT_WALL_DESCENDING);
+        move->iuser4 &= ~GUNMOD_JUMPKIT_WALLRUN;
     }
 
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
@@ -424,9 +422,7 @@ void GunmodJumpKit_PostMove(playermove_s* move)
 
     if (move->dead)
     {
-        move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
-                          GUNMOD_JUMPKIT_WALLRUN |
-                          GUNMOD_JUMPKIT_WALL_LOCKED);
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING | GUNMOD_JUMPKIT_WALLRUN);
         return;
     }
 
