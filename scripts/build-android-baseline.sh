@@ -261,4 +261,4 @@ for abi in $ABI_FILTERS; do
   echo "Verified $abi: $count native libraries packaged"
 done
 finish_featureful_build
-echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; gameplay is server-authoritative with client metadata registration."
+echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; all Gunmod gameplay extensions are server-only."
