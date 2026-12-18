@@ -60,7 +60,9 @@ void GunmodCoopDistributeToLivingTeammates(CBasePlayer* source, GivePickup giveP
     }
     g_bGunmodCoopDistributingPickup = false;
 }
-}
+void GunmodCoopEnsureCheckpointMap();
+bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index);
+} 
 
 // Regrant the shared weapon set after a teammate respawns or joins.
 void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
@@ -82,6 +84,16 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
             player->GiveNamedItem(classname);
     }
     g_bGunmodCoopDistributingPickup = false;
+
+    GunmodCoopEnsureCheckpointMap();
+    const int playerIndex = ENTINDEX(player->edict());
+    if (playerIndex > 0 && playerIndex < (int)ARRAYSIZE(g_iGunmodCoopPendingCheckpoint) &&
+        g_iGunmodCoopPendingCheckpoint[playerIndex] > 0)
+    {
+        const int checkpointIndex = g_iGunmodCoopPendingCheckpoint[playerIndex] - 1;
+        g_iGunmodCoopPendingCheckpoint[playerIndex] = 0;
+        GunmodCoopApplyCheckpoint(player, checkpointIndex);
+    }
 }
 
 // A weapon pickup is shared immediately with every living teammate.
@@ -132,6 +144,131 @@ void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int a
     {
         teammate->GiveAmmo(amount, ammoName);
     });
+}
+
+
+namespace
+{
+constexpr int MAX_GUNMOD_COOP_CHECKPOINTS = 5;
+struct GunmodCoopCheckpoint
+{
+    char mapName[32];
+    char displayName[32];
+    Vector origin;
+    Vector angles;
+    Vector viewAngles;
+    Vector velocity;
+};
+GunmodCoopCheckpoint g_GunmodCoopCheckpoints[MAX_GUNMOD_COOP_CHECKPOINTS] = {};
+int g_iGunmodCoopCheckpointCount = 0;
+char g_szGunmodCoopCheckpointMap[32] = {};
+int g_iGunmodCoopPendingCheckpoint[33] = {};
+
+void GunmodCoopEnsureCheckpointMap()
+{
+    const char* mapName = STRING(gpGlobals->mapname);
+    if (!mapName || !mapName[0] || strcmp(g_szGunmodCoopCheckpointMap, mapName) == 0)
+        return;
+
+    memset(g_GunmodCoopCheckpoints, 0, sizeof(g_GunmodCoopCheckpoints));
+    memset(g_iGunmodCoopPendingCheckpoint, 0, sizeof(g_iGunmodCoopPendingCheckpoint));
+    g_iGunmodCoopCheckpointCount = 0;
+    strncpy(g_szGunmodCoopCheckpointMap, mapName, sizeof(g_szGunmodCoopCheckpointMap) - 1);
+}
+
+bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
+{
+    if (!player || !player->pev || index < 0 || index >= g_iGunmodCoopCheckpointCount)
+        return false;
+
+    const GunmodCoopCheckpoint& checkpoint = g_GunmodCoopCheckpoints[index];
+    const char* currentMap = STRING(gpGlobals->mapname);
+    if (!currentMap || strcmp(checkpoint.mapName, currentMap) != 0)
+        return false;
+
+    UTIL_SetOrigin(player->pev, checkpoint.origin);
+    player->pev->angles = checkpoint.angles;
+    player->pev->v_angle = checkpoint.viewAngles;
+    player->pev->velocity = checkpoint.velocity;
+    player->pev->fixangle = TRUE;
+    player->pev->flags &= ~FL_ONGROUND;
+    return true;
+}
+}
+
+// Map-local checkpoints are deliberately separate from Featureful's
+// keepinventory transition save/restore system.
+bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
+{
+    if (!player || !command || !GunmodCoopCanShare())
+        return false;
+
+    GunmodCoopEnsureCheckpointMap();
+
+    if (strcmp(command, "coop_checkpoint") == 0)
+    {
+        if (!player->IsAlive())
+        {
+            ClientPrint(player->pev, HUD_PRINTTALK, "You must be alive to create a checkpoint.\\n");
+            return true;
+        }
+
+        for (int i = MAX_GUNMOD_COOP_CHECKPOINTS - 1; i > 0; --i)
+            g_GunmodCoopCheckpoints[i] = g_GunmodCoopCheckpoints[i - 1];
+
+        GunmodCoopCheckpoint& checkpoint = g_GunmodCoopCheckpoints[0];
+        memset(&checkpoint, 0, sizeof(checkpoint));
+        strncpy(checkpoint.mapName, g_szGunmodCoopCheckpointMap, sizeof(checkpoint.mapName) - 1);
+        const char* playerName = STRING(player->pev->netname);
+        snprintf(checkpoint.displayName, sizeof(checkpoint.displayName), "%.18s %d",
+            playerName ? playerName : "Player", (int)(gpGlobals->time / 60));
+        checkpoint.origin = player->pev->origin;
+        checkpoint.angles = player->pev->angles;
+        checkpoint.viewAngles = player->pev->v_angle;
+        checkpoint.velocity = player->pev->velocity;
+        if (g_iGunmodCoopCheckpointCount < MAX_GUNMOD_COOP_CHECKPOINTS)
+            ++g_iGunmodCoopCheckpointCount;
+
+        ClientPrint(player->pev, HUD_PRINTTALK, UTIL_VarArgs("Co-op checkpoint created: %s\\n", checkpoint.displayName));
+        return true;
+    }
+
+    if (strcmp(command, "coop_loadcheckpoint") == 0)
+    {
+        const int index = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0;
+        if (index < 0 || index >= g_iGunmodCoopCheckpointCount)
+        {
+            ClientPrint(player->pev, HUD_PRINTTALK, "Invalid checkpoint index. Use coop_checkpoint_list.\\n");
+            return true;
+        }
+
+        if (!player->IsAlive())
+        {
+            const int playerIndex = ENTINDEX(player->edict());
+            if (playerIndex > 0 && playerIndex < (int)ARRAYSIZE(g_iGunmodCoopPendingCheckpoint))
+            {
+                g_iGunmodCoopPendingCheckpoint[playerIndex] = index + 1;
+                ClientPrint(player->pev, HUD_PRINTTALK, "Checkpoint queued for your next spawn.\\n");
+            }
+            return true;
+        }
+
+        if (!GunmodCoopApplyCheckpoint(player, index))
+            ClientPrint(player->pev, HUD_PRINTTALK, "Checkpoint belongs to another map.\\n");
+        return true;
+    }
+
+    if (strcmp(command, "coop_checkpoint_list") == 0)
+    {
+        for (int i = 0; i < g_iGunmodCoopCheckpointCount; ++i)
+            ClientPrint(player->pev, HUD_PRINTTALK,
+                UTIL_VarArgs("%d: %s\\n", i, g_GunmodCoopCheckpoints[i].displayName));
+        if (!g_iGunmodCoopCheckpointCount)
+            ClientPrint(player->pev, HUD_PRINTTALK, "No checkpoints on this map.\\n");
+        return true;
+    }
+
+    return false;
 }
 
 #endif // CLIENT_DLL
