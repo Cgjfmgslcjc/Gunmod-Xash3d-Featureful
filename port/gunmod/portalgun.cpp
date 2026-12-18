@@ -229,10 +229,12 @@ void CPortalSurface::PlaceOnSurface(const TraceResult& trace)
 {
     m_vecNormal = Normalize(trace.vecPlaneNormal);
 
-    // The contact plane should face the incoming projectile. Some collision
-    // paths can expose the opposite plane orientation; correct it before
-    // deriving the portal basis or offsetting the surface from the BSP.
-    if (Dot(m_vecNormal, pev->velocity) > 0.0f)
+    // Orient the portal normal toward the side from which the gun fired.
+    // Do not use pev->velocity here: Xash3D may already have clipped or
+    // cleared a projectile's velocity by the time Touch is dispatched.
+    // The stored launch direction is stable and unambiguously distinguishes
+    // a floor hit (shot downward) from a ceiling hit (shot upward).
+    if (Dot(m_vecNormal, m_vecShooterForward) > 0.0f)
         m_vecNormal = -m_vecNormal;
 
     BuildPortalBasis(m_vecNormal, m_vecShooterForward, m_vecRight, m_vecUp);
