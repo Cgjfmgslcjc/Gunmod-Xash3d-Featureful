@@ -306,6 +306,23 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
 }
 
 
+void GunmodCoop_OnAutosave(CBasePlayer* player)
+{
+    if (!player || !player->pev || !player->IsAlive() ||
+        !GunmodCoopCanShare() || !GunmodRules_CoopCheckpointsEnabled())
+        return;
+
+    GunmodCoopEnsureCheckpointMap();
+    GunmodCoopCheckpointData checkpoint = {};
+    snprintf(checkpoint.displayName, sizeof(checkpoint.displayName), "autosave %d",
+        (int)(gpGlobals->time / 60));
+    checkpoint.origin = player->pev->origin;
+    checkpoint.angles = player->pev->angles;
+    checkpoint.viewAngles = player->pev->v_angle;
+    checkpoint.velocity = player->pev->velocity;
+    GunmodCoopCheckpoint_Push(g_szGunmodCoopCheckpointMap, checkpoint);
+}
+
 void GunmodCoop_OnBeforeChangeLevel()
 {
     if (!GunmodCoopCanShare())
