@@ -191,7 +191,6 @@ bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
     player->pev->v_angle = checkpoint.viewAngles;
     player->pev->velocity = checkpoint.velocity;
     player->pev->fixangle = TRUE;
-    player->pev->flags &= ~FL_ONGROUND;
     return true;
 }
 }
