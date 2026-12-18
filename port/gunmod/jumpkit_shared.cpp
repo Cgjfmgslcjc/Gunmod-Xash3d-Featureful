@@ -446,7 +446,6 @@ void GunmodJumpKit_PostMove(playermove_s* move)
             move->vuser1 = normal;
             move->vuser3.x = move->time;
             ApplyWallRunTangentControl(move);
-            ApplyWallRunAdhesion(move, wallDistance);
         }
 
         if (!wallFound && move->time - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE)
