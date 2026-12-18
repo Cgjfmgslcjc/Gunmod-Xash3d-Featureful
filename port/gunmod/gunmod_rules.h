@@ -14,3 +14,5 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player);
 void GameDLL_ExtensionPlayerRestore(CBasePlayer* player);
 
 bool GunmodRules_SemClipEnabled();
+
+bool GunmodRules_CoopNoAngryEnabled();
