@@ -405,7 +405,8 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
     {
         Vector normal = Normalize2D(move->vuser1);
-        const bool wallFound = FindWallAlongNormal(move, normal);
+        float wallDistance = 0.0f;
+        const bool wallFound = FindWallAlongNormal(move, normal, wallDistance);
         if (wallFound)
         {
             move->vuser1 = normal;
@@ -436,11 +437,7 @@ void GunmodJumpKit_PreMove(playermove_s* move)
 
             ApplyWallRunVerticalMotion(move);
             if (wallFound)
-            {
-                float wallDistance = 0.0f;
-                if (FindWallAlongNormal(move, normal, wallDistance))
-                    ApplyWallRunAdhesion(move, wallDistance);
-            }
+                ApplyWallRunAdhesion(move, wallDistance);
         }
     }
 
