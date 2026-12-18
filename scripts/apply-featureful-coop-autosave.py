@@ -4,26 +4,36 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-INCLUDE_ANCHOR = '#include "graphic_debug.h"\\n'
 DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
 void GunmodCoop_OnAutosave(CBasePlayer* player);
 #endif
 """
-SAVE_ANCHOR = 'SERVER_COMMAND( "autosave'
-SAVE_HOOK_PREFIX = """#ifdef GUNMOD_EXTENSION_BUILD
-	if (g_pGameRules && g_pGameRules->IsCoOp())
-		GunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));
-#endif
-	"""
 
 def transform(source: str) -> str:
-    if SAVE_HOOK_PREFIX in source and DECLARATION in source:
-        return source
-    if source.count(INCLUDE_ANCHOR) != 1 or source.count(SAVE_ANCHOR) != 1:
-        raise SystemExit("Could not uniquely locate Featureful trigger_autosave hook points")
-    source = source.replace(INCLUDE_ANCHOR, INCLUDE_ANCHOR + DECLARATION, 1)
-    source = source.replace(SAVE_ANCHOR, SAVE_HOOK_PREFIX + SAVE_ANCHOR, 1)
-    return source
+    lines = source.splitlines(keepends=True)
+    if "void GunmodCoop_OnAutosave(CBasePlayer* player);" not in source:
+        include_index = next((i for i, line in enumerate(lines)
+                              if '#include "graphic_debug.h"' in line), -1)
+        if include_index < 0:
+            raise SystemExit("Could not locate Featureful triggers include block")
+        lines[include_index + 1:include_index + 1] = [DECLARATION]
+
+    if "GunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));" not in source:
+        save_index = next((i for i, line in enumerate(lines)
+                           if "SERVER_COMMAND" in line and '"autosave' in line), -1)
+        if save_index < 0:
+            raise SystemExit("Could not locate Featureful trigger_autosave save command")
+        original_line = lines[save_index]
+        indent = original_line[:len(original_line) - len(original_line.lstrip())]
+        hook = (
+            indent + "#ifdef GUNMOD_EXTENSION_BUILD\n"
+            + indent + "if (g_pGameRules && g_pGameRules->IsCoOp())\n"
+            + indent + "\tGunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));\n"
+            + indent + "#endif\n"
+        )
+        lines.insert(save_index, hook)
+
+    return "".join(lines)
 
 def main() -> int:
     parser = argparse.ArgumentParser()
