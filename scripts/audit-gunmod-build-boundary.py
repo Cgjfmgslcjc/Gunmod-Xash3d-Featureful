@@ -307,15 +307,20 @@ def main() -> int:
         if token not in jumpkit_item:
             failures.append(f"Jump Kit pickup implementation is missing: {token}")
     jumpkit_shared = (GUNMOD / "jumpkit_shared.cpp").read_text(encoding="utf-8")
-    for token in ("JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f", "JUMPKIT_SLIDE_MIN_SPEED = 250.0f", "JUMPKIT_WALL_DESCENT_DELAY = 0.95f", "GunmodJumpKit_PreMove", "GunmodJumpKit_PostMove"):
+    for token in ("JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f", "JUMPKIT_SLIDE_MIN_SPEED = 250.0f", "JUMPKIT_WALL_HEIGHT_STIFFNESS", "JUMPKIT_WALL_RUN_ACCEL", "GunmodJumpKit_PreMove", "GunmodJumpKit_PostMove"):
         if token not in jumpkit_shared:
             failures.append(f"Jump Kit shared movement implementation is missing: {token}")
     if "jumpkit_shared.cpp" not in lists["server"] or "jumpkit_shared.cpp" in lists["client"]:
         failures.append("Jump Kit movement implementation must be server-only")
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
-    if "move->gravity = 0.001f;" not in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
-        failures.append("Wallrun must use near-zero gravity; GoldSrc treats gravity 0 as default gravity")
+    for token in ("JUMPKIT_WALL_ADHESION_STIFFNESS", "JUMPKIT_WALL_ADHESION_DAMPING", "JUMPKIT_WALL_TARGET_DISTANCE", "ApplyWallRunAdhesion(move, wallDistance)", "ApplyWallRunVerticalStabilizer(move)", "move->fuser2 - move->origin.z", "ApplyWallRunTangentControl(move)", "move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE"):
+        if token not in jumpkit_shared:
+            failures.append(f"Wallrun adhesion, height stabilization, or tangent drive is missing: {token}")
+    if "move->gravity = 0.001f;" in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
+        failures.append("Wallrun must preserve world gravity and use force-based vertical stabilization")
+    if "JUMPKIT_WALL_MAX_DURATION" in jumpkit_shared or "WALL_LOCKED" in jumpkit_shared:
+        failures.append("Wallrun must not have a fixed short timeout or locked steering state")
     if "const bool jumpPressed = JumpPressed(move);" not in jumpkit_shared:
         failures.append("Double jump must use GoldSrc's released-then-pressed jump edge")
     if "FrameDelta(move)" not in jumpkit_shared or "move->frametime" in jumpkit_shared:
