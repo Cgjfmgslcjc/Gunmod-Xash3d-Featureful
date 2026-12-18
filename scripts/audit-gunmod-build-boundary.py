@@ -105,6 +105,11 @@ def main() -> int:
     for token in ("class CPistol3 : public CPistol", "class CSMG3 : public CSMG", "class CRifle3 : public CRifle", "class CShotgun3 : public CShotgun2", "class CSniperRifle3 : public CSniperRifle2", "LINK_WEAPON_TO_CLASS(weapon_pistol3", "LINK_WEAPON_TO_CLASS(weapon_smg3", "LINK_WEAPON_TO_CLASS(weapon_rifle3", "LINK_WEAPON_TO_CLASS(weapon_shotgun3", "LINK_WEAPON_TO_CLASS(weapon_sniperrifle3"):
         if token not in placeholder_patch:
             failures.append(f"Featureful-style inherited weapon placeholder is missing: {token}")
+    if placeholder_patch.count("#ifndef CLIENT_DLL") != placeholder_patch.count("#endif // CLIENT_DLL"):
+        failures.append("Gunmod weapon placeholder guards are unbalanced")
+    pm_patch = (ROOT / "scripts" / "apply-gunmod-jumpkit-pm.py").read_text(encoding="utf-8")
+    if pm_patch.count("#ifndef CLIENT_DLL") != pm_patch.count("#endif"):
+        failures.append("Jump Kit PM_Move hooks are not safely excluded from client builds")
     for name in ("ar2.cpp", "big_cock.cpp"):
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "LINK_WEAPON_TO_CLASS" not in source:
