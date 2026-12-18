@@ -4,17 +4,17 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-INCLUDE_ANCHOR = '#include "graphic_debug.h"\n'
+INCLUDE_ANCHOR = '#include "graphic_debug.h"\\n'
 DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
 void GunmodCoop_OnAutosave(CBasePlayer* player);
 #endif
 """
-SAVE_ANCHOR = """\tSERVER_COMMAND( "autosave\\n" );"""
+SAVE_ANCHOR = 'SERVER_COMMAND( "autosave\\\\n" );'
 SAVE_HOOK = """#ifdef GUNMOD_EXTENSION_BUILD
-\tif (g_pGameRules && g_pGameRules->IsCoOp())
-\t\tGunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));
+\\tif (g_pGameRules && g_pGameRules->IsCoOp())
+\\t\\tGunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));
 #endif
-\tSERVER_COMMAND( "autosave\\n" );"""
+\\tSERVER_COMMAND( "autosave\\\\n" );"""
 
 def transform(source: str) -> str:
     if SAVE_HOOK in source and DECLARATION in source:
