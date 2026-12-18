@@ -6,6 +6,7 @@
 #include "items.h"
 #include "gamerules.h"
 #include "coop_checkpoint_state.h"
+#include "gunmod_rules.h"
 
 #ifndef CLIENT_DLL
 
@@ -86,6 +87,9 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
             player->GiveNamedItem(classname);
     }
     g_bGunmodCoopDistributingPickup = false;
+
+    if (!GunmodRules_CoopCheckpointsEnabled())
+        return;
 
     GunmodCoopEnsureCheckpointMap();
     const int playerIndex = ENTINDEX(player->edict());
@@ -187,7 +191,7 @@ bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
 
 void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
 {
-    if (!player || !GunmodCoopCanShare())
+    if (!player || !GunmodCoopCanShare() || !GunmodRules_CoopCheckpointsEnabled())
         return;
 
     GunmodCoopEnsureCheckpointMap();
@@ -217,6 +221,16 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
 {
     if (!player || !command || !GunmodCoopCanShare())
         return false;
+
+    if (!GunmodRules_CoopCheckpointsEnabled())
+    {
+        if (strncmp(command, "coop_checkpoint", 15) == 0 || strcmp(command, "coop_loadcheckpoint") == 0)
+        {
+            ClientPrint(player->pev, HUD_PRINTTALK, "Co-op checkpoints are disabled by mp_coop_checkpoints.\\n");
+            return true;
+        }
+        return false;
+    }
 
     GunmodCoopEnsureCheckpointMap();
 
