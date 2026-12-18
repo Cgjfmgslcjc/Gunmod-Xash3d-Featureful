@@ -137,6 +137,11 @@ def main() -> int:
         failures.append("Gunmod spawn callback does not invoke its configured loadout helper")
     if "bool GunmodRules_SemClipEnabled()" not in rules or "return mp_semclip.value != 0;" not in rules:
         failures.append("Server-side Semiclip rule accessor is missing")
+    if "cvar_t mp_coop_noangry" not in rules or "bool GunmodRules_CoopNoAngryEnabled()" not in rules:
+        failures.append("Co-op NPC no-angry server CVar/accessor is missing")
+    coop_ai_patch = (ROOT / "scripts" / "apply-featureful-coop-ai.py").read_text(encoding="utf-8")
+    if "ReactToPlayerHit" not in coop_ai_patch or "GunmodRules_CoopNoAngryEnabled()" not in coop_ai_patch:
+        failures.append("Talk-monster no-angry hook is missing")
     semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
     if "#ifndef CLIENT_DLL" not in semclip_patch or "GunmodRules_SemClipEnabled()" not in semclip_patch:
         failures.append("Semiclip collision hook is not server-only")
