@@ -1,5 +1,5 @@
 # Gunmod extension build contract.
-# Weapons remain server-authoritative; Jump Kit movement is shared for prediction.
+# Gameplay extensions are compiled into the server library only.
 
 set_property(GLOBAL PROPERTY GUNMOD_EXTENSION_ROOT
     "${CMAKE_CURRENT_LIST_DIR}/../port/gunmod")
@@ -9,11 +9,6 @@ function(_gunmod_attach_extension_targets)
     if(NOT IS_DIRECTORY "${_gunmod_root}")
         message(FATAL_ERROR "Gunmod extension root does not exist: ${_gunmod_root}")
     endif()
-
-    set(_gunmod_client_sources
-        "${_gunmod_root}/gunmod_client_weapons.cpp"
-        "${_gunmod_root}/jumpkit_shared.cpp"
-    )
 
     set(_gunmod_server_sources
         "${_gunmod_root}/ar2.cpp"
@@ -44,26 +39,15 @@ function(_gunmod_attach_extension_targets)
     if(NOT TARGET server)
         message(FATAL_ERROR "Featureful server target missing before Gunmod injection.")
     endif()
-    if(NOT TARGET client)
-        message(FATAL_ERROR "Featureful client target missing before Gunmod injection.")
-    endif()
 
     target_sources(server PRIVATE ${_gunmod_server_sources})
-    target_sources(client PRIVATE ${_gunmod_client_sources})
     target_include_directories(server PRIVATE
         "${_gunmod_root}" "${CMAKE_SOURCE_DIR}/dlls"
         "${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "${CMAKE_SOURCE_DIR}/common"
         "${CMAKE_SOURCE_DIR}/engine" "${CMAKE_SOURCE_DIR}/pm_shared"
         "${CMAKE_SOURCE_DIR}/game_shared" "${CMAKE_SOURCE_DIR}/public")
-    target_include_directories(client PRIVATE
-        "${_gunmod_root}" "${CMAKE_SOURCE_DIR}/dlls"
-        "${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "${CMAKE_SOURCE_DIR}/common"
-        "${CMAKE_SOURCE_DIR}/engine" "${CMAKE_SOURCE_DIR}/pm_shared"
-        "${CMAKE_SOURCE_DIR}/game_shared" "${CMAKE_SOURCE_DIR}/public")
     target_compile_definitions(server PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_SERVER=1)
-    target_compile_definitions(client PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_CLIENT=1)
-    message(STATUS "Gunmod server sources: ${_gunmod_server_sources}")
-    message(STATUS "Gunmod client metadata/shared-prediction sources: ${_gunmod_client_sources}")
+    message(STATUS "Gunmod server-only sources: ${_gunmod_server_sources}")
 endfunction()
 
 get_property(_gunmod_deferred GLOBAL PROPERTY GUNMOD_EXTENSION_DEFERRED)
