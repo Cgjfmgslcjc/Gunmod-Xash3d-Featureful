@@ -5,7 +5,7 @@ import argparse
 from pathlib import Path
 
 INCLUDE = '#include "weapon_templates.h"\n'
-INCLUDE_ADD = '#ifndef CLIENT_DLL\n#include "gunmod_weapon_ids.h"\n#endif\n'
+INCLUDE_ADD = '#ifndef CLIENT_DLL\n#include "gunmod_weapon_ids.h"\n#endif // CLIENT_DLL\n'
 CLASS_ANCHOR = 'LINK_WEAPON_TO_CLASS(weapon_melee, CMelee)\n'
 POSITIONS = {
     "CPistol3": (1, 9),
