@@ -226,7 +226,7 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
     {
         if (strncmp(command, "coop_checkpoint", 15) == 0 || strcmp(command, "coop_loadcheckpoint") == 0)
         {
-            ClientPrint(player->pev, HUD_PRINTTALK, "Co-op checkpoints are disabled by mp_coop_checkpoints.\\n");
+            ClientPrint(player->pev, HUD_PRINTTALK, "Co-op checkpoints are disabled by mp_coop_checkpoints.\n");
             return true;
         }
         return false;
