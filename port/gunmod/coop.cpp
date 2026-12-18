@@ -5,6 +5,7 @@
 #include "weapons.h"
 #include "items.h"
 #include "gamerules.h"
+#include "coop_checkpoint_state.h"
 
 #ifndef CLIENT_DLL
 
@@ -150,18 +151,6 @@ void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int a
 
 namespace
 {
-constexpr int MAX_GUNMOD_COOP_CHECKPOINTS = 5;
-struct GunmodCoopCheckpoint
-{
-    char mapName[32];
-    char displayName[32];
-    Vector origin;
-    Vector angles;
-    Vector viewAngles;
-    Vector velocity;
-};
-GunmodCoopCheckpoint g_GunmodCoopCheckpoints[MAX_GUNMOD_COOP_CHECKPOINTS] = {};
-int g_iGunmodCoopCheckpointCount = 0;
 char g_szGunmodCoopCheckpointMap[32] = {};
 int g_iGunmodCoopPendingCheckpoint[33] = {};
 
@@ -171,20 +160,20 @@ void GunmodCoopEnsureCheckpointMap()
     if (!mapName || !mapName[0] || strcmp(g_szGunmodCoopCheckpointMap, mapName) == 0)
         return;
 
-    memset(g_GunmodCoopCheckpoints, 0, sizeof(g_GunmodCoopCheckpoints));
+    // Checkpoint records live in a saveable, across-transition server entity.
+    // Only the per-client respawn queue is map/session-local.
     memset(g_iGunmodCoopPendingCheckpoint, 0, sizeof(g_iGunmodCoopPendingCheckpoint));
-    g_iGunmodCoopCheckpointCount = 0;
     strncpy(g_szGunmodCoopCheckpointMap, mapName, sizeof(g_szGunmodCoopCheckpointMap) - 1);
 }
 
 bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
 {
-    if (!player || !player->pev || index < 0 || index >= g_iGunmodCoopCheckpointCount)
+    if (!player || !player->pev)
         return false;
 
-    const GunmodCoopCheckpoint& checkpoint = g_GunmodCoopCheckpoints[index];
+    GunmodCoopCheckpointData checkpoint = {};
     const char* currentMap = STRING(gpGlobals->mapname);
-    if (!currentMap || strcmp(checkpoint.mapName, currentMap) != 0)
+    if (!currentMap || !GunmodCoopCheckpoint_Read(currentMap, index, checkpoint))
         return false;
 
     UTIL_SetOrigin(player->pev, checkpoint.origin);
@@ -196,23 +185,28 @@ bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
 }
 }
 
-
 void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
 {
     if (!player || !GunmodCoopCanShare())
         return;
 
     GunmodCoopEnsureCheckpointMap();
-    if (!g_iGunmodCoopCheckpointCount)
+    const char* mapName = STRING(gpGlobals->mapname);
+    const int checkpointCount = GunmodCoopCheckpoint_Count(mapName);
+    if (!checkpointCount)
     {
         ClientPrint(player->pev, HUD_PRINTTALK, "No Co-op checkpoints are available.\n");
         return;
     }
 
     ClientPrint(player->pev, HUD_PRINTTALK, "You died. Available Co-op checkpoints:\n");
-    for (int i = 0; i < g_iGunmodCoopCheckpointCount; ++i)
-        ClientPrint(player->pev, HUD_PRINTTALK,
-            UTIL_VarArgs("%d: %s\n", i, g_GunmodCoopCheckpoints[i].displayName));
+    for (int i = 0; i < checkpointCount; ++i)
+    {
+        GunmodCoopCheckpointData checkpoint = {};
+        if (GunmodCoopCheckpoint_Read(mapName, i, checkpoint))
+            ClientPrint(player->pev, HUD_PRINTTALK,
+                UTIL_VarArgs("%d: %s\n", i, checkpoint.displayName));
+    }
     ClientPrint(player->pev, HUD_PRINTTALK, "Use coop_loadcheckpoint <index> to respawn at one.\n");
 }
 
@@ -234,12 +228,7 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
             return true;
         }
 
-        for (int i = MAX_GUNMOD_COOP_CHECKPOINTS - 1; i > 0; --i)
-            g_GunmodCoopCheckpoints[i] = g_GunmodCoopCheckpoints[i - 1];
-
-        GunmodCoopCheckpoint& checkpoint = g_GunmodCoopCheckpoints[0];
-        memset(&checkpoint, 0, sizeof(checkpoint));
-        strncpy(checkpoint.mapName, g_szGunmodCoopCheckpointMap, sizeof(checkpoint.mapName) - 1);
+        GunmodCoopCheckpointData checkpoint = {};
         const char* playerName = STRING(player->pev->netname);
         snprintf(checkpoint.displayName, sizeof(checkpoint.displayName), "%.18s %d",
             playerName ? playerName : "Player", (int)(gpGlobals->time / 60));
@@ -247,17 +236,22 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         checkpoint.angles = player->pev->angles;
         checkpoint.viewAngles = player->pev->v_angle;
         checkpoint.velocity = player->pev->velocity;
-        if (g_iGunmodCoopCheckpointCount < MAX_GUNMOD_COOP_CHECKPOINTS)
-            ++g_iGunmodCoopCheckpointCount;
+        if (!GunmodCoopCheckpoint_Push(g_szGunmodCoopCheckpointMap, checkpoint))
+        {
+            ClientPrint(player->pev, HUD_PRINTTALK, "Could not create Co-op checkpoint.\n");
+            return true;
+        }
 
-        ClientPrint(player->pev, HUD_PRINTTALK, UTIL_VarArgs("Co-op checkpoint created: %s\n", checkpoint.displayName));
+        ClientPrint(player->pev, HUD_PRINTTALK,
+            UTIL_VarArgs("Co-op checkpoint created: %s\n", checkpoint.displayName));
         return true;
     }
 
     if (strcmp(command, "coop_loadcheckpoint") == 0)
     {
         const int index = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0;
-        if (index < 0 || index >= g_iGunmodCoopCheckpointCount)
+        const int checkpointCount = GunmodCoopCheckpoint_Count(g_szGunmodCoopCheckpointMap);
+        if (index < 0 || index >= checkpointCount)
         {
             ClientPrint(player->pev, HUD_PRINTTALK, "Invalid checkpoint index. Use coop_checkpoint_list.\n");
             return true;
@@ -281,10 +275,15 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
 
     if (strcmp(command, "coop_checkpoint_list") == 0)
     {
-        for (int i = 0; i < g_iGunmodCoopCheckpointCount; ++i)
-            ClientPrint(player->pev, HUD_PRINTTALK,
-                UTIL_VarArgs("%d: %s\n", i, g_GunmodCoopCheckpoints[i].displayName));
-        if (!g_iGunmodCoopCheckpointCount)
+        const int checkpointCount = GunmodCoopCheckpoint_Count(g_szGunmodCoopCheckpointMap);
+        for (int i = 0; i < checkpointCount; ++i)
+        {
+            GunmodCoopCheckpointData checkpoint = {};
+            if (GunmodCoopCheckpoint_Read(g_szGunmodCoopCheckpointMap, i, checkpoint))
+                ClientPrint(player->pev, HUD_PRINTTALK,
+                    UTIL_VarArgs("%d: %s\n", i, checkpoint.displayName));
+        }
+        if (!checkpointCount)
             ClientPrint(player->pev, HUD_PRINTTALK, "No checkpoints on this map.\n");
         return true;
     }
