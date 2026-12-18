@@ -17,6 +17,7 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player);
 void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon);
 void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item);
 void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int amount);
+void GunmodCoop_OnPlayerKilled(CBasePlayer* player);
 bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command);
 #endif
 """
@@ -47,6 +48,21 @@ for original, replacement in hooks:
     if source.count(original) != 1:
         raise SystemExit("Could not uniquely locate Featureful callback: " + original.splitlines()[0])
     source = source.replace(original, replacement, 1)
+
+
+
+player_killed_original = """void CHalfLifeMultiplay::PlayerKilled( CBasePlayer *pVictim, entvars_t *pKiller, entvars_t *pInflictor )
+{"""
+player_killed_replacement = """void CHalfLifeMultiplay::PlayerKilled( CBasePlayer *pVictim, entvars_t *pKiller, entvars_t *pInflictor )
+{
+#ifdef GUNMOD_EXTENSION_BUILD
+	GunmodCoop_OnPlayerKilled(pVictim);
+#endif"""
+
+if player_killed_replacement not in source:
+    if source.count(player_killed_original) != 1:
+        raise SystemExit("Could not uniquely locate Featureful PlayerKilled callback")
+    source = source.replace(player_killed_original, player_killed_replacement, 1)
 
 
 client_command_original = """bool CHalfLifeMultiplay::ClientCommand( CBasePlayer *pPlayer, const char *pcmd )
