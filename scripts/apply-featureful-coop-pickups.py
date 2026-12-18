@@ -4,9 +4,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-if len(sys.argv) != 2:
-    raise SystemExit("usage: apply-featureful-coop-pickups.py <Featureful>/dlls/multiplay_gamerules.cpp")
+if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--check"):
+    raise SystemExit("usage: apply-featureful-coop-pickups.py <Featureful>/dlls/multiplay_gamerules.cpp [--check]")
 
+check_only = len(sys.argv) == 3
 path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8-sig")
 include_marker = '#include\t"trains.h"\n'
@@ -74,5 +75,8 @@ for original, replacement, label in (
         raise SystemExit("Could not uniquely locate " + label)
     source = source.replace(original, replacement, 1)
 
-path.write_text(source, encoding="utf-8")
-print("Applied Gunmod Co-op weapon, item and ammo pickup sharing hooks")
+if check_only:
+    print("OK: Featureful Co-op pickup and spawn hooks can be applied")
+else:
+    path.write_text(source, encoding="utf-8")
+    print("Applied Gunmod Co-op weapon, item and ammo pickup sharing hooks")
