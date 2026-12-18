@@ -314,8 +314,11 @@ def main() -> int:
         failures.append("Jump Kit movement implementation must be server-only")
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
-    if "move->gravity = 0.001f;" not in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
-        failures.append("Wallrun must use near-zero gravity; GoldSrc treats gravity 0 as default gravity")
+    for token in ("JUMPKIT_WALL_ADHESION_STIFFNESS", "JUMPKIT_WALL_ADHESION_DAMPING", "JUMPKIT_WALL_TARGET_DISTANCE", "ApplyWallRunAdhesion(move, wallDistance)"):
+        if token not in jumpkit_shared:
+            failures.append(f"Wallrun spring-damper adhesion is missing: {token}")
+    if "move->gravity = 0.001f;" in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
+        failures.append("Wallrun must preserve world gravity and use wall-normal adhesion")
     if "const bool jumpPressed = JumpPressed(move);" not in jumpkit_shared:
         failures.append("Double jump must use GoldSrc's released-then-pressed jump edge")
     if "FrameDelta(move)" not in jumpkit_shared or "move->frametime" in jumpkit_shared:
