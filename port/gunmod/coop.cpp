@@ -135,8 +135,8 @@ void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item)
 }
 
 // Ammo is shared as an amount rather than spawning a second ammo entity.
-// Dead teammates are deliberately skipped; persistence for respawned players
-// is handled by the Co-op inventory/checkpoint layer, not by this pickup hook.
+// Dead teammates are deliberately skipped. Featureful keepinventory preserves
+// inventory across map transitions; death respawns do not currently restore ammo.
 void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int amount)
 {
     if (!player || !ammoName || !ammoName[0] || amount <= 0)
