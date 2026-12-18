@@ -148,7 +148,7 @@ def main() -> int:
     if "GunmodRules_CoopCheckpointsEnabled()" not in coop:
         failures.append("Co-op checkpoint commands and respawn do not respect the checkpoint CVar")
     autosave_patch = (ROOT / "scripts" / "apply-featureful-coop-autosave.py").read_text(encoding="utf-8")
-    if "GunmodCoop_OnAutosave" not in autosave_patch or "SAVE_HOOK" not in autosave_patch:
+    if "GunmodCoop_OnAutosave" not in autosave_patch or '"autosave' not in autosave_patch or "IsCoOp()" not in autosave_patch:
         failures.append("Native trigger_autosave checkpoint hook is missing")
     coop_ai_patch = (ROOT / "scripts" / "apply-featureful-coop-ai.py").read_text(encoding="utf-8")
     if "ReactToPlayerHit" not in coop_ai_patch or "GunmodRules_CoopNoAngryEnabled()" not in coop_ai_patch:
