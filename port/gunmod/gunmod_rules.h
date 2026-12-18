@@ -12,3 +12,5 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player);
 
 // Called after Featureful restores and reattaches the player's inventory.
 void GameDLL_ExtensionPlayerRestore(CBasePlayer* player);
+
+bool GunmodRules_SemClipEnabled();
