@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Apply temporary Featureful hooks for Gunmod Co-op pickup sharing."""
+from __future__ import annotations
+import sys
+from pathlib import Path
+
+if len(sys.argv) != 2:
+    raise SystemExit("usage: apply-featureful-coop-pickups.py <Featureful>/dlls/multiplay_gamerules.cpp")
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8-sig")
+include_marker = '#include\t"trains.h"\n'
+declaration = """
+#ifdef GUNMOD_EXTENSION_BUILD
+void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon);
+void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item);
+void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int amount);
+#endif
+"""
+
+hooks = (
+    (
+        "void CHalfLifeMultiplay::PlayerGotWeapon( CBasePlayer *pPlayer, CBasePlayerWeapon *pWeapon )\n{\n}",
+        "void CHalfLifeMultiplay::PlayerGotWeapon( CBasePlayer *pPlayer, CBasePlayerWeapon *pWeapon )\n{\n#ifdef GUNMOD_EXTENSION_BUILD\n\tGunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);\n#endif\n}"
+    ),
+    (
+        "void CHalfLifeMultiplay::PlayerGotItem( CBasePlayer *pPlayer, CItem *pItem )\n{\n}",
+        "void CHalfLifeMultiplay::PlayerGotItem( CBasePlayer *pPlayer, CItem *pItem )\n{\n#ifdef GUNMOD_EXTENSION_BUILD\n\tGunmodCoop_OnPlayerGotItem(pPlayer, pItem);\n#endif\n}"
+    ),
+    (
+        "void CHalfLifeMultiplay::PlayerGotAmmo( CBasePlayer *pPlayer, char *szName, int iCount )\n{\n}",
+        "void CHalfLifeMultiplay::PlayerGotAmmo( CBasePlayer *pPlayer, char *szName, int iCount )\n{\n#ifdef GUNMOD_EXTENSION_BUILD\n\tGunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);\n#endif\n}"
+    ),
+)
+
+if "GunmodCoop_OnPlayerGotWeapon" not in source:
+    if source.count(include_marker) != 1:
+        raise SystemExit("Could not uniquely locate Featureful multiplayer include anchor")
+    source = source.replace(include_marker, include_marker + declaration, 1)
+
+for original, replacement in hooks:
+    if replacement in source:
+        continue
+    if source.count(original) != 1:
+        raise SystemExit("Could not uniquely locate Featureful callback: " + original.splitlines()[0])
+    source = source.replace(original, replacement, 1)
+
+path.write_text(source, encoding="utf-8")
+print("Applied Gunmod Co-op weapon, item and ammo pickup sharing hooks")
