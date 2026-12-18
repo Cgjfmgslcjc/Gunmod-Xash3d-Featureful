@@ -13,7 +13,6 @@ constexpr float JUMPKIT_SLIDE_FRICTION = 0.20f;
 constexpr float JUMPKIT_SLIDE_SPEED_BOOST = 1.15f;
 
 constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 24.0f;
-constexpr float JUMPKIT_WALL_TRACE_HEIGHT = 24.0f;
 constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
 constexpr float JUMPKIT_WALL_TARGET_DISTANCE = 16.0f;
 constexpr float JUMPKIT_WALL_ADHESION_STIFFNESS = 500.0f;
@@ -26,7 +25,6 @@ constexpr float JUMPKIT_WALL_RUN_ACCEL = 1100.0f;
 constexpr float JUMPKIT_WALL_RUN_DRAG = 180.0f;
 constexpr float JUMPKIT_WALL_RUN_SPEED_SCALE = 1.15f;
 
-constexpr float JUMPKIT_WALL_MAX_DURATION = 0.0f;
 constexpr float JUMPKIT_WALL_REENTRY_DELAY = 0.75f;
 constexpr float JUMPKIT_WALL_CONTACT_GRACE = 0.12f;
 
@@ -177,8 +175,7 @@ bool JumpPressed(const playermove_s* move)
 
 void ClearWallRun(playermove_s* move, float reentryDelay)
 {
-    move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN | GUNMOD_JUMPKIT_WALL_LOCKED |
-                      GUNMOD_JUMPKIT_WALL_DESCENDING);
+    move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN);
     move->fuser4 = move->time + reentryDelay;
     move->vuser1 = Vector(0.0f, 0.0f, 0.0f);
     move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
@@ -187,7 +184,7 @@ void ClearWallRun(playermove_s* move, float reentryDelay)
 void StartWallRun(playermove_s* move, const Vector& wallNormal)
 {
     const Vector normal = Normalize2D(wallNormal);
-    move->iuser4 &= ~(GUNMOD_JUMPKIT_WALL_DESCENDING | GUNMOD_JUMPKIT_WALL_LOCKED);
+    move->iuser4 &= ~(0);
     move->iuser4 |= GUNMOD_JUMPKIT_WALLRUN;
     move->fuser1 = move->time;
     // fuser2 is the height target for the wallrun's vertical stabilizer.
@@ -360,8 +357,8 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     {
         move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
                           GUNMOD_JUMPKIT_WALLRUN |
-                          GUNMOD_JUMPKIT_WALL_LOCKED |
-                          GUNMOD_JUMPKIT_WALL_DESCENDING);
+                          0 |
+                          0);
         return;
     }
 
