@@ -18,6 +18,7 @@ void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon
 void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item);
 void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int amount);
 void GunmodCoop_OnPlayerKilled(CBasePlayer* player);
+void GunmodCoop_OnBeforeChangeLevel();
 bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command);
 #endif
 """
@@ -114,6 +115,19 @@ for original, replacement, label in (
     if source.count(original) != 1:
         raise SystemExit("Could not uniquely locate " + label)
     source = source.replace(original, replacement, 1)
+
+before_changelevel_original = """void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)
+{"""
+before_changelevel_replacement = """void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)
+{
+#ifdef GUNMOD_EXTENSION_BUILD
+	GunmodCoop_OnBeforeChangeLevel();
+#endif"""
+
+if before_changelevel_replacement not in source:
+    if source.count(before_changelevel_original) != 1:
+        raise SystemExit("Could not uniquely locate Featureful BeforeChangeLevel callback")
+    source = source.replace(before_changelevel_original, before_changelevel_replacement, 1)
 
 if check_only:
     print("OK: Featureful Co-op pickup and spawn hooks can be applied")
