@@ -4,25 +4,25 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-INCLUDE_ANCHOR = '#include "graphic_debug.h"\n'
+INCLUDE_ANCHOR = '#include "graphic_debug.h"\\n'
 DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
 void GunmodCoop_OnAutosave(CBasePlayer* player);
 #endif
 """
-SAVE_ANCHOR = 'SERVER_COMMAND( "autosave\\n" );'
-SAVE_HOOK = """#ifdef GUNMOD_EXTENSION_BUILD
-\tif (g_pGameRules && g_pGameRules->IsCoOp())
-\t\tGunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));
+SAVE_ANCHOR = 'SERVER_COMMAND( "autosave'
+SAVE_HOOK_PREFIX = """#ifdef GUNMOD_EXTENSION_BUILD
+\\tif (g_pGameRules && g_pGameRules->IsCoOp())
+\\t\\tGunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));
 #endif
-\tSERVER_COMMAND( "autosave\\n" );"""
+\\t"""
 
 def transform(source: str) -> str:
-    if SAVE_HOOK in source and DECLARATION in source:
+    if SAVE_HOOK_PREFIX in source and DECLARATION in source:
         return source
     if source.count(INCLUDE_ANCHOR) != 1 or source.count(SAVE_ANCHOR) != 1:
         raise SystemExit("Could not uniquely locate Featureful trigger_autosave hook points")
     source = source.replace(INCLUDE_ANCHOR, INCLUDE_ANCHOR + DECLARATION, 1)
-    source = source.replace(SAVE_ANCHOR, SAVE_HOOK, 1)
+    source = source.replace(SAVE_ANCHOR, SAVE_HOOK_PREFIX + SAVE_ANCHOR, 1)
     return source
 
 def main() -> int:
