@@ -314,7 +314,7 @@ def main() -> int:
         failures.append("Jump Kit movement implementation must be server-only")
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
-    for token in ("JUMPKIT_WALL_ADHESION_STIFFNESS", "JUMPKIT_WALL_ADHESION_DAMPING", "JUMPKIT_WALL_TARGET_DISTANCE", "ApplyWallRunAdhesion(move, wallDistance)", "ApplyWallRunVerticalStabilizer(move)", "ApplyWallRunTangentControl(move)"):
+    for token in ("JUMPKIT_WALL_ADHESION_STIFFNESS", "JUMPKIT_WALL_ADHESION_DAMPING", "JUMPKIT_WALL_TARGET_DISTANCE", "ApplyWallRunAdhesion(move, wallDistance)", "ApplyWallRunVerticalStabilizer(move)", "move->fuser2 - move->origin.z", "ApplyWallRunTangentControl(move)", "move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE"):
         if token not in jumpkit_shared:
             failures.append(f"Wallrun adhesion, height stabilization, or tangent drive is missing: {token}")
     if "move->gravity = 0.001f;" in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
