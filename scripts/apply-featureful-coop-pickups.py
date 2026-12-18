@@ -12,6 +12,7 @@ source = path.read_text(encoding="utf-8-sig")
 include_marker = '#include\t"trains.h"\n'
 declaration = """
 #ifdef GUNMOD_EXTENSION_BUILD
+void GunmodCoop_OnPlayerSpawn(CBasePlayer* player);
 void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon);
 void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item);
 void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int amount);
@@ -43,6 +44,34 @@ for original, replacement in hooks:
         continue
     if source.count(original) != 1:
         raise SystemExit("Could not uniquely locate Featureful callback: " + original.splitlines()[0])
+    source = source.replace(original, replacement, 1)
+
+
+spawn_restore_original = """\tif (IsCoOp() && keepinventory.value && RestorePlayerState(pPlayer))
+\t\treturn;"""
+spawn_restore_replacement = """\tif (IsCoOp() && keepinventory.value && RestorePlayerState(pPlayer))
+\t{
+#ifdef GUNMOD_EXTENSION_BUILD
+\t\tGunmodCoop_OnPlayerSpawn(pPlayer);
+#endif
+\t\treturn;
+\t}"""
+spawn_end_original = """\tpPlayer->m_iAutoWepSwitch = iOldAutoWepSwitch;
+}"""
+spawn_end_replacement = """\tpPlayer->m_iAutoWepSwitch = iOldAutoWepSwitch;
+#ifdef GUNMOD_EXTENSION_BUILD
+\tGunmodCoop_OnPlayerSpawn(pPlayer);
+#endif
+}"""
+
+for original, replacement, label in (
+    (spawn_restore_original, spawn_restore_replacement, "Co-op keepinventory spawn path"),
+    (spawn_end_original, spawn_end_replacement, "Co-op normal spawn path"),
+):
+    if replacement in source:
+        continue
+    if source.count(original) != 1:
+        raise SystemExit("Could not uniquely locate " + label)
     source = source.replace(original, replacement, 1)
 
 path.write_text(source, encoding="utf-8")
