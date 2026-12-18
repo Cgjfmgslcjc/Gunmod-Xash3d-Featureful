@@ -26,7 +26,6 @@ constexpr float JUMPKIT_WALL_INERTIA_TIME = 0.08f;
 constexpr float JUMPKIT_WALL_INERTIA_DAMP_END = 0.26f;
 constexpr float JUMPKIT_WALL_INERTIA_DECEL = 1500.0f;
 constexpr float JUMPKIT_WALL_DESCENT_DELAY = 0.95f;
-constexpr float JUMPKIT_WALL_DESCENT_ACCEL = 30.0f;
 constexpr float JUMPKIT_WALL_MAX_DESCENT = 45.0f;
 constexpr float JUMPKIT_WALL_MAX_DURATION = 3.0f;
 constexpr float JUMPKIT_WALL_REENTRY_DELAY = 0.75f;
@@ -489,12 +488,6 @@ void GunmodJumpKit_PostMove(playermove_s* move)
             move->time - move->fuser1 >= JUMPKIT_WALL_MAX_DURATION)
         {
             ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
-        }
-        else
-        {
-            // Do not erase wall-normal momentum here. The spring-damper
-            // controller corrects separation on the next movement frame;
-            // tangential momentum remains untouched.
         }
         return;
     }
