@@ -58,7 +58,7 @@ def main() -> int:
     text = CMAKE.read_text(encoding="utf-8")
     lists = {
         "server": source_list(text, "server"),
-        "client": source_list(text, "client"),
+        "client": set(),
     }
     failures: list[str] = []
     for name, expected in EXPECTED.items():
@@ -88,8 +88,6 @@ def main() -> int:
     for abi in supported_abis[1:]:
         if f"- {abi}" in native_workflow:
             failures.append(f"Non-ARM64 ABI is forbidden during functional testing: {abi}")
-    if "target_sources(client PRIVATE ${_gunmod_client_sources})" not in text:
-        failures.append("client metadata source attachment is missing")
     for forbidden in ("gunmod_client_weapons.cpp", "GUNMOD_EXTENSION_CLIENT"):
         if forbidden in text.split("target_sources(server", 1)[-1].split(")", 1)[0]:
             failures.append(f"server source list contains client-only metadata: {forbidden}")
@@ -271,7 +269,7 @@ def main() -> int:
         if token not in packager:
             failures.append(f"AR2 resource packaging requirement is missing: {token}")
 
-    # Client receives metadata-only class registrators; gameplay remains server-authoritative.
+    # The Featureful client is intentionally not extended or linked with Gunmod code.
 
     # Jump Kit pickup and deterministic shared movement prediction.
     jumpkit_item = (GUNMOD / "jumpkit.cpp").read_text(encoding="utf-8")
@@ -299,15 +297,17 @@ def main() -> int:
     if "apply-gunmod-jumpkit-pm.py" not in build_script or "PM_SHARED_BACKUP" not in build_script:
         failures.append("Android build must apply and restore the temporary Jump Kit PM_Move adapter")
 
-    if "if(NOT TARGET server)" not in text or "if(NOT TARGET client)" not in text:
-        failures.append("CMake does not fail when required targets are absent")
+    if "if(NOT TARGET server)" not in text:
+        failures.append("CMake does not fail when the server target is absent")
+    if "target_sources(client" in text or "target_compile_definitions(client" in text:
+        failures.append("CMake modifies the Featureful client target")
 
     if failures:
         for failure in failures:
             print("FAIL:", failure, file=sys.stderr)
         return 1
     print("OK: all Gunmod gameplay sources are server-only; Featureful client target is untouched")
-    print(f"Server units: {len(lists['server'])}; client metadata units: {len(lists['client'])}")
+    print(f"Server units: {len(lists['server'])}; client Gunmod units: {len(lists['client'])}")
     return 0
 
 if __name__ == "__main__":
