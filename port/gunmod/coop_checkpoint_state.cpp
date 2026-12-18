@@ -81,13 +81,21 @@ int GunmodCoopCheckpoint_Count(const char* mapName)
     CGunmodCoopCheckpointState* state = FindState(mapName, false);
     if (!state)
         return 0;
-    return bound(0, state->m_iCount, MAX_GUNMOD_COOP_CHECKPOINTS);
+    int count = state->m_iCount;
+    if (count < 0) count = 0;
+    if (count > MAX_GUNMOD_COOP_CHECKPOINTS) count = MAX_GUNMOD_COOP_CHECKPOINTS;
+    return count;
 }
 
 bool GunmodCoopCheckpoint_Read(const char* mapName, int index, GunmodCoopCheckpointData& out)
 {
     CGunmodCoopCheckpointState* state = FindState(mapName, false);
-    if (!state || index < 0 || index >= bound(0, state->m_iCount, MAX_GUNMOD_COOP_CHECKPOINTS))
+    if (!state || index < 0)
+        return false;
+    int count = state->m_iCount;
+    if (count < 0) count = 0;
+    if (count > MAX_GUNMOD_COOP_CHECKPOINTS) count = MAX_GUNMOD_COOP_CHECKPOINTS;
+    if (index >= count)
         return false;
 
     memset(&out, 0, sizeof(out));
@@ -105,7 +113,9 @@ bool GunmodCoopCheckpoint_Push(const char* mapName, const GunmodCoopCheckpointDa
     if (!state)
         return false;
 
-    const int count = bound(0, state->m_iCount, MAX_GUNMOD_COOP_CHECKPOINTS);
+    int count = state->m_iCount;
+    if (count < 0) count = 0;
+    if (count > MAX_GUNMOD_COOP_CHECKPOINTS) count = MAX_GUNMOD_COOP_CHECKPOINTS;
     const int last = (count < MAX_GUNMOD_COOP_CHECKPOINTS)
         ? count
         : MAX_GUNMOD_COOP_CHECKPOINTS - 1;
