@@ -17,6 +17,7 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player);
 void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon);
 void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item);
 void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int amount);
+bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command);
 #endif
 """
 
@@ -46,6 +47,29 @@ for original, replacement in hooks:
     if source.count(original) != 1:
         raise SystemExit("Could not uniquely locate Featureful callback: " + original.splitlines()[0])
     source = source.replace(original, replacement, 1)
+
+
+client_command_original = """bool CHalfLifeMultiplay::ClientCommand( CBasePlayer *pPlayer, const char *pcmd )
+{
+\tif( g_VoiceGameMgr.ClientCommand( pPlayer, pcmd ) )
+\t\treturn true;
+\treturn CGameRules::ClientCommand( pPlayer, pcmd );
+}"""
+clientHookReplacement = """bool CHalfLifeMultiplay::ClientCommand( CBasePlayer *pPlayer, const char *pcmd )
+{
+#ifdef GUNMOD_EXTENSION_BUILD
+\tif (GunmodCoop_ClientCommand(pPlayer, pcmd))
+\t\treturn true;
+#endif
+\tif( g_VoiceGameMgr.ClientCommand( pPlayer, pcmd ) )
+\t\treturn true;
+\treturn CGameRules::ClientCommand( pPlayer, pcmd );
+}"""
+
+if clientHookReplacement not in source:
+    if source.count(clientHook) != 1:
+        raise SystemExit("Could not uniquely locate Featureful ClientCommand callback")
+    source = source.replace(clientHook, clientHookReplacement, 1)
 
 
 spawn_restore_original = """\tif (IsCoOp() && keepinventory.value && RestorePlayerState(pPlayer))
