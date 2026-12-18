@@ -14,3 +14,4 @@ struct GunmodCoopCheckpointData
 int GunmodCoopCheckpoint_Count(const char* mapName);
 bool GunmodCoopCheckpoint_Read(const char* mapName, int index, GunmodCoopCheckpointData& out);
 bool GunmodCoopCheckpoint_Push(const char* mapName, const GunmodCoopCheckpointData& checkpoint);
+\nvoid GunmodCoopCheckpoint_PrepareTransition(const Vector& transitionOrigin);\n
