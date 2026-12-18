@@ -55,7 +55,7 @@ client_command_original = """bool CHalfLifeMultiplay::ClientCommand( CBasePlayer
 \t\treturn true;
 \treturn CGameRules::ClientCommand( pPlayer, pcmd );
 }"""
-clientHookReplacement = """bool CHalfLifeMultiplay::ClientCommand( CBasePlayer *pPlayer, const char *pcmd )
+client_command_replacement = """bool CHalfLifeMultiplay::ClientCommand( CBasePlayer *pPlayer, const char *pcmd )
 {
 #ifdef GUNMOD_EXTENSION_BUILD
 \tif (GunmodCoop_ClientCommand(pPlayer, pcmd))
@@ -66,10 +66,10 @@ clientHookReplacement = """bool CHalfLifeMultiplay::ClientCommand( CBasePlayer *
 \treturn CGameRules::ClientCommand( pPlayer, pcmd );
 }"""
 
-if clientHookReplacement not in source:
-    if source.count(clientHook) != 1:
+if client_command_replacement not in source:
+    if source.count(client_command_original) != 1:
         raise SystemExit("Could not uniquely locate Featureful ClientCommand callback")
-    source = source.replace(clientHook, clientHookReplacement, 1)
+    source = source.replace(client_command_original, client_command_replacement, 1)
 
 
 spawn_restore_original = """\tif (IsCoOp() && keepinventory.value && RestorePlayerState(pPlayer))
@@ -103,4 +103,4 @@ if check_only:
     print("OK: Featureful Co-op pickup and spawn hooks can be applied")
 else:
     path.write_text(source, encoding="utf-8")
-    print("Applied Gunmod Co-op weapon, item and ammo pickup sharing hooks")
+    print("Applied Gunmod Co-op pickup, checkpoint command and spawn hooks")
