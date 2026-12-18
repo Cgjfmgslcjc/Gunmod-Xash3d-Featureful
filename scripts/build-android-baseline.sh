@@ -51,6 +51,7 @@ MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
 WORLD_FILE="$FEATUREFUL/dlls/world.cpp"
 PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
 CROWBAR_FILE="$FEATUREFUL/dlls/crowbar.cpp"
+CBASE_HEADER="$FEATUREFUL/dlls/cbase.h"
 PM_SHARED_FILE="$FEATUREFUL/pm_shared/pm_shared.cpp"
 WEAPONS_SHARED_FILE="$FEATUREFUL/dlls/weapons_shared.cpp"
 GAME_BACKUP="$(mktemp)"
@@ -58,6 +59,7 @@ MULTIPLAY_BACKUP="$(mktemp)"
 WORLD_BACKUP="$(mktemp)"
 PLAYER_BACKUP="$(mktemp)"
 CROWBAR_BACKUP="$(mktemp)"
+CBASE_HEADER_BACKUP="$(mktemp)"
 WEAPONS_SHARED_BACKUP="$(mktemp)"
 PM_SHARED_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
@@ -67,6 +69,7 @@ cp "$MULTIPLAY_FILE" "$MULTIPLAY_BACKUP"
 cp "$WORLD_FILE" "$WORLD_BACKUP"
 cp "$PLAYER_FILE" "$PLAYER_BACKUP"
 cp "$CROWBAR_FILE" "$CROWBAR_BACKUP"
+cp "$CBASE_HEADER" "$CBASE_HEADER_BACKUP"
 cp "$WEAPONS_SHARED_FILE" "$WEAPONS_SHARED_BACKUP"
 cp "$PM_SHARED_FILE" "$PM_SHARED_BACKUP"
 restore_featureful_gradle() {
@@ -77,9 +80,10 @@ restore_featureful_gradle() {
   cp "$WORLD_BACKUP" "$WORLD_FILE"
   cp "$PLAYER_BACKUP" "$PLAYER_FILE"
   cp "$CROWBAR_BACKUP" "$CROWBAR_FILE"
+  cp "$CBASE_HEADER_BACKUP" "$CBASE_HEADER"
   cp "$WEAPONS_SHARED_BACKUP" "$WEAPONS_SHARED_FILE"
   cp "$PM_SHARED_BACKUP" "$PM_SHARED_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$WEAPONS_SHARED_BACKUP" "$PM_SHARED_BACKUP"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$CBASE_HEADER_BACKUP" "$WEAPONS_SHARED_BACKUP" "$PM_SHARED_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
@@ -132,6 +136,8 @@ python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-gunmod-jumpkit-pm.py" "$PM_SHARED_FILE"
 # Wire the stock crowbar's alternative-fire input to the server-only throw entity.
 python3 "$ROOT/scripts/apply-featureful-crowbar-input.py" "$CROWBAR_FILE"
+# Semiclip is implemented by the server collision callback; CLIENT_DLL excludes the hook.
+python3 "$ROOT/scripts/apply-featureful-semclip.py" "$CBASE_HEADER"
 
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
