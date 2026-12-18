@@ -44,6 +44,8 @@ grep -Fq 'GAME_BACKUP' scripts/build-android-baseline.sh || fail "Android build 
 python3 scripts/apply-featureful-weapon-registry.py upstream/halflife-featureful/dlls/game.cpp --check || fail "Featureful weapon-registry adapter cannot apply cleanly"
 [[ -f scripts/apply-featureful-extension-hook.py ]] || fail "Temporary Featureful multiplayer spawn hook is missing"
 [[ -f scripts/apply-featureful-coop-pickups.py ]] || fail "Temporary Featureful Co-op pickup hook is missing"
+[[ -f port/gunmod/coop_checkpoint_state.cpp ]] || fail "Saveable server-side Co-op checkpoint entity is missing"
+[[ -f port/gunmod/coop_checkpoint_state.h ]] || fail "Co-op checkpoint state interface is missing"
 grep -Fq 'apply-featureful-coop-pickups.py' scripts/build-android-baseline.sh || fail "Android build does not apply Co-op pickup hooks"
 grep -Fq 'GunmodCoop_OnPlayerSpawn(pPlayer);' scripts/apply-featureful-coop-pickups.py || fail "Co-op spawn does not restore the shared weapon set"
 grep -Fq 'GunmodCoop_ClientCommand(pPlayer, pcmd)' scripts/apply-featureful-coop-pickups.py || fail "Co-op checkpoint commands are not connected to Featureful client commands"
