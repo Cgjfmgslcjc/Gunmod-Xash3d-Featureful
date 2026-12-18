@@ -112,6 +112,15 @@ def main() -> int:
         if "LINK_WEAPON_TO_CLASS" not in source:
             failures.append(f"{name} does not register its server weapon class")
 
+    coop = (GUNMOD / "coop.cpp").read_text(encoding="utf-8")
+    for token in ("GunmodCoop_OnPlayerSpawn", "GunmodCoop_OnPlayerGotWeapon", "GunmodCoop_OnPlayerGotItem", "GunmodCoop_OnPlayerGotAmmo", "MAX_GUNMOD_COOP_SHARED_WEAPONS"):
+        if token not in coop:
+            failures.append(f"Co-op pickup-sharing implementation is missing: {token}")
+    coop_patch = (ROOT / "scripts" / "apply-featureful-coop-pickups.py").read_text(encoding="utf-8")
+    for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);", "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);", "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);", "GunmodCoop_OnPlayerSpawn(pPlayer);"):
+        if token not in coop_patch:
+            failures.append(f"Featureful Co-op callback adapter is missing: {token}")
+
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
     if "GameDLL_ExtensionImpulse101" in rules:
         failures.append("obsolete direct impulse-101 callback remains; use Featureful's native weapon registry")
