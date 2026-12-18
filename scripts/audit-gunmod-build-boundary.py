@@ -15,7 +15,7 @@ EXPECTED = {
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
     },
-    "client": {"gunmod_client_weapons.cpp", "jumpkit_shared.cpp"},
+    "client": set(),
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
@@ -69,11 +69,11 @@ def main() -> int:
             if not (GUNMOD / source).is_file():
                 failures.append(f"{name} source does not exist: {source}")
 
-    if "target_sources(client PRIVATE ${_gunmod_client_sources})" not in text:
-        failures.append("client metadata source attachment is missing")
+    if "target_sources(client PRIVATE" in text:
+        failures.append("Gunmod must not attach any source to the client target")
     shared_units = lists["server"] & lists["client"]
-    if shared_units != {"jumpkit_shared.cpp"}:
-        failures.append(f"unexpected shared translation units: {sorted(shared_units)}")
+    if shared_units:
+        failures.append(f"Gunmod source units must not be shared with the client: {sorted(shared_units)}")
     # Functional testing defaults to ARM64, while the CI release matrix
     # independently builds and verifies every supported Android ABI.
     build_script = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
@@ -100,7 +100,7 @@ def main() -> int:
             failures.append(f"{name} lacks a compile-time server-only guard")
 
     for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp",
-                 "big_cock.cpp", "big_cock_ammo.cpp", "gunmod_client_weapons.cpp", "jumpkit.cpp", "jumpkit_shared.cpp"):
+                 "big_cock.cpp", "big_cock_ammo.cpp", "jumpkit.cpp", "jumpkit_shared.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
 
     placeholder_patch = (ROOT / "scripts" / "apply-featureful-weapon-placeholders.py").read_text(encoding="utf-8")
@@ -180,8 +180,8 @@ def main() -> int:
     ):
         if token not in portal:
             failures.append(f"Portal Gun implementation is missing: {token}")
-    if "gunmod_client_weapons.cpp" not in lists["client"]:
-        failures.append("Gravity/Portal Gun client metadata registrators are missing")
+    if lists["client"]:
+        failures.append("Gunmod client source list must be empty")
     if "portalgun.cpp" not in lists["server"]:
         failures.append("Portal Gun implementation must be server-authoritative")
     if "WEAPON_PORTALGUN 36" not in (GUNMOD / "gunmod_weapon_ids.h").read_text(encoding="utf-8"):
@@ -282,8 +282,8 @@ def main() -> int:
     for token in ("JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f", "JUMPKIT_SLIDE_MIN_SPEED = 250.0f", "JUMPKIT_WALL_DESCENT_DELAY = 0.95f", "GunmodJumpKit_PreMove", "GunmodJumpKit_PostMove"):
         if token not in jumpkit_shared:
             failures.append(f"Jump Kit shared movement implementation is missing: {token}")
-    if "jumpkit_shared.cpp" not in lists["server"] or "jumpkit_shared.cpp" not in lists["client"]:
-        failures.append("Jump Kit movement must be compiled into both prediction libraries")
+    if "jumpkit_shared.cpp" not in lists["server"] or "jumpkit_shared.cpp" in lists["client"]:
+        failures.append("Jump Kit movement implementation must be server-only")
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
     if "move->gravity = 0.001f;" not in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
@@ -306,7 +306,7 @@ def main() -> int:
         for failure in failures:
             print("FAIL:", failure, file=sys.stderr)
         return 1
-    print("OK: Gunmod weapons are server-authoritative; Jump Kit movement is shared/predicted")
+    print("OK: all Gunmod gameplay sources are server-only; Featureful client target is untouched")
     print(f"Server units: {len(lists['server'])}; client metadata units: {len(lists['client'])}")
     return 0
 
