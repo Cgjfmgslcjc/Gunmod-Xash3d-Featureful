@@ -135,6 +135,11 @@ def main() -> int:
         failures.append("Gunmod non-Co-op spawn-loadout callback is missing")
     if "GunmodRules_GiveSpawnLoadout(player);" not in rules:
         failures.append("Gunmod spawn callback does not invoke its configured loadout helper")
+    if "bool GunmodRules_SemClipEnabled()" not in rules or "return mp_semclip.value != 0;" not in rules:
+        failures.append("Server-side Semiclip rule accessor is missing")
+    semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
+    if "#ifndef CLIENT_DLL" not in semclip_patch or "GunmodRules_SemClipEnabled()" not in semclip_patch:
+        failures.append("Semiclip collision hook is not server-only")
 
     registry = (ROOT / "scripts" / "apply-featureful-weapon-registry.py").read_text(encoding="utf-8")
     for token in (
