@@ -116,7 +116,7 @@ def main() -> int:
             failures.append(f"{name} does not register its server weapon class")
 
     coop = (GUNMOD / "coop.cpp").read_text(encoding="utf-8")
-    for token in ("GunmodCoop_OnPlayerSpawn", "GunmodCoop_OnPlayerGotWeapon", "GunmodCoop_OnPlayerGotItem", "GunmodCoop_OnPlayerGotAmmo", "GunmodCoop_ClientCommand", "GunmodCoop_OnPlayerKilled", "coop_checkpoint", "coop_loadcheckpoint", "coop_checkpoint_list", "MAX_GUNMOD_COOP_SHARED_WEAPONS", "GunmodCoopCheckpoint_Push", "GunmodCoopCheckpoint_Read", "GunmodCoop_OnBeforeChangeLevel"):
+    for token in ("GunmodCoop_OnPlayerSpawn", "GunmodCoop_OnPlayerGotWeapon", "GunmodCoop_OnPlayerGotItem", "GunmodCoop_OnPlayerGotAmmo", "GunmodCoop_ClientCommand", "GunmodCoop_OnPlayerKilled", "GunmodCoop_OnAutosave", "coop_checkpoint", "coop_loadcheckpoint", "coop_checkpoint_list", "MAX_GUNMOD_COOP_SHARED_WEAPONS", "GunmodCoopCheckpoint_Push", "GunmodCoopCheckpoint_Read", "GunmodCoop_OnBeforeChangeLevel"):
         if token not in coop:
             failures.append(f"Co-op pickup-sharing implementation is missing: {token}")
     checkpoint_state = (GUNMOD / "coop_checkpoint_state.cpp").read_text(encoding="utf-8")
@@ -147,6 +147,9 @@ def main() -> int:
         failures.append("Co-op checkpoint enable/disable CVar is missing")
     if "GunmodRules_CoopCheckpointsEnabled()" not in coop:
         failures.append("Co-op checkpoint commands and respawn do not respect the checkpoint CVar")
+    autosave_patch = (ROOT / "scripts" / "apply-featureful-coop-autosave.py").read_text(encoding="utf-8")
+    if "GunmodCoop_OnAutosave" not in autosave_patch or 'SERVER_COMMAND( "autosave\\\\n" );' not in autosave_patch:
+        failures.append("Native trigger_autosave checkpoint hook is missing")
     coop_ai_patch = (ROOT / "scripts" / "apply-featureful-coop-ai.py").read_text(encoding="utf-8")
     if "ReactToPlayerHit" not in coop_ai_patch or "GunmodRules_CoopNoAngryEnabled()" not in coop_ai_patch:
         failures.append("Talk-monster no-angry hook is missing")
