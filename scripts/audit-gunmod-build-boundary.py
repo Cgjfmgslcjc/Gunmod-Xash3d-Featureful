@@ -13,9 +13,9 @@ EXPECTED = {
         "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
-        "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp", "gunmod_placeholder_weapons.cpp",
+        "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
     },
-    "client": {"gunmod_placeholder_weapons.cpp"},
+    "client": set(),
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
@@ -96,7 +96,7 @@ def main() -> int:
                  "big_cock.cpp", "big_cock_ammo.cpp", "jumpkit.cpp", "jumpkit_shared.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
 
-    placeholder_source = (GUNMOD / "gunmod_placeholder_weapons.cpp").read_text(encoding="utf-8")
+    placeholder_source = (ROOT / "scripts" / "apply-featureful-weapon-placeholders.py").read_text(encoding="utf-8")
     for token in ("CConfigurableWeapon", "WEAPON_PISTOL3", "WEAPON_SMG3", "WEAPON_RIFLE3", "WEAPON_SHOTGUN3", "WEAPON_SNIPERRIFLE3", "models/v_9mmhandgun.mdl", "models/v_9mmAR.mdl", "models/v_gauss.mdl", "models/v_shotgun.mdl", "models/v_crossbow.mdl"):
         if token not in placeholder_source:
             failures.append(f"Configurable animated weapon placeholder source is incomplete: {token}")
@@ -201,8 +201,8 @@ def main() -> int:
     ):
         if token not in portal:
             failures.append(f"Portal Gun implementation is missing: {token}")
-    if lists["client"] != {"gunmod_placeholder_weapons.cpp"}:
-        failures.append("Only the shared configurable placeholder weapon metadata source may be attached to client")
+    if lists["client"]:
+        failures.append("Featureful client target must not compile any Gunmod source")
     if "portalgun.cpp" not in lists["server"]:
         failures.append("Portal Gun implementation must be server-authoritative")
     if "WEAPON_PORTALGUN 36" not in (GUNMOD / "gunmod_weapon_ids.h").read_text(encoding="utf-8"):
@@ -293,6 +293,8 @@ def main() -> int:
             failures.append(f"AR2 resource packaging requirement is missing: {token}")
 
     # The Featureful client is intentionally not extended or linked with Gunmod code.
+    if "apply-featureful-weapon-placeholders.py" not in build_script or "WEAPONS_SHARED_BACKUP" not in build_script:
+        failures.append("Five animated placeholders must be injected into and restored from the server-only weapons_shared.cpp build copy")
 
     # Jump Kit pickup and deterministic shared movement prediction.
     jumpkit_item = (GUNMOD / "jumpkit.cpp").read_text(encoding="utf-8")
@@ -392,7 +394,7 @@ def main() -> int:
             print("FAIL:", failure, file=sys.stderr)
         return 1
     print("OK: all Gunmod gameplay sources are server-only; Featureful client target is untouched")
-    print(f"Server units: {len(lists['server'])}; client Gunmod units: {len(lists['client'])}")
+    print(f"Server units: {len(lists['server'])}; client Gunmod units: {len(lists['client'])} (client untouched)")
     return 0
 
 if __name__ == "__main__":
