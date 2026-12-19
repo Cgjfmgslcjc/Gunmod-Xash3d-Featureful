@@ -5,7 +5,7 @@ import argparse
 from pathlib import Path
 
 INCLUDE = '#include "weapon_templates.h"\n'
-INCLUDE_ADD = '#ifndef CLIENT_DLL\n#include "gunmod_weapon_ids.h"\n#endif // CLIENT_DLL\n'
+INCLUDE_ADD = '#include "gunmod_weapon_ids.h"\n'
 CLASS_ANCHOR = 'LINK_WEAPON_TO_CLASS(weapon_melee, CMelee)\n'
 POSITIONS = {
     "CPistol3": (1, 9),
@@ -14,7 +14,7 @@ POSITIONS = {
     "CShotgun3": (4, 0),
     "CSniperRifle3": (6, 0),
 }
-CLASSES = """#ifndef CLIENT_DLL\n// Gunmod placeholders mirror Featureful's own *2 pattern: inherit the
+CLASSES = """// Gunmod placeholders mirror Featureful's own *2 pattern: inherit the
 // existing configurable weapon implementation and override only ID/position.
 class CPistol3 : public CPistol
 {
@@ -79,7 +79,7 @@ public:
 
 """
 REG_ANCHOR = 'LINK_WEAPON_TO_CLASS(weapon_sniperrifle2, CSniperRifle2)\n'
-REG_ADD = """#ifndef CLIENT_DLL\nLINK_WEAPON_TO_CLASS(weapon_pistol3, CPistol3)
+REG_ADD = """LINK_WEAPON_TO_CLASS(weapon_pistol3, CPistol3)
 LINK_WEAPON_TO_CLASS(weapon_smg3, CSMG3)
 LINK_WEAPON_TO_CLASS(weapon_rifle3, CRifle3)
 LINK_WEAPON_TO_CLASS(weapon_shotgun3, CShotgun3)
