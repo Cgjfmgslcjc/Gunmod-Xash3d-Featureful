@@ -18,8 +18,11 @@ constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
 constexpr float JUMPKIT_WALL_RUN_ACCEL = 1100.0f;
 constexpr float JUMPKIT_WALL_RUN_SPEED_SCALE = 1.15f;
 constexpr float JUMPKIT_WALL_RUN_DURATION = 1.75f;
+constexpr float JUMPKIT_WALL_HEIGHT_LOCK_START = 0.30f;
 constexpr float JUMPKIT_WALL_RUN_DESCENT_START = 1.0f;
 constexpr float JUMPKIT_WALL_RUN_DESCENT_DISTANCE = 30.0f;
+constexpr float JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED = 15.0f;
+constexpr float JUMPKIT_WALL_CROUCH_EXIT_BOOST = 150.0f;
 
 constexpr float JUMPKIT_WALL_REENTRY_DELAY = 0.20f;
 
@@ -181,7 +184,10 @@ void StartWallRun(playermove_s* move, const Vector& wallNormal)
     const Vector normal = Normalize2D(wallNormal);
     move->iuser4 |= GUNMOD_JUMPKIT_WALLRUN;
     move->fuser1 = move->time;
+    move->fuser2 = move->origin.z;
     move->vuser1 = normal;
+    // vuser2.x marks whether height locking has begun; vuser2.y stores
+    // the height captured at the 0.30-second transition.
     move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
 }
 
@@ -201,26 +207,77 @@ void ApplyWallRunAdhesion(playermove_s* move)
 
 void ApplyWallRunVerticalControl(playermove_s* move)
 {
+    const float elapsed = move->time - move->fuser1;
+
+    // The first 0.30 seconds preserve the player's incoming vertical motion.
+    // Capture the current height only when the initial wall contact phase ends.
+    if (elapsed < JUMPKIT_WALL_HEIGHT_LOCK_START)
+        return;
+
+    if (move->vuser2.x < 0.5f)
+    {
+        move->vuser2.x = 1.0f;
+        move->vuser2.y = move->origin.z;
+    }
+
     const float frameTime = FrameDelta(move);
     if (frameTime <= 0.0f)
         return;
 
-    const float elapsed = move->time - move->fuser1;
     const float gravityScale = move->gravity != 0.0f ? move->gravity : 1.0f;
     const float worldGravity = move->movevars
         ? move->movevars->gravity * gravityScale
         : 800.0f * gravityScale;
 
-    // Hold vertical position during the first second. During the final
-    // 0.75 seconds, descend by approximately 30 GoldSrc units in total.
-    const float descentSpeed = elapsed >= JUMPKIT_WALL_RUN_DESCENT_START
-        ? -JUMPKIT_WALL_RUN_DESCENT_DISTANCE /
-            (JUMPKIT_WALL_RUN_DURATION - JUMPKIT_WALL_RUN_DESCENT_START)
-        : 0.0f;
+    float targetVerticalSpeed = 0.0f;
+    if (elapsed >= JUMPKIT_WALL_RUN_DESCENT_START)
+    {
+        targetVerticalSpeed = -JUMPKIT_WALL_RUN_DESCENT_DISTANCE /
+            (JUMPKIT_WALL_RUN_DURATION - JUMPKIT_WALL_RUN_DESCENT_START);
+    }
+    else
+    {
+        // Keep the captured height stable after the 0.30-second transition.
+        const float heightError = move->vuser2.y - move->origin.z;
+        targetVerticalSpeed = heightError * 8.0f;
+        if (targetVerticalSpeed > 80.0f)
+            targetVerticalSpeed = 80.0f;
+        else if (targetVerticalSpeed < -80.0f)
+            targetVerticalSpeed = -80.0f;
+    }
 
-    // PM_PlayerMove applies gravity over the whole frame. Compensate for it
-    // here so the controlled wallrun descent remains slow and deterministic.
-    move->velocity.z = descentSpeed + worldGravity * frameTime;
+    // PM_PlayerMove applies gravity across the frame; pre-compensate it so
+    // the requested wallrun vertical speed is the resulting speed.
+    move->velocity.z = targetVerticalSpeed + worldGravity * frameTime;
+}
+
+void ApplyWallRunTimedExit(playermove_s* move)
+{
+    const Vector normal = Normalize2D(move->vuser1);
+    move->velocity.x += normal.x * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
+    move->velocity.y += normal.y * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
+    ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+}
+
+void ApplyWallRunCrouchExit(playermove_s* move)
+{
+    const Vector normal = Normalize2D(move->vuser1);
+    Vector inputDirection(
+        move->forward.x * move->cmd.forwardmove + move->right.x * move->cmd.sidemove,
+        move->forward.y * move->cmd.forwardmove + move->right.y * move->cmd.sidemove,
+        0.0f);
+
+    // Blend the requested movement direction with the direction away from
+    // the wall. A zero-input crouch exit therefore still pushes outward.
+    Vector exitDirection = Normalize2D(inputDirection) + normal;
+    if (Length2D(exitDirection) <= 0.001f)
+        exitDirection = normal;
+    else
+        exitDirection = Normalize2D(exitDirection);
+
+    move->velocity.x += exitDirection.x * JUMPKIT_WALL_CROUCH_EXIT_BOOST;
+    move->velocity.y += exitDirection.y * JUMPKIT_WALL_CROUCH_EXIT_BOOST;
+    ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
 }
 
 void ApplyWallRunTangentControl(playermove_s* move)
@@ -359,26 +416,26 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         const float elapsed = move->time - move->fuser1;
         if (elapsed >= JUMPKIT_WALL_RUN_DURATION)
         {
-            ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+            ApplyWallRunTimedExit(move);
         }
-        else if ((move->cmd.buttons & IN_DUCK) != 0 || JumpPressed(move))
+        else if ((move->cmd.buttons & IN_DUCK) != 0)
         {
-            // Jump away from the wall while retaining along-wall momentum.
-            if (JumpPressed(move))
-            {
-                move->velocity.x += normal.x * JUMPKIT_WALL_JUMP_OUTWARD;
-                move->velocity.y += normal.y * JUMPKIT_WALL_JUMP_OUTWARD;
-                if (move->velocity.z < JUMPKIT_WALL_JUMP_UPWARD)
-                    move->velocity.z = JUMPKIT_WALL_JUMP_UPWARD;
-                move->iuser4 |= GUNMOD_JUMPKIT_DOUBLE_USED;
-            }
+            ApplyWallRunCrouchExit(move);
+        }
+        else if (JumpPressed(move))
+        {
+            // Preserve the existing wall-jump impulse and along-wall momentum.
+            move->velocity.x += normal.x * JUMPKIT_WALL_JUMP_OUTWARD;
+            move->velocity.y += normal.y * JUMPKIT_WALL_JUMP_OUTWARD;
+            if (move->velocity.z < JUMPKIT_WALL_JUMP_UPWARD)
+                move->velocity.z = JUMPKIT_WALL_JUMP_UPWARD;
+            move->iuser4 |= GUNMOD_JUMPKIT_DOUBLE_USED;
             ClearWallRun(move, 0.15f);
         }
         else
         {
-            // Keep the last wall normal through brief trace misses. The run
-            // ends by its timer or explicit crouch/jump input, not by input
-            // direction or a single missed wall trace.
+            // Keep the last wall normal through brief trace misses. Wallrun
+            // phases are timed from first contact, independent of input.
             ApplyWallRunAdhesion(move);
             ApplyWallRunVerticalControl(move);
         }
