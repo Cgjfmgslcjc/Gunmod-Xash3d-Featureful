@@ -58,7 +58,7 @@ def main() -> int:
     text = CMAKE.read_text(encoding="utf-8")
     lists = {
         "server": source_list(text, "server"),
-        "client": set(),
+        "client": source_list(text, "client"),
     }
     failures: list[str] = []
     for name, expected in EXPECTED.items():
