@@ -7,6 +7,19 @@
 // deploy, ammo, firing, reload, animation and sound behavior from weapon templates.
 // These registrations intentionally add no weapon-specific attack implementation.
 
+#ifdef CLIENT_DLL
+// The client needs Featureful's weapon metadata registrator, but not the
+// server-side entity factory emitted by LINK_WEAPON_TO_CLASS.
+#define GUNMOD_LINK_PLACEHOLDER(entityName, className) \
+namespace detail_##entityName { \
+    static className instance; \
+    static WeaponRegistrator registry(#entityName, &instance); \
+}
+#else
+#define GUNMOD_LINK_PLACEHOLDER(entityName, className) \
+LINK_WEAPON_TO_CLASS(entityName, className)
+#endif
+
 #define DEFINE_GUNMOD_PLACEHOLDER(className, entityName, weaponId, slot, position, view, player, world, anim, priority) \
 class className final : public CConfigurableWeapon \
 { \
@@ -33,7 +46,7 @@ public: \
         return params; \
     } \
 }; \
-LINK_WEAPON_TO_CLASS(entityName, className)
+GUNMOD_LINK_PLACEHOLDER(entityName, className)
 
 DEFINE_GUNMOD_PLACEHOLDER(CGunmodPistol3, weapon_pistol3, WEAPON_PISTOL3, 1, 9, "models/v_9mmhandgun.mdl", "models/p_9mmhandgun.mdl", "models/w_9mmhandgun.mdl", "onehanded", 40)
 DEFINE_GUNMOD_PLACEHOLDER(CGunmodSMG3, weapon_smg3, WEAPON_SMG3, 1, 0, "models/v_9mmAR.mdl", "models/p_9mmAR.mdl", "models/w_9mmAR.mdl", "mp5", 41)
