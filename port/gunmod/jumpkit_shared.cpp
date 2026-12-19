@@ -30,6 +30,98 @@ constexpr float JUMPKIT_WALL_REENTRY_DELAY = 0.20f;
 constexpr float JUMPKIT_WALL_JUMP_OUTWARD = 220.0f;
 constexpr float JUMPKIT_WALL_JUMP_UPWARD = 250.0f;
 
+constexpr int JUMPKIT_SOUND_CHANNEL_BODY = 4; // GoldSrc CHAN_BODY
+constexpr float JUMPKIT_SOUND_ATTENUATION = 0.8f;
+
+static const char* const g_doubleJumpSounds[] =
+{
+    "sound/tf2/jumpjet_dj_1.wav",
+    "sound/tf2/jumpjet_dj_2.wav",
+    "sound/tf2/jumpjet_dj_3.wav"
+};
+static const char* const g_wallRunSounds[] =
+{
+    "sound/tf2/jumpjet_wallrunbody_1.wav",
+    "sound/tf2/jumpjet_wallrunbody_2.wav",
+    "sound/tf2/jumpjet_wallrunbody_3.wav"
+};
+static const char* const g_rechargeSounds[] =
+{
+    "sound/tf2/jumpjet_chuff_1.wav",
+    "sound/tf2/jumpjet_chuff_2.wav",
+    "sound/tf2/jumpjet_chuff_3.wav",
+    "sound/tf2/jumpjet_chuff_4.wav"
+};
+
+static bool g_jumpKitSoundAuditDone = false;
+static bool g_doubleJumpSoundAvailable[3] = { false, false, false };
+static bool g_wallRunSoundAvailable[3] = { false, false, false };
+static bool g_rechargeSoundAvailable[4] = { false, false, false, false };
+
+void AuditSoundGroup(playermove_s* move, const char* const* sounds,
+                     bool* available, int count)
+{
+    for (int i = 0; i < count; ++i)
+    {
+        available[i] = move->COM_FileSize && move->COM_FileSize(sounds[i]) > 0;
+        if (!available[i] && move->Con_Printf)
+            move->Con_Printf("Gunmod Jump Kit: missing sound: %s\\n", sounds[i]);
+    }
+}
+
+void AuditJumpKitSounds(playermove_s* move)
+{
+    if (g_jumpKitSoundAuditDone || !move)
+        return;
+
+    g_jumpKitSoundAuditDone = true;
+    AuditSoundGroup(move, g_doubleJumpSounds, g_doubleJumpSoundAvailable, 3);
+    AuditSoundGroup(move, g_wallRunSounds, g_wallRunSoundAvailable, 3);
+    AuditSoundGroup(move, g_rechargeSounds, g_rechargeSoundAvailable, 4);
+}
+
+void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
+                            const bool* available, int count)
+{
+    if (!move || !move->runfuncs || !move->PM_PlaySound || count <= 0)
+        return;
+
+    int index = move->RandomLong ? move->RandomLong(0, count - 1) : 0;
+    if (index < 0 || index >= count || !available[index])
+        return;
+
+    move->PM_PlaySound(JUMPKIT_SOUND_CHANNEL_BODY, sounds[index],
+                       1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
+}
+
+void PlayDoubleJumpSound(playermove_s* move)
+{
+    PlayRandomJumpKitSound(move, g_doubleJumpSounds,
+                           g_doubleJumpSoundAvailable, 3);
+}
+
+void PlayWallRunSound(playermove_s* move)
+{
+    PlayRandomJumpKitSound(move, g_wallRunSounds,
+                           g_wallRunSoundAvailable, 3);
+}
+
+void PlayRechargeSound(playermove_s* move)
+{
+    PlayRandomJumpKitSound(move, g_rechargeSounds,
+                           g_rechargeSoundAvailable, 4);
+}
+
+void HandleJumpKitRecharge(playermove_s* move)
+{
+    if (IsGrounded(move) &&
+        (move->iuser4 & GUNMOD_JUMPKIT_RECHARGE_PENDING))
+    {
+        PlayRechargeSound(move);
+        move->iuser4 &= ~GUNMOD_JUMPKIT_RECHARGE_PENDING;
+    }
+}
+
 float FrameDelta(const playermove_s* move)
 {
     // PM_Move invokes this hook before PM_PlayerMove initializes frametime.
@@ -166,6 +258,7 @@ bool IsGrounded(const playermove_s* move)
     return move->onground != -1;
 }
 
+
 bool JumpPressed(const playermove_s* move)
 {
     return (move->cmd.buttons & IN_JUMP) != 0 &&
@@ -182,6 +275,7 @@ void ClearWallRun(playermove_s* move, float reentryDelay)
 
 void StartWallRun(playermove_s* move, const Vector& wallNormal)
 {
+    PlayWallRunSound(move);
     const Vector normal = Normalize2D(wallNormal);
     move->iuser4 |= GUNMOD_JUMPKIT_WALLRUN;
     move->fuser1 = move->time;
@@ -343,7 +437,9 @@ void ApplyDoubleJump(playermove_s* move)
         if (move->velocity.z < JUMPKIT_DOUBLE_JUMP_SPEED)
             move->velocity.z = JUMPKIT_DOUBLE_JUMP_SPEED;
         move->iuser4 |= GUNMOD_JUMPKIT_DOUBLE_USED;
+        move->iuser4 |= GUNMOD_JUMPKIT_RECHARGE_PENDING;
         move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;
+        PlayDoubleJumpSound(move);
     }
 }
 
@@ -387,6 +483,9 @@ void GunmodJumpKit_PreMove(playermove_s* move)
 {
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
         return;
+
+    AuditJumpKitSounds(move);
+    HandleJumpKitRecharge(move);
 
     if (move->dead)
     {
@@ -451,6 +550,8 @@ void GunmodJumpKit_PostMove(playermove_s* move)
 {
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
         return;
+
+    HandleJumpKitRecharge(move);
 
     if (move->dead)
     {
