@@ -97,9 +97,23 @@ def main() -> int:
         failures.extend(check_preprocessor_balance(GUNMOD / name))
 
     placeholder_source = (ROOT / "scripts" / "apply-featureful-weapon-placeholders.py").read_text(encoding="utf-8")
-    for token in ("CConfigurableWeapon", "WEAPON_PISTOL3", "WEAPON_SMG3", "WEAPON_RIFLE3", "WEAPON_SHOTGUN3", "WEAPON_SNIPERRIFLE3", "models/v_9mmhandgun.mdl", "models/v_9mmAR.mdl", "models/v_gauss.mdl", "models/v_shotgun.mdl", "models/v_crossbow.mdl"):
+    for token in (
+        "#ifndef CLIENT_DLL",
+        "class CPistol3 : public CPistol",
+        "class CSMG3 : public CSMG",
+        "class CRifle3 : public CRifle",
+        "class CShotgun3 : public CShotgun2",
+        "class CSniperRifle3 : public CSniperRifle2",
+        "WEAPON_PISTOL3", "WEAPON_SMG3", "WEAPON_RIFLE3",
+        "WEAPON_SHOTGUN3", "WEAPON_SNIPERRIFLE3",
+        "LINK_WEAPON_TO_CLASS(weapon_pistol3, CPistol3)",
+        "LINK_WEAPON_TO_CLASS(weapon_smg3, CSMG3)",
+        "LINK_WEAPON_TO_CLASS(weapon_rifle3, CRifle3)",
+        "LINK_WEAPON_TO_CLASS(weapon_shotgun3, CShotgun3)",
+        "LINK_WEAPON_TO_CLASS(weapon_sniperrifle3, CSniperRifle3)",
+    ):
         if token not in placeholder_source:
-            failures.append(f"Configurable animated weapon placeholder source is incomplete: {token}")
+            failures.append(f"Server-only inherited animated weapon placeholder source is incomplete: {token}")
     pm_patch = (ROOT / "scripts" / "apply-gunmod-jumpkit-pm.py").read_text(encoding="utf-8")
     if pm_patch.count("#ifndef CLIENT_DLL") != pm_patch.count("#endif"):
         failures.append("Jump Kit PM_Move hooks are not safely excluded from client builds")
