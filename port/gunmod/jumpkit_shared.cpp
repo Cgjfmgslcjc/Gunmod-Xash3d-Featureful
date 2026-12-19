@@ -351,6 +351,33 @@ void ApplyWallRunVerticalStabilizer(playermove_s* move)
     move->velocity.z += acceleration * frameTime;
 }
 
+void ApplyWallRunTimedExit(playermove_s* move)
+{
+    const Vector normal = Normalize2D(move->vuser1);
+    move->velocity.x += normal.x * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
+    move->velocity.y += normal.y * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
+    ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+}
+
+void ApplyWallRunCrouchExit(playermove_s* move)
+{
+    const Vector normal = Normalize2D(move->vuser1);
+    Vector inputDirection(
+        move->forward.x * move->cmd.forwardmove + move->right.x * move->cmd.sidemove,
+        move->forward.y * move->cmd.forwardmove + move->right.y * move->cmd.sidemove,
+        0.0f);
+
+    Vector exitDirection = Normalize2D(inputDirection) + normal;
+    if (Length2D(exitDirection) <= 0.001f)
+        exitDirection = normal;
+    else
+        exitDirection = Normalize2D(exitDirection);
+
+    move->velocity.x += exitDirection.x * JUMPKIT_WALL_CROUCH_EXIT_BOOST;
+    move->velocity.y += exitDirection.y * JUMPKIT_WALL_CROUCH_EXIT_BOOST;
+    ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+}
+
 void ApplyWallRunTangentControl(playermove_s* move)
 {
     // This runs after PM_PlayerMove has refreshed forward/right from the
