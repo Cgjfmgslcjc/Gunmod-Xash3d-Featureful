@@ -1,5 +1,6 @@
 #include <cmath>
 #include "pm_defs.h"
+#include "pm_movevars.h"
 #include "pm_shared.h"
 #include "in_defs.h"
 #include "jumpkit_shared.h"
