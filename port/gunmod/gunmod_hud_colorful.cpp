@@ -87,7 +87,6 @@ void GunmodHudColorful_UpdatePlayer(CBasePlayer* player)
         for (int i = 0; i <= MAX_GUNMOD_HUD_CLIENTS; ++i)
         {
             g_nextUpdate[i] = 0.0f;
-            g_lastEnabled[i] = false;
         }
     }
     g_lastServerTime = gpGlobals->time;
