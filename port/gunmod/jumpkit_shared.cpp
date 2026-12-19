@@ -341,16 +341,12 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         return;
     }
 
-    // Keep pre-physics velocity for wall-entry detection. During a wallrun,
-    // vuser3.x is reserved for the last confirmed wall-contact timestamp.
+    // Keep pre-physics velocity for wall-entry detection.
     if (!(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
         move->vuser3 = move->velocity;
 
     if (IsGrounded(move))
-    {
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
-        move->iuser4 &= ~GUNMOD_JUMPKIT_WALLRUN;
-    }
 
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
     {
@@ -409,8 +405,8 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (IsGrounded(move))
     {
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
-        move->iuser4 &= ~GUNMOD_JUMPKIT_WALLRUN;
-        return;
+        if (!(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
+            return;
     }
 
     if (move->iuser4 & GUNMOD_JUMPKIT_SLIDING)
@@ -424,10 +420,7 @@ void GunmodJumpKit_PostMove(playermove_s* move)
             move->vuser1 = normal;
 
         if (move->time - move->fuser1 < JUMPKIT_WALL_RUN_DURATION)
-        {
-            ApplyWallRunAdhesion(move);
             ApplyWallRunTangentControl(move);
-        }
         return;
     }
 
