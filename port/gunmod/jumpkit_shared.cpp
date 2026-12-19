@@ -25,6 +25,8 @@ constexpr float JUMPKIT_WALL_SLIDE_MAX_FALL_SPEED = 120.0f;
 constexpr float JUMPKIT_WALL_RUN_ACCEL = 1100.0f;
 constexpr float JUMPKIT_WALL_RUN_DRAG = 180.0f;
 constexpr float JUMPKIT_WALL_RUN_SPEED_SCALE = 1.15f;
+constexpr float JUMPKIT_WALL_RUN_DURATION = 1.75f;
+constexpr float JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED = 15.0f;
 constexpr float JUMPKIT_WALL_CROUCH_EXIT_BOOST = 150.0f;
 constexpr float JUMPKIT_WALL_CONTACT_GRACE = 0.20f;
 
@@ -331,6 +333,14 @@ void ApplyWallSlideVerticalControl(playermove_s* move)
         move->velocity.z = -JUMPKIT_WALL_SLIDE_MAX_FALL_SPEED;
 }
 
+void ApplyWallRunTimedExit(playermove_s* move)
+{
+    const Vector normal = Normalize2D(move->vuser1);
+    move->velocity.x += normal.x * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
+    move->velocity.y += normal.y * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
+    ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+}
+
 void ApplyWallRunCrouchExit(playermove_s* move)
 {
     const Vector normal = Normalize2D(move->vuser1);
@@ -536,6 +546,10 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         {
             ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
         }
+        else if (move->time - move->fuser1 >= JUMPKIT_WALL_RUN_DURATION)
+        {
+            ApplyWallRunTimedExit(move);
+        }
         else if ((move->cmd.buttons & IN_DUCK) != 0)
         {
             ApplyWallRunCrouchExit(move);
@@ -616,19 +630,18 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (!FindNearbyWall(move, wallNormal, wallDistance))
         return;
 
-    if (IsGrounded(move))
-        return;
-
-    const Vector inputWish(
-        move->forward.x * move->cmd.forwardmove + move->right.x * move->cmd.sidemove,
-        move->forward.y * move->cmd.forwardmove + move->right.y * move->cmd.sidemove,
-        0.0f);
+    const float horizontalSpeed = Length2D(move->velocity);
+    const float inputSpeed = std::sqrt(
+        move->cmd.forwardmove * move->cmd.forwardmove +
+        move->cmd.sidemove * move->cmd.sidemove);
     const float incomingWallSpeed = Dot2D(move->vuser3, wallNormal);
-    const float inputIntoWall = Dot2D(inputWish, wallNormal);
-    // Enter only when momentum or current directional input is actually
-    // carrying the airborne player into the wall, not merely near a wall.
-    if (incomingWallSpeed > -20.0f && inputIntoWall > -50.0f)
+    if (horizontalSpeed < 50.0f &&
+        std::fabs(move->velocity.z) < 50.0f &&
+        inputSpeed < 50.0f &&
+        incomingWallSpeed > -50.0f)
+    {
         return;
+    }
 
     StartWallRun(move, wallNormal);
 }
