@@ -338,7 +338,7 @@ def main() -> int:
         "ApplyWallSlideVerticalControl(move);",
         "ApplyWallRunTangentControl(move);",
         "JUMPKIT_WALL_CONTACT_GRACE",
-        "move->vuser3.x = move->time;",
+        "move->vuser3.x = CurrentTimeSeconds(move);",
         "const float incomingWallSpeed = Dot2D(move->vuser3, wallNormal);",
     ):
         if token not in jumpkit_shared:
