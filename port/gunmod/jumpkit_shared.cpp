@@ -21,6 +21,8 @@ constexpr float JUMPKIT_WALL_RUN_DURATION = 1.75f;
 constexpr float JUMPKIT_WALL_HEIGHT_LOCK_START = 0.30f;
 constexpr float JUMPKIT_WALL_RUN_DESCENT_START = 1.0f;
 constexpr float JUMPKIT_WALL_RUN_DESCENT_DISTANCE = 30.0f;
+constexpr float JUMPKIT_WALL_VERTICAL_DAMPING = 6.0f;
+constexpr float JUMPKIT_WALL_RUN_DESCENT_TARGET_SPEED = 51.3f;
 constexpr float JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED = 15.0f;
 constexpr float JUMPKIT_WALL_CROUCH_EXIT_BOOST = 150.0f;
 
@@ -208,17 +210,8 @@ void ApplyWallRunAdhesion(playermove_s* move)
 void ApplyWallRunVerticalControl(playermove_s* move)
 {
     const float elapsed = move->time - move->fuser1;
-
-    // The first 0.30 seconds preserve the player's incoming vertical motion.
-    // Capture the current height only when the initial wall contact phase ends.
     if (elapsed < JUMPKIT_WALL_HEIGHT_LOCK_START)
         return;
-
-    if (move->vuser2.x < 0.5f)
-    {
-        move->vuser2.x = 1.0f;
-        move->vuser2.y = move->origin.z;
-    }
 
     const float frameTime = FrameDelta(move);
     if (frameTime <= 0.0f)
@@ -229,26 +222,20 @@ void ApplyWallRunVerticalControl(playermove_s* move)
         ? move->movevars->gravity * gravityScale
         : 800.0f * gravityScale;
 
-    float targetVerticalSpeed = 0.0f;
-    if (elapsed >= JUMPKIT_WALL_RUN_DESCENT_START)
-    {
-        targetVerticalSpeed = -JUMPKIT_WALL_RUN_DESCENT_DISTANCE /
-            (JUMPKIT_WALL_RUN_DURATION - JUMPKIT_WALL_RUN_DESCENT_START);
-    }
-    else
-    {
-        // Keep the captured height stable after the 0.30-second transition.
-        const float heightError = move->vuser2.y - move->origin.z;
-        targetVerticalSpeed = heightError * 8.0f;
-        if (targetVerticalSpeed > 80.0f)
-            targetVerticalSpeed = 80.0f;
-        else if (targetVerticalSpeed < -80.0f)
-            targetVerticalSpeed = -80.0f;
-    }
+    // Use the same exponential damping rule in both phases. Before 1.0s,
+    // vertical velocity smoothly approaches zero. After 1.0s, it smoothly
+    // approaches a negative terminal speed, producing a gradual descent.
+    const float targetVerticalSpeed = elapsed >= JUMPKIT_WALL_RUN_DESCENT_START
+        ? -JUMPKIT_WALL_RUN_DESCENT_TARGET_SPEED
+        : 0.0f;
+    const float damping = 1.0f -
+        std::exp(-JUMPKIT_WALL_VERTICAL_DAMPING * frameTime);
+    const float dampedVerticalSpeed = move->velocity.z +
+        (targetVerticalSpeed - move->velocity.z) * damping;
 
-    // PM_PlayerMove applies gravity across the frame; pre-compensate it so
-    // the requested wallrun vertical speed is the resulting speed.
-    move->velocity.z = targetVerticalSpeed + worldGravity * frameTime;
+    // PM_PlayerMove applies gravity over this frame. Compensate for it so
+    // the damping rule controls the resulting vertical velocity, not gravity.
+    move->velocity.z = dampedVerticalSpeed + worldGravity * frameTime;
 }
 
 void ApplyWallRunTimedExit(playermove_s* move)
