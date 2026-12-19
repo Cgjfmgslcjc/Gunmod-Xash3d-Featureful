@@ -44,22 +44,21 @@ static const char* const g_doubleJumpSounds[] =
 };
 static const char* const g_wallRunSounds[] =
 {
-    "tf2/jumpjet_wallrunbody_1.wav",
-    "tf2/jumpjet_wallrunbody_2.wav",
-    "tf2/jumpjet_wallrunbody_3.wav"
+    "tf2/jumpjet_jumpstart_1.wav",
+    "tf2/jumpjet_jumpstart_2.wav",
+    "tf2/jumpjet_jumpstart_3.wav"
 };
 static const char* const g_rechargeSounds[] =
 {
-    "tf2/jumpjet_chuff_1.wav",
-    "tf2/jumpjet_chuff_2.wav",
-    "tf2/jumpjet_chuff_3.wav",
-    "tf2/jumpjet_chuff_4.wav"
+    "tf2/jumpjet_wallrunbody_1.wav",
+    "tf2/jumpjet_wallrunbody_2.wav",
+    "tf2/jumpjet_wallrunbody_3.wav"
 };
 
 static bool g_jumpKitSoundAuditDone = false;
 static bool g_doubleJumpSoundAvailable[3] = { false, false, false };
 static bool g_wallRunSoundAvailable[3] = { false, false, false };
-static bool g_rechargeSoundAvailable[4] = { false, false, false, false };
+static bool g_rechargeSoundAvailable[3] = { false, false, false };
 
 void AuditSoundGroup(playermove_s* move, const char* const* sounds,
                      bool* available, int count)
@@ -80,7 +79,7 @@ void AuditJumpKitSounds(playermove_s* move)
     g_jumpKitSoundAuditDone = true;
     AuditSoundGroup(move, g_doubleJumpSounds, g_doubleJumpSoundAvailable, 3);
     AuditSoundGroup(move, g_wallRunSounds, g_wallRunSoundAvailable, 3);
-    AuditSoundGroup(move, g_rechargeSounds, g_rechargeSoundAvailable, 4);
+    AuditSoundGroup(move, g_rechargeSounds, g_rechargeSoundAvailable, 3);
 }
 
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
@@ -112,17 +111,7 @@ void PlayWallRunSound(playermove_s* move)
 void PlayRechargeSound(playermove_s* move)
 {
     PlayRandomJumpKitSound(move, g_rechargeSounds,
-                           g_rechargeSoundAvailable, 4);
-}
-
-void HandleJumpKitRecharge(playermove_s* move)
-{
-    if (IsGrounded(move) &&
-        (move->iuser4 & GUNMOD_JUMPKIT_RECHARGE_PENDING))
-    {
-        PlayRechargeSound(move);
-        move->iuser4 &= ~GUNMOD_JUMPKIT_RECHARGE_PENDING;
-    }
+                           g_rechargeSoundAvailable, 3);
 }
 
 float FrameDelta(const playermove_s* move)
@@ -270,7 +259,16 @@ bool JumpPressed(const playermove_s* move)
 
 void ClearWallRun(playermove_s* move, float reentryDelay)
 {
-    move->iuser4 &= ~(GUNMOD_JUMPKIT_WALLRUN);
+    if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
+    {
+        // Leaving a wallrun recharges the airborne jump. A fresh jump press
+        // is still required, so holding the wall-jump input cannot double-fire.
+        move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+        move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;
+        PlayRechargeSound(move);
+    }
+
+    move->iuser4 &= ~GUNMOD_JUMPKIT_WALLRUN;
     move->fuser4 = move->time + reentryDelay;
     move->vuser1 = Vector(0.0f, 0.0f, 0.0f);
     move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
@@ -440,8 +438,7 @@ void ApplyDoubleJump(playermove_s* move)
         if (move->velocity.z < JUMPKIT_DOUBLE_JUMP_SPEED)
             move->velocity.z = JUMPKIT_DOUBLE_JUMP_SPEED;
         move->iuser4 |= GUNMOD_JUMPKIT_DOUBLE_USED;
-        move->iuser4 |= GUNMOD_JUMPKIT_RECHARGE_PENDING;
-        move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;
+            move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;
         PlayDoubleJumpSound(move);
     }
 }
@@ -488,7 +485,6 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         return;
 
     AuditJumpKitSounds(move);
-    HandleJumpKitRecharge(move);
 
     if (move->dead)
     {
