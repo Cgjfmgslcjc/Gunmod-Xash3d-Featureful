@@ -9,7 +9,105 @@ BASE = ROOT / "upstream" / "halflife-featureful" / "android" / "app" / "src" / "
 FILES = {
     BASE / "res/values/ic_launcher_background.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"ic_launcher_background\">#050505</color>\n</resources>\n",
     BASE / "res/mipmap-anydpi-v26/ic_launcher_foreground.xml": "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:height=\"108dp\" android:viewportHeight=\"1024\" android:viewportWidth=\"1024\" android:width=\"108dp\">\n    <path android:fillColor=\"#FFFFFFFF\" android:pathData=\"M352.3,335.9l0,64.8l45.7,0l69.9,113l-109.9,171.8l87.3,0l68.4,-103.5l65.5,103.5l90,0l0,-62l-42,-0.7l-70.4,-112.1l109.3,-174.8l-84.1,0l-68.3,106.4l-69,-106.4z\"/>\n</vector>\n",
-    BASE / "java/su/xash/featureful/MainActivity.java": "package su.xash.featureful;\n\nimport android.app.Activity;\nimport android.app.ActivityManager;\nimport android.app.AlertDialog;\nimport android.content.ComponentName;\nimport android.content.Intent;\nimport android.content.SharedPreferences;\nimport android.content.pm.PackageManager;\nimport android.graphics.Color;\nimport android.net.Uri;\nimport android.os.Bundle;\nimport android.widget.Button;\nimport android.widget.EditText;\nimport android.widget.ScrollView;\nimport android.widget.TextView;\n\npublic class MainActivity extends Activity {\n    private static final String PREF_NAME = \"gunmod_launcher\";\n    private static final String KEY_ARGV = \"launch_args\";\n    private static final String ENGINE_PACKAGE = \"su.xash.engine\";\n    private static final String TEST_ENGINE_PACKAGE = \"su.xash.engine.test\";\n    private SharedPreferences prefs;\n    private TextView engineStatus;\n\n    @Override\n    protected void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        // Keep Android's Recents/task card aligned with the launcher's black identity.\n        setTaskDescription(new ActivityManager.TaskDescription(\n            getString(R.string.app_name), (android.graphics.Bitmap) null, getColor(R.color.ic_launcher_background)));\n        if (getActionBar() != null) getActionBar().hide();\n        getWindow().getDecorView().setSystemUiVisibility(0);\n        getWindow().setStatusBarColor(getColor(R.color.ic_launcher_background));\n        getWindow().setNavigationBarColor(getColor(R.color.ic_launcher_background));\n        setContentView(R.layout.activity_main);\n        prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);\n        engineStatus = findViewById(R.id.engine_status);\n        updateEngineStatus();\n\n        findViewById(R.id.button_launch).setOnClickListener(v ->\n            startGame(prefs.getString(KEY_ARGV, \"-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0\").trim()));\n        findViewById(R.id.button_arguments).setOnClickListener(v -> showArgumentsDialog());\n        findViewById(R.id.button_features).setOnClickListener(v -> showFeatureGuide());\n        findViewById(R.id.button_project).setOnClickListener(v ->\n            startActivity(new Intent(Intent.ACTION_VIEW,\n                Uri.parse(\"https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful\"))));\n        findViewById(R.id.button_bilibili).setOnClickListener(v ->\n            startActivity(new Intent(Intent.ACTION_VIEW,\n                Uri.parse(\"https://bili2233.cn/vTLOGCi\"))));\n    }\n\n    @Override\n    protected void onResume() {\n        super.onResume();\n        if (engineStatus != null) updateEngineStatus();\n    }\n\n    private boolean isEngineInstalled() {\n        try {\n            getPackageManager().getPackageInfo(TEST_ENGINE_PACKAGE, 0);\n            return true;\n        } catch (PackageManager.NameNotFoundException ignored) {\n            try {\n                getPackageManager().getPackageInfo(ENGINE_PACKAGE, 0);\n                return true;\n            } catch (PackageManager.NameNotFoundException ignoredAgain) {\n                return false;\n            }\n        }\n    }\n\n    private void updateEngineStatus() {\n        if (engineStatus == null) return;\n        boolean installed = isEngineInstalled();\n        engineStatus.setText(installed\n            ? getString(R.string.engine_status_ready)\n            : getString(R.string.engine_status_missing));\n        engineStatus.setTextColor(installed ? Color.rgb(116, 220, 157) : Color.rgb(189, 189, 189));\n    }\n\n    private void showArgumentsDialog() {\n        EditText input = new EditText(this);\n        input.setSingleLine(true);\n        input.setText(prefs.getString(KEY_ARGV, \"-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0\"));\n        input.setSelection(input.getText().length());\n        int pad = (int) (20 * getResources().getDisplayMetrics().density);\n        input.setPadding(pad, pad, pad, pad);\n        new AlertDialog.Builder(this)\n            .setTitle(R.string.arguments_title)\n            .setMessage(R.string.arguments_message)\n            .setView(input)\n            .setNegativeButton(R.string.cancel, null)\n            .setPositiveButton(R.string.save, (dialog, which) ->\n                prefs.edit().putString(KEY_ARGV, input.getText().toString()).apply())\n            .show();\n    }\n\n    private void showFeatureGuide() {
+    BASE / "java/su/xash/featureful/MainActivity.java": r"""package su.xash.featureful;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.AlertDialog;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+public class MainActivity extends Activity {
+    private static final String PREF_NAME = \"gunmod_launcher\";
+    private static final String KEY_ARGV = \"launch_args\";
+    private static final String ENGINE_PACKAGE = \"su.xash.engine\";
+    private static final String TEST_ENGINE_PACKAGE = \"su.xash.engine.test\";
+    private SharedPreferences prefs;
+    private TextView engineStatus;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        // Keep Android's Recents/task card aligned with the launcher's black identity.
+        setTaskDescription(new ActivityManager.TaskDescription(
+            getString(R.string.app_name), (android.graphics.Bitmap) null, getColor(R.color.ic_launcher_background)));
+        if (getActionBar() != null) getActionBar().hide();
+        getWindow().getDecorView().setSystemUiVisibility(0);
+        getWindow().setStatusBarColor(getColor(R.color.ic_launcher_background));
+        getWindow().setNavigationBarColor(getColor(R.color.ic_launcher_background));
+        setContentView(R.layout.activity_main);
+        prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+        engineStatus = findViewById(R.id.engine_status);
+        updateEngineStatus();
+
+        findViewById(R.id.button_launch).setOnClickListener(v ->
+            startGame(prefs.getString(KEY_ARGV, \"-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0\").trim()));
+        findViewById(R.id.button_arguments).setOnClickListener(v -> showArgumentsDialog());
+        findViewById(R.id.button_features).setOnClickListener(v -> showFeatureGuide());
+        findViewById(R.id.button_project).setOnClickListener(v ->
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse(\"https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful\"))));
+        findViewById(R.id.button_bilibili).setOnClickListener(v ->
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                Uri.parse(\"https://bili2233.cn/vTLOGCi\"))));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (engineStatus != null) updateEngineStatus();
+    }
+
+    private boolean isEngineInstalled() {
+        try {
+            getPackageManager().getPackageInfo(TEST_ENGINE_PACKAGE, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException ignored) {
+            try {
+                getPackageManager().getPackageInfo(ENGINE_PACKAGE, 0);
+                return true;
+            } catch (PackageManager.NameNotFoundException ignoredAgain) {
+                return false;
+            }
+        }
+    }
+
+    private void updateEngineStatus() {
+        if (engineStatus == null) return;
+        boolean installed = isEngineInstalled();
+        engineStatus.setText(installed
+            ? getString(R.string.engine_status_ready)
+            : getString(R.string.engine_status_missing));
+        engineStatus.setTextColor(installed ? Color.rgb(116, 220, 157) : Color.rgb(189, 189, 189));
+    }
+
+    private void showArgumentsDialog() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(prefs.getString(KEY_ARGV, \"-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0\"));
+        input.setSelection(input.getText().length());
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        input.setPadding(pad, pad, pad, pad);
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.arguments_title)
+            .setMessage(R.string.arguments_message)
+            .setView(input)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save, (dialog, which) ->
+                prefs.edit().putString(KEY_ARGV, input.getText().toString()).apply())
+            .show();
+    }
+
+    private void showFeatureGuide() {
         TextView content = new TextView(this);
         content.setText(getString(R.string.feature_guide_content));
         content.setTextColor(Color.rgb(220, 220, 220));
@@ -28,7 +126,38 @@ FILES = {
             .show();
     }
 
-    private void startGame(String argv) {\n        String pkg = TEST_ENGINE_PACKAGE;\n        try {\n            getPackageManager().getPackageInfo(pkg, 0);\n        } catch (PackageManager.NameNotFoundException e) {\n            pkg = ENGINE_PACKAGE;\n            try {\n                getPackageManager().getPackageInfo(pkg, 0);\n            } catch (PackageManager.NameNotFoundException ex) {\n                new AlertDialog.Builder(this)\n                    .setTitle(R.string.engine_not_found_title)\n                    .setMessage(R.string.engine_not_found_msg)\n                    .setPositiveButton(R.string.download, (dialog, which) ->\n                        startActivity(new Intent(Intent.ACTION_VIEW,\n                            Uri.parse(\"https://github.com/FWGS/xash3d-fwgs/releases/tag/continuous\"))))\n                    .setNegativeButton(R.string.cancel, null)\n                    .show();\n                return;\n            }\n        }\n\n        Intent intent = new Intent();\n        intent.setComponent(new ComponentName(pkg, \"su.xash.engine.XashActivity\"));\n        intent.putExtra(\"gamedir\", \"valve\");\n        intent.putExtra(\"gamelibdir\", getApplicationInfo().nativeLibraryDir);\n        intent.putExtra(\"argv\", argv);\n        intent.putExtra(\"package\", getPackageName());\n        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n        startActivity(intent);\n    }\n\n}\n",
+    private void startGame(String argv) {
+        String pkg = TEST_ENGINE_PACKAGE;
+        try {
+            getPackageManager().getPackageInfo(pkg, 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            pkg = ENGINE_PACKAGE;
+            try {
+                getPackageManager().getPackageInfo(pkg, 0);
+            } catch (PackageManager.NameNotFoundException ex) {
+                new AlertDialog.Builder(this)
+                    .setTitle(R.string.engine_not_found_title)
+                    .setMessage(R.string.engine_not_found_msg)
+                    .setPositiveButton(R.string.download, (dialog, which) ->
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                            Uri.parse(\"https://github.com/FWGS/xash3d-fwgs/releases/tag/continuous\"))))
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+                return;
+            }
+        }
+
+        Intent intent = new Intent();
+        intent.setComponent(new ComponentName(pkg, \"su.xash.engine.XashActivity\"));
+        intent.putExtra(\"gamedir\", \"valve\");
+        intent.putExtra(\"gamelibdir\", getApplicationInfo().nativeLibraryDir);
+        intent.putExtra(\"argv\", argv);
+        intent.putExtra(\"package\", getPackageName());
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(intent);
+    }
+
+}""",
     BASE / "res/layout/activity_main.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ScrollView xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:layout_width=\"match_parent\"\n    android:layout_height=\"match_parent\"\n    android:background=\"@color/ic_launcher_background\"\n    android:fillViewport=\"true\">\n\n    <LinearLayout\n        android:id=\"@+id/layout_launcher\"\n        android:layout_width=\"match_parent\"\n        android:layout_height=\"wrap_content\"\n        android:orientation=\"vertical\"\n        android:padding=\"24dp\">\n\n        <TextView\n            android:layout_width=\"wrap_content\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"24dp\"\n            android:letterSpacing=\"0.18\"\n            android:text=\"XASH3D  /  FWGS 0.21\"\n            android:textColor=\"#999999\"\n            android:textSize=\"12sp\"\n            android:textStyle=\"bold\" />\n\n        <TextView\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"18dp\"\n            android:text=\"GUNMOD\"\n            android:textColor=\"#F2F5F8\"\n            android:textSize=\"42sp\"\n            android:textStyle=\"bold\" />\n\n        <TextView\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"4dp\"\n            android:text=\"重返战场。\"\n            android:textColor=\"#BDBDBD\"\n            android:textSize=\"20sp\"\n            android:textStyle=\"bold\" />\n\n        <TextView\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"12dp\"\n            android:lineSpacingExtra=\"4dp\"\n            android:text=\"基于 Xash3D FWGS 0.21 与 Half-Life Featureful 的 Gunmod 移植版本。\"\n            android:textColor=\"#C4C4C4\"\n            android:textSize=\"14sp\" />\n\n        <LinearLayout\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"28dp\"\n            android:background=\"#141414\"\n            android:orientation=\"vertical\"\n            android:padding=\"18dp\">\n\n            <TextView\n                android:layout_width=\"wrap_content\"\n                android:layout_height=\"wrap_content\"\n                android:text=\"运行环境\"\n                android:textColor=\"#E8EDF3\"\n                android:textSize=\"15sp\"\n                android:textStyle=\"bold\" />\n\n            <TextView\n                android:id=\"@+id/engine_status\"\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginTop=\"9dp\"\n                android:text=\"正在检查 Xash3D 引擎…\"\n                android:textColor=\"#BDBDBD\"\n                android:textSize=\"14sp\" />\n\n            <TextView\n                android:layout_width=\"match_parent\"\n                android:layout_height=\"wrap_content\"\n                android:layout_marginTop=\"8dp\"\n                android:text=\"需要单独安装兼容的 Xash3D FWGS 0.21 引擎。\"\n                android:textColor=\"#999999\"\n                android:textSize=\"12sp\" />\n        </LinearLayout>\n\n        <Button\n            android:id=\"@+id/button_launch\"\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"58dp\"\n            android:layout_marginTop=\"28dp\"\n            android:backgroundTint=\"#242424\"\n            android:text=\"启动游戏\"\n            android:textColor=\"#FFFFFF\"\n            android:textSize=\"17sp\"\n            android:textStyle=\"bold\" />\n\n        <Button\n            android:id=\"@+id/button_arguments\"\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"52dp\"\n            android:layout_marginTop=\"10dp\"\n            android:backgroundTint=\"#1B1B1B\"\n            android:text=\"启动参数\"\n            android:textColor=\"#E8EDF3\"\n            android:textSize=\"14sp\" />\n\n        <Button\n            android:id=\"@+id/button_features\"\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"52dp\"\n            android:layout_marginTop=\"10dp\"\n            android:backgroundTint=\"#1B1B1B\"\n            android:text=\"功能介绍 / 使用说明\"\n            android:textColor=\"#E8EDF3\"\n            android:textSize=\"14sp\" />\n\n        <Button\n            android:id=\"@+id/button_project\"\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"52dp\"\n            android:layout_marginTop=\"10dp\"\n            android:backgroundTint=\"#1B1B1B\"\n            android:text=\"项目主页 / 更新信息\"\n            android:textColor=\"#E8EDF3\"\n            android:textSize=\"14sp\" />\n\n        <Button\n            android:id=\"@+id/button_bilibili\"\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"52dp\"\n            android:layout_marginTop=\"10dp\"\n            android:backgroundTint=\"#1B1B1B\"\n            android:text=\"哔哩哔哩主页 · 小古攵\"\n            android:textColor=\"#FB7299\"\n            android:textSize=\"14sp\" />\n\n        <TextView\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"30dp\"\n            android:gravity=\"center\"\n            android:text=\"GUNMOD · ANDROID ARM64\"\n            android:textColor=\"#777777\"\n            android:textSize=\"10sp\" />\n\n        <TextView\n            android:layout_width=\"match_parent\"\n            android:layout_height=\"wrap_content\"\n            android:layout_marginTop=\"12dp\"\n            android:gravity=\"center\"\n            android:text=\"由小古攵和GPT创作\"\n            android:textColor=\"#999999\"\n            android:textSize=\"12sp\" />\n    </LinearLayout>\n</ScrollView>\n",
     BASE / "res/values/strings.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <string name=\"app_name\">Gunmod</string>\n    <string name=\"launch_button\">启动游戏</string>\n    <string name=\"cmd_args_text\">启动参数</string>\n    <string name=\"engine_not_found_title\">未找到 Xash3D 引擎</string>\n    <string name=\"engine_not_found_msg\">设备上没有安装 Xash3D FWGS。是否前往 GitHub 下载兼容版本？</string>\n    <string name=\"engine_status_ready\">● 已检测到 Xash3D 引擎</string>\n    <string name=\"engine_status_missing\">● 未检测到 Xash3D 引擎</string>\n    <string name=\"arguments_title\">启动参数</string>\n    <string name=\"arguments_message\">修改传递给 Xash3D 的命令行参数。</string>\n    <string name=\"cancel\">取消</string>\n    <string name=\"save\">保存</string>\n    <string name=\"download\">前往下载</string>\n    <string name=\"ok\">确定</string>\n    <string name=\"feature_guide_title\">Gunmod 功能与使用说明</string>\n    <string name=\"feature_guide_content\">【新增武器】\n\n重力枪（weapon_gravgun）：主攻击抓取或释放目标，副攻击推动目标。可与部分物理实体、AR2 能量球及巴比伦之门 Bolt 交互。不同实体的支持程度可能不同。\n\nAR2（weapon_ar2）：主攻击与副攻击使用不同攻击模式；副攻击发射能量球。能量球具有碰撞、伤害和爆炸效果，也可与重力枪交互。\n\nBig Cock（weapon_big_cock）：Gunmod 扩展武器，使用其配置的武器参数、弹药和攻击事件。\n\n巴比伦之门（weapon_gateofbabylon）：主攻击发射已准备的门/投射物，副攻击生成额外传送门；最多七个。达到上限后继续使用副攻击会清除现有传送门。投射物可造成伤害，部分情况下可被重力枪抓取。\n\n传送枪（weapon_portalgun）：主、副攻击分别发射两种颜色的传送门；再次发射同一颜色会替换旧门。两个门连接后，玩家进入其中一个即可从另一个离开，并尝试保留移动动量。不同墙面、地面和天花板组合仍在持续测试。\n\n飞行撬棍：持有普通撬棍时使用副攻击投掷；命中目标造成伤害，随后会尝试重新生成可拾取撬棍。\n\n【移动装备】\n\nJump Kit（item_jumpkit）：拾取后获得二段跳、滑铲、贴墙和墙跑能力。空中松开跳跃键后再次按下可触发二段跳；达到速度条件后蹲下可滑铲；靠近墙面可吸附并沿墙移动，离墙后有短暂重新吸附限制。具体手感与数值仍在调整。\n\n【实体与物理】\n\nprop：Gunmod 物理道具实体，支持自定义物理属性、碰撞及部分破坏行为，可与重力枪交互。\n\nbottle：瓶子实体，具有独立的物理和交互逻辑。\n\ngm_grenade：Gunmod 定时手榴弹，具有弹跳、定时爆炸和范围伤害。\n\n【合作模式】\n\nCo-op 拾取共享：武器、物品和弹药可分发给存活队友。共享武器会在部分重生和地图切换流程中恢复；消耗品与弹药不保证完整恢复。\n\n检查点指令：mp_coop_checkpoints 1/0 开关检查点；coop_checkpoint 建立检查点；coop_checkpoint_list 查看列表；coop_loadcheckpoint &lt;index&gt; 载入指定检查点。\n\nmp_semclip：控制合作模式半穿透碰撞。mp_coop_noangry：抑制玩家伤害引起的友好 Talk Monster 仇恨反应。\n\n【HUD】\n\nhud_colorful 1：启用 HUD 彩虹色循环；hud_colorful 0：关闭并恢复原配色。此功能需要包含对应客户端 HUD 修改的版本。\n\n【武器扩展】\n\nweapon_pistol3、weapon_smg3、weapon_rifle3、weapon_shotgun3、weapon_sniperrifle3 是可配置武器占位符，不代表已经配置好完整武器。实际可用性取决于武器配置及启用设置。\n\n【注意】\n\n游戏内武器操作沿用主攻击/副攻击按键；实际按键以玩家目前的控制设置为准。部分功能仍在移植或测试中，尤其是传送枪视角与动量、多人同步、检查点存读档，以及部分实体交互。此列表介绍的是扩展功能，不代表每项都已通过设备实测。</string>\n</resources>\n",
     BASE / "res/values/styles.xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <style name=\"AppTheme\" parent=\"@android:style/Theme.Material\">\n        <item name=\"android:actionBarStyle\">@style/MyActionBar</item>\n        <item name=\"android:colorPrimary\">@color/ic_launcher_background</item>\n        <item name=\"android:colorPrimaryDark\">@color/ic_launcher_background</item>\n        <item name=\"android:colorAccent\">@color/ic_launcher_background</item>\n        <item name=\"android:statusBarColor\">@color/ic_launcher_background</item>\n        <item name=\"android:navigationBarColor\">@color/ic_launcher_background</item>\n        <item name=\"android:windowBackground\">@color/ic_launcher_background</item>\n        <item name=\"android:windowLightStatusBar\">false</item>\n        <item name=\"android:windowLightNavigationBar\">false</item>\n    </style>\n    <style name=\"MyActionBar\" parent=\"@android:style/Widget.Material.ActionBar\">\n        <item name=\"android:background\">@color/ic_launcher_background</item>\n        <item name=\"android:titleTextStyle\">@style/MyActionBarTitleText</item>\n    </style>\n    <style name=\"MyActionBarTitleText\" parent=\"@android:style/TextAppearance.Material.Widget.ActionBar.Title\">\n        <item name=\"android:textColor\">#FFFFFF</item>\n    </style>\n</resources>\n",
