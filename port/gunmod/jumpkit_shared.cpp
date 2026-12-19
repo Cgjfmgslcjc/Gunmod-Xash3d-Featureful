@@ -141,6 +141,12 @@ float FrameDelta(const playermove_s* move)
         : 0.0f;
 }
 
+float CurrentTimeSeconds(const playermove_s* move)
+{
+    // Xash3D SV_SetupPMove supplies playermove_s::time in milliseconds.
+    return move ? move->time * 0.001f : 0.0f;
+}
+
 float Dot2D(const Vector& a, const Vector& b)
 {
     return a.x * b.x + a.y * b.y;
@@ -288,7 +294,7 @@ void ClearWallRun(playermove_s* move, float reentryDelay)
         PlayWallLeaveSound(move);
     }
     move->iuser4 &= ~GUNMOD_JUMPKIT_WALLRUN;
-    move->fuser4 = move->time + reentryDelay;
+    move->fuser4 = CurrentTimeSeconds(move) + reentryDelay;
     move->vuser1 = Vector(0.0f, 0.0f, 0.0f);
     move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
 }
@@ -297,13 +303,13 @@ void StartWallRun(playermove_s* move, const Vector& wallNormal)
     PlayWallRunSound(move);
     const Vector normal = Normalize2D(wallNormal);
     move->iuser4 |= GUNMOD_JUMPKIT_WALLRUN;
-    move->fuser1 = move->time;
+    move->fuser1 = CurrentTimeSeconds(move);
     move->fuser2 = move->origin.z;
     move->vuser1 = normal;
     // vuser2.x marks whether height locking has begun; vuser2.y stores
     // the height captured at the 0.30-second transition.
     move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
-    move->vuser3.x = move->time;
+    move->vuser3.x = CurrentTimeSeconds(move);
 }
 
 void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)
@@ -520,6 +526,8 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         return;
     }
 
+    const float now = CurrentTimeSeconds(move);
+
     if (!(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
         move->vuser3 = move->velocity;
 
@@ -536,15 +544,15 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         if (wallFound)
         {
             move->vuser1 = normal;
-            move->vuser3.x = move->time;
+            move->vuser3.x = now;
         }
 
         if (IsGrounded(move) || move->waterlevel >= 2 ||
-            (!wallFound && move->time - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE))
+            (!wallFound && now - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE))
         {
             ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
         }
-        else if (move->time - move->fuser1 >= JUMPKIT_WALL_RUN_DURATION)
+        else if (now - move->fuser1 >= JUMPKIT_WALL_RUN_DURATION)
         {
             ApplyWallRunTimedExit(move);
         }
@@ -609,18 +617,18 @@ void GunmodJumpKit_PostMove(playermove_s* move)
         if (wallFound)
         {
             move->vuser1 = normal;
-            move->vuser3.x = move->time;
+            move->vuser3.x = CurrentTimeSeconds(move);
             ApplyWallSlideVerticalControl(move);
             ApplyWallRunTangentControl(move);
         }
-        else if (move->time - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE)
+        else if (CurrentTimeSeconds(move) - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE)
         {
             ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
         }
         return;
     }
 
-    if (move->waterlevel >= 2 || move->time < move->fuser4)
+    if (move->waterlevel >= 2 || CurrentTimeSeconds(move) < move->fuser4)
         return;
 
     Vector wallNormal;
