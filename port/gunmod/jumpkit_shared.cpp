@@ -91,6 +91,9 @@ constexpr float JUMPKIT_WALL_HEIGHT_MAX_ACCEL = 1800.0f;
 constexpr float JUMPKIT_WALL_RUN_ACCEL = 1100.0f;
 constexpr float JUMPKIT_WALL_RUN_DRAG = 180.0f;
 constexpr float JUMPKIT_WALL_RUN_SPEED_SCALE = 1.15f;
+constexpr float JUMPKIT_WALL_RUN_DURATION = 1.75f;
+constexpr float JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED = 15.0f;
+constexpr float JUMPKIT_WALL_CROUCH_EXIT_BOOST = 150.0f;
 constexpr float JUMPKIT_WALL_CONTACT_GRACE = 0.20f;
 
 constexpr float JUMPKIT_WALL_REENTRY_DELAY = 0.20f;
