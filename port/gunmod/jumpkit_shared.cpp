@@ -1,3 +1,68 @@
+void GunmodJumpKit_PostMove(playermove_s* move)
+{
+    if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
+        return;
+
+    if (move->dead)
+    {
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
+                          GUNMOD_JUMPKIT_WALLRUN |
+                          GUNMOD_JUMPKIT_AIRBORNE |
+                          GUNMOD_JUMPKIT_JUMP_RELEASED);
+        return;
+    }
+
+    if (IsGrounded(move))
+    {
+        move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+        if (!(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
+            return;
+    }
+
+    if (move->iuser4 & GUNMOD_JUMPKIT_SLIDING)
+        move->iuser4 &= ~GUNMOD_JUMPKIT_SLIDING;
+
+    if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
+    {
+        Vector normal = Normalize2D(move->vuser1);
+        float wallDistance = 0.0f;
+        const bool wallFound = FindWallAlongNormal(move, normal, wallDistance);
+        if (wallFound)
+        {
+            move->vuser1 = normal;
+            move->vuser3.x = move->time;
+            ApplyWallRunTangentControl(move);
+        }
+        else if (move->time - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE)
+        {
+            ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+        }
+        return;
+    }
+
+    if (move->waterlevel >= 2 || move->time < move->fuser4)
+        return;
+
+    Vector wallNormal;
+    float wallDistance = 0.0f;
+    if (!FindNearbyWall(move, wallNormal, wallDistance))
+        return;
+
+    const float horizontalSpeed = Length2D(move->velocity);
+    const float inputSpeed = std::sqrt(
+        move->cmd.forwardmove * move->cmd.forwardmove +
+        move->cmd.sidemove * move->cmd.sidemove);
+    const float incomingWallSpeed = Dot2D(move->vuser3, wallNormal);
+    if (horizontalSpeed < 50.0f &&
+        std::fabs(move->velocity.z) < 50.0f &&
+        inputSpeed < 50.0f &&
+        incomingWallSpeed > -50.0f)
+    {
+        return;
+    }
+
+    StartWallRun(move, wallNormal);
+}
 #include <cmath>
 #include <string>
 #include "pm_defs.h"
@@ -16,15 +81,17 @@ constexpr float JUMPKIT_SLIDE_SPEED_BOOST = 1.15f;
 
 constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 24.0f;
 constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
+constexpr float JUMPKIT_WALL_TARGET_DISTANCE = 16.0f;
+constexpr float JUMPKIT_WALL_ADHESION_STIFFNESS = 500.0f;
+constexpr float JUMPKIT_WALL_ADHESION_DAMPING = 45.0f;
+constexpr float JUMPKIT_WALL_ADHESION_MAX_ACCEL = 1400.0f;
+constexpr float JUMPKIT_WALL_HEIGHT_STIFFNESS = 24.0f;
+constexpr float JUMPKIT_WALL_HEIGHT_DAMPING = 10.0f;
+constexpr float JUMPKIT_WALL_HEIGHT_MAX_ACCEL = 1800.0f;
 constexpr float JUMPKIT_WALL_RUN_ACCEL = 1100.0f;
+constexpr float JUMPKIT_WALL_RUN_DRAG = 180.0f;
 constexpr float JUMPKIT_WALL_RUN_SPEED_SCALE = 1.15f;
-constexpr float JUMPKIT_WALL_RUN_DURATION = 1.75f;
-constexpr float JUMPKIT_WALL_HEIGHT_LOCK_START = 0.30f;
-constexpr float JUMPKIT_WALL_RUN_DESCENT_START = 1.0f;
-constexpr float JUMPKIT_WALL_VERTICAL_DAMPING = 6.0f;
-constexpr float JUMPKIT_WALL_RUN_DESCENT_TARGET_SPEED = 51.3f;
-constexpr float JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED = 15.0f;
-constexpr float JUMPKIT_WALL_CROUCH_EXIT_BOOST = 150.0f;
+constexpr float JUMPKIT_WALL_CONTACT_GRACE = 0.20f;
 
 constexpr float JUMPKIT_WALL_REENTRY_DELAY = 0.20f;
 
@@ -276,19 +343,18 @@ void ClearWallRun(playermove_s* move, float reentryDelay)
 {
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
     {
-        // Leaving a wallrun recharges the airborne jump. A fresh jump press
-        // is still required, so holding the wall-jump input cannot double-fire.
+        // Leaving the wall restores the airborne jump, but requires a fresh
+        // release and press after the wallrun has actually ended.
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+        move->iuser4 |= GUNMOD_JUMPKIT_AIRBORNE;
         move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;
         PlayWallLeaveSound(move);
     }
-
     move->iuser4 &= ~GUNMOD_JUMPKIT_WALLRUN;
     move->fuser4 = move->time + reentryDelay;
     move->vuser1 = Vector(0.0f, 0.0f, 0.0f);
     move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
 }
-
 void StartWallRun(playermove_s* move, const Vector& wallNormal)
 {
     PlayWallRunSound(move);
@@ -300,125 +366,101 @@ void StartWallRun(playermove_s* move, const Vector& wallNormal)
     // vuser2.x marks whether height locking has begun; vuser2.y stores
     // the height captured at the 0.30-second transition.
     move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
+    move->vuser3.x = move->time;
 }
 
-void ApplyWallRunAdhesion(playermove_s* move)
+void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)
 {
-    // The wall normal points away from the surface. Remove only velocity
-    // that would carry the player away from it; do not pull the player
-    // toward a fixed distance with a spring or magnetic acceleration.
     const Vector normal = Normalize2D(move->vuser1);
-    const float outwardSpeed = Dot2D(move->velocity, normal);
-    if (outwardSpeed > 0.0f)
-    {
-        move->velocity.x -= normal.x * outwardSpeed;
-        move->velocity.y -= normal.y * outwardSpeed;
-    }
+    const float normalSpeed = Dot2D(move->velocity, normal);
+    float acceleration =
+        JUMPKIT_WALL_ADHESION_STIFFNESS *
+            (JUMPKIT_WALL_TARGET_DISTANCE - wallDistance) -
+        JUMPKIT_WALL_ADHESION_DAMPING * normalSpeed;
+
+    if (acceleration > JUMPKIT_WALL_ADHESION_MAX_ACCEL)
+        acceleration = JUMPKIT_WALL_ADHESION_MAX_ACCEL;
+    else if (acceleration < -JUMPKIT_WALL_ADHESION_MAX_ACCEL)
+        acceleration = -JUMPKIT_WALL_ADHESION_MAX_ACCEL;
+
+    const float frameTime = FrameDelta(move);
+    move->velocity.x += normal.x * acceleration * frameTime;
+    move->velocity.y += normal.y * acceleration * frameTime;
 }
 
-void ApplyWallRunVerticalControl(playermove_s* move)
+void ApplyWallRunVerticalStabilizer(playermove_s* move)
 {
-    const float elapsed = move->time - move->fuser1;
-    if (elapsed < JUMPKIT_WALL_HEIGHT_LOCK_START)
-        return;
-
     const float frameTime = FrameDelta(move);
     if (frameTime <= 0.0f)
         return;
 
+    // PM_PlayerMove applies half of gravity before movement and half after it.
+    // Add the full counter-acceleration here, then a PD correction keeps the
+    // player close to the height where the wallrun began.
     const float gravityScale = move->gravity != 0.0f ? move->gravity : 1.0f;
     const float worldGravity = move->movevars
         ? move->movevars->gravity * gravityScale
         : 800.0f * gravityScale;
+    float acceleration = worldGravity +
+        (move->fuser2 - move->origin.z) * JUMPKIT_WALL_HEIGHT_STIFFNESS -
+        move->velocity.z * JUMPKIT_WALL_HEIGHT_DAMPING;
 
-    // Use the same exponential damping rule in both phases. Before 1.0s,
-    // vertical velocity smoothly approaches zero. After 1.0s, it smoothly
-    // approaches a negative terminal speed, producing a gradual descent.
-    const float targetVerticalSpeed = elapsed >= JUMPKIT_WALL_RUN_DESCENT_START
-        ? -JUMPKIT_WALL_RUN_DESCENT_TARGET_SPEED
-        : 0.0f;
-    const float damping = 1.0f -
-        std::exp(-JUMPKIT_WALL_VERTICAL_DAMPING * frameTime);
-    const float dampedVerticalSpeed = move->velocity.z +
-        (targetVerticalSpeed - move->velocity.z) * damping;
+    if (acceleration > JUMPKIT_WALL_HEIGHT_MAX_ACCEL)
+        acceleration = JUMPKIT_WALL_HEIGHT_MAX_ACCEL;
+    else if (acceleration < -JUMPKIT_WALL_HEIGHT_MAX_ACCEL)
+        acceleration = -JUMPKIT_WALL_HEIGHT_MAX_ACCEL;
 
-    // PM_PlayerMove applies gravity over this frame. Compensate for it so
-    // the damping rule controls the resulting vertical velocity, not gravity.
-    move->velocity.z = dampedVerticalSpeed + worldGravity * frameTime;
-}
-
-void ApplyWallRunTimedExit(playermove_s* move)
-{
-    const Vector normal = Normalize2D(move->vuser1);
-    move->velocity.x += normal.x * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
-    move->velocity.y += normal.y * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
-    ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
-}
-
-void ApplyWallRunCrouchExit(playermove_s* move)
-{
-    const Vector normal = Normalize2D(move->vuser1);
-    Vector inputDirection(
-        move->forward.x * move->cmd.forwardmove + move->right.x * move->cmd.sidemove,
-        move->forward.y * move->cmd.forwardmove + move->right.y * move->cmd.sidemove,
-        0.0f);
-
-    // Blend the requested movement direction with the direction away from
-    // the wall. A zero-input crouch exit therefore still pushes outward.
-    Vector exitDirection = Normalize2D(inputDirection) + normal;
-    if (Length2D(exitDirection) <= 0.001f)
-        exitDirection = normal;
-    else
-        exitDirection = Normalize2D(exitDirection);
-
-    move->velocity.x += exitDirection.x * JUMPKIT_WALL_CROUCH_EXIT_BOOST;
-    move->velocity.y += exitDirection.y * JUMPKIT_WALL_CROUCH_EXIT_BOOST;
-    ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+    move->velocity.z += acceleration * frameTime;
 }
 
 void ApplyWallRunTangentControl(playermove_s* move)
 {
+    // This runs after PM_PlayerMove has refreshed forward/right from the
+    // current view angles. Project the user's actual wish direction onto
+    // the wall tangent so forward/back and strafe can both run along it.
     const Vector normal = Normalize2D(move->vuser1);
-    const Vector inputWish(
+    Vector wish(
         move->forward.x * move->cmd.forwardmove + move->right.x * move->cmd.sidemove,
         move->forward.y * move->cmd.forwardmove + move->right.y * move->cmd.sidemove,
         0.0f);
-    const float inputMagnitude = Length2D(inputWish);
-    if (inputMagnitude <= 1.0f)
-        return; // Keep along-wall momentum when no movement key is held.
 
-    Vector tangentWish(
-        inputWish.x - normal.x * Dot2D(inputWish, normal),
-        inputWish.y - normal.y * Dot2D(inputWish, normal),
-        0.0f);
+    const float intoNormal = Dot2D(wish, normal);
+    wish.x -= normal.x * intoNormal;
+    wish.y -= normal.y * intoNormal;
+    const float wishSpeed = Length2D(wish);
+    const float frameTime = FrameDelta(move);
 
-    // If the input points directly into or away from the wall, map that
-    // input onto the wall tangent instead of making it cancel out. This lets
-    // every movement direction participate in wallrunning.
-    if (Length2D(tangentWish) <= 1.0f)
+    if (wishSpeed > 1.0f)
     {
-        Vector tangent(-normal.y, normal.x, 0.0f);
-        float direction = Dot2D(inputWish, tangent);
-        if (std::fabs(direction) <= 1.0f)
-            direction = Dot2D(move->forward, tangent);
-        if (std::fabs(direction) <= 1.0f)
-            direction = Dot2D(move->right, tangent);
-        if (direction < 0.0f)
-            tangent = tangent * -1.0f;
-        tangentWish = tangent * inputMagnitude;
+        const Vector wishDirection = Normalize2D(wish);
+        const float currentSpeed = Dot2D(move->velocity, wishDirection);
+        const float targetSpeed = move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE;
+        const float addSpeed = targetSpeed - currentSpeed;
+        if (addSpeed > 0.0f)
+        {
+            const float acceleration = JUMPKIT_WALL_RUN_ACCEL * frameTime;
+            const float applied = addSpeed < acceleration ? addSpeed : acceleration;
+            move->velocity.x += wishDirection.x * applied;
+            move->velocity.y += wishDirection.y * applied;
+        }
     }
-
-    const Vector wishDirection = Normalize2D(tangentWish);
-    const float currentSpeed = Dot2D(move->velocity, wishDirection);
-    const float targetSpeed = move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE;
-    const float addSpeed = targetSpeed - currentSpeed;
-    if (addSpeed <= 0.0f)
-        return;
-
-    const float acceleration = JUMPKIT_WALL_RUN_ACCEL * FrameDelta(move);
-    const float applied = addSpeed < acceleration ? addSpeed : acceleration;
-    move->velocity.x += wishDirection.x * applied;
-    move->velocity.y += wishDirection.y * applied;
+    else
+    {
+        // No directional input: retain momentum but bleed it off gradually.
+        const Vector tangentVelocity(
+            move->velocity.x - normal.x * Dot2D(move->velocity, normal),
+            move->velocity.y - normal.y * Dot2D(move->velocity, normal),
+            0.0f);
+        const float speed = Length2D(tangentVelocity);
+        const float drop = JUMPKIT_WALL_RUN_DRAG * frameTime;
+        if (speed > 0.001f)
+        {
+            const float nextSpeed = speed > drop ? speed - drop : 0.0f;
+            const float scale = nextSpeed / speed;
+            move->velocity.x = normal.x * Dot2D(move->velocity, normal) + tangentVelocity.x * scale;
+            move->velocity.y = normal.y * Dot2D(move->velocity, normal) + tangentVelocity.y * scale;
+        }
+    }
 }
 
 void ApplyDoubleJump(playermove_s* move)
@@ -427,14 +469,19 @@ void ApplyDoubleJump(playermove_s* move)
 
     if (IsGrounded(move))
     {
-        move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_DOUBLE_USED |
+                          GUNMOD_JUMPKIT_AIRBORNE |
+                          GUNMOD_JUMPKIT_JUMP_RELEASED);
+        return;
+    }
 
-        // A ground jump must not also count as the airborne jump. The
-        // second jump is armed only after the player releases jump.
-        if (jumpHeld)
-            move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;
-        else
-            move->iuser4 |= GUNMOD_JUMPKIT_JUMP_RELEASED;
+    // Do not arm a second jump until a ground takeoff has been observed as
+    // airborne. This prevents the first jump's press/release from leaking
+    // across the ground-to-air transition.
+    if (!(move->iuser4 & GUNMOD_JUMPKIT_AIRBORNE))
+    {
+        move->iuser4 |= GUNMOD_JUMPKIT_AIRBORNE;
+        move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;
         return;
     }
 
@@ -444,12 +491,11 @@ void ApplyDoubleJump(playermove_s* move)
         return;
     }
 
-    if ((move->iuser4 & GUNMOD_JUMPKIT_JUMP_RELEASED) &&
+    if (JumpPressed(move) &&
+        (move->iuser4 & GUNMOD_JUMPKIT_JUMP_RELEASED) &&
         !(move->iuser4 & GUNMOD_JUMPKIT_DOUBLE_USED) &&
         !(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
     {
-        // Require a fresh press after takeoff; never retrigger from the
-        // same held input that initiated the first jump.
         if (move->velocity.z < JUMPKIT_DOUBLE_JUMP_SPEED)
             move->velocity.z = JUMPKIT_DOUBLE_JUMP_SPEED;
         move->iuser4 |= GUNMOD_JUMPKIT_DOUBLE_USED;
@@ -458,7 +504,6 @@ void ApplyDoubleJump(playermove_s* move)
         PlayRechargeSound(move);
     }
 }
-
 void ApplySlide(playermove_s* move)
 {
     const bool grounded = IsGrounded(move);
@@ -506,17 +551,18 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     {
         move->iuser4 &= ~(GUNMOD_JUMPKIT_SLIDING |
                           GUNMOD_JUMPKIT_WALLRUN |
-                          0 |
-                          0);
+                          GUNMOD_JUMPKIT_AIRBORNE |
+                          GUNMOD_JUMPKIT_JUMP_RELEASED);
         return;
     }
 
-    // Keep pre-physics velocity for wall-entry detection.
     if (!(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
         move->vuser3 = move->velocity;
 
     if (IsGrounded(move))
-        move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+        move->iuser4 &= ~(GUNMOD_JUMPKIT_DOUBLE_USED |
+                          GUNMOD_JUMPKIT_AIRBORNE |
+                          GUNMOD_JUMPKIT_JUMP_RELEASED);
 
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
     {
@@ -524,10 +570,17 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         float wallDistance = 0.0f;
         const bool wallFound = FindWallAlongNormal(move, normal, wallDistance);
         if (wallFound)
+        {
             move->vuser1 = normal;
+            move->vuser3.x = move->time;
+        }
 
-        const float elapsed = move->time - move->fuser1;
-        if (elapsed >= JUMPKIT_WALL_RUN_DURATION)
+        if (IsGrounded(move) || move->waterlevel >= 2 ||
+            (!wallFound && move->time - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE))
+        {
+            ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
+        }
+        else if (move->time - move->fuser1 >= JUMPKIT_WALL_RUN_DURATION)
         {
             ApplyWallRunTimedExit(move);
         }
@@ -537,7 +590,6 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         }
         else if (JumpPressed(move))
         {
-            // Preserve the existing wall-jump impulse and along-wall momentum.
             move->velocity.x += normal.x * JUMPKIT_WALL_JUMP_OUTWARD;
             move->velocity.y += normal.y * JUMPKIT_WALL_JUMP_OUTWARD;
             if (move->velocity.z < JUMPKIT_WALL_JUMP_UPWARD)
@@ -547,10 +599,10 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         }
         else
         {
-            // Keep the last wall normal through brief trace misses. Wallrun
-            // phases are timed from first contact, independent of input.
-            ApplyWallRunAdhesion(move);
-            ApplyWallRunVerticalControl(move);
+            move->vuser1 = normal;
+            ApplyWallRunVerticalStabilizer(move);
+            if (wallFound)
+                ApplyWallRunAdhesion(move, wallDistance);
         }
     }
 
@@ -560,7 +612,6 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         ApplySlide(move);
     }
 }
-
 void GunmodJumpKit_PostMove(playermove_s* move)
 {
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
