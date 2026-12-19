@@ -3,6 +3,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
+#include "color_utils.h"
 #include "game.h"
 #include "ammoregistry.h"
 #include "gunmod_rules.h"
