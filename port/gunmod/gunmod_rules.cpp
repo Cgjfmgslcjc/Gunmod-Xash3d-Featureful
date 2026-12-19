@@ -13,6 +13,8 @@
 void GunmodPortalGun_OnMapTransition();
 #include "ar2_server.h"
 
+extern int gmsgPlTemplate;
+
 bool UTIL_PrecacheOtherWeapon(const char* szClassname);
 
 namespace
@@ -75,6 +77,8 @@ cvar_t mp_coop_noangry = {"mp_coop_noangry", "0", FCVAR_SERVER};
 cvar_t mp_coop_checkpoints = {"mp_coop_checkpoints", "1", FCVAR_SERVER};
 cvar_t mp_unduck = {"mp_unduck", "0", FCVAR_SERVER};
 cvar_t mp_ar2_mp5 = {"mp_ar2_mp5", "0", FCVAR_SERVER};
+cvar_t hud_colorful = {"hud_colorful", "0", FCVAR_SERVER};
+cvar_t hud_colorful_speed = {"hud_colorful_speed", "0.35", FCVAR_SERVER};
 }
 
 static void GM_AllowWeapon()
@@ -225,6 +229,8 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_coop_checkpoints);
     CVAR_REGISTER(&mp_unduck);
     CVAR_REGISTER(&mp_ar2_mp5);
+    CVAR_REGISTER(&hud_colorful);
+    CVAR_REGISTER(&hud_colorful_speed);
     // Existing ammo types (including 9mm and 556) remain entirely under
     // Featureful's maxammo.cfg / ModFeatures configuration. Gunmod only
     // registers and configures ammo types that it adds itself.
@@ -347,6 +353,107 @@ bool GunmodRules_PrecacheWeapons()
     }
 
     return success;
+}
+
+namespace
+{
+struct GunmodHudColorfulSlotState
+{
+    bool initialized = false;
+    bool enabled = false;
+    float nextUpdate = 0.0f;
+};
+
+GunmodHudColorfulSlotState g_hudColorfulSlots[MAX_CLIENTS];
+
+Color3 GunmodHudColorfulColor(float time)
+{
+    static const int palette[6][3] =
+    {
+        {255, 0, 0},
+        {255, 255, 0},
+        {0, 255, 0},
+        {0, 255, 255},
+        {0, 0, 255},
+        {255, 0, 255}
+    };
+
+    float speed = hud_colorful_speed.value;
+    if (speed < 0.0f)
+        speed = 0.0f;
+    if (speed > 5.0f)
+        speed = 5.0f;
+
+    float phase = time * speed;
+    phase -= static_cast<int>(phase / 6.0f) * 6.0f;
+    const int segment = static_cast<int>(phase);
+    const int next = (segment + 1) % 6;
+    const float fraction = phase - segment;
+
+    return Color3(
+        static_cast<int>(palette[segment][0] * (1.0f - fraction) + palette[next][0] * fraction),
+        static_cast<int>(palette[segment][1] * (1.0f - fraction) + palette[next][1] * fraction),
+        static_cast<int>(palette[segment][2] * (1.0f - fraction) + palette[next][2] * fraction));
+}
+
+void GunmodHudColorfulSend(CBasePlayer* player, const Color3& color, bool enabled)
+{
+    if (!player || !player->pev || !gmsgPlTemplate)
+        return;
+
+    const PlayerTemplate* playerTemplate = player->m_playerTemplate;
+    const Color3 hudColor = enabled ? color : (playerTemplate ? playerTemplate->hudColor : Color3{});
+    const Color3 hudColorNoSuit = enabled ? color : (playerTemplate ? playerTemplate->hudColorNoSuit : Color3{});
+    const Color3 hudColorCritical = enabled ? color : (playerTemplate ? playerTemplate->hudColorCritical : Color3{});
+
+    int hudDrawNoSuit = 0;
+    if (playerTemplate && !indeterminate(playerTemplate->hudDrawNoSuit))
+        hudDrawNoSuit = playerTemplate->hudDrawNoSuit ? 1 : 2;
+    if (enabled)
+        hudDrawNoSuit |= 0x80;
+
+    MESSAGE_BEGIN(MSG_ONE, gmsgPlTemplate, nullptr, player->pev);
+        WRITE_STRING(STRING(player->pev->model));
+        WRITE_COLOR(hudColor);
+        WRITE_COLOR(hudColorNoSuit);
+        WRITE_COLOR(hudColorCritical);
+        WRITE_BYTE(hudDrawNoSuit);
+    MESSAGE_END();
+}
+}
+
+void GunmodHudColor_Update(CBasePlayer* player)
+{
+#ifndef CLIENT_DLL
+    if (!player || !player->pev)
+        return;
+
+    const int slot = ENTINDEX(player->edict()) - 1;
+    if (slot < 0 || slot >= MAX_CLIENTS)
+        return;
+
+    GunmodHudColorfulSlotState& state = g_hudColorfulSlots[slot];
+    const bool enabled = hud_colorful.value != 0.0f;
+
+    if (!enabled)
+    {
+        if (!state.initialized || state.enabled)
+        {
+            GunmodHudColorfulSend(player, Color3{}, false);
+            state.initialized = true;
+            state.enabled = false;
+        }
+        return;
+    }
+
+    if (gpGlobals->time < state.nextUpdate)
+        return;
+
+    GunmodHudColorfulSend(player, GunmodHudColorfulColor(gpGlobals->time), true);
+    state.initialized = true;
+    state.enabled = true;
+    state.nextUpdate = gpGlobals->time + 0.1f;
+#endif
 }
 
 void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
