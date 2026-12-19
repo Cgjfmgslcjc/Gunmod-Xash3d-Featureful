@@ -313,24 +313,37 @@ void ApplyWallRunTangentControl(playermove_s* move)
 
 void ApplyDoubleJump(playermove_s* move)
 {
-    // Reuse GoldSrc's own press-edge tracking. PM_Jump sets oldbuttons while
-    // airborne and clears it after release, making the second tap deterministic.
-    const bool jumpPressed = JumpPressed(move);
+    const bool jumpHeld = (move->cmd.buttons & IN_JUMP) != 0;
 
     if (IsGrounded(move))
     {
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
+
+        // A ground jump must not also count as the airborne jump. The
+        // second jump is armed only after the player releases jump.
+        if (jumpHeld)
+            move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;
+        else
+            move->iuser4 |= GUNMOD_JUMPKIT_JUMP_RELEASED;
         return;
     }
 
-    if (jumpPressed &&
+    if (!jumpHeld)
+    {
+        move->iuser4 |= GUNMOD_JUMPKIT_JUMP_RELEASED;
+        return;
+    }
+
+    if ((move->iuser4 & GUNMOD_JUMPKIT_JUMP_RELEASED) &&
         !(move->iuser4 & GUNMOD_JUMPKIT_DOUBLE_USED) &&
         !(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
     {
-        // Only vertical velocity changes; GoldSrc's horizontal momentum is preserved.
+        // Require a fresh press after takeoff; never retrigger from the
+        // same held input that initiated the first jump.
         if (move->velocity.z < JUMPKIT_DOUBLE_JUMP_SPEED)
             move->velocity.z = JUMPKIT_DOUBLE_JUMP_SPEED;
         move->iuser4 |= GUNMOD_JUMPKIT_DOUBLE_USED;
+        move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;
     }
 }
 
