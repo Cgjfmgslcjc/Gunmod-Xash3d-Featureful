@@ -286,6 +286,11 @@ void ClearWallRun(playermove_s* move, float reentryDelay)
 {
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
     {
+        // Remember the wall normal after detaching. This prevents the same
+        // surface from immediately reacquiring the player.
+        const Vector lastWallNormal = Normalize2D(move->vuser1);
+        move->vuser2 = Vector(lastWallNormal.x, lastWallNormal.y, 1.0f);
+
         // Leaving the wall restores the airborne jump, but requires a fresh
         // release and press after the wallrun has actually ended.
         move->iuser4 &= ~GUNMOD_JUMPKIT_DOUBLE_USED;
@@ -296,7 +301,6 @@ void ClearWallRun(playermove_s* move, float reentryDelay)
     move->iuser4 &= ~GUNMOD_JUMPKIT_WALLRUN;
     move->fuser4 = CurrentTimeSeconds(move) + reentryDelay;
     move->vuser1 = Vector(0.0f, 0.0f, 0.0f);
-    move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
 }
 void StartWallRun(playermove_s* move, const Vector& wallNormal)
 {
@@ -306,9 +310,8 @@ void StartWallRun(playermove_s* move, const Vector& wallNormal)
     move->fuser1 = CurrentTimeSeconds(move);
     move->fuser2 = move->origin.z;
     move->vuser1 = normal;
-    // vuser2.x marks whether height locking has begun; vuser2.y stores
-    // the height captured at the 0.30-second transition.
-    move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
+    // vuser2 is reserved for the last detached wall normal (x/y) and
+    // its validity flag (z), so re-entry can be blocked on that same wall.
     move->vuser3.x = CurrentTimeSeconds(move);
 }
 
@@ -333,10 +336,10 @@ void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)
 
 void ApplyWallSlideVerticalControl(playermove_s* move)
 {
-    // Keep normal world gravity: the player accelerates downward naturally,
-    // but wall contact limits terminal fall speed instead of locking height.
-    if (move->velocity.z < -JUMPKIT_WALL_SLIDE_MAX_FALL_SPEED)
-        move->velocity.z = -JUMPKIT_WALL_SLIDE_MAX_FALL_SPEED;
+    // Wall-running is a height-stabilized state: cancel vertical momentum
+    // after the engine's gravity step so gravity cannot rebuild fall speed
+    // every frame. Leaving the wall restores normal airborne gravity.
+    move->velocity.z = 0.0f;
 }
 
 void ApplyWallRunTimedExit(playermove_s* move)
@@ -460,11 +463,15 @@ void ApplyDoubleJump(playermove_s* move)
         if (jumpWishSpeed > 0.001f)
         {
             const Vector jumpDirection = Normalize2D(jumpWish);
-            // Apply an impulse instead of clamping to a fixed target speed:
-            // continued input in the same direction must add speed rather
-            // than becoming a no-op once the player already exceeds 250.
-            move->velocity.x += jumpDirection.x * JUMPKIT_DOUBLE_JUMP_HORIZONTAL_SPEED;
-            move->velocity.y += jumpDirection.y * JUMPKIT_DOUBLE_JUMP_HORIZONTAL_SPEED;
+            // Raise the velocity component along the requested direction to
+            // the target speed, but never add more once that threshold is met.
+            const float currentSpeed = Dot2D(move->velocity, jumpDirection);
+            const float addSpeed = JUMPKIT_DOUBLE_JUMP_HORIZONTAL_SPEED - currentSpeed;
+            if (addSpeed > 0.0f)
+            {
+                move->velocity.x += jumpDirection.x * addSpeed;
+                move->velocity.y += jumpDirection.y * addSpeed;
+            }
         }
         if (move->velocity.z < JUMPKIT_DOUBLE_JUMP_SPEED)
             move->velocity.z = JUMPKIT_DOUBLE_JUMP_SPEED;
@@ -631,23 +638,24 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (move->waterlevel >= 2 || CurrentTimeSeconds(move) < move->fuser4)
         return;
 
+    // A detached wall remains locked out while it is still the nearby
+    // surface. The lock clears only after that wall is no longer in range.
+    if (move->vuser2.z > 0.5f)
+    {
+        Vector lockedNormal(move->vuser2.x, move->vuser2.y, 0.0f);
+        float lockedDistance = 0.0f;
+        if (FindWallAlongNormal(move, lockedNormal, lockedDistance))
+            return;
+
+        move->vuser2 = Vector(0.0f, 0.0f, 0.0f);
+    }
+
     Vector wallNormal;
     float wallDistance = 0.0f;
     if (!FindNearbyWall(move, wallNormal, wallDistance))
         return;
 
-    const float horizontalSpeed = Length2D(move->velocity);
-    const float inputSpeed = std::sqrt(
-        move->cmd.forwardmove * move->cmd.forwardmove +
-        move->cmd.sidemove * move->cmd.sidemove);
-    const float incomingWallSpeed = Dot2D(move->vuser3, wallNormal);
-    if (horizontalSpeed < 50.0f &&
-        std::fabs(move->velocity.z) < 50.0f &&
-        inputSpeed < 50.0f &&
-        incomingWallSpeed > -50.0f)
-    {
-        return;
-    }
-
+    // Proximity is sufficient to acquire a wall; movement input is not
+    // required because adhesion itself pulls the player onto the surface.
     StartWallRun(move, wallNormal);
 }
