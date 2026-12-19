@@ -1,4 +1,5 @@
 #include "extdll.h"
+#include <cmath>
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
@@ -75,6 +76,20 @@ cvar_t mp_coop_noangry = {"mp_coop_noangry", "0", FCVAR_SERVER};
 cvar_t mp_coop_checkpoints = {"mp_coop_checkpoints", "1", FCVAR_SERVER};
 cvar_t mp_unduck = {"mp_unduck", "0", FCVAR_SERVER};
 cvar_t mp_ar2_mp5 = {"mp_ar2_mp5", "0", FCVAR_SERVER};
+cvar_t hud_colorful = {"hud_colorful", "0", FCVAR_SERVER};
+cvar_t hud_colorful_speed = {"hud_colorful_speed", "0.35", FCVAR_SERVER};
+
+struct GunmodHudColorState
+{
+    float nextUpdate = 0.0f;
+    bool active = false;
+};
+
+constexpr int GUNMOD_HUD_MAX_CLIENTS = 32;
+GunmodHudColorState g_hudColorStates[GUNMOD_HUD_MAX_CLIENTS + 1] = {};
+float g_hudColorLastTime = -1.0f;
+
+extern int gmsgPlTemplate;
 }
 
 static void GM_AllowWeapon()
@@ -225,6 +240,8 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_coop_checkpoints);
     CVAR_REGISTER(&mp_unduck);
     CVAR_REGISTER(&mp_ar2_mp5);
+    CVAR_REGISTER(&hud_colorful);
+    CVAR_REGISTER(&hud_colorful_speed);
     // Existing ammo types (including 9mm and 556) remain entirely under
     // Featureful's maxammo.cfg / ModFeatures configuration. Gunmod only
     // registers and configures ammo types that it adds itself.
@@ -232,6 +249,100 @@ void GunmodRules_RegisterCVars()
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
     g_engfuncs.pfnAddServerCommand("mp_lightstyle", GM_LightStyle);
     g_engfuncs.pfnAddServerCommand("ent_rungc", GM_RunGarbageCollector_f);
+}
+
+
+static Color3 GunmodHudColorfulColor(float time)
+{
+    static const int palette[6][3] = {
+        {255, 0, 0},
+        {255, 255, 0},
+        {0, 255, 0},
+        {0, 255, 255},
+        {0, 0, 255},
+        {255, 0, 255}
+    };
+
+    float speed = hud_colorful_speed.value;
+    if (speed < 0.01f)
+        speed = 0.01f;
+    if (speed > 4.0f)
+        speed = 4.0f;
+
+    float phase = time * speed;
+    phase -= std::floor(phase / 6.0f) * 6.0f;
+    const int segment = static_cast<int>(phase);
+    const int next = (segment + 1) % 6;
+    const float fraction = phase - static_cast<float>(segment);
+
+    Color3 color;
+    color.r = static_cast<byte>(palette[segment][0] * (1.0f - fraction) + palette[next][0] * fraction);
+    color.g = static_cast<byte>(palette[segment][1] * (1.0f - fraction) + palette[next][1] * fraction);
+    color.b = static_cast<byte>(palette[segment][2] * (1.0f - fraction) + palette[next][2] * fraction);
+    return color;
+}
+
+static void GunmodHudColorfulSend(CBasePlayer* player, Color3 color, bool enabled)
+{
+    if (!player || !player->pev)
+        return;
+
+    if (!enabled)
+    {
+        player->SendPlayerTemplateData();
+        return;
+    }
+
+    int hudDrawNoSuit = 0;
+    if (player->m_playerTemplate && !indeterminate(player->m_playerTemplate->hudDrawNoSuit))
+    {
+        hudDrawNoSuit = player->m_playerTemplate->hudDrawNoSuit ? 1 : 2;
+    }
+    hudDrawNoSuit |= 0x80;
+
+    const char* playerModel = STRING(player->pev->model);
+    MESSAGE_BEGIN(MSG_ONE, gmsgPlTemplate, nullptr, player->pev);
+        WRITE_STRING(playerModel ? playerModel : "");
+        WRITE_COLOR(color);
+        WRITE_COLOR(color);
+        WRITE_COLOR(color);
+        WRITE_BYTE(hudDrawNoSuit);
+    MESSAGE_END();
+}
+
+void GunmodHudColor_Update(CBasePlayer* player)
+{
+    if (!player || !player->pev)
+        return;
+
+    const int clientIndex = ENTINDEX(player->edict());
+    if (clientIndex < 1 || clientIndex > GUNMOD_HUD_MAX_CLIENTS)
+        return;
+
+    if (g_hudColorLastTime >= 0.0f && gpGlobals->time < g_hudColorLastTime)
+    {
+        for (int i = 0; i <= GUNMOD_HUD_MAX_CLIENTS; ++i)
+            g_hudColorStates[i].nextUpdate = 0.0f;
+    }
+    g_hudColorLastTime = gpGlobals->time;
+
+    GunmodHudColorState& state = g_hudColorStates[clientIndex];
+    if (hud_colorful.value == 0.0f)
+    {
+        if (state.active)
+        {
+            GunmodHudColorfulSend(player, Color3{}, false);
+            state.active = false;
+        }
+        return;
+    }
+
+    if (gpGlobals->time < state.nextUpdate)
+        return;
+
+    GunmodHudColorfulSend(player, GunmodHudColorfulColor(gpGlobals->time), true);
+    state.nextUpdate = gpGlobals->time + 0.1f;
+    state.active = true;
 }
 
 bool GunmodRules_CustomWeaponsEnabled()
