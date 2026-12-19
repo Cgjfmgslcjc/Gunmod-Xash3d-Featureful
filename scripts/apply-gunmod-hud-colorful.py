@@ -16,8 +16,8 @@ if util.count(util_anchor) != 1:
     raise SystemExit("Could not uniquely locate Featureful SPR_Set inline wrapper")
 util = util.replace(util_anchor, util_replacement, 1)
 
-fill_anchor = "inline void FillRGBA(int x, int y, int width, int height, int r, int g, int b, int a) {\\n\\tgEngfuncs.pfnFillRGBA(x, y, width, height, r, g, b, a);\\n}"
-fill_replacement = "inline void FillRGBA(int x, int y, int width, int height, int r, int g, int b, int a) {\\n\\tHudColorfulTransform(r, g, b);\\n\\tgEngfuncs.pfnFillRGBA(x, y, width, height, r, g, b, a);\\n}"
+fill_anchor = "inline void FillRGBA(int x, int y, int width, int height, int r, int g, int b, int a) {\n\tgEngfuncs.pfnFillRGBA(x, y, width, height, r, g, b, a);\n}"
+fill_replacement = "inline void FillRGBA(int x, int y, int width, int height, int r, int g, int b, int a) {\n\tHudColorfulTransform(r, g, b);\n\tgEngfuncs.pfnFillRGBA(x, y, width, height, r, g, b, a);\n}"
 if util.count(fill_anchor) != 1:
     raise SystemExit("Could not uniquely locate FillRGBA inline wrapper")
 util = util.replace(fill_anchor, fill_replacement, 1)
