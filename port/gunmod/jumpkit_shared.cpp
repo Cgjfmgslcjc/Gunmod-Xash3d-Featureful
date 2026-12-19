@@ -566,7 +566,6 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
         return;
 
-    HandleJumpKitRecharge(move);
 
     if (move->dead)
     {
