@@ -322,33 +322,42 @@ def main() -> int:
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
 
-    # Validate the current velocity-based wallrun implementation rather than
-    # obsolete spring/height-stiffness identifiers from an earlier revision.
+    # Validate the restored contact-aware wallrun controller: spring-damper
+    # adhesion, vertical height stabilization, tangent steering, and brief
+    # trace-miss tolerance must all remain present.
     for token in (
-        "void ApplyWallRunAdhesion(playermove_s* move)",
-        "const float outwardSpeed = Dot2D(move->velocity, normal)",
-        "void ApplyWallRunVerticalControl(playermove_s* move)",
-        "JUMPKIT_WALL_VERTICAL_DAMPING",
-        "JUMPKIT_WALL_RUN_DESCENT_TARGET_SPEED",
+        "void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)",
+        "JUMPKIT_WALL_TARGET_DISTANCE",
+        "JUMPKIT_WALL_ADHESION_STIFFNESS",
+        "JUMPKIT_WALL_ADHESION_DAMPING",
+        "JUMPKIT_WALL_ADHESION_MAX_ACCEL",
+        "void ApplyWallRunVerticalStabilizer(playermove_s* move)",
+        "JUMPKIT_WALL_HEIGHT_STIFFNESS",
+        "JUMPKIT_WALL_HEIGHT_DAMPING",
         "void ApplyWallRunTangentControl(playermove_s* move)",
         "move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE",
-        "ApplyWallRunAdhesion(move);",
-        "ApplyWallRunVerticalControl(move);",
+        "ApplyWallRunAdhesion(move, wallDistance);",
+        "ApplyWallRunVerticalStabilizer(move);",
         "ApplyWallRunTangentControl(move);",
+        "JUMPKIT_WALL_CONTACT_GRACE",
+        "move->vuser3.x = move->time;",
+        "const float incomingWallSpeed = Dot2D(move->vuser3, wallNormal);",
     ):
         if token not in jumpkit_shared:
-            failures.append(f"Wallrun velocity control implementation is missing: {token}")
-    if jumpkit_shared.count("ApplyWallRunAdhesion(move);") != 1:
-        failures.append("Wallrun adhesion must be applied exactly once in the active wallrun movement path")
+            failures.append(f"Wallrun contact/adhesion implementation is missing: {token}")
+    if jumpkit_shared.count("ApplyWallRunAdhesion(move, wallDistance);") != 1:
+        failures.append("Wallrun adhesion must be applied exactly once per active pre-move frame")
     if "move->gravity = 0.001f;" in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
-        failures.append("Wallrun must preserve world gravity and compensate through velocity control")
+        failures.append("Wallrun must preserve world gravity and compensate through vertical stabilization")
     if "JUMPKIT_WALL_MAX_DURATION" in jumpkit_shared or "WALL_LOCKED" in jumpkit_shared:
-        failures.append("Wallrun must not use obsolete timeout or locked-steering state")
+        failures.append("Wallrun must not use obsolete locked-steering state")
 
     # The double jump is edge-armed by a released-jump state followed by a
     # fresh held input; wall exits clear that state so the player must release.
     for token in (
         "bool JumpPressed(const playermove_s* move)",
+        "GUNMOD_JUMPKIT_AIRBORNE",
+        "if (!(move->iuser4 & GUNMOD_JUMPKIT_AIRBORNE))",
         "move->iuser4 |= GUNMOD_JUMPKIT_JUMP_RELEASED;",
         "(move->iuser4 & GUNMOD_JUMPKIT_JUMP_RELEASED)",
         "!(move->iuser4 & GUNMOD_JUMPKIT_DOUBLE_USED)",
