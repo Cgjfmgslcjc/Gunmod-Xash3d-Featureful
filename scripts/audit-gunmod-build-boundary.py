@@ -307,24 +307,70 @@ def main() -> int:
         if token not in jumpkit_item:
             failures.append(f"Jump Kit pickup implementation is missing: {token}")
     jumpkit_shared = (GUNMOD / "jumpkit_shared.cpp").read_text(encoding="utf-8")
-    for token in ("JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f", "JUMPKIT_SLIDE_MIN_SPEED = 250.0f", "JUMPKIT_WALL_HEIGHT_STIFFNESS", "JUMPKIT_WALL_RUN_ACCEL", "GunmodJumpKit_PreMove", "GunmodJumpKit_PostMove"):
+    for token in (
+        "JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f",
+        "JUMPKIT_SLIDE_MIN_SPEED = 250.0f",
+        "JUMPKIT_WALL_RUN_ACCEL",
+        "JUMPKIT_WALL_RUN_DURATION",
+        "GunmodJumpKit_PreMove",
+        "GunmodJumpKit_PostMove",
+    ):
         if token not in jumpkit_shared:
             failures.append(f"Jump Kit shared movement implementation is missing: {token}")
     if "jumpkit_shared.cpp" not in lists["server"] or "jumpkit_shared.cpp" in lists["client"]:
         failures.append("Jump Kit movement implementation must be server-only")
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
-    for token in ("JUMPKIT_WALL_ADHESION_STIFFNESS", "JUMPKIT_WALL_ADHESION_DAMPING", "JUMPKIT_WALL_TARGET_DISTANCE", "ApplyWallRunAdhesion(move, wallDistance)", "ApplyWallRunVerticalStabilizer(move)", "move->fuser2 - move->origin.z", "ApplyWallRunTangentControl(move)", "move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE"):
+
+    # Validate the current velocity-based wallrun implementation rather than
+    # obsolete spring/height-stiffness identifiers from an earlier revision.
+    for token in (
+        "void ApplyWallRunAdhesion(playermove_s* move)",
+        "const float outwardSpeed = Dot2D(move->velocity, normal)",
+        "void ApplyWallRunVerticalControl(playermove_s* move)",
+        "JUMPKIT_WALL_VERTICAL_DAMPING",
+        "JUMPKIT_WALL_RUN_DESCENT_TARGET_SPEED",
+        "void ApplyWallRunTangentControl(playermove_s* move)",
+        "move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE",
+        "ApplyWallRunAdhesion(move);",
+        "ApplyWallRunVerticalControl(move);",
+        "ApplyWallRunTangentControl(move);",
+    ):
         if token not in jumpkit_shared:
-            failures.append(f"Wallrun adhesion, height stabilization, or tangent drive is missing: {token}")
-    if jumpkit_shared.count("ApplyWallRunAdhesion(move, wallDistance)") != 1:
-        failures.append("Wallrun adhesion must be applied exactly once per movement frame")
+            failures.append(f"Wallrun velocity control implementation is missing: {token}")
+    if jumpkit_shared.count("ApplyWallRunAdhesion(move);") != 1:
+        failures.append("Wallrun adhesion must be applied exactly once in the active wallrun movement path")
     if "move->gravity = 0.001f;" in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
-        failures.append("Wallrun must preserve world gravity and use force-based vertical stabilization")
+        failures.append("Wallrun must preserve world gravity and compensate through velocity control")
     if "JUMPKIT_WALL_MAX_DURATION" in jumpkit_shared or "WALL_LOCKED" in jumpkit_shared:
-        failures.append("Wallrun must not have a fixed short timeout or locked steering state")
-    if "const bool jumpPressed = JumpPressed(move);" not in jumpkit_shared:
-        failures.append("Double jump must use GoldSrc's released-then-pressed jump edge")
+        failures.append("Wallrun must not use obsolete timeout or locked-steering state")
+
+    # The double jump is edge-armed by a released-jump state followed by a
+    # fresh held input; wall exits clear that state so the player must release.
+    for token in (
+        "bool JumpPressed(const playermove_s* move)",
+        "move->iuser4 |= GUNMOD_JUMPKIT_JUMP_RELEASED;",
+        "(move->iuser4 & GUNMOD_JUMPKIT_JUMP_RELEASED)",
+        "!(move->iuser4 & GUNMOD_JUMPKIT_DOUBLE_USED)",
+        "move->iuser4 &= ~GUNMOD_JUMPKIT_JUMP_RELEASED;",
+        "PlayDoubleJumpSound(move);",
+        "PlayRechargeSound(move);",
+    ):
+        if token not in jumpkit_shared:
+            failures.append(f"Double-jump release/press or recharge behavior is missing: {token}")
+
+    # Keep the user's confirmed sound mapping covered by source verification.
+    for token in (
+        '"tf2/jumpjet_dj_1.wav"',
+        '"tf2/jumpjet_jumpstart_1.wav"',
+        '"tf2/jumpjet_wallrunbody_1.wav"',
+        '"tf2/jumpjet_chuff_1.wav"',
+        "PlayWallRunSound(move);",
+        "PlayWallLeaveSound(move);",
+        "PlayRechargeSound(move);",
+    ):
+        if token not in jumpkit_shared:
+            failures.append(f"Jump Kit sound mapping or playback is missing: {token}")
     if "FrameDelta(move)" not in jumpkit_shared or "move->frametime" in jumpkit_shared:
         failures.append("Jump Kit pre-move physics must use the current cmd.msec, not stale frametime")
     pm_hook = (ROOT / "scripts" / "apply-gunmod-jumpkit-pm.py").read_text(encoding="utf-8")
