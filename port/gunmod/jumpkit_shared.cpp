@@ -39,21 +39,21 @@ constexpr float JUMPKIT_SOUND_ATTENUATION = 0.8f;
 static const char* const g_doubleJumpSounds[] =
 {
     "tf2/jumpjet_dj_1.wav",
-    "sound/tf2/jumpjet_dj_2.wav",
-    "sound/tf2/jumpjet_dj_3.wav"
+    "tf2/jumpjet_dj_2.wav",
+    "tf2/jumpjet_dj_3.wav"
 };
 static const char* const g_wallRunSounds[] =
 {
-    "sound/tf2/jumpjet_wallrunbody_1.wav",
-    "sound/tf2/jumpjet_wallrunbody_2.wav",
-    "sound/tf2/jumpjet_wallrunbody_3.wav"
+    "tf2/jumpjet_wallrunbody_1.wav",
+    "tf2/jumpjet_wallrunbody_2.wav",
+    "tf2/jumpjet_wallrunbody_3.wav"
 };
 static const char* const g_rechargeSounds[] =
 {
-    "sound/tf2/jumpjet_chuff_1.wav",
-    "sound/tf2/jumpjet_chuff_2.wav",
-    "sound/tf2/jumpjet_chuff_3.wav",
-    "sound/tf2/jumpjet_chuff_4.wav"
+    "tf2/jumpjet_chuff_1.wav",
+    "tf2/jumpjet_chuff_2.wav",
+    "tf2/jumpjet_chuff_3.wav",
+    "tf2/jumpjet_chuff_4.wav"
 };
 
 static bool g_jumpKitSoundAuditDone = false;
@@ -68,7 +68,7 @@ void AuditSoundGroup(playermove_s* move, const char* const* sounds,
     {
         available[i] = move->COM_FileSize && move->COM_FileSize((std::string("sound/") + sounds[i]).c_str()) > 0;
         if (!available[i] && move->Con_Printf)
-            move->Con_Printf("Gunmod Jump Kit: missing sound: %s\\n", sounds[i]);
+            move->Con_Printf("Gunmod Jump Kit: missing sound: %s\n", sounds[i]);
     }
 }
 
