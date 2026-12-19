@@ -57,7 +57,6 @@ TRIGGERS_FILE="$FEATUREFUL/dlls/triggers.cpp"
 PM_SHARED_FILE="$FEATUREFUL/pm_shared/pm_shared.cpp"
 CL_UTIL_FILE="$FEATUREFUL/cl_dll/cl_util.h"
 HUD_RENDERER_FILE="$FEATUREFUL/cl_dll/hud_renderer.cpp"
-WEAPONS_SHARED_FILE="$FEATUREFUL/dlls/weapons_shared.cpp"
 GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
 WORLD_BACKUP="$(mktemp)"
@@ -66,7 +65,6 @@ CROWBAR_BACKUP="$(mktemp)"
 CBASE_HEADER_BACKUP="$(mktemp)"
 TALKMONSTER_BACKUP="$(mktemp)"
 TRIGGERS_BACKUP="$(mktemp)"
-WEAPONS_SHARED_BACKUP="$(mktemp)"
 PM_SHARED_BACKUP="$(mktemp)"
 CL_UTIL_BACKUP="$(mktemp)"
 HUD_RENDERER_BACKUP="$(mktemp)"
@@ -80,7 +78,6 @@ cp "$CROWBAR_FILE" "$CROWBAR_BACKUP"
 cp "$CBASE_HEADER" "$CBASE_HEADER_BACKUP"
 cp "$TALKMONSTER_FILE" "$TALKMONSTER_BACKUP"
 cp "$TRIGGERS_FILE" "$TRIGGERS_BACKUP"
-cp "$WEAPONS_SHARED_FILE" "$WEAPONS_SHARED_BACKUP"
 cp "$PM_SHARED_FILE" "$PM_SHARED_BACKUP"
 cp "$CL_UTIL_FILE" "$CL_UTIL_BACKUP"
 cp "$HUD_RENDERER_FILE" "$HUD_RENDERER_BACKUP"
@@ -95,11 +92,10 @@ restore_featureful_gradle() {
   cp "$CBASE_HEADER_BACKUP" "$CBASE_HEADER"
   cp "$TALKMONSTER_BACKUP" "$TALKMONSTER_FILE"
   cp "$TRIGGERS_BACKUP" "$TRIGGERS_FILE"
-  cp "$WEAPONS_SHARED_BACKUP" "$WEAPONS_SHARED_FILE"
   cp "$PM_SHARED_BACKUP" "$PM_SHARED_FILE"
   cp "$CL_UTIL_BACKUP" "$CL_UTIL_FILE"
   cp "$HUD_RENDERER_BACKUP" "$HUD_RENDERER_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$CBASE_HEADER_BACKUP" "$TALKMONSTER_BACKUP" "$TRIGGERS_BACKUP" "$WEAPONS_SHARED_BACKUP" "$PM_SHARED_BACKUP" "$CL_UTIL_BACKUP" "$HUD_RENDERER_BACKUP"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$CBASE_HEADER_BACKUP" "$TALKMONSTER_BACKUP" "$TRIGGERS_BACKUP" "$PM_SHARED_BACKUP" "$CL_UTIL_BACKUP" "$HUD_RENDERER_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
@@ -107,7 +103,6 @@ trap restore_featureful_gradle EXIT
 # uses Featureful's own weapon-info table, so its standard ammo collection is retained.
 # will then discover them through AccessWeaponInfo, as in the original build.
 python3 "$ROOT/scripts/apply-featureful-weapon-registry.py" "$GAME_FILE"
-python3 "$ROOT/scripts/apply-featureful-weapon-placeholders.py" "$WEAPONS_SHARED_FILE"
 python3 - "$GAME_FILE" <<'PY'
 from pathlib import Path
 import sys
