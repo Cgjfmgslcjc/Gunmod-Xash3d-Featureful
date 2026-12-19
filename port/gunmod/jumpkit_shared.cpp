@@ -25,8 +25,6 @@ constexpr float JUMPKIT_WALL_SLIDE_MAX_FALL_SPEED = 120.0f;
 constexpr float JUMPKIT_WALL_RUN_ACCEL = 1100.0f;
 constexpr float JUMPKIT_WALL_RUN_DRAG = 180.0f;
 constexpr float JUMPKIT_WALL_RUN_SPEED_SCALE = 1.15f;
-constexpr float JUMPKIT_WALL_RUN_DURATION = 1.75f;
-constexpr float JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED = 15.0f;
 constexpr float JUMPKIT_WALL_CROUCH_EXIT_BOOST = 150.0f;
 constexpr float JUMPKIT_WALL_CONTACT_GRACE = 0.20f;
 
@@ -333,14 +331,6 @@ void ApplyWallSlideVerticalControl(playermove_s* move)
         move->velocity.z = -JUMPKIT_WALL_SLIDE_MAX_FALL_SPEED;
 }
 
-void ApplyWallRunTimedExit(playermove_s* move)
-{
-    const Vector normal = Normalize2D(move->vuser1);
-    move->velocity.x += normal.x * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
-    move->velocity.y += normal.y * JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED;
-    ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
-}
-
 void ApplyWallRunCrouchExit(playermove_s* move)
 {
     const Vector normal = Normalize2D(move->vuser1);
@@ -546,10 +536,6 @@ void GunmodJumpKit_PreMove(playermove_s* move)
         {
             ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
         }
-        else if (move->time - move->fuser1 >= JUMPKIT_WALL_RUN_DURATION)
-        {
-            ApplyWallRunTimedExit(move);
-        }
         else if ((move->cmd.buttons & IN_DUCK) != 0)
         {
             ApplyWallRunCrouchExit(move);
@@ -613,8 +599,7 @@ void GunmodJumpKit_PostMove(playermove_s* move)
             move->vuser1 = normal;
             move->vuser3.x = move->time;
             ApplyWallSlideVerticalControl(move);
-            if (move->time - move->fuser1 < JUMPKIT_WALL_RUN_DURATION)
-                ApplyWallRunTangentControl(move);
+            ApplyWallRunTangentControl(move);
         }
         else if (move->time - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE)
         {
