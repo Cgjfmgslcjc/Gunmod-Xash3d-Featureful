@@ -14,6 +14,7 @@ cvar_t hud_colorful_speed = {"hud_colorful_speed", "0.35", FCVAR_SERVER};
 
 int gmsgGunmodHudColor = 0;
 bool g_registered = false;
+float g_lastServerTime = -1.0f;
 
 constexpr int MAX_GUNMOD_HUD_CLIENTS = 32;
 constexpr float HUD_COLOR_UPDATE_INTERVAL = 0.1f;
@@ -80,6 +81,16 @@ void GunmodHudColorful_UpdatePlayer(CBasePlayer* player)
         return;
 
     GunmodHudColorful_Register();
+
+    if (g_lastServerTime >= 0.0f && gpGlobals->time < g_lastServerTime)
+    {
+        for (int i = 0; i <= MAX_GUNMOD_HUD_CLIENTS; ++i)
+        {
+            g_nextUpdate[i] = 0.0f;
+            g_lastEnabled[i] = false;
+        }
+    }
+    g_lastServerTime = gpGlobals->time;
 
     const int clientIndex = ENTINDEX(player->edict());
     if (clientIndex < 1 || clientIndex > MAX_GUNMOD_HUD_CLIENTS)
