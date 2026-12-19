@@ -15,7 +15,7 @@ EXPECTED = {
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
     },
-    "client": set(),
+    "client": {"gunmod_client_weapons.cpp", "jumpkit_shared.cpp"},
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
@@ -98,7 +98,6 @@ def main() -> int:
 
     placeholder_source = (ROOT / "scripts" / "apply-featureful-weapon-placeholders.py").read_text(encoding="utf-8")
     for token in (
-        "#ifndef CLIENT_DLL",
         "class CPistol3 : public CPistol",
         "class CSMG3 : public CSMG",
         "class CRifle3 : public CRifle",
@@ -325,8 +324,8 @@ def main() -> int:
     ):
         if token not in jumpkit_shared:
             failures.append(f"Jump Kit shared movement implementation is missing: {token}")
-    if "jumpkit_shared.cpp" not in lists["server"] or "jumpkit_shared.cpp" in lists["client"]:
-        failures.append("Jump Kit movement implementation must be server-only")
+    if "jumpkit_shared.cpp" not in lists["server"] or "jumpkit_shared.cpp" not in lists["client"]:
+        failures.append("Jump Kit shared movement implementation must be compiled into both DLLs")
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
 
@@ -407,8 +406,8 @@ def main() -> int:
         for failure in failures:
             print("FAIL:", failure, file=sys.stderr)
         return 1
-    print("OK: all Gunmod gameplay sources are server-only; Featureful client target is untouched")
-    print(f"Server units: {len(lists['server'])}; client Gunmod units: {len(lists['client'])} (client untouched)")
+    print("OK: Gunmod gameplay is server-authoritative; client weapon metadata and shared prediction are registered")
+    print(f"Server units: {len(lists['server'])}; client metadata/shared units: {len(lists['client'])}")
     return 0
 
 if __name__ == "__main__":
