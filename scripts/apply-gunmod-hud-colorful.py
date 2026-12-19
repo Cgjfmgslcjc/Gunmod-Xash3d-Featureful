@@ -1,89 +1,113 @@
 #!/usr/bin/env python3
-"""Temporarily inject the client-side hud_colorful sprite tint into Featureful."""
+"""Inject a server-driven rainbow tint into Featureful's HUD drawing wrappers."""
+from __future__ import annotations
+
+import argparse
 from pathlib import Path
-import sys
 
-if len(sys.argv) != 3:
-    raise SystemExit("usage: apply-gunmod-hud-colorful.py cl_util.h hud_renderer.cpp")
+def replace_once(text: str, old: str, new: str, label: str) -> str:
+    count = text.count(old)
+    if count != 1:
+        raise SystemExit(f"Could not uniquely locate {label}: found {count}")
+    return text.replace(old, new, 1)
 
-util_path, renderer_path = map(Path, sys.argv[1:])
-util = util_path.read_text(encoding="utf-8")
-renderer = renderer_path.read_text(encoding="utf-8")
+def transform(util: str, renderer: str, hud_msg: str) -> tuple[str, str, str]:
+    if "HudColorfulSetState" in renderer and "HudColorfulSetState(m_forcedHudColor" in hud_msg:
+        if "HudColorfulTransform(r, g, b);" in util and "m_forcedHudDrawNoSuit = drawNoSuit & 0x7f;" in hud_msg:
+            return util, renderer, hud_msg
+        raise SystemExit("HUD colorful client bridge is partially applied or malformed")
 
-util_anchor = "inline void SPR_Set(HSPRITE hPic, int r, int g, int b) {\n\tgEngfuncs.pfnSPR_Set(hPic, r, g, b);\n}"
-util_replacement = "void HudColorfulTransform(int &r, int &g, int &b);\n\ninline void SPR_Set(HSPRITE hPic, int r, int g, int b) {\n\tHudColorfulTransform(r, g, b);\n\tgEngfuncs.pfnSPR_Set(hPic, r, g, b);\n}"
-if util.count(util_anchor) != 1:
-    raise SystemExit("Could not uniquely locate Featureful SPR_Set inline wrapper")
-util = util.replace(util_anchor, util_replacement, 1)
+    util = replace_once(
+        util,
+        "inline void SPR_Set(HSPRITE hPic, int r, int g, int b) {\n\tgEngfuncs.pfnSPR_Set(hPic, r, g, b);\n}",
+        "void HudColorfulTransform(int &r, int &g, int &b);\n\ninline void SPR_Set(HSPRITE hPic, int r, int g, int b) {\n\tHudColorfulTransform(r, g, b);\n\tgEngfuncs.pfnSPR_Set(hPic, r, g, b);\n}",
+        "SPR_Set wrapper",
+    )
+    util = replace_once(
+        util,
+        "inline void FillRGBA(int x, int y, int width, int height, int r, int g, int b, int a) {\n\tgEngfuncs.pfnFillRGBA(x, y, width, height, r, g, b, a);\n}",
+        "inline void FillRGBA(int x, int y, int width, int height, int r, int g, int b, int a) {\n\tHudColorfulTransform(r, g, b);\n\tgEngfuncs.pfnFillRGBA(x, y, width, height, r, g, b, a);\n}",
+        "FillRGBA wrapper",
+    )
+    util = replace_once(
+        util,
+        "inline int TextMessageDrawChar( int x, int y, int number, int r, int g, int b ) \n{\n\treturn gEngfuncs.pfnDrawCharacter( x, y, number, r, g, b ); \n}",
+        "inline int TextMessageDrawChar( int x, int y, int number, int r, int g, int b ) \n{\n\tHudColorfulTransform(r, g, b);\n\treturn gEngfuncs.pfnDrawCharacter( x, y, number, r, g, b ); \n}",
+        "TextMessageDrawChar wrapper",
+    )
+    util = replace_once(
+        util,
+        "inline void DrawSetTextColor( float r, float g, float b )\n{\n\tgEngfuncs.pfnDrawSetTextColor( r, g, b );\n}",
+        "inline void DrawSetTextColor( float r, float g, float b )\n{\n\tint ri = static_cast<int>(r * 255.0f), gi = static_cast<int>(g * 255.0f), bi = static_cast<int>(b * 255.0f);\n\tHudColorfulTransform(ri, gi, bi);\n\tgEngfuncs.pfnDrawSetTextColor(ri / 255.0f, gi / 255.0f, bi / 255.0f);\n}",
+        "DrawSetTextColor wrapper",
+    )
 
-fill_anchor = "inline void FillRGBA(int x, int y, int width, int height, int r, int g, int b, int a) {\n\tgEngfuncs.pfnFillRGBA(x, y, width, height, r, g, b, a);\n}"
-fill_replacement = "inline void FillRGBA(int x, int y, int width, int height, int r, int g, int b, int a) {\n\tHudColorfulTransform(r, g, b);\n\tgEngfuncs.pfnFillRGBA(x, y, width, height, r, g, b, a);\n}"
-if util.count(fill_anchor) != 1:
-    raise SystemExit("Could not uniquely locate FillRGBA inline wrapper")
-util = util.replace(fill_anchor, fill_replacement, 1)
+    renderer = replace_once(
+        renderer,
+        '#include "hud_renderer.h"\n',
+        '''#include "hud_renderer.h"
 
-char_anchor = "inline int TextMessageDrawChar( int x, int y, int number, int r, int g, int b ) \n{\n\treturn gEngfuncs.pfnDrawCharacter( x, y, number, r, g, b ); \n}"
-char_replacement = "inline int TextMessageDrawChar( int x, int y, int number, int r, int g, int b ) \n{\n\tHudColorfulTransform(r, g, b);\n\treturn gEngfuncs.pfnDrawCharacter( x, y, number, r, g, b ); \n}"
-if util.count(char_anchor) != 1:
-    raise SystemExit("Could not uniquely locate text-character draw wrapper")
-util = util.replace(char_anchor, char_replacement, 1)
+static bool gunmodHudColorfulEnabled = false;
+static int gunmodHudColorfulColor = 0xFFFFFF;
 
-text_anchor = "inline void DrawSetTextColor( float r, float g, float b )\n{\n\tgEngfuncs.pfnDrawSetTextColor( r, g, b );\n}"
-text_replacement = "inline void DrawSetTextColor( float r, float g, float b )\n{\n\tint ri = static_cast<int>(r * 255.0f), gi = static_cast<int>(g * 255.0f), bi = static_cast<int>(b * 255.0f);\n\tHudColorfulTransform(ri, gi, bi);\n\tgEngfuncs.pfnDrawSetTextColor(ri / 255.0f, gi / 255.0f, bi / 255.0f);\n}"
-if util.count(text_anchor) != 1:
-    raise SystemExit("Could not uniquely locate DrawSetTextColor wrapper")
-util = util.replace(text_anchor, text_replacement, 1)
-
-renderer_anchor = '#include "hud_renderer.h"\n'
-renderer_inject = '''#include "hud_renderer.h"
-
-static cvar_t *hud_colorful_cvar = nullptr;
-static double hud_colorful_phase = 0.0;
+void HudColorfulSetState(int color, bool enabled)
+{
+	gunmodHudColorfulColor = color;
+	gunmodHudColorfulEnabled = enabled;
+}
 
 void HudColorfulTransform(int &r, int &g, int &b)
 {
-    if (!hud_colorful_cvar || hud_colorful_cvar->value == 0.0f)
-        return;
+	if (!gunmodHudColorfulEnabled)
+		return;
 
-    const int segment = static_cast<int>(hud_colorful_phase) % 6;
-    const int next = (segment + 1) % 6;
-    const float fraction = static_cast<float>(hud_colorful_phase - segment);
-    static const int palette[6][3] = {
-        {255, 0, 0}, {255, 255, 0}, {0, 255, 0},
-        {0, 255, 255}, {0, 0, 255}, {255, 0, 255}
-    };
-    const float base[3] = {
-        static_cast<float>(palette[segment][0]) * (1.0f - fraction) + palette[next][0] * fraction,
-        static_cast<float>(palette[segment][1]) * (1.0f - fraction) + palette[next][1] * fraction,
-        static_cast<float>(palette[segment][2]) * (1.0f - fraction) + palette[next][2] * fraction
-    };
-    r = (r * static_cast<int>(base[0])) / 255;
-    g = (g * static_cast<int>(base[1])) / 255;
-    b = (b * static_cast<int>(base[2])) / 255;
+	const int tintR = (gunmodHudColorfulColor >> 16) & 0xFF;
+	const int tintG = (gunmodHudColorfulColor >> 8) & 0xFF;
+	const int tintB = gunmodHudColorfulColor & 0xFF;
+	r = (r * tintR) / 255;
+	g = (g * tintG) / 255;
+	b = (b * tintB) / 255;
 }
-'''
-if renderer.count(renderer_anchor) != 1:
-    raise SystemExit("Could not uniquely locate hud_renderer.h include")
-renderer = renderer.replace(renderer_anchor, renderer_inject, 1)
+''',
+        "hud_renderer.h include",
+    )
+    renderer = replace_once(
+        renderer,
+        "void HudSpriteRenderer::SPR_SetInternal(HSPRITE hPic, int r, int g, int b) {\n\tsprite = hPic;",
+        "void HudSpriteRenderer::SPR_SetInternal(HSPRITE hPic, int r, int g, int b) {\n\tHudColorfulTransform(r, g, b);\n\tsprite = hPic;",
+        "SPR_SetInternal",
+    )
 
-init_anchor = "void HudSpriteRenderer::Init() {\n\torigSpriteEngfuncs.pfnSetCrosshair = gEngfuncs.pfnSetCrosshair;\n}"
-init_replacement = "void HudSpriteRenderer::Init() {\n\torigSpriteEngfuncs.pfnSetCrosshair = gEngfuncs.pfnSetCrosshair;\n\thud_colorful_cvar = CVAR_CREATE(\"hud_colorful\", \"0\", FCVAR_ARCHIVE);\n}"
-if renderer.count(init_anchor) != 1:
-    raise SystemExit("Could not uniquely locate HudSpriteRenderer::Init")
-renderer = renderer.replace(init_anchor, init_replacement, 1)
+    hud_msg = replace_once(
+        hud_msg,
+        '#include "soundscripts.h"\n',
+        '#include "soundscripts.h"\n\nvoid HudColorfulSetState(int color, bool enabled);\n',
+        "HUD message bridge declaration",
+    )
+    hud_msg = replace_once(
+        hud_msg,
+        "\tm_forcedHudDrawNoSuit = READ_BYTE();",
+        "\tconst int drawNoSuit = READ_BYTE();\n\tm_forcedHudDrawNoSuit = drawNoSuit & 0x7f;\n\tHudColorfulSetState(m_forcedHudColor, (drawNoSuit & 0x80) != 0);",
+        "PlTemplate optional server flag",
+    )
+    return util, renderer, hud_msg
 
-frame_anchor = "void HudSpriteRenderer::HUD_Frame(double time) {\n\t(void)time;\n\tRecalcHUDScale();"
-frame_replacement = "void HudSpriteRenderer::HUD_Frame(double time) {\n\t(void)time;\n\thud_colorful_phase = gEngfuncs.GetClientTime() * 0.35;\n\thud_colorful_phase -= static_cast<int>(hud_colorful_phase / 6.0) * 6.0;\n\tRecalcHUDScale();"
-if renderer.count(frame_anchor) != 1:
-    raise SystemExit("Could not uniquely locate HudSpriteRenderer::HUD_Frame")
-renderer = renderer.replace(frame_anchor, frame_replacement, 1)
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("cl_util_h", type=Path)
+    parser.add_argument("hud_renderer_cpp", type=Path)
+    parser.add_argument("hud_msg_cpp", type=Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    originals = [p.read_text(encoding="utf-8") for p in (args.cl_util_h, args.hud_renderer_cpp, args.hud_msg_cpp)]
+    updated = transform(*originals)
+    if args.check:
+        print("OK: client HUD color bridge can be applied")
+    else:
+        for path, content in zip((args.cl_util_h, args.hud_renderer_cpp, args.hud_msg_cpp), updated):
+            path.write_text(content, encoding="utf-8")
+        print("Injected server-driven HUD tint receiver; client no longer calculates its own rainbow phase")
+    return 0
 
-internal_anchor = "void HudSpriteRenderer::SPR_SetInternal(HSPRITE hPic, int r, int g, int b) {\n\tsprite = hPic;"
-internal_replacement = "void HudSpriteRenderer::SPR_SetInternal(HSPRITE hPic, int r, int g, int b) {\n\tHudColorfulTransform(r, g, b);\n\tsprite = hPic;"
-if renderer.count(internal_anchor) != 1:
-    raise SystemExit("Could not uniquely locate HudSpriteRenderer::SPR_SetInternal")
-renderer = renderer.replace(internal_anchor, internal_replacement, 1)
-
-util_path.write_text(util, encoding="utf-8")
-renderer_path.write_text(renderer, encoding="utf-8")
-print("Injected client-side hud_colorful CVar and rainbow sprite tint")
+if __name__ == "__main__":
+    raise SystemExit(main())

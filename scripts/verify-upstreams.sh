@@ -112,3 +112,13 @@ echo "Launcher and Android package configuration are intentionally left to the o
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
 
 python3 scripts/apply-featureful-player-transition.py upstream/halflife-featureful/dlls/player.cpp --check || fail "Featureful player transition adapter cannot apply cleanly"
+[[ -f scripts/apply-featureful-hud-colorful.py ]] || fail "Server-authoritative HUD color player hook is missing"
+grep -Fq 'apply-featureful-hud-colorful.py' scripts/build-android-baseline.sh || fail "Android build does not apply the server HUD color hook"
+grep -Fq 'PLAYER_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore Featureful player.cpp after HUD color injection"
+python3 scripts/apply-featureful-hud-colorful.py upstream/halflife-featureful/dlls/player.cpp --check || fail "Featureful server HUD color hook cannot apply cleanly"
+[[ -f scripts/apply-gunmod-hud-colorful.py ]] || fail "Server-driven HUD color client receiver is missing"
+grep -Fq 'apply-gunmod-hud-colorful.py' scripts/build-android-baseline.sh || fail "Android build does not inject the HUD color receiver"
+for backup in HUD_UTIL_BACKUP HUD_RENDERER_BACKUP HUD_MSG_BACKUP; do
+  grep -Fq "$backup" scripts/build-android-baseline.sh || fail "Android build does not restore temporary Featureful HUD source: $backup"
+done
+python3 scripts/apply-gunmod-hud-colorful.py upstream/halflife-featureful/cl_dll/cl_util.h upstream/halflife-featureful/cl_dll/hud_renderer.cpp upstream/halflife-featureful/cl_dll/hud_msg.cpp --check || fail "Featureful client HUD color receiver cannot apply cleanly"
