@@ -19,6 +19,7 @@ on:
       - "scripts/apply-featureful-world-precache.py"
       - "scripts/apply-featureful-player-transition.py"
       - "scripts/apply-gunmod-jumpkit-pm.py"
+      - "scripts/apply-gunmod-hud-colorful.py"
       - "scripts/apply-gunmod-physics-friction.py"
       - "port/gunmod/gravgun_physics.h"
       - "scripts/apply-featureful-weapon-registry.py"
