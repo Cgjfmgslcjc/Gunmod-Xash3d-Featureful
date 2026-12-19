@@ -1,4 +1,5 @@
 #include <cmath>
+#include <string>
 #include "pm_defs.h"
 #include "pm_movevars.h"
 #include "pm_shared.h"
@@ -31,11 +32,13 @@ constexpr float JUMPKIT_WALL_JUMP_OUTWARD = 220.0f;
 constexpr float JUMPKIT_WALL_JUMP_UPWARD = 250.0f;
 
 constexpr int JUMPKIT_SOUND_CHANNEL_BODY = 4; // GoldSrc CHAN_BODY
+
+bool IsGrounded(const playermove_s* move);
 constexpr float JUMPKIT_SOUND_ATTENUATION = 0.8f;
 
 static const char* const g_doubleJumpSounds[] =
 {
-    "sound/tf2/jumpjet_dj_1.wav",
+    "tf2/jumpjet_dj_1.wav",
     "sound/tf2/jumpjet_dj_2.wav",
     "sound/tf2/jumpjet_dj_3.wav"
 };
@@ -63,7 +66,7 @@ void AuditSoundGroup(playermove_s* move, const char* const* sounds,
 {
     for (int i = 0; i < count; ++i)
     {
-        available[i] = move->COM_FileSize && move->COM_FileSize(sounds[i]) > 0;
+        available[i] = move->COM_FileSize && move->COM_FileSize((std::string("sound/") + sounds[i]).c_str()) > 0;
         if (!available[i] && move->Con_Printf)
             move->Con_Printf("Gunmod Jump Kit: missing sound: %s\\n", sounds[i]);
     }
