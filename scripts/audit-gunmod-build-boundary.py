@@ -10,7 +10,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_hud_colorful.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -399,6 +399,32 @@ def main() -> int:
             failures.append(f"Featureful PM_Move Jump Kit hook is missing: {token}")
     if "apply-gunmod-jumpkit-pm.py" not in build_script or "PM_SHARED_BACKUP" not in build_script:
         failures.append("Android build must apply and restore the temporary Jump Kit PM_Move adapter")
+
+    hud_colorful_source = (GUNMOD / "gunmod_hud_colorful.cpp").read_text(encoding="utf-8")
+    for token in (
+        'cvar_t hud_colorful = {"hud_colorful", "0", FCVAR_SERVER};',
+        'cvar_t hud_colorful_speed = {"hud_colorful_speed", "0.35", FCVAR_SERVER};',
+        'REG_USER_MSG("GunmodHudColor", 4)',
+        'GunmodHudColorful_UpdatePlayer',
+        'HUD_COLOR_UPDATE_INTERVAL = 0.1f',
+    ):
+        if token not in hud_colorful_source:
+            failures.append(f"Server-authoritative HUD color controller is missing: {token}")
+    hud_patch = (ROOT / "scripts" / "apply-gunmod-hud-colorful.py").read_text(encoding="utf-8")
+    for token in (
+        'GunmodHudColor',
+        'HudColorfulSetState',
+        'HudColorfulTransform',
+        'GunmodHudColorful_UpdatePlayer(this);',
+        'HOOK_MESSAGE( GunmodHudColor );',
+    ):
+        if token not in hud_patch:
+            failures.append(f"HUD color client bridge/build adapter is missing: {token}")
+    if "apply-gunmod-hud-colorful.py" not in build_script:
+        failures.append("Android build must apply the temporary HUD color client bridge")
+    for backup in ("HUD_UTIL_BACKUP", "HUD_RENDERER_BACKUP", "HUD_CPP_BACKUP", "HUD_HEADER_BACKUP", "HUD_MSG_BACKUP"):
+        if backup not in build_script:
+            failures.append(f"Android build must restore upstream HUD source after build: {backup}")
 
     if "if(NOT TARGET server)" not in text:
         failures.append("CMake does not fail when the server target is absent")
