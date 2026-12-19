@@ -443,24 +443,22 @@ void ApplyDoubleJump(playermove_s* move)
         !(move->iuser4 & GUNMOD_JUMPKIT_DOUBLE_USED) &&
         !(move->iuser4 & GUNMOD_JUMPKIT_WALLRUN))
     {
-        Vector jumpDirection(
+        // Horizontal impulse is driven only by actual directional input.
+        // With no movement input, a double jump remains purely vertical and
+        // preserves the player's existing horizontal momentum unchanged.
+        Vector jumpWish(
             move->forward.x * move->cmd.forwardmove + move->right.x * move->cmd.sidemove,
             move->forward.y * move->cmd.forwardmove + move->right.y * move->cmd.sidemove,
             0.0f);
-        jumpDirection = Normalize2D(jumpDirection);
-        if (Length2D(jumpDirection) < 0.001f)
-            jumpDirection = Normalize2D(move->forward);
-
-        if (Length2D(jumpDirection) > 0.001f)
+        const float jumpWishSpeed = Length2D(jumpWish);
+        if (jumpWishSpeed > 0.001f)
         {
-            const float currentDirectionalSpeed = Dot2D(move->velocity, jumpDirection);
-            if (currentDirectionalSpeed < JUMPKIT_DOUBLE_JUMP_HORIZONTAL_SPEED)
-            {
-                const float horizontalBoost =
-                    JUMPKIT_DOUBLE_JUMP_HORIZONTAL_SPEED - currentDirectionalSpeed;
-                move->velocity.x += jumpDirection.x * horizontalBoost;
-                move->velocity.y += jumpDirection.y * horizontalBoost;
-            }
+            const Vector jumpDirection = Normalize2D(jumpWish);
+            // Apply an impulse instead of clamping to a fixed target speed:
+            // continued input in the same direction must add speed rather
+            // than becoming a no-op once the player already exceeds 250.
+            move->velocity.x += jumpDirection.x * JUMPKIT_DOUBLE_JUMP_HORIZONTAL_SPEED;
+            move->velocity.y += jumpDirection.y * JUMPKIT_DOUBLE_JUMP_HORIZONTAL_SPEED;
         }
         if (move->velocity.z < JUMPKIT_DOUBLE_JUMP_SPEED)
             move->velocity.z = JUMPKIT_DOUBLE_JUMP_SPEED;
