@@ -93,7 +93,7 @@ renderer = replace_once(
 message = replace_once(
     message,
     "int CHud::MsgFunc_PlTemplate(const char *pszName, int iSize, void *pbuf)\n{\n\tBEGIN_READ(pbuf, iSize);\n\n\tm_playerModel = READ_STRING();\n\tm_forcedHudColor = PackRGB(READ_COLOR());\n\tm_forcedHudColorNoSuit = PackRGB(READ_COLOR());\n\tm_forcedHudColorCritical = PackRGB(READ_COLOR());\n\tm_forcedHudDrawNoSuit = READ_BYTE();\n\n\treturn 1;\n}",
-    "int CHud::MsgFunc_PlTemplate(const char *pszName, int iSize, void *pbuf)\n{\n\tBEGIN_READ(pbuf, iSize);\n\n\tm_playerModel = READ_STRING();\n\tconst Color3 hudColor = READ_COLOR();\n\tm_forcedHudColor = PackRGB(hudColor);\n\tm_forcedHudColorNoSuit = PackRGB(READ_COLOR());\n\tm_forcedHudColorCritical = PackRGB(READ_COLOR());\n\tconst byte drawNoSuit = READ_BYTE();\n\tm_forcedHudDrawNoSuit = drawNoSuit & 0x7f;\n\tHudColorfulSetState((drawNoSuit & 0x80) != 0, hudColor.r, hudColor.g, hudColor.b);\n\n\treturn 1;\n}",
+    "int CHud::MsgFunc_PlTemplate(const char *pszName, int iSize, void *pbuf)\n{\n\tBEGIN_READ(pbuf, iSize);\n\n\tm_playerModel = READ_STRING();\n\tconst color24 hudColor = READ_COLOR();\n\tm_forcedHudColor = PackRGB(hudColor);\n\tm_forcedHudColorNoSuit = PackRGB(READ_COLOR());\n\tm_forcedHudColorCritical = PackRGB(READ_COLOR());\n\tconst byte drawNoSuit = READ_BYTE();\n\tm_forcedHudDrawNoSuit = drawNoSuit & 0x7f;\n\tHudColorfulSetState((drawNoSuit & 0x80) != 0, hudColor.r, hudColor.g, hudColor.b);\n\n\treturn 1;\n}",
     "PlTemplate message handler",
 )
 
