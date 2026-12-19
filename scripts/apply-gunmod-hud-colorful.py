@@ -73,7 +73,7 @@ if renderer.count(init_anchor) != 1:
 renderer = renderer.replace(init_anchor, init_replacement, 1)
 
 frame_anchor = "void HudSpriteRenderer::HUD_Frame(double time) {\n\t(void)time;\n\tRecalcHUDScale();"
-frame_replacement = "void HudSpriteRenderer::HUD_Frame(double time) {\n\thud_colorful_phase = time * 0.35;\n\thud_colorful_phase -= static_cast<int>(hud_colorful_phase / 6.0) * 6.0;\n\tRecalcHUDScale();"
+frame_replacement = "void HudSpriteRenderer::HUD_Frame(double time) {\n\t(void)time;\n\thud_colorful_phase = gEngfuncs.GetClientTime() * 0.35;\n\thud_colorful_phase -= static_cast<int>(hud_colorful_phase / 6.0) * 6.0;\n\tRecalcHUDScale();"
 if renderer.count(frame_anchor) != 1:
     raise SystemExit("Could not uniquely locate HudSpriteRenderer::HUD_Frame")
 renderer = renderer.replace(frame_anchor, frame_replacement, 1)
