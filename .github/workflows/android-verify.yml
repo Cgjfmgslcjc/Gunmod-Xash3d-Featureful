@@ -6,6 +6,7 @@ on:
       - main
       - 'work/**'
       - 'rewrite/gunmod-runtime-layer'
+      - 'fix/**'
   pull_request:
   workflow_dispatch:
 
