@@ -430,6 +430,9 @@ def main() -> int:
         "GunmodHudColorfulColor(gpGlobals->time)",
         "GunmodHudColorfulSend(player, GunmodHudColorfulColor(gpGlobals->time), true);",
         "state.nextUpdate = gpGlobals->time + 0.1f;",
+        "g_hudColorfulLastTime",
+        "gpGlobals->time < g_hudColorfulLastTime",
+        "g_hudColorfulSlots[i].nextUpdate = 0.0f;",
         "WRITE_BYTE(hudDrawNoSuit);",
         "hudDrawNoSuit |= 0x80;",
     ):
