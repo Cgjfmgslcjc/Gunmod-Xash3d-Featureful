@@ -36,7 +36,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/gunmod_placeholder_weapons.cpp"
     )
 
-    foreach(_source IN LISTS _gunmod_server_sources)
+    foreach(_source IN LISTS _gunmod_server_sources _gunmod_client_sources)
         if(NOT EXISTS "${_source}")
             message(FATAL_ERROR "Gunmod server source listed for build is missing: ${_source}")
         endif()
