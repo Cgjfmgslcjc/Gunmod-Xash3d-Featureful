@@ -331,7 +331,7 @@ def main() -> int:
         "JUMPKIT_WALL_ADHESION_DAMPING",
         "JUMPKIT_WALL_ADHESION_MAX_ACCEL",
         "void ApplyWallSlideVerticalControl(playermove_s* move)",
-        "JUMPKIT_WALL_SLIDE_MAX_FALL_SPEED",
+        "move->velocity.z = 0.0f;",
         "void ApplyWallRunTangentControl(playermove_s* move)",
         "move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE",
         "ApplyWallRunAdhesion(move, wallDistance);",
@@ -339,7 +339,9 @@ def main() -> int:
         "ApplyWallRunTangentControl(move);",
         "JUMPKIT_WALL_CONTACT_GRACE",
         "move->vuser3.x = CurrentTimeSeconds(move);",
-        "const float incomingWallSpeed = Dot2D(move->vuser3, wallNormal);",
+        "move->vuser2 = Vector(lastWallNormal.x, lastWallNormal.y, 1.0f);",
+        "if (FindWallAlongNormal(move, lockedNormal, lockedDistance))",
+        "if (addSpeed > 0.0f)",
     ):
         if token not in jumpkit_shared:
             failures.append(f"Wallrun contact/adhesion implementation is missing: {token}")
