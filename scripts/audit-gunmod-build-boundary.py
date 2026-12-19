@@ -13,9 +13,9 @@ EXPECTED = {
         "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
-        "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
+        "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp", "gunmod_placeholder_weapons.cpp",
     },
-    "client": set(),
+    "client": {"gunmod_placeholder_weapons.cpp"},
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
@@ -69,11 +69,6 @@ def main() -> int:
             if not (GUNMOD / source).is_file():
                 failures.append(f"{name} source does not exist: {source}")
 
-    if "target_sources(client PRIVATE" in text:
-        failures.append("Gunmod must not attach any source to the client target")
-    shared_units = lists["server"] & lists["client"]
-    if shared_units:
-        failures.append(f"Gunmod source units must not be shared with the client: {sorted(shared_units)}")
     # Functional testing defaults to ARM64, while the CI release matrix
     # independently builds and verifies every supported Android ABI.
     build_script = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
@@ -101,12 +96,10 @@ def main() -> int:
                  "big_cock.cpp", "big_cock_ammo.cpp", "jumpkit.cpp", "jumpkit_shared.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
 
-    placeholder_patch = (ROOT / "scripts" / "apply-featureful-weapon-placeholders.py").read_text(encoding="utf-8")
-    for token in ("class CPistol3 : public CPistol", "class CSMG3 : public CSMG", "class CRifle3 : public CRifle", "class CShotgun3 : public CShotgun2", "class CSniperRifle3 : public CSniperRifle2", "LINK_WEAPON_TO_CLASS(weapon_pistol3", "LINK_WEAPON_TO_CLASS(weapon_smg3", "LINK_WEAPON_TO_CLASS(weapon_rifle3", "LINK_WEAPON_TO_CLASS(weapon_shotgun3", "LINK_WEAPON_TO_CLASS(weapon_sniperrifle3"):
-        if token not in placeholder_patch:
-            failures.append(f"Featureful-style inherited weapon placeholder is missing: {token}")
-    if placeholder_patch.count("#ifndef CLIENT_DLL") != placeholder_patch.count("#endif // CLIENT_DLL"):
-        failures.append("Gunmod weapon placeholder guards are unbalanced")
+    placeholder_source = (GUNMOD / "gunmod_placeholder_weapons.cpp").read_text(encoding="utf-8")
+    for token in ("CConfigurableWeapon", "WEAPON_PISTOL3", "WEAPON_SMG3", "WEAPON_RIFLE3", "WEAPON_SHOTGUN3", "WEAPON_SNIPERRIFLE3", "models/v_9mmhandgun.mdl", "models/v_9mmAR.mdl", "models/v_gauss.mdl", "models/v_shotgun.mdl", "models/v_crossbow.mdl"):
+        if token not in placeholder_source:
+            failures.append(f"Configurable animated weapon placeholder source is incomplete: {token}")
     pm_patch = (ROOT / "scripts" / "apply-gunmod-jumpkit-pm.py").read_text(encoding="utf-8")
     if pm_patch.count("#ifndef CLIENT_DLL") != pm_patch.count("#endif"):
         failures.append("Jump Kit PM_Move hooks are not safely excluded from client builds")
@@ -208,8 +201,8 @@ def main() -> int:
     ):
         if token not in portal:
             failures.append(f"Portal Gun implementation is missing: {token}")
-    if lists["client"]:
-        failures.append("Gunmod client source list must be empty")
+    if lists["client"] != {"gunmod_placeholder_weapons.cpp"}:
+        failures.append("Only the shared configurable placeholder weapon metadata source may be attached to client")
     if "portalgun.cpp" not in lists["server"]:
         failures.append("Portal Gun implementation must be server-authoritative")
     if "WEAPON_PORTALGUN 36" not in (GUNMOD / "gunmod_weapon_ids.h").read_text(encoding="utf-8"):
@@ -393,8 +386,6 @@ def main() -> int:
 
     if "if(NOT TARGET server)" not in text:
         failures.append("CMake does not fail when the server target is absent")
-    if "target_sources(client" in text or "target_compile_definitions(client" in text:
-        failures.append("CMake modifies the Featureful client target")
 
     if failures:
         for failure in failures:
