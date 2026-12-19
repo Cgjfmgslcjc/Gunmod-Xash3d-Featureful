@@ -1,5 +1,5 @@
 # Gunmod extension build contract.
-# Gameplay extensions are server-authoritative; placeholder metadata is shared with the client.
+# All Gunmod gameplay and weapon registration is server-authoritative; the Featureful client is untouched.
 
 set_property(GLOBAL PROPERTY GUNMOD_EXTENSION_ROOT
     "${CMAKE_CURRENT_LIST_DIR}/../port/gunmod")
@@ -10,9 +10,7 @@ function(_gunmod_attach_extension_targets)
         message(FATAL_ERROR "Gunmod extension root does not exist: ${_gunmod_root}")
     endif()
 
-    set(_gunmod_client_sources
-        "${_gunmod_root}/gunmod_placeholder_weapons.cpp"
-    )
+    set(_gunmod_client_sources)
 
     set(_gunmod_server_sources
         "${_gunmod_root}/ar2.cpp"
@@ -33,7 +31,6 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/portalgun.cpp"
         "${_gunmod_root}/jumpkit.cpp"
         "${_gunmod_root}/jumpkit_shared.cpp"
-        "${_gunmod_root}/gunmod_placeholder_weapons.cpp"
     )
 
     foreach(_source IN LISTS _gunmod_server_sources _gunmod_client_sources)
@@ -42,30 +39,19 @@ function(_gunmod_attach_extension_targets)
         endif()
     endforeach()
 
-    if(NOT TARGET client)
-        message(FATAL_ERROR "Featureful client target missing before Gunmod placeholder metadata injection.")
-    endif()
-
     if(NOT TARGET server)
         message(FATAL_ERROR "Featureful server target missing before Gunmod injection.")
     endif()
 
     target_sources(server PRIVATE ${_gunmod_server_sources})
-    target_sources(client PRIVATE ${_gunmod_client_sources})
     target_include_directories(server PRIVATE
         "${_gunmod_root}" "${CMAKE_SOURCE_DIR}/dlls"
         "${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "${CMAKE_SOURCE_DIR}/common"
         "${CMAKE_SOURCE_DIR}/engine" "${CMAKE_SOURCE_DIR}/pm_shared"
         "${CMAKE_SOURCE_DIR}/game_shared" "${CMAKE_SOURCE_DIR}/public")
-    target_include_directories(client PRIVATE
-        "${_gunmod_root}" "${CMAKE_SOURCE_DIR}/dlls"
-        "${CMAKE_SOURCE_DIR}/dlls/wpn_shared" "${CMAKE_SOURCE_DIR}/common"
-        "${CMAKE_SOURCE_DIR}/engine" "${CMAKE_SOURCE_DIR}/pm_shared"
-        "${CMAKE_SOURCE_DIR}/game_shared" "${CMAKE_SOURCE_DIR}/public")
     target_compile_definitions(server PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_SERVER=1)
-    target_compile_definitions(client PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_CLIENT=1)
     message(STATUS "Gunmod server sources: ${_gunmod_server_sources}")
-    message(STATUS "Gunmod client placeholder metadata source: ${_gunmod_client_sources}")
+    message(STATUS "Gunmod client target: untouched")
 endfunction()
 
 get_property(_gunmod_deferred GLOBAL PROPERTY GUNMOD_EXTENSION_DEFERRED)
