@@ -365,6 +365,7 @@ struct GunmodHudColorfulSlotState
 };
 
 GunmodHudColorfulSlotState g_hudColorfulSlots[MAX_CLIENTS];
+float g_hudColorfulLastTime = -1.0f;
 
 Color3 GunmodHudColorfulColor(float time)
 {
@@ -431,6 +432,15 @@ void GunmodHudColor_Update(CBasePlayer* player)
     const int slot = ENTINDEX(player->edict()) - 1;
     if (slot < 0 || slot >= MAX_CLIENTS)
         return;
+
+    if (g_hudColorfulLastTime >= 0.0f && gpGlobals->time < g_hudColorfulLastTime)
+    {
+        // gpGlobals->time restarts on a map change; force an immediate sync
+        // instead of waiting for the previous map's nextUpdate timestamps.
+        for (int i = 0; i < MAX_CLIENTS; ++i)
+            g_hudColorfulSlots[i].nextUpdate = 0.0f;
+    }
+    g_hudColorfulLastTime = gpGlobals->time;
 
     GunmodHudColorfulSlotState& state = g_hudColorfulSlots[slot];
     const bool enabled = hud_colorful.value != 0.0f;
