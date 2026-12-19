@@ -75,7 +75,6 @@ public:
         return true;
     }
 };
-#endif // CLIENT_DLL
 
 """
 REG_ANCHOR = 'LINK_WEAPON_TO_CLASS(weapon_sniperrifle2, CSniperRifle2)\n'
@@ -84,7 +83,6 @@ LINK_WEAPON_TO_CLASS(weapon_smg3, CSMG3)
 LINK_WEAPON_TO_CLASS(weapon_rifle3, CRifle3)
 LINK_WEAPON_TO_CLASS(weapon_shotgun3, CShotgun3)
 LINK_WEAPON_TO_CLASS(weapon_sniperrifle3, CSniperRifle3)
-#endif // CLIENT_DLL
 """
 
 def transform(source: str) -> str:
