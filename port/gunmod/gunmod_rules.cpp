@@ -15,6 +15,7 @@ void GunmodPortalGun_OnMapTransition();
 #include "ar2_server.h"
 
 bool UTIL_PrecacheOtherWeapon(const char* szClassname);
+extern int gmsgPlTemplate;
 
 namespace
 {
@@ -88,8 +89,6 @@ struct GunmodHudColorState
 constexpr int GUNMOD_HUD_MAX_CLIENTS = 32;
 GunmodHudColorState g_hudColorStates[GUNMOD_HUD_MAX_CLIENTS + 1] = {};
 float g_hudColorLastTime = -1.0f;
-
-extern int gmsgPlTemplate;
 }
 
 static void GM_AllowWeapon()
