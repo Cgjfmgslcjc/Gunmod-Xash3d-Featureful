@@ -336,7 +336,7 @@ def main() -> int:
         "void ApplyWallRunTangentControl(playermove_s* move)",
         "move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE",
         "ApplyWallRunAdhesion(move, wallDistance);",
-        "ApplyWallRunVerticalStabilizer(move);",
+        "ApplyWallSlideVerticalControl(move);",
         "ApplyWallRunTangentControl(move);",
         "JUMPKIT_WALL_CONTACT_GRACE",
         "move->vuser3.x = move->time;",
