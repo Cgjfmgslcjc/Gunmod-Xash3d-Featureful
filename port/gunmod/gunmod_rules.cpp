@@ -5,6 +5,7 @@
 #include "game.h"
 #include "ammoregistry.h"
 #include "gunmod_rules.h"
+#include "gunmod_hud_colorful.h"
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 #include "flying_crowbar.h"
@@ -225,6 +226,7 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_coop_checkpoints);
     CVAR_REGISTER(&mp_unduck);
     CVAR_REGISTER(&mp_ar2_mp5);
+    GunmodHudColorful_Register();
     // Existing ammo types (including 9mm and 556) remain entirely under
     // Featureful's maxammo.cfg / ModFeatures configuration. Gunmod only
     // registers and configures ammo types that it adds itself.
