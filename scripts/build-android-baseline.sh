@@ -57,6 +57,7 @@ TRIGGERS_FILE="$FEATUREFUL/dlls/triggers.cpp"
 PM_SHARED_FILE="$FEATUREFUL/pm_shared/pm_shared.cpp"
 CL_UTIL_FILE="$FEATUREFUL/cl_dll/cl_util.h"
 HUD_RENDERER_FILE="$FEATUREFUL/cl_dll/hud_renderer.cpp"
+WEAPONS_SHARED_FILE="$FEATUREFUL/dlls/weapons_shared.cpp"
 GAME_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
 WORLD_BACKUP="$(mktemp)"
@@ -68,6 +69,7 @@ TRIGGERS_BACKUP="$(mktemp)"
 PM_SHARED_BACKUP="$(mktemp)"
 CL_UTIL_BACKUP="$(mktemp)"
 HUD_RENDERER_BACKUP="$(mktemp)"
+WEAPONS_SHARED_BACKUP="$(mktemp)"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
@@ -81,6 +83,7 @@ cp "$TRIGGERS_FILE" "$TRIGGERS_BACKUP"
 cp "$PM_SHARED_FILE" "$PM_SHARED_BACKUP"
 cp "$CL_UTIL_FILE" "$CL_UTIL_BACKUP"
 cp "$HUD_RENDERER_FILE" "$HUD_RENDERER_BACKUP"
+cp "$WEAPONS_SHARED_FILE" "$WEAPONS_SHARED_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_BACKUP" "$ROOT_GRADLE_FILE"
@@ -95,7 +98,8 @@ restore_featureful_gradle() {
   cp "$PM_SHARED_BACKUP" "$PM_SHARED_FILE"
   cp "$CL_UTIL_BACKUP" "$CL_UTIL_FILE"
   cp "$HUD_RENDERER_BACKUP" "$HUD_RENDERER_FILE"
-  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$CBASE_HEADER_BACKUP" "$TALKMONSTER_BACKUP" "$TRIGGERS_BACKUP" "$PM_SHARED_BACKUP" "$CL_UTIL_BACKUP" "$HUD_RENDERER_BACKUP"
+  cp "$WEAPONS_SHARED_BACKUP" "$WEAPONS_SHARED_FILE"
+  rm -f "$GRADLE_BACKUP" "$ROOT_GRADLE_BACKUP" "$GAME_BACKUP" "$MULTIPLAY_BACKUP" "$WORLD_BACKUP" "$PLAYER_BACKUP" "$CROWBAR_BACKUP" "$CBASE_HEADER_BACKUP" "$TALKMONSTER_BACKUP" "$TRIGGERS_BACKUP" "$PM_SHARED_BACKUP" "$CL_UTIL_BACKUP" "$HUD_RENDERER_BACKUP" "$WEAPONS_SHARED_BACKUP"
 }
 trap restore_featureful_gradle EXIT
 
@@ -103,6 +107,8 @@ trap restore_featureful_gradle EXIT
 # uses Featureful's own weapon-info table, so its standard ammo collection is retained.
 # will then discover them through AccessWeaponInfo, as in the original build.
 python3 "$ROOT/scripts/apply-featureful-weapon-registry.py" "$GAME_FILE"
+# Register the five inherited placeholder weapons in the server DLL only.
+python3 "$ROOT/scripts/apply-featureful-weapon-placeholders.py" "$WEAPONS_SHARED_FILE"
 python3 - "$GAME_FILE" <<'PY'
 from pathlib import Path
 import sys
