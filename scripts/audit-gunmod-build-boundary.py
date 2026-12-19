@@ -347,8 +347,8 @@ def main() -> int:
         failures.append("Wallrun adhesion must be applied exactly once per active pre-move frame")
     if "move->gravity = 0.001f;" in jumpkit_shared or "move->gravity = 0.0f;" in jumpkit_shared:
         failures.append("Wallrun must preserve world gravity and compensate through vertical stabilization")
-    if "JUMPKIT_WALL_RUN_DURATION" in jumpkit_shared or "ApplyWallRunTimedExit" in jumpkit_shared:
-        failures.append("Wallrun must remain active while wall contact is maintained; no arbitrary duration timeout")
+    if "JUMPKIT_WALL_RUN_DURATION = 1.75f" not in jumpkit_shared or "ApplyWallRunTimedExit(move);" not in jumpkit_shared:
+        failures.append("Wallrun must preserve the configured 1.75-second duration and timed exit")
     if "JUMPKIT_WALL_MAX_DURATION" in jumpkit_shared or "WALL_LOCKED" in jumpkit_shared:
         failures.append("Wallrun must not use obsolete locked-steering state")
 
