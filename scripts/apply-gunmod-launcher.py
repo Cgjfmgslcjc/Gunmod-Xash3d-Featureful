@@ -27,10 +27,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
-    private static final String PREF_NAME = \"gunmod_launcher\";
-    private static final String KEY_ARGV = \"launch_args\";
-    private static final String ENGINE_PACKAGE = \"su.xash.engine\";
-    private static final String TEST_ENGINE_PACKAGE = \"su.xash.engine.test\";
+    private static final String PREF_NAME = "gunmod_launcher";
+    private static final String KEY_ARGV = "launch_args";
+    private static final String ENGINE_PACKAGE = "su.xash.engine";
+    private static final String TEST_ENGINE_PACKAGE = "su.xash.engine.test";
     private SharedPreferences prefs;
     private TextView engineStatus;
 
@@ -50,15 +50,15 @@ public class MainActivity extends Activity {
         updateEngineStatus();
 
         findViewById(R.id.button_launch).setOnClickListener(v ->
-            startGame(prefs.getString(KEY_ARGV, \"-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0\").trim()));
+            startGame(prefs.getString(KEY_ARGV, "-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0").trim()));
         findViewById(R.id.button_arguments).setOnClickListener(v -> showArgumentsDialog());
         findViewById(R.id.button_features).setOnClickListener(v -> showFeatureGuide());
         findViewById(R.id.button_project).setOnClickListener(v ->
             startActivity(new Intent(Intent.ACTION_VIEW,
-                Uri.parse(\"https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful\"))));
+                Uri.parse("https://github.com/Cgjfmgslcjc/Gunmod-Xash3d-Featureful"))));
         findViewById(R.id.button_bilibili).setOnClickListener(v ->
             startActivity(new Intent(Intent.ACTION_VIEW,
-                Uri.parse(\"https://bili2233.cn/vTLOGCi\"))));
+                Uri.parse("https://bili2233.cn/vTLOGCi"))));
     }
 
     @Override
@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
     private void showArgumentsDialog() {
         EditText input = new EditText(this);
         input.setSingleLine(true);
-        input.setText(prefs.getString(KEY_ARGV, \"-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0\"));
+        input.setText(prefs.getString(KEY_ARGV, "-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0"));
         input.setSelection(input.getText().length());
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         input.setPadding(pad, pad, pad, pad);
@@ -140,7 +140,7 @@ public class MainActivity extends Activity {
                     .setMessage(R.string.engine_not_found_msg)
                     .setPositiveButton(R.string.download, (dialog, which) ->
                         startActivity(new Intent(Intent.ACTION_VIEW,
-                            Uri.parse(\"https://github.com/FWGS/xash3d-fwgs/releases/tag/continuous\"))))
+                            Uri.parse("https://github.com/FWGS/xash3d-fwgs/releases/tag/continuous"))))
                     .setNegativeButton(R.string.cancel, null)
                     .show();
                 return;
@@ -148,11 +148,11 @@ public class MainActivity extends Activity {
         }
 
         Intent intent = new Intent();
-        intent.setComponent(new ComponentName(pkg, \"su.xash.engine.XashActivity\"));
-        intent.putExtra(\"gamedir\", \"valve\");
-        intent.putExtra(\"gamelibdir\", getApplicationInfo().nativeLibraryDir);
-        intent.putExtra(\"argv\", argv);
-        intent.putExtra(\"package\", getPackageName());
+        intent.setComponent(new ComponentName(pkg, "su.xash.engine.XashActivity"));
+        intent.putExtra("gamedir", "valve");
+        intent.putExtra("gamelibdir", getApplicationInfo().nativeLibraryDir);
+        intent.putExtra("argv", argv);
+        intent.putExtra("package", getPackageName());
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent);
     }
