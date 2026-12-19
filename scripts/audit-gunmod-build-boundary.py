@@ -399,6 +399,42 @@ def main() -> int:
             failures.append(f"Featureful PM_Move Jump Kit hook is missing: {token}")
     if "apply-gunmod-jumpkit-pm.py" not in build_script or "PM_SHARED_BACKUP" not in build_script:
         failures.append("Android build must apply and restore the temporary Jump Kit PM_Move adapter")
+    if "apply-featureful-hud-colorful.py" not in build_script or "PLAYER_BACKUP" not in build_script:
+        failures.append("Android build must apply and restore the server-side HUD color update hook")
+    if "apply-gunmod-hud-colorful.py" not in build_script:
+        failures.append("Android build must inject the client HUD color receiver")
+    for backup in ("HUD_UTIL_BACKUP", "HUD_RENDERER_BACKUP", "HUD_MSG_BACKUP"):
+        if backup not in build_script:
+            failures.append(f"Android build must restore temporary Featureful HUD source: {backup}")
+
+    hud_hook = (ROOT / "scripts" / "apply-featureful-hud-colorful.py").read_text(encoding="utf-8")
+    for token in ("GunmodHudColor_Update(this);", "CBasePlayer::PreThink()", "SetMovementMode();"):
+        if token not in hud_hook:
+            failures.append(f"Server HUD color player hook is missing: {token}")
+    hud_client = (ROOT / "scripts" / "apply-gunmod-hud-colorful.py").read_text(encoding="utf-8")
+    for token in (
+        "HudColorfulSetState",
+        "m_forcedHudDrawNoSuit = drawNoSuit & 0x7f;",
+        "(drawNoSuit & 0x80) != 0",
+        "HudColorfulTransform(r, g, b);",
+    ):
+        if token not in hud_client:
+            failures.append(f"Server-driven HUD color receiver is missing: {token}")
+    if "GetClientTime" in hud_client or 'CVAR_CREATE("hud_colorful"' in hud_client:
+        failures.append("HUD rainbow phase must not be calculated or enabled by a client-side CVar")
+    for token in (
+        'cvar_t hud_colorful = {"hud_colorful", "0", FCVAR_SERVER};',
+        'cvar_t hud_colorful_speed = {"hud_colorful_speed", "0.35", FCVAR_SERVER};',
+        "CVAR_REGISTER(&hud_colorful);",
+        "GunmodHudColor_Update(CBasePlayer* player)",
+        "GunmodHudColorfulColor(gpGlobals->time)",
+        "GunmodHudColorfulSend(player, GunmodHudColorfulColor(gpGlobals->time), true);",
+        "state.nextUpdate = gpGlobals->time + 0.1f;",
+        "WRITE_BYTE(hudDrawNoSuit);",
+        "hudDrawNoSuit |= 0x80;",
+    ):
+        if token not in rules:
+            failures.append(f"Server-authoritative HUD colorful implementation is missing: {token}")
 
     if "if(NOT TARGET server)" not in text:
         failures.append("CMake does not fail when the server target is absent")
