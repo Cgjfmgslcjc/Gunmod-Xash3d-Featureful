@@ -3,6 +3,7 @@
 class CBasePlayer;
 
 void GunmodRules_RegisterCVars();
+void GunmodHudColor_Update(CBasePlayer* player);
 bool GunmodRules_PrecacheWeapons();
 bool GunmodRules_UseCustomSpawnLoadout();
 bool GunmodRules_TolchockEnabled();
