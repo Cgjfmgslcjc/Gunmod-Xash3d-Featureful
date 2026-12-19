@@ -22,14 +22,14 @@ if util.count(fill_anchor) != 1:
     raise SystemExit("Could not uniquely locate FillRGBA inline wrapper")
 util = util.replace(fill_anchor, fill_replacement, 1)
 
-char_anchor = "inline int TextMessageDrawChar( int x, int y, int number, int r, int g, int b ) \\n{\\n\\treturn gEngfuncs.pfnDrawCharacter( x, y, number, r, g, b ); \\n}"
-char_replacement = "inline int TextMessageDrawChar( int x, int y, int number, int r, int g, int b ) \\n{\\n\\tHudColorfulTransform(r, g, b);\\n\\treturn gEngfuncs.pfnDrawCharacter( x, y, number, r, g, b ); \\n}"
+char_anchor = "inline int TextMessageDrawChar( int x, int y, int number, int r, int g, int b ) \n{\n\treturn gEngfuncs.pfnDrawCharacter( x, y, number, r, g, b ); \n}"
+char_replacement = "inline int TextMessageDrawChar( int x, int y, int number, int r, int g, int b ) \n{\n\tHudColorfulTransform(r, g, b);\n\treturn gEngfuncs.pfnDrawCharacter( x, y, number, r, g, b ); \n}"
 if util.count(char_anchor) != 1:
     raise SystemExit("Could not uniquely locate text-character draw wrapper")
 util = util.replace(char_anchor, char_replacement, 1)
 
-text_anchor = "inline void DrawSetTextColor( float r, float g, float b )\\n{\\n\\tgEngfuncs.pfnDrawSetTextColor( r, g, b );\\n}"
-text_replacement = "inline void DrawSetTextColor( float r, float g, float b )\\n{\\n\\tint ri = static_cast<int>(r * 255.0f), gi = static_cast<int>(g * 255.0f), bi = static_cast<int>(b * 255.0f);\\n\\tHudColorfulTransform(ri, gi, bi);\\n\\tgEngfuncs.pfnDrawSetTextColor(ri / 255.0f, gi / 255.0f, bi / 255.0f);\\n}"
+text_anchor = "inline void DrawSetTextColor( float r, float g, float b )\n{\n\tgEngfuncs.pfnDrawSetTextColor( r, g, b );\n}"
+text_replacement = "inline void DrawSetTextColor( float r, float g, float b )\n{\n\tint ri = static_cast<int>(r * 255.0f), gi = static_cast<int>(g * 255.0f), bi = static_cast<int>(b * 255.0f);\n\tHudColorfulTransform(ri, gi, bi);\n\tgEngfuncs.pfnDrawSetTextColor(ri / 255.0f, gi / 255.0f, bi / 255.0f);\n}"
 if util.count(text_anchor) != 1:
     raise SystemExit("Could not uniquely locate DrawSetTextColor wrapper")
 util = util.replace(text_anchor, text_replacement, 1)
