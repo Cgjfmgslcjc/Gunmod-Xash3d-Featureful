@@ -2187,7 +2187,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
             if (entryForward.Length() < 1.0f)
                 entryForward = Vector(1.0f, 0.0f, 0.0f);
             entryForward = entryForward.Normalize();
-            entryVelocity = entryForward * BOT_MOVE_SPEED;
+            entryVelocity = entryForward * 110.0f;
         }
 
         Vector exitVelocity;
