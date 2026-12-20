@@ -2411,11 +2411,21 @@ bool IsElevatorMover(CBaseEntity* entity, const edict_t* bot, const edict_t* ene
     const bool risingDoor = (!std::strcmp(classname, "func_door") ||
         !std::strcmp(classname, "func_door_rotating")) &&
         entity->pev->movedir.z > 0.35f;
-    if (!platform && !risingDoor)
-        return false;
     if (platform)
         return entity->pev->origin.z > bot->v.origin.z + 32.0f;
-    return risingDoor && enemy->v.origin.z > bot->v.origin.z + 96.0f;
+    if (risingDoor)
+        return enemy->v.origin.z > bot->v.origin.z + 96.0f;
+    if (!std::strcmp(classname, "func_train") && !FStringNull(entity->pev->target)) {
+        const char* nextCorner = STRING(entity->pev->target);
+        CBaseEntity* corner = nullptr;
+        while ((corner = UTIL_FindEntityByClassname(corner, "path_corner")) != nullptr) {
+            if (corner->pev && !FStringNull(corner->pev->targetname) &&
+                std::strcmp(STRING(corner->pev->targetname), nextCorner) == 0 &&
+                corner->pev->origin.z > bot->v.origin.z + 32.0f)
+                return true;
+        }
+    }
+    return false;
 }
 
 bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
@@ -2485,7 +2495,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
     float bestScore = 1.0e30f;
     const char* buttonClasses[] = {"func_button", "func_rot_button"};
     const char* moverClasses[] = {
-        "func_plat", "func_platrot", "func_door", "func_door_rotating"
+        "func_plat", "func_platrot", "func_door", "func_door_rotating", "func_train"
     };
 
     for (unsigned int bi = 0; bi < sizeof(buttonClasses) / sizeof(buttonClasses[0]); ++bi) {
