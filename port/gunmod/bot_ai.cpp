@@ -1559,7 +1559,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         // must intersect the current arc, and the transformed exit must have a
         // clear, safe predicted landing near the opponent.
         if (!(bot->v.flags & FL_ONGROUND) && enemyDistance > 600.0f &&
-            state.portalChainCount < 3)
+            state.portalChainCount < 5)
         {
             ++state.portalChainCount;
             state.portalStage = 1;
