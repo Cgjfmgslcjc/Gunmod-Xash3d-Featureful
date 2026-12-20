@@ -215,7 +215,7 @@ bool HasLineOfSight(edict_t* observer, edict_t* target) {
 }
 
 edict_t* FindEnemy(edict_t* bot) {
-    if (!bot || !g_pGameRules || g_pGameRules->IsCoOp())
+    if (!bot || !g_pGameRules || !gpGlobals)
         return nullptr;
 
     CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
@@ -224,6 +224,29 @@ edict_t* FindEnemy(edict_t* bot) {
 
     edict_t* best = nullptr;
     float bestDistance = BOT_MAX_SIGHT * BOT_MAX_SIGHT;
+
+    if (g_pGameRules->IsCoOp()) {
+        // In Co-op, target hostile server-side monsters rather than players.
+        // The SDK relationship table keeps allied scientists and guards safe.
+        CBaseEntity* candidate = nullptr;
+        while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, BOT_MAX_SIGHT)) != nullptr) {
+            if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
+                !candidate->IsFullyAlive() || (candidate->pev->flags & FL_NOTARGET))
+                continue;
+
+            const int relation = botPlayer->IRelationship(candidate);
+            if (relation < R_DL || !botPlayer->FVisible(candidate))
+                continue;
+
+            const float distance = DistanceSquared(bot->v.origin, candidate->pev->origin);
+            if (distance >= bestDistance)
+                continue;
+            best = candidate->edict();
+            bestDistance = distance;
+        }
+        return best;
+    }
+
     for (int i = 1; i <= gpGlobals->maxClients; ++i) {
         edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
         if (!candidate || candidate == bot || !IsValidPlayer(candidate))
