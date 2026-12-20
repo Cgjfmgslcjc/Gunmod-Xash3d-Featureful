@@ -2359,7 +2359,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         // while still airborne. Every hop is ballistic: the next entry portal
         // must intersect the current arc, and the transformed exit must have a
         // clear, safe predicted landing near the opponent.
-chain        if (enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f)
+        if (enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f)
         {
             ResetPortalAssault(state);
             return false;
