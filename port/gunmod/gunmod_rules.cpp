@@ -79,6 +79,7 @@ cvar_t mp_unduck = {"mp_unduck", "0", FCVAR_SERVER};
 cvar_t mp_ar2_mp5 = {"mp_ar2_mp5", "0", FCVAR_SERVER};
 cvar_t hud_colorful = {"hud_colorful", "0", FCVAR_SERVER};
 cvar_t hud_colorful_speed = {"hud_colorful_speed", "0.35", FCVAR_SERVER};
+cvar_t hud_colorful_mode = {"hud_colorful_mode", "0", FCVAR_SERVER};
 }
 
 static void GM_AllowWeapon()
@@ -231,6 +232,7 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_ar2_mp5);
     CVAR_REGISTER(&hud_colorful);
     CVAR_REGISTER(&hud_colorful_speed);
+    CVAR_REGISTER(&hud_colorful_mode);
     // Existing ammo types (including 9mm and 556) remain entirely under
     // Featureful's maxammo.cfg / ModFeatures configuration. Gunmod only
     // registers and configures ammo types that it adds itself.
@@ -367,34 +369,109 @@ struct GunmodHudColorfulSlotState
 GunmodHudColorfulSlotState g_hudColorfulSlots[MAX_CLIENTS];
 float g_hudColorfulLastTime = -1.0f;
 
-Color3 GunmodHudColorfulColor(float time)
+Color3 GunmodHudColorfulColor(float time, int slot)
 {
-    static const int palette[6][3] =
-    {
-        {255, 0, 0},
-        {255, 255, 0},
-        {0, 255, 0},
-        {0, 255, 255},
-        {0, 0, 255},
-        {255, 0, 255}
-    };
-
     float speed = hud_colorful_speed.value;
     if (speed < 0.0f)
         speed = 0.0f;
     if (speed > 5.0f)
         speed = 5.0f;
 
-    float phase = time * speed;
-    phase -= static_cast<int>(phase / 6.0f) * 6.0f;
-    const int segment = static_cast<int>(phase);
-    const int next = (segment + 1) % 6;
-    const float fraction = phase - segment;
+    const int mode = static_cast<int>(hud_colorful_mode.value);
+    const float phase = time * speed;
+    const float wave = 0.5f + 0.5f * sinf(phase * 6.28318530718f);
+    const float brightness = 0.25f + 0.75f * wave;
 
-    return Color3(
-        static_cast<int>(palette[segment][0] * (1.0f - fraction) + palette[next][0] * fraction),
-        static_cast<int>(palette[segment][1] * (1.0f - fraction) + palette[next][1] * fraction),
-        static_cast<int>(palette[segment][2] * (1.0f - fraction) + palette[next][2] * fraction));
+    static const int rainbow[6][3] =
+    {
+        {255, 0, 0}, {255, 255, 0}, {0, 255, 0},
+        {0, 255, 255}, {0, 0, 255}, {255, 0, 255}
+    };
+    static const int gradient[8][3] =
+    {
+        {255, 40, 40}, {255, 150, 30}, {255, 235, 60}, {70, 230, 90},
+        {30, 220, 220}, {45, 100, 255}, {150, 65, 230}, {255, 80, 180}
+    };
+    // Modes 5-13: red, orange, yellow, green, cyan, blue, purple, pink, grayscale.
+    static const int families[9][3] =
+    {
+        {255, 35, 45}, {255, 125, 25}, {255, 225, 35},
+        {35, 210, 75}, {25, 210, 210}, {40, 95, 255},
+        {150, 55, 230}, {255, 75, 175}, {255, 255, 255}
+    };
+
+    int r = 0, g = 0, b = 0;
+    if (mode == 0)
+    {
+        float p = phase;
+        p -= floorf(p / 6.0f) * 6.0f;
+        const int segment = static_cast<int>(p);
+        const int next = (segment + 1) % 6;
+        const float fraction = p - segment;
+        r = static_cast<int>(rainbow[segment][0] * (1.0f - fraction) + rainbow[next][0] * fraction);
+        g = static_cast<int>(rainbow[segment][1] * (1.0f - fraction) + rainbow[next][1] * fraction);
+        b = static_cast<int>(rainbow[segment][2] * (1.0f - fraction) + rainbow[next][2] * fraction);
+    }
+    else if (mode == 1)
+    {
+        // Cyan breathing: smoothly move between a dim and bright version.
+        r = static_cast<int>(20 * brightness);
+        g = static_cast<int>(190 * brightness);
+        b = static_cast<int>(255 * brightness);
+    }
+    else if (mode == 2)
+    {
+        // Independent RGB pulses with phase offsets.
+        r = static_cast<int>(255.0f * (0.5f + 0.5f * sinf(phase * 6.28318530718f)));
+        g = static_cast<int>(255.0f * (0.5f + 0.5f * sinf((phase - 0.333333f) * 6.28318530718f)));
+        b = static_cast<int>(255.0f * (0.5f + 0.5f * sinf((phase - 0.666667f) * 6.28318530718f)));
+    }
+    else if (mode == 3)
+    {
+        // Smoothly interpolate through a curated multi-color gradient.
+        float p = phase;
+        p -= floorf(p / 8.0f) * 8.0f;
+        const int segment = static_cast<int>(p);
+        const int next = (segment + 1) % 8;
+        const float fraction = p - segment;
+        r = static_cast<int>(gradient[segment][0] * (1.0f - fraction) + gradient[next][0] * fraction);
+        g = static_cast<int>(gradient[segment][1] * (1.0f - fraction) + gradient[next][1] * fraction);
+        b = static_cast<int>(gradient[segment][2] * (1.0f - fraction) + gradient[next][2] * fraction);
+    }
+    else if (mode == 4)
+    {
+        // Deterministic pseudo-random color changes; each client gets a distinct sequence.
+        const unsigned int step = static_cast<unsigned int>(floorf(time * (speed > 0.0f ? speed : 0.1f)));
+        unsigned int hash = step * 1664525u + static_cast<unsigned int>(slot + 1) * 1013904223u;
+        hash ^= hash >> 16;
+        hash *= 2246822519u;
+        hash ^= hash >> 13;
+        r = 64 + static_cast<int>(hash & 0xBFu);
+        g = 64 + static_cast<int>((hash >> 8) & 0xBFu);
+        b = 64 + static_cast<int>((hash >> 16) & 0xBFu);
+    }
+    else if (mode >= 5 && mode <= 13)
+    {
+        const int family = mode - 5;
+        const float level = family == 8 ? brightness : brightness;
+        r = static_cast<int>(families[family][0] * level);
+        g = static_cast<int>(families[family][1] * level);
+        b = static_cast<int>(families[family][2] * level);
+    }
+    else
+    {
+        // Unknown mode values safely fall back to the original rainbow mode.
+        float p = phase;
+        p -= floorf(p / 6.0f) * 6.0f;
+        const int segment = static_cast<int>(p);
+        const int next = (segment + 1) % 6;
+        const float fraction = p - segment;
+        r = static_cast<int>(rainbow[segment][0] * (1.0f - fraction) + rainbow[next][0] * fraction);
+        g = static_cast<int>(rainbow[segment][1] * (1.0f - fraction) + rainbow[next][1] * fraction);
+        b = static_cast<int>(rainbow[segment][2] * (1.0f - fraction) + rainbow[next][2] * fraction);
+    }
+
+    return Color3(r, g, b);
 }
 
 void GunmodHudColorfulSend(CBasePlayer* player, const Color3& color, bool enabled)
@@ -459,7 +536,7 @@ void GunmodHudColor_Update(CBasePlayer* player)
     if (gpGlobals->time < state.nextUpdate)
         return;
 
-    GunmodHudColorfulSend(player, GunmodHudColorfulColor(gpGlobals->time), true);
+    GunmodHudColorfulSend(player, GunmodHudColorfulColor(gpGlobals->time, slot), true);
     state.initialized = true;
     state.enabled = true;
     state.nextUpdate = gpGlobals->time + 0.1f;
