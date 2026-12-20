@@ -10,6 +10,7 @@
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
+extern void GunmodPortalGun_ClearBotPortals(CBasePlayer* player);
 extern bool GunmodPortalGun_GetBotPortalState(CBasePlayer* player,
     Vector& blueOrigin, Vector& blueNormal, bool& bluePlaced,
     Vector& orangeOrigin, Vector& orangeNormal, bool& orangePlaced);
@@ -1799,6 +1800,11 @@ bool PredictPortalLanding(edict_t* bot, const Vector& origin,
 
 void ResetPortalAssault(BotState& state)
 {
+    if (state.entity && !state.entity->free && state.entity->pvPrivateData) {
+        CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&state.entity->v);
+        if (player)
+            GunmodPortalGun_ClearBotPortals(player);
+    }
     state.portalStage = 0;
     state.portalCrowbarThrows = 0;
     state.portalTeleportSerial = 0;
@@ -2204,6 +2210,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         if (GunmodPortalGun_GetBotTeleportSerial(player) != state.portalTeleportSerial) {
             // The bot can fall through the newly mounted floor portal while
             // the AI is waiting for placement confirmation.
+            GunmodPortalGun_ClearBotPortals(player);
             state.portalStage = 6;
         } else {
         Vector entryForward;
@@ -2272,6 +2279,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
     if (state.portalStage == 4)
     {
         if (GunmodPortalGun_GetBotTeleportSerial(player) != state.portalTeleportSerial) {
+            GunmodPortalGun_ClearBotPortals(player);
             state.portalStage = 6;
         }
         else if (DistanceSquared(bot->v.origin, state.portalEntryOrigin) < 105.0f * 105.0f)
@@ -2323,6 +2331,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         const unsigned int teleportSerial = GunmodPortalGun_GetBotTeleportSerial(player);
         if (teleportSerial != state.portalTeleportSerial) {
             state.portalTeleportSerial = teleportSerial;
+            GunmodPortalGun_ClearBotPortals(player);
             state.portalStage = 6;
         }
         else if (now > state.portalDeadline)
