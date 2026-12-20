@@ -294,6 +294,28 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
         floorDelta >= -18.0f && floorDelta <= 48.0f;
 }
 
+bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
+    static const float offsets[] = {45.0f, -45.0f, 90.0f, -90.0f, 135.0f, -135.0f, 180.0f};
+    float bestScore = -1.0f;
+    bool found = false;
+    for (unsigned int i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
+        const float candidateYaw = NormalizeAngle(currentYaw + offsets[i]);
+        bool blocked = false;
+        bool safeFloor = false;
+        TraceForwardAndFloor(bot, candidateYaw, blocked, safeFloor);
+        if (blocked || !safeFloor)
+            continue;
+        const float score = 100.0f - std::fabs(offsets[i]) +
+            g_engfuncs.pfnRandomFloat(0.0f, 8.0f);
+        if (!found || score > bestScore) {
+            found = true;
+            bestScore = score;
+            resultYaw = candidateYaw;
+        }
+    }
+    return found;
+}
+
 void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMove, unsigned short& buttons) {
     edict_t* bot = state.entity;
     if (now >= state.nextWander) {
@@ -305,10 +327,19 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
     bool safeFloor = false;
     TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
     if (blocked || !safeFloor) {
-        state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(95.0f, 165.0f));
-        state.nextWander = now + g_engfuncs.pfnRandomFloat(0.8f, 2.0f);
-        forwardMove = 0.0f;
-        sideMove = state.strafeSign * 120.0f;
+        float escapeYaw = state.yaw;
+        if (FindSafeHeading(bot, state.yaw, escapeYaw)) {
+            state.yaw = escapeYaw;
+            state.nextWander = now + g_engfuncs.pfnRandomFloat(1.0f, 1.8f);
+            forwardMove = BOT_MOVE_SPEED * 0.48f;
+            sideMove = 0.0f;
+        } else {
+            // No locally safe heading: stop, reverse course, and retry later.
+            state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(150.0f, 210.0f));
+            state.nextWander = now + g_engfuncs.pfnRandomFloat(0.8f, 1.4f);
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+        }
         return;
     }
 
