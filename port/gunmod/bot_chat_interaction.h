@@ -1,0 +1,42 @@
+#pragma once
+
+namespace GunmodBot {
+
+enum class BotChatInteraction : unsigned char {
+    None,
+    Greeting,
+    Insult
+};
+
+enum {
+    MAX_BOT_CHAT_CLIENTS = 32
+};
+
+struct BotChatInteractionState {
+    float nextGlobalReplyTime;
+    float nextBotReplyTime[MAX_BOT_CHAT_CLIENTS];
+    float nextSenderReplyTime[MAX_BOT_CHAT_CLIENTS];
+    unsigned int lastEventToken[MAX_BOT_CHAT_CLIENTS];
+};
+
+void BotChat_ResetInteractionState(BotChatInteractionState* state);
+
+// Only greetings are allowed to be generic. Insults require an explicit
+// bot name, the word "bot", or "机器人" in the same message.
+BotChatInteraction BotChat_ClassifyPlayerMessage(const char* message, const char* botName);
+
+// Select exactly one candidate before calling the reply gate.
+int BotChat_SelectInteractionResponder(const unsigned char* botSlots,
+    unsigned int botCount, unsigned int eventRandom);
+
+// A bot-originated message is always rejected. eventToken must identify one
+// incoming human chat event and remain unchanged for that event.
+bool BotChat_TryClaimInteraction(BotChatInteractionState* state,
+    unsigned int senderSlot, unsigned int responderSlot,
+    unsigned int eventToken, float now, unsigned int eventRandom,
+    bool senderIsBot);
+
+const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
+    BotLanguage language, unsigned int eventRandom);
+
+}
