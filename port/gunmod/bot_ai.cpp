@@ -63,6 +63,7 @@ struct BotState {
     int gaussJumpStage;
     int portalStage;
     int portalCrowbarThrows;
+    int portalChainCount;
     float portalDeadline;
     float portalCrowbarNextThrow;
     Vector portalEntryOrigin;
@@ -1119,71 +1120,144 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
     if (!bot || !enemy)
         return false;
     const Vector start = bot->v.origin + bot->v.view_ofs;
-    Vector toEnemy = enemy->v.origin + enemy->v.view_ofs * 0.55f - start;
+    const Vector target = enemy->v.origin + enemy->v.view_ofs * 0.55f;
+    Vector toEnemy = target - start;
     const float targetDistance = std::sqrt(toEnemy.x * toEnemy.x + toEnemy.y * toEnemy.y);
     if (targetDistance < 1.0f)
         return false;
+
     const float baseYaw = std::atan2(toEnemy.y, toEnemy.x);
-    static const float yawOffsets[] = {0.0f, -18.0f, 18.0f, -36.0f, 36.0f, -58.0f, 58.0f, -82.0f, 82.0f};
+    static const float yawOffsets[] = {
+        0.0f, -18.0f, 18.0f, -36.0f, 36.0f, -58.0f, 58.0f,
+        -82.0f, 82.0f, -112.0f, 112.0f, 150.0f, -150.0f
+    };
+    static const float pitchOffsets[] = {
+        0.0f, -18.0f, 18.0f, -36.0f, 36.0f, -54.0f, 54.0f
+    };
+
     float bestScore = 1.0e30f;
     bool found = false;
-
-    for (unsigned int i = 0; i < sizeof(yawOffsets) / sizeof(yawOffsets[0]); ++i)
+    for (unsigned int yi = 0; yi < sizeof(yawOffsets) / sizeof(yawOffsets[0]); ++yi)
     {
-        const float yaw = baseYaw + yawOffsets[i] * 0.01745329252f;
-        const Vector direction(std::cos(yaw), std::sin(yaw), 0.0f);
-        const float rayLength = entryWall ? 520.0f : 2600.0f;
-        const Vector end = start + direction * rayLength;
-        TraceResult trace;
-        UTIL_TraceLine(start, end, ignore_monsters, bot, &trace);
-        if (trace.fStartSolid || trace.flFraction >= 0.995f || !trace.pHit ||
-            trace.pHit->v.solid != SOLID_BSP)
-            continue;
-
-        const float distance = (trace.vecEndPos - start).Length();
-        if (std::fabs(trace.vecPlaneNormal.z) > 0.42f)
-            continue;
-
-        float score = 0.0f;
-        if (entryWall)
+        for (unsigned int pi = 0; pi < sizeof(pitchOffsets) / sizeof(pitchOffsets[0]); ++pi)
         {
-            if (distance < 115.0f || distance > 430.0f)
+            const float yaw = baseYaw + yawOffsets[yi] * 0.01745329252f;
+            const float pitch = pitchOffsets[pi] * 0.01745329252f;
+            const float cp = std::cos(pitch);
+            const Vector direction(cp * std::cos(yaw), cp * std::sin(yaw), -std::sin(pitch));
+            const float rayLength = entryWall ? 720.0f : 3000.0f;
+            TraceResult trace;
+            UTIL_TraceLine(start, start + direction * rayLength, ignore_monsters, bot, &trace);
+            if (trace.fStartSolid || trace.flFraction >= 0.995f || !trace.pHit ||
+                trace.pHit->v.solid != SOLID_BSP)
                 continue;
-            score = std::fabs(distance - 245.0f) + std::fabs(yawOffsets[i]) * 1.8f;
-        }
-        else
-        {
-            const Vector fromEnemy = trace.vecEndPos - enemy->v.origin;
-            const float enemyDistance = fromEnemy.Length();
-            const Vector fromStart = trace.vecEndPos - start;
-            const float projection = fromStart.x * toEnemy.x / targetDistance +
-                                     fromStart.y * toEnemy.y / targetDistance;
-            // The destination must be beyond the target, so the exit faces
-            // back into the target's side of the room rather than behind a wall.
-            if (projection < targetDistance + 80.0f || enemyDistance < 100.0f ||
-                enemyDistance > 820.0f)
-                continue;
-            const Vector exitSide = trace.vecEndPos + trace.vecPlaneNormal * 64.0f;
-            TraceResult targetSight;
-            UTIL_TraceLine(exitSide, enemy->v.origin + enemy->v.view_ofs * 0.55f,
-                dont_ignore_monsters, bot, &targetSight);
-            if (targetSight.flFraction < 0.98f && targetSight.pHit != enemy)
-                continue;
-            score = enemyDistance + std::fabs(yawOffsets[i]) * 2.0f;
-        }
 
-        if (!found || score < bestScore)
-        {
-            found = true;
-            bestScore = score;
-            hitPoint = trace.vecEndPos;
-            const Vector directionToHit = trace.vecEndPos - start;
-            g_engfuncs.pfnVecToAngles(&directionToHit.x, &aimAngles.x);
-            aimAngles.x = -aimAngles.x;
-            aimAngles.z = 0.0f;
+            const float distance = (trace.vecEndPos - start).Length();
+            const float normalVertical = std::fabs(trace.vecPlaneNormal.z);
+            const float elevation = trace.vecEndPos.z - bot->v.origin.z;
+            float score = 0.0f;
+
+            if (entryWall)
+            {
+                // Prefer a raised, vertical surface. The higher entry point
+                // gives the bot a useful launch angle for the next portal hop.
+                if (distance < 105.0f || distance > 620.0f ||
+                    normalVertical > 0.42f || elevation < 64.0f)
+                    continue;
+                score = std::fabs(distance - 310.0f) +
+                    std::fabs(yawOffsets[yi]) * 1.6f +
+                    std::fabs(pitchOffsets[pi] - 24.0f) * 1.4f -
+                    ClampFloat(elevation, 64.0f, 360.0f) * 0.18f;
+            }
+            else
+            {
+                const Vector fromTarget = trace.vecEndPos - enemy->v.origin;
+                const float enemyDistance = fromTarget.Length();
+                if (enemyDistance < 90.0f || enemyDistance > 980.0f)
+                    continue;
+
+                // The exit's front face must point generally toward the
+                // intended destination. This naturally rejects floor/ceiling
+                // placements that would launch the bot away from its target.
+                Vector targetDirection = target - trace.vecEndPos;
+                const float targetLength = targetDirection.Length();
+                if (targetLength < 1.0f)
+                    continue;
+                targetDirection = targetDirection / targetLength;
+                const float facing = Dot(trace.vecPlaneNormal, targetDirection);
+                if (facing < 0.12f)
+                    continue;
+
+                TraceResult targetSight;
+                const Vector exitSide = trace.vecEndPos + trace.vecPlaneNormal * 64.0f;
+                UTIL_TraceLine(exitSide, target, dont_ignore_monsters, bot, &targetSight);
+                if (targetSight.flFraction < 0.98f && targetSight.pHit != enemy)
+                    continue;
+
+                score = enemyDistance + std::fabs(yawOffsets[yi]) * 1.8f +
+                    std::fabs(pitchOffsets[pi]) * 0.8f - facing * 80.0f;
+            }
+
+            if (!found || score < bestScore)
+            {
+                found = true;
+                bestScore = score;
+                hitPoint = trace.vecEndPos;
+                Vector directionToHit = trace.vecEndPos - start;
+                g_engfuncs.pfnVecToAngles(&directionToHit.x, &aimAngles.x);
+                aimAngles.x = -aimAngles.x;
+                aimAngles.z = 0.0f;
+            }
         }
     }
     return found;
+}
+
+bool PredictPortalPlaneCrossing(edict_t* bot, const Vector& portalOrigin,
+                                const Vector& portalNormal, Vector& crossingPoint,
+                                Vector& crossingVelocity, float& crossingTime)
+{
+    if (!bot)
+        return false;
+    float gravity = CVAR_GET_FLOAT("sv_gravity");
+    if (gravity < 1.0f)
+        gravity = 800.0f;
+    gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
+
+    const Vector hullCenterOffset = (bot->v.mins + bot->v.maxs) * 0.5f;
+    const Vector center = bot->v.origin + hullCenterOffset;
+    Vector previous = center;
+    float previousDistance = Dot(previous - portalOrigin, portalNormal);
+    if (previousDistance < 12.0f)
+        return false;
+
+    for (float t = 0.06f; t <= 1.35f; t += 0.06f)
+    {
+        Vector point = center + bot->v.velocity * t;
+        point.z -= 0.5f * gravity * t * t;
+        const float distance = Dot(point - portalOrigin, portalNormal);
+        if (previousDistance > 0.0f && distance <= 0.0f)
+        {
+            const float denominator = previousDistance - distance;
+            const float fraction = denominator > 0.001f
+                ? previousDistance / denominator : 0.0f;
+            crossingPoint = previous + (point - previous) * fraction;
+            crossingTime = t - 0.06f + 0.06f * fraction;
+            crossingVelocity = bot->v.velocity;
+            crossingVelocity.z -= gravity * crossingTime;
+
+            // Approximate the portal aperture conservatively. Exact hull
+            // clearance and orientation are checked again by the portal code.
+            const Vector relative = crossingPoint - portalOrigin;
+            const Vector tangent = relative - portalNormal * Dot(relative, portalNormal);
+            if (tangent.Length() > 48.0f || Dot(crossingVelocity, portalNormal) >= -20.0f)
+                return false;
+            return true;
+        }
+        previous = point;
+        previousDistance = distance;
+    }
+    return false;
 }
 
 bool PredictPortalLanding(edict_t* bot, const Vector& origin,
@@ -1363,24 +1437,51 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
 
     if (state.portalStage == 3)
     {
-        Vector toEntry = blueOrigin - bot->v.origin;
-        toEntry.z = 0.0f;
-        if (toEntry.Length() < 1.0f)
-            return false;
-        const Vector entryForward = toEntry.Normalize();
-        const Vector entryVelocity = entryForward * BOT_MOVE_SPEED;
+        Vector entryForward;
+        Vector entryVelocity;
+        if (!(bot->v.flags & FL_ONGROUND))
+        {
+            Vector crossingPoint;
+            float crossingTime = 0.0f;
+            if (!PredictPortalPlaneCrossing(bot, blueOrigin, blueNormal,
+                    crossingPoint, entryVelocity, crossingTime))
+            {
+                ResetPortalAssault(state);
+                return false;
+            }
+            entryForward = entryVelocity;
+            if (entryForward.Length() < 1.0f)
+            {
+                ResetPortalAssault(state);
+                return false;
+            }
+            entryForward = entryForward.Normalize();
+            state.portalPredictedExit = crossingPoint;
+        }
+        else
+        {
+            Vector toEntry = blueOrigin - bot->v.origin;
+            toEntry.z = 0.0f;
+            if (toEntry.Length() < 1.0f)
+                return false;
+            entryForward = toEntry.Normalize();
+            entryVelocity = entryForward * BOT_MOVE_SPEED;
+        }
+
         Vector exitVelocity;
         Vector exitForward;
+        Vector predictedExit;
         if (!GunmodPortalGun_PredictBotExit(player, entryVelocity, entryForward,
-                state.portalPredictedExit, exitVelocity, exitForward) ||
-            DistanceSquared(state.portalPredictedExit, enemy->v.origin) > 760.0f * 760.0f ||
-            !PredictPortalLanding(bot, state.portalPredictedExit, exitVelocity,
+                predictedExit, exitVelocity, exitForward) ||
+            DistanceSquared(predictedExit, enemy->v.origin) > 1150.0f * 1150.0f ||
+            !PredictPortalLanding(bot, predictedExit, exitVelocity,
                 state.portalPredictedLanding) ||
-            DistanceSquared(state.portalPredictedLanding, enemy->v.origin) > 900.0f * 900.0f)
+            DistanceSquared(state.portalPredictedLanding, enemy->v.origin) > 1250.0f * 1250.0f)
         {
             ResetPortalAssault(state);
             return false;
         }
+        state.portalPredictedExit = predictedExit;
 
         // Do not commit to a portal route if its predicted exit has no clear
         // sightline to the target; the bot would emerge facing a dead end.
@@ -1402,8 +1503,8 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
     if (state.portalStage == 4)
     {
         const float fromStart = std::sqrt(DistanceSquared(bot->v.origin, state.portalPlanOrigin));
-        if (fromStart > 260.0f &&
-            DistanceSquared(bot->v.origin, state.portalPredictedExit) < 230.0f * 230.0f)
+        if (DistanceSquared(bot->v.origin, state.portalPredictedExit) < 230.0f * 230.0f &&
+            (fromStart > 80.0f || !(bot->v.flags & FL_ONGROUND)))
         {
             state.portalStage = 5;
         }
@@ -1411,6 +1512,15 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         {
             ResetPortalAssault(state);
             return false;
+        }
+        else if (!(bot->v.flags & FL_ONGROUND))
+        {
+            // Keep the existing ballistic trajectory. Steering toward a wall
+            // while airborne would invalidate the crossing prediction.
+            buttons = 0;
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+            return true;
         }
         else
         {
@@ -1435,6 +1545,22 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
 
     if (state.portalStage == 5)
     {
+        // High-skill portal specialists chain another raised entry/target exit
+        // while still airborne. Every hop is ballistic: the next entry portal
+        // must intersect the current arc, and the transformed exit must have a
+        // clear, safe predicted landing near the opponent.
+        if (!(bot->v.flags & FL_ONGROUND) && enemyDistance > 600.0f &&
+            state.portalChainCount < 3)
+        {
+            ++state.portalChainCount;
+            state.portalStage = 1;
+            state.portalDeadline = now + 2.2f;
+            state.portalPlanOrigin = bot->v.origin;
+            if (player->m_pActiveItem != portalWeapon)
+                player->SwitchWeapon(portalWeapon);
+            return true;
+        }
+
         if (enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f)
         {
             ResetPortalAssault(state);
