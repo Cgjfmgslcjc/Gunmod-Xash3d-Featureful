@@ -861,6 +861,10 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         }
     }
     if (!enemy) {
+        if (state.gaussChargeStart > 0.0f) {
+            state.gaussChargeStart = 0.0f;
+            state.gaussNextCharge = now + 0.5f;
+        }
         UpdateWander(state, now, forwardMove, sideMove, buttons);
         viewAngles.y = state.yaw;
         return;
@@ -1022,7 +1026,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         ? STRING(activeWeapon->pev->classname) : "";
     if (activeWeapon && !std::strcmp(activeClass, "weapon_gauss")) {
         const CombatSituation situation = AnalyzeCombatSituation(bot, enemy);
-        if (situation.enemyCount == 1 && HasLineOfSight(bot, enemy) &&
+        if (situation.enemyCount >= 1 && HasLineOfSight(bot, enemy) &&
             now >= state.gaussNextCharge) {
         // Native Featureful Gauss uses a fixed 1.5s multiplayer charge;
         // its max-spin damage is implemented in gauss.cpp rather than JSON.
@@ -2891,9 +2895,7 @@ void GunmodBot_Think() {
         if (now < state.nextThink)
             continue;
         // Independent phases keep bots from firing and turning in lockstep.
-        state.nextThink = now + (state.superMode
-            ? g_engfuncs.pfnRandomFloat(0.012f, 0.032f)
-            : g_engfuncs.pfnRandomFloat(0.075f, 0.135f));
+        state.nextThink = now + (state.superMode ? 0.02f : BOT_THINK_INTERVAL);
         ThinkBot(state, now);
     }
 }
