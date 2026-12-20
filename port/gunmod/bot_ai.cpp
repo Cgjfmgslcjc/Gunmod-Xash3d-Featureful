@@ -1484,6 +1484,192 @@ bool TryRecoverThrownCrowbar(CBasePlayer* player, edict_t* bot)
 // A portal assault is a real weapon-driven maneuver: the bot fires both
 // portals at BSP surfaces, predicts the transformed exit trajectory, walks
 // into the entry portal, then transitions into a crowbar execution routine.
+bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
+                         float& forwardMove, float& sideMove,
+                         unsigned short& buttons, Vector& viewAngles)
+{
+    if (!player || !state.enemy || state.enemy->free ||
+        state.enemy->v.deadflag != DEAD_NO || state.enemy->v.health <= 0.0f)
+        return false;
+
+    CBasePlayerWeapon* crowbar = FindBotWeapon(player, "weapon_crowbar");
+    CBaseEntity* projectile = nullptr;
+    bool crowbarInFlight = false;
+    while ((projectile = UTIL_FindEntityInSphere(projectile, state.entity->v.origin, 900.0f)) != nullptr) {
+        if (projectile->pev && projectile->pev->classname &&
+            !std::strcmp(STRING(projectile->pev->classname), "flying_crowbar") &&
+            projectile->pev->owner == state.entity) {
+            crowbarInFlight = true;
+            break;
+        }
+    }
+
+    const Vector target = state.enemy->v.origin + state.enemy->v.view_ofs * 0.72f;
+    const Vector delta = target - (state.entity->v.origin + state.entity->v.view_ofs);
+    const float distance = delta.Length();
+    Vector aim;
+    g_engfuncs.pfnVecToAngles(&delta.x, &aim.x);
+    aim.x = -aim.x;
+    aim.z = 0.0f;
+    viewAngles = aim;
+    state.yaw = aim.y;
+    sideMove = 0.0f;
+
+    if (!crowbar) {
+        // Throwing removes the inventory weapon. Wait for its flying entity
+        // to hit something and create the recoverable weapon_crowbar pickup.
+        TryRecoverThrownCrowbar(player, state.entity);
+        if (FindBotWeapon(player, "weapon_crowbar"))
+            return true;
+        if (crowbarInFlight) {
+            forwardMove = distance > 115.0f ? BOT_MOVE_SPEED * 0.72f : 0.0f;
+            buttons = 0;
+            return true;
+        }
+        return false;
+    }
+
+    if (player->m_pActiveItem != crowbar) {
+        player->SwitchWeapon(crowbar);
+        forwardMove = 0.0f;
+        buttons = 0;
+        return true;
+    }
+
+    // Do not inherit the generic gun's retreat band: the crowbar is a
+    // committed close-range weapon and must close distance continuously.
+    if (distance > 220.0f) {
+        forwardMove = BOT_MOVE_SPEED;
+        buttons = 0;
+    } else if (distance > 76.0f) {
+        forwardMove = distance > 150.0f ? 150.0f : 65.0f;
+        if (now >= state.portalCrowbarNextThrow) {
+            buttons = IN_ATTACK2; // Featureful alternative-fire path: throw.
+            state.portalCrowbarNextThrow = now + 0.95f;
+        } else {
+            buttons = 0;
+        }
+    } else {
+        forwardMove = 0.0f;
+        buttons = IN_ATTACK; // ordinary melee only at actual melee range
+    }
+    return true;
+}
+
+bool UpdateHazardResponse(BotState& state, CBasePlayer* player, float now,
+                          float& forwardMove, float& sideMove,
+                          unsigned short& buttons, Vector& viewAngles)
+{
+    if (!player || !state.entity)
+        return false;
+
+    CBaseEntity* threat = nullptr;
+    float bestThreat = 1.0e30f;
+    const Vector botCenter = state.entity->v.origin + Vector(0, 0, 28);
+    while ((threat = UTIL_FindEntityInSphere(threat, state.entity->v.origin, 850.0f)) != nullptr) {
+        if (!threat->pev || !threat->pev->classname || threat->edict() == state.entity)
+            continue;
+        const char* classname = STRING(threat->pev->classname);
+        const bool rocket = !std::strcmp(classname, "rpg_rocket");
+        const bool propBarrel = !std::strcmp(classname, "prop");
+        if (!rocket && !propBarrel)
+            continue;
+
+        const Vector relative = botCenter - threat->pev->origin;
+        const float distance = relative.Length();
+        const float speed = threat->pev->velocity.Length();
+        if (distance < 1.0f || speed < (rocket ? 80.0f : 190.0f))
+            continue;
+        const Vector direction = threat->pev->velocity / speed;
+        const float closing = Dot(direction, relative / distance);
+        if (closing < (rocket ? 0.12f : 0.35f))
+            continue;
+        const float timeToClosest = ClampFloat(Dot(relative, threat->pev->velocity) /
+            (speed * speed), 0.0f, 1.15f);
+        const Vector closest = threat->pev->origin + threat->pev->velocity * timeToClosest;
+        const float missDistance = (botCenter - closest).Length();
+        const float dangerRadius = rocket ? 125.0f : 92.0f;
+        if (missDistance > dangerRadius)
+            continue;
+        const float score = timeToClosest * 500.0f + missDistance + distance * 0.08f;
+        if (score < bestThreat) {
+            bestThreat = score;
+            // Keep the edict with the best projected collision course.
+            state.pickupTarget = threat->edict();
+        }
+    }
+
+    edict_t* hazard = state.pickupTarget;
+    if (!hazard || hazard->free || !hazard->v.classname)
+        return false;
+    const char* hazardClass = STRING(hazard->v.classname);
+    if (std::strcmp(hazardClass, "rpg_rocket") != 0 &&
+        std::strcmp(hazardClass, "prop") != 0)
+        return false;
+    const Vector relative = botCenter - hazard->v.origin;
+    const float distance = relative.Length();
+    const Vector velocity = hazard->v.velocity;
+    const float speed = velocity.Length();
+    if (speed < 1.0f || Dot(velocity / speed, relative / std::max(1.0f, distance)) < 0.1f) {
+        state.pickupTarget = nullptr;
+        return false;
+    }
+
+    CBasePlayerWeapon* gravgun = FindBotWeapon(player, "weapon_gravgun");
+    const bool canPush = gravgun && gravgun->CanDeploy() && gravgun->IsUseable() &&
+        !gravgun->IsOutOfAmmo() && distance < 650.0f;
+    if (canPush) {
+        if (player->m_pActiveItem != gravgun) {
+            player->SwitchWeapon(gravgun);
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+            buttons = 0;
+            return true;
+        }
+        const Vector aimDelta = hazard->v.origin - (state.entity->v.origin + state.entity->v.view_ofs);
+        g_engfuncs.pfnVecToAngles(&aimDelta.x, &viewAngles.x);
+        viewAngles.x = -viewAngles.x;
+        viewAngles.z = 0.0f;
+        state.yaw = viewAngles.y;
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        buttons = IN_ATTACK; // Gravity Gun primary attack launches/pushes.
+        state.pickupTarget = nullptr;
+        return true;
+    }
+
+    // No usable Gravity Gun: make an immediate lateral escape, biased away
+    // from the incoming trajectory rather than continuing the current duel.
+    Vector escape(-velocity.y, velocity.x, 0.0f);
+    if (escape.Length() < 1.0f)
+        escape = Vector(-relative.x, -relative.y, 0.0f);
+    escape = escape.Normalize();
+    const Vector away = Vector(state.entity->v.origin.x - hazard->v.origin.x,
+        state.entity->v.origin.y - hazard->v.origin.y, 0.0f);
+    if (Dot(escape, away) < 0.0f)
+        escape = escape * -1.0f;
+    const float escapeYaw = std::atan2(escape.y, escape.x) * 57.2957795f;
+    bool blocked = false, safeFloor = false;
+    TraceForwardAndFloor(state.entity, escapeYaw, blocked, safeFloor);
+    if (blocked || !safeFloor) {
+        escape = escape * -1.0f;
+        const float alternateYaw = std::atan2(escape.y, escape.x) * 57.2957795f;
+        TraceForwardAndFloor(state.entity, alternateYaw, blocked, safeFloor);
+        if (blocked || !safeFloor) {
+            escape = away.Normalize();
+        }
+    }
+    viewAngles.y = std::atan2(escape.y, escape.x) * 57.2957795f;
+    viewAngles.x = 0.0f;
+    viewAngles.z = 0.0f;
+    state.yaw = viewAngles.y;
+    forwardMove = BOT_MOVE_SPEED;
+    sideMove = 0.0f;
+    buttons = (state.entity->v.flags & FL_ONGROUND) ? IN_JUMP : 0;
+    state.pickupTarget = nullptr;
+    return true;
+}
+
 bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
                          float& forwardMove, float& sideMove,
                          unsigned short& buttons, Vector& viewAngles)
@@ -1923,13 +2109,21 @@ void ThinkBot(BotState& state, float now) {
     if (!pursuingPickup)
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
 
+    // Threat response overrides ordinary combat immediately. A rocket or
+    // fast-moving physics barrel is more urgent than dealing damage.
+    const bool hazardAction = !pursuingPickup &&
+        UpdateHazardResponse(state, player, now, forwardMove, sideMove, buttons, viewAngles);
+    const bool crowbarAction = !pursuingPickup && !hazardAction &&
+        UpdateCrowbarCombat(state, player, now, forwardMove, sideMove, buttons, viewAngles);
+
     // Super bots prioritize direct combat. Portal planning is deliberately
     // reserved for ordinary portal specialists so it cannot stall a super bot.
     const bool portalAssaultAction = !superMode && !pursuingPickup &&
+        !hazardAction && !crowbarAction &&
         UpdatePortalAssault(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    const bool gaussJumpAction = !pursuingPickup && !portalAssaultAction &&
+    const bool gaussJumpAction = !pursuingPickup && !hazardAction && !crowbarAction && !portalAssaultAction &&
         UpdateGaussJump(state, player, now, buttons, viewAngles, forwardMove, sideMove);
-    if (superMode && !pursuingPickup && !portalAssaultAction && !gaussJumpAction) {
+    if (superMode && !pursuingPickup && !hazardAction && !crowbarAction && !portalAssaultAction && !gaussJumpAction) {
         bool blocked = false;
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
@@ -1943,7 +2137,7 @@ void ThinkBot(BotState& state, float now) {
         } else {
             ApplyKZAirControl(state, now, forwardMove, sideMove, viewAngles);
         }
-    } else if (!superMode && !pursuingPickup && !portalAssaultAction && (bot->v.flags & FL_ONGROUND)) {
+    } else if (!superMode && !pursuingPickup && !hazardAction && !crowbarAction && !portalAssaultAction && (bot->v.flags & FL_ONGROUND)) {
         // Ordinary bots do not bunny-hop or use advanced air strafing, but
         // they can clear a verified low obstacle instead of walking into it.
         bool blocked = false;
