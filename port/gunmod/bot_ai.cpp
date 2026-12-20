@@ -66,6 +66,8 @@ struct BotState {
     float nextAimJitter;
     float nextWeaponEvaluation;
     float nextElevatorScan;
+    float elevatorWaitUntil;
+    edict_t* elevatorPlatform;
     float weaponTacticNextFire;
     float weaponTacticReleaseAt;
     const char* weaponTacticClass;
@@ -2383,6 +2385,128 @@ bool UpdateGaussJump(BotState& state, CBasePlayer* player, float now,
     return true;
 }
 
+bool IsElevatorMover(CBaseEntity* entity, const edict_t* bot, const edict_t* enemy)
+{
+    if (!entity || !entity->pev || !entity->pev->classname || !bot || !enemy)
+        return false;
+    const char* classname = STRING(entity->pev->classname);
+    const bool platform = !std::strcmp(classname, "func_plat") ||
+        !std::strcmp(classname, "func_platrot");
+    const bool risingDoor = (!std::strcmp(classname, "func_door") ||
+        !std::strcmp(classname, "func_door_rotating")) &&
+        entity->pev->movedir.z > 0.35f;
+    if (!platform && !risingDoor)
+        return false;
+    return entity->pev->origin.z > bot->v.origin.z + 32.0f ||
+        enemy->v.origin.z > bot->v.origin.z + 96.0f;
+}
+
+bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
+                          float& forwardMove, float& sideMove,
+                          unsigned short& buttons, Vector& viewAngles)
+{
+    edict_t* bot = state.entity;
+    edict_t* enemy = state.enemy;
+    if (!bot || !player || !enemy || enemy->free ||
+        enemy->v.origin.z < bot->v.origin.z + 96.0f)
+        return false;
+
+    // Once a lift control has been pressed, remain nearby long enough for the
+    // platform to arrive instead of immediately abandoning the call button.
+    if (now < state.elevatorWaitUntil) {
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        buttons = 0;
+        return true;
+    }
+    if (now < state.nextElevatorScan)
+        return false;
+    state.nextElevatorScan = now + 0.55f;
+
+    CBaseEntity* selectedButton = nullptr;
+    CBaseEntity* selectedPlatform = nullptr;
+    float bestScore = 1.0e30f;
+    const char* buttonClasses[] = {"func_button", "func_rot_button"};
+    const char* moverClasses[] = {
+        "func_plat", "func_platrot", "func_door", "func_door_rotating"
+    };
+
+    for (unsigned int bi = 0; bi < sizeof(buttonClasses) / sizeof(buttonClasses[0]); ++bi) {
+        CBaseEntity* button = nullptr;
+        while ((button = UTIL_FindEntityByClassname(button, buttonClasses[bi])) != nullptr) {
+            if (!button->pev || FStringNull(button->pev->target))
+                continue;
+            const float buttonDistance = std::sqrt(
+                DistanceSquared(bot->v.origin, button->pev->origin));
+            if (buttonDistance > 1100.0f)
+                continue;
+
+            const char* targetName = STRING(button->pev->target);
+            for (unsigned int mi = 0; mi < sizeof(moverClasses) / sizeof(moverClasses[0]); ++mi) {
+                CBaseEntity* mover = nullptr;
+                while ((mover = UTIL_FindEntityByClassname(mover, moverClasses[mi])) != nullptr) {
+                    if (!mover->pev || FStringNull(mover->pev->targetname) ||
+                        std::strcmp(STRING(mover->pev->targetname), targetName) != 0 ||
+                        !IsElevatorMover(mover, bot, enemy))
+                        continue;
+                    const float score = buttonDistance +
+                        std::fabs(mover->pev->origin.z - enemy->v.origin.z) * 0.18f;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        selectedButton = button;
+                        selectedPlatform = mover;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!selectedButton || !selectedPlatform || !selectedButton->pev)
+        return false;
+
+    const Vector buttonCenter = selectedButton->pev->origin +
+        (selectedButton->pev->mins + selectedButton->pev->maxs) * 0.5f;
+    const Vector delta = buttonCenter - (bot->v.origin + bot->v.view_ofs);
+    const float distance = delta.Length();
+    Vector desiredAngles;
+    g_engfuncs.pfnVecToAngles(&delta.x, &desiredAngles.x);
+    desiredAngles.x = -desiredAngles.x;
+    desiredAngles.z = 0.0f;
+    viewAngles.x = desiredAngles.x;
+    viewAngles.y = desiredAngles.y;
+    viewAngles.z = 0.0f;
+    state.yaw = desiredAngles.y;
+
+    TraceResult visibility;
+    const Vector eye = bot->v.origin + bot->v.view_ofs;
+    g_engfuncs.pfnTraceLine(&eye.x, &buttonCenter.x, dont_ignore_monsters, bot, &visibility);
+    const bool visible = visibility.flFraction >= 0.97f ||
+        visibility.pHit == selectedButton->edict();
+    if (!visible)
+        return false;
+
+    if (distance <= 76.0f) {
+        selectedButton->Use(player, player, USE_TOGGLE, 0.0f);
+        state.elevatorPlatform = selectedPlatform->edict();
+        state.elevatorWaitUntil = now + 3.5f;
+        state.nextElevatorScan = state.elevatorWaitUntil;
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        buttons = IN_USE;
+        return true;
+    }
+
+    bool blocked = false;
+    bool safeFloor = false;
+    TraceForwardAndFloor(bot, desiredAngles.y, blocked, safeFloor);
+    if (blocked || !safeFloor)
+        return false;
+    forwardMove = ClampFloat(distance * 0.72f, 70.0f, 190.0f);
+    sideMove = 0.0f;
+    buttons = 0;
+    return true;
+}
+
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
     if (!bot || bot->free || !bot->pvPrivateData) {
@@ -2424,7 +2548,9 @@ void ThinkBot(BotState& state, float now) {
     const bool pursuingPickup =
         (!state.enemy || (pickupIsNearby && enemyIsDistant)) &&
         UpdatePickupMovement(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    if (!pursuingPickup) {
+    const bool pursuingElevator = !pursuingPickup &&
+        UpdateElevatorButton(state, player, now, forwardMove, sideMove, buttons, viewAngles);
+    if (!pursuingPickup && !pursuingElevator) {
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
         if (state.enemy && !state.enemy->free && state.enemy->v.health > 0.0f) {
             const float targetDistance = std::sqrt(
@@ -2435,19 +2561,19 @@ void ThinkBot(BotState& state, float now) {
 
     // Threat response overrides ordinary combat immediately. A rocket or
     // fast-moving physics barrel is more urgent than dealing damage.
-    const bool hazardAction = !pursuingPickup &&
+    const bool hazardAction = !pursuingPickup && !pursuingElevator &&
         UpdateHazardResponse(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    const bool crowbarAction = !pursuingPickup && !hazardAction &&
+    const bool crowbarAction = !pursuingPickup && !pursuingElevator && !hazardAction &&
         UpdateCrowbarCombat(state, player, now, forwardMove, sideMove, buttons, viewAngles);
 
     // Super bots prioritize direct combat. Portal planning is deliberately
     // reserved for ordinary portal specialists so it cannot stall a super bot.
-    const bool portalAssaultAction = !superMode && !pursuingPickup &&
+    const bool portalAssaultAction = !superMode && !pursuingPickup && !pursuingElevator &&
         !hazardAction && !crowbarAction &&
         UpdatePortalAssault(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    const bool gaussJumpAction = !pursuingPickup && !hazardAction && !crowbarAction && !portalAssaultAction &&
+    const bool gaussJumpAction = !pursuingPickup && !pursuingElevator && !hazardAction && !crowbarAction && !portalAssaultAction &&
         UpdateGaussJump(state, player, now, buttons, viewAngles, forwardMove, sideMove);
-    if (superMode && !pursuingPickup && !hazardAction && !crowbarAction && !portalAssaultAction && !gaussJumpAction) {
+    if (superMode && !pursuingPickup && !pursuingElevator && !hazardAction && !crowbarAction && !portalAssaultAction && !gaussJumpAction) {
         bool blocked = false;
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
@@ -2468,7 +2594,7 @@ void ThinkBot(BotState& state, float now) {
         } else {
             ApplyKZAirControl(state, now, forwardMove, sideMove, viewAngles);
         }
-    } else if (!superMode && !pursuingPickup && !hazardAction && !crowbarAction && !portalAssaultAction && (bot->v.flags & FL_ONGROUND)) {
+    } else if (!superMode && !pursuingPickup && !pursuingElevator && !hazardAction && !crowbarAction && !portalAssaultAction && (bot->v.flags & FL_ONGROUND)) {
         // Ordinary bots do not bunny-hop or use advanced air strafing, but
         // they can clear a verified low obstacle instead of walking into it.
         bool blocked = false;
