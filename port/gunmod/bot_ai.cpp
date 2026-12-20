@@ -65,6 +65,11 @@ struct BotState {
     float nextStrafe;
     float nextAimJitter;
     float nextWeaponEvaluation;
+    float weaponTacticNextFire;
+    float weaponTacticReleaseAt;
+    const char* weaponTacticClass;
+    bool weaponTacticGrenadeCooking;
+    bool weaponTacticSatchelPlaced;
     bool superMode;
     int hobbyWeapon;
     float hobbySkill;
@@ -976,6 +981,168 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         forwardMove = 0.0f;
         sideMove = 0.0f;
     }
+}
+
+// Weapon-specific combat handling. This deliberately drives the normal
+// GoldSrc weapon input path: weapon cooldowns, ammo, damage and projectiles
+// remain authoritative in each weapon implementation.
+bool UpdateWeaponTactics(BotState& state, CBasePlayer* player, float now,
+                         float distance, unsigned short& buttons,
+                         float& forwardMove)
+{
+    if (!player || !player->m_pActiveItem || !player->m_pActiveItem->pev ||
+        !player->m_pActiveItem->pev->classname || !state.enemy)
+        return false;
+
+    CBasePlayerWeapon* weapon = player->m_pActiveItem;
+    const char* classname = STRING(weapon->pev->classname);
+    if (!state.weaponTacticClass || std::strcmp(state.weaponTacticClass, classname) != 0) {
+        state.weaponTacticClass = classname;
+        state.weaponTacticNextFire = now;
+        state.weaponTacticReleaseAt = 0.0f;
+        state.weaponTacticGrenadeCooking = false;
+        state.weaponTacticSatchelPlaced = false;
+    }
+
+    float idealRange = 560.0f;
+    float fireInterval = 0.0f;
+    bool primary = true;
+    bool special = false;
+
+    if (!std::strcmp(classname, "weapon_shotgun")) {
+        idealRange = 245.0f; fireInterval = 0.62f;
+    } else if (!std::strcmp(classname, "weapon_9mmAR")) {
+        idealRange = 560.0f; special = true;
+    } else if (!std::strcmp(classname, "weapon_9mmhandgun")) {
+        idealRange = 430.0f; fireInterval = 0.18f;
+    } else if (!std::strcmp(classname, "weapon_357")) {
+        idealRange = 650.0f; fireInterval = 0.48f;
+    } else if (!std::strcmp(classname, "weapon_crossbow")) {
+        idealRange = 850.0f; fireInterval = 0.92f;
+    } else if (!std::strcmp(classname, "weapon_rpg")) {
+        idealRange = 720.0f; fireInterval = 1.15f;
+        const CombatSituation situation = AnalyzeCombatSituation(state.entity, state.enemy);
+        if (distance < 360.0f || situation.friendlyNearTarget) {
+            buttons &= ~IN_ATTACK;
+            return true;
+        }
+    } else if (!std::strcmp(classname, "weapon_gauss")) {
+        idealRange = 900.0f; fireInterval = 0.22f;
+        // Super mode's dedicated charge/release controller handles Gauss
+        // alt-fire. Normal specialists use the reliable primary beam.
+        if (state.superMode && state.gaussChargeStart > 0.0f)
+            return true;
+    } else if (!std::strcmp(classname, "weapon_ar2")) {
+        idealRange = 650.0f; special = true;
+    } else if (!std::strcmp(classname, "weapon_tripmine")) {
+        idealRange = 360.0f;
+        // A tripmine is only useful when a BSP surface is actually in front
+        // of the bot; never waste the mine by firing into open space.
+        TraceResult surface;
+        UTIL_TraceLine(state.entity->v.origin + state.entity->v.view_ofs,
+            state.entity->v.origin + state.entity->v.view_ofs +
+                Vector(std::cos(state.yaw * 0.01745329252f),
+                       std::sin(state.yaw * 0.01745329252f), 0.0f) * 420.0f,
+            ignore_monsters, state.entity, &surface);
+        if (surface.flFraction >= 0.995f || !surface.pHit ||
+            surface.pHit->v.solid != SOLID_BSP || distance < 240.0f || distance > 560.0f) {
+            buttons &= ~IN_ATTACK;
+            return true;
+        }
+        fireInterval = 2.0f;
+    } else if (!std::strcmp(classname, "weapon_egon")) {
+        idealRange = 420.0f; special = true;
+    } else if (!std::strcmp(classname, "weapon_hornetgun")) {
+        idealRange = 500.0f; special = true;
+    } else if (!std::strcmp(classname, "weapon_displacer")) {
+        idealRange = 720.0f; fireInterval = 0.85f;
+    } else if (!std::strcmp(classname, "weapon_handgrenade")) {
+        idealRange = 560.0f;
+        // Cook briefly, then release to throw. Keep a long recovery window so
+        // the bot does not waste its grenade stock in a single burst.
+        buttons &= ~IN_ATTACK;
+        if (!state.weaponTacticGrenadeCooking && now >= state.weaponTacticNextFire &&
+            distance > 300.0f && distance < 900.0f) {
+            state.weaponTacticGrenadeCooking = true;
+            state.weaponTacticReleaseAt = now + 0.55f;
+        }
+        if (state.weaponTacticGrenadeCooking) {
+            if (now < state.weaponTacticReleaseAt)
+                buttons |= IN_ATTACK;
+            else {
+                state.weaponTacticGrenadeCooking = false;
+                state.weaponTacticNextFire = now + 2.8f;
+            }
+        }
+        primary = false;
+    } else if (!std::strcmp(classname, "weapon_satchel")) {
+        idealRange = 460.0f;
+        buttons &= ~(IN_ATTACK | IN_ATTACK2);
+        if (!state.weaponTacticSatchelPlaced && distance > 230.0f && distance < 700.0f &&
+            now >= state.weaponTacticNextFire) {
+            buttons |= IN_ATTACK;
+            state.weaponTacticSatchelPlaced = true;
+            state.weaponTacticNextFire = now + 0.65f;
+        } else if (state.weaponTacticSatchelPlaced && distance < 360.0f &&
+                   now >= state.weaponTacticNextFire) {
+            buttons |= IN_ATTACK2;
+            state.weaponTacticSatchelPlaced = false;
+            state.weaponTacticNextFire = now + 1.0f;
+        }
+        primary = false;
+    } else if (!std::strcmp(classname, "weapon_snark")) {
+        idealRange = 520.0f; fireInterval = 1.25f;
+        if (distance < 230.0f) {
+            buttons &= ~IN_ATTACK;
+            return true;
+        }
+    } else if (!std::strcmp(classname, "weapon_gravgun")) {
+        idealRange = 190.0f;
+        // Gravity Gun attacks physics objects, not player hitboxes. Hazard
+        // response and nearby-prop interactions own its actual firing.
+        buttons &= ~IN_ATTACK;
+        return true;
+    } else if (!std::strcmp(classname, "weapon_portalgun")) {
+        buttons &= ~(IN_ATTACK | IN_ATTACK2);
+        return true; // portal assault planner is the only firing controller
+    } else if (!std::strcmp(classname, "weapon_gateofbabylon")) {
+        idealRange = 620.0f; fireInterval = 0.32f;
+    } else if (!std::strcmp(classname, "weapon_big_cock")) {
+        idealRange = 570.0f; fireInterval = 0.42f;
+    } else {
+        return false;
+    }
+
+    // Close-range weapons commit; precision weapons create distance. Keep
+    // the existing collision/ledge planner as the final movement safety net.
+    if (distance > idealRange + 140.0f)
+        forwardMove = BOT_MOVE_SPEED * 0.68f;
+    else if (distance < idealRange - 150.0f)
+        forwardMove = -BOT_MOVE_SPEED * 0.48f;
+    else
+        forwardMove *= 0.35f;
+
+    if (!primary)
+        return true;
+
+    if (special) {
+        // Automatic weapons use short, controlled bursts rather than holding
+        // fire indefinitely. The normal weapon code still sets their cadence.
+        if (now >= state.weaponTacticNextFire) {
+            buttons |= IN_ATTACK;
+            state.weaponTacticNextFire = now + 0.34f;
+        } else {
+            buttons &= ~IN_ATTACK;
+        }
+    } else if (fireInterval > 0.0f) {
+        if (now >= state.weaponTacticNextFire) {
+            buttons |= IN_ATTACK;
+            state.weaponTacticNextFire = now + fireInterval;
+        } else {
+            buttons &= ~IN_ATTACK;
+        }
+    }
+    return true;
 }
 
 float WeaponDamageEstimate(const WeaponParameters& params, bool altMode) {
@@ -2132,8 +2299,14 @@ void ThinkBot(BotState& state, float now) {
     const bool pursuingPickup =
         (!state.enemy || (pickupIsNearby && enemyIsDistant)) &&
         UpdatePickupMovement(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    if (!pursuingPickup)
+    if (!pursuingPickup) {
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
+        if (state.enemy && !state.enemy->free && state.enemy->v.health > 0.0f) {
+            const float targetDistance = std::sqrt(
+                DistanceSquared(bot->v.origin, state.enemy->v.origin));
+            UpdateWeaponTactics(state, player, now, targetDistance, buttons, forwardMove);
+        }
+    }
 
     // Threat response overrides ordinary combat immediately. A rocket or
     // fast-moving physics barrel is more urgent than dealing damage.
@@ -2266,6 +2439,32 @@ void BotSuperCommand() {
             continue;
         const bool enabled = argc < 3 || std::atoi(g_engfuncs.pfnCmd_Argv(2)) != 0;
         state.superMode = enabled;
+        if (enabled) {
+            // Super mode owns the complete specialty arsenal. Give each
+            // supported weapon through the normal inventory API; no client
+            // code or direct inventory-slot mutation is involved.
+            static const char* allSpecialtyWeapons[] = {
+                "weapon_shotgun", "weapon_9mmAR", "weapon_9mmhandgun",
+                "weapon_357", "weapon_crossbow", "weapon_rpg", "weapon_gauss",
+                "weapon_ar2", "weapon_tripmine", "weapon_egon",
+                "weapon_hornetgun", "weapon_displacer", "weapon_handgrenade",
+                "weapon_satchel", "weapon_snark", "weapon_gravgun",
+                "weapon_portalgun", "weapon_gateofbabylon", "weapon_big_cock"
+            };
+            CBasePlayer* superPlayer = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
+            if (superPlayer) {
+                for (unsigned int weaponIndex = 0;
+                     weaponIndex < sizeof(allSpecialtyWeapons) / sizeof(allSpecialtyWeapons[0]);
+                     ++weaponIndex)
+                    superPlayer->GiveNamedItem(allSpecialtyWeapons[weaponIndex]);
+                superPlayer->SwitchToBestWeapon();
+            }
+        }
+        state.weaponTacticClass = nullptr;
+        state.weaponTacticNextFire = 0.0f;
+        state.weaponTacticReleaseAt = 0.0f;
+        state.weaponTacticGrenadeCooking = false;
+        state.weaponTacticSatchelPlaced = false;
         state.nextThink = gpGlobals ? gpGlobals->time : 0.0f;
         state.nextEnemyScan = state.nextThink;
         state.nextWeaponEvaluation = state.nextThink;
