@@ -108,7 +108,8 @@ public:
         int advance = 0, bearing = 0;
         stbtt_GetCodepointHMetrics(&info, ch, &advance, &bearing);
         int bearingPx = (int)(bearing * scale + 0.5f);
-        int drawX = rgbaX + x0 - bearingPx;
+        // The atlas cell starts at the glyph's ink left edge; the surface applies ABC's A bearing when drawing.
+        int drawX = rgbaX;
         int drawY = rgbaY + ascent + y0;
         int bitmapW = 0, bitmapH = 0, xoff = 0, yoff = 0;
         unsigned char *bitmap = stbtt_GetCodepointBitmap(&info, scale, scale, ch,
