@@ -15,7 +15,7 @@ extern void ClientDisconnect(edict_t* entity);
 namespace GunmodBot {
 namespace {
 const int MAX_GUNMOD_BOTS = 32;
-const float BOT_THINK_INTERVAL = 0.05f;
+const float BOT_THINK_INTERVAL = 0.10f;
 const float BOT_MOVE_SPEED = 260.0f;
 const float BOT_MAX_SIGHT = 2048.0f;
 
@@ -23,6 +23,7 @@ struct BotState {
     edict_t* entity;
     edict_t* enemy;
     float nextThink;
+    float nextEnemyScan;
     float nextWander;
     float nextStrafe;
     float nextAimJitter;
@@ -97,6 +98,7 @@ void ResetState(BotState& state, edict_t* entity) {
     state = BotState();
     state.entity = entity;
     state.nextThink = gpGlobals ? gpGlobals->time : 0.0f;
+    state.nextEnemyScan = state.nextThink + 0.2f;
     state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
     state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
     state.nextAimJitter = state.nextThink;
@@ -294,9 +296,12 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
                   unsigned short& buttons, Vector& viewAngles) {
     edict_t* bot = state.entity;
     edict_t* enemy = state.enemy;
-    if (!IsValidPlayer(enemy) || !HasLineOfSight(bot, enemy)) {
-        state.enemy = FindEnemy(bot);
-        enemy = state.enemy;
+    if (now >= state.nextEnemyScan) {
+        state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
+        if (!IsValidPlayer(enemy) || !HasLineOfSight(bot, enemy)) {
+            state.enemy = FindEnemy(bot);
+            enemy = state.enemy;
+        }
     }
     if (!enemy) {
         UpdateWander(state, now, forwardMove, sideMove, buttons);
@@ -377,7 +382,7 @@ void ThinkBot(BotState& state, float now) {
         // Let native player/game-rule respawn logic run. Do not teleport or
         // rewrite health/inventory from the bot controller.
         const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
-        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, 0, 0, 50);
+        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, 0, 0, 100);
         return;
     }
 
@@ -385,7 +390,6 @@ void ThinkBot(BotState& state, float now) {
     float forwardMove = 0.0f;
     float sideMove = 0.0f;
     unsigned short buttons = 0;
-    state.enemy = FindEnemy(bot);
     UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
 
     bot->v.v_angle = viewAngles;
@@ -393,7 +397,7 @@ void ThinkBot(BotState& state, float now) {
     g_engfuncs.pfnRunPlayerMove(bot, angles,
         ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
-        0.0f, buttons, 0, 50);
+        0.0f, buttons, 0, 100);
 
     if (now - state.lastProgressCheck >= 1.2f) {
         const float moved = DistanceSquared(bot->v.origin, state.lastOrigin);
