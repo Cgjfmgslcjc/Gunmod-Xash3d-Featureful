@@ -5,6 +5,7 @@
 #include "weapons.h"
 #include "gamerules.h"
 #include "relationship.h"
+#include "skill.h"
 
 #include <cmath>
 #include <cstdio>
@@ -451,6 +452,90 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     }
 }
 
+float WeaponDamageEstimate(const WeaponParameters& params) {
+    const DamageInfoPatch damageInfo = params.fire.damageInfo.Get(false);
+    if (!damageInfo.damage.has_value())
+        return 0.0f;
+
+    const SkillBasedValue& value = *damageInfo.damage;
+    FloatRange range = 0.0f;
+    if (value.type == SkillBasedValue::STRING && !value.skillVariable.empty()) {
+        range = GetSkillValueRange(value.skillVariable.c_str());
+    } else if (value.type == SkillBasedValue::COMMON) {
+        range = value.easy;
+    } else if (value.type == SkillBasedValue::DIFFICULTIES) {
+        range = g_iSkillLevel >= SKILL_HARD ? value.hard :
+            (g_iSkillLevel <= SKILL_EASY ? value.easy : value.medium);
+    }
+    return range.max > 0.0f ? (range.min + range.max) * 0.5f : 0.0f;
+}
+
+float WeaponAccuracyEstimate(const WeaponParameters::Fire& fire) {
+    const WeaponSpread& spread = fire.spread;
+    const WeaponSpread::RuleList& rules = spread.GetRuleList(false);
+    if (rules.empty())
+        return 0.02f;
+
+    const WeaponSpreadRule& rule = rules[0];
+    const Vector cone = spread.UsesDynamicInaccuracy(false)
+        ? rule.GetDynamicSpread(spread.GetDefaultInaccuracy(false))
+        : rule.GetStaticSpread();
+    return std::max(0.0005f, (std::fabs(cone.x) + std::fabs(cone.y)) * 0.5f);
+}
+
+float EvaluateWeapon(const CBasePlayerWeapon* weapon) {
+    if (!weapon)
+        return -1.0f;
+
+    const WeaponParameters& params = weapon->MyParameters();
+    const WeaponParameters::Fire& fire = params.fire;
+    const float damage = WeaponDamageEstimate(params);
+    const float accuracy = WeaponAccuracyEstimate(fire);
+    const float cycle = std::max(0.04f, fire.cycleTime.Get(false));
+    const float bullets = std::max(1, static_cast<int>(fire.bulletCount.Get(false)));
+    const float range = std::max(256.0f, static_cast<float>(fire.bulletDistance.Get(false)));
+    const float rangeFactor = std::min(1.5f, range / 2048.0f);
+    const float configuredDamage = damage > 0.0f ? damage : 1.0f;
+    const float precisionFactor = 1.0f / (1.0f + accuracy * 36.0f);
+    const float priorityFactor = 1.0f + std::max(0, params.priority) * 0.015f;
+
+    // The live WeaponParameters object is read on every evaluation. Featureful
+    // JSON template reloads therefore alter the next selection decision.
+    return configuredDamage * bullets * precisionFactor * rangeFactor *
+        priorityFactor / cycle;
+}
+
+void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
+    if (!player || now < state.nextWeaponEvaluation)
+        return;
+    state.nextWeaponEvaluation = now + 1.0f;
+
+    CBasePlayerWeapon* best = nullptr;
+    float bestScore = -1.0f;
+    float activeScore = player->m_pActiveItem
+        ? EvaluateWeapon(player->m_pActiveItem) : -1.0f;
+
+    for (int i = 0; i < MAX_WEAPONS; ++i) {
+        CBasePlayerWeapon* candidate = player->m_rgpPlayerWeapons[i];
+        if (!candidate || !candidate->CanDeploy() || !candidate->IsUseable())
+            continue;
+        if (candidate->IsOutOfAmmo())
+            continue;
+        const float score = EvaluateWeapon(candidate);
+        if (score > bestScore) {
+            bestScore = score;
+            best = candidate;
+        }
+    }
+
+    // Require a meaningful advantage before switching to prevent weapon
+    // oscillation when two JSON-configured weapons have similar scores.
+    if (best && best != player->m_pActiveItem &&
+        bestScore > std::max(0.0f, activeScore) * 1.12f) {
+        player->SwitchWeapon(best);
+    }
+}
+
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
     if (!bot || bot->free || !bot->pvPrivateData) {
@@ -467,6 +552,8 @@ void ThinkBot(BotState& state, float now) {
         else
             player->SwitchToBestWeapon();
     }
+    if (state.superMode)
+        SelectSuperWeapon(player, state, now);
 
     if (!player->IsFullyAlive()) {
         // Let native player/game-rule respawn logic run. Do not teleport or
