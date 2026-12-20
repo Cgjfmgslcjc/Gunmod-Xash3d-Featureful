@@ -48,7 +48,13 @@ public:
         tall = fontTall; wide = fontWide; rotation = fontRotation; weight = fontWeight;
         italic = fontItalic; underline = fontUnderline; strikeout = fontStrikeout; symbol = fontSymbol;
 
+        // Prefer Android's full CJK collection: unlike Roboto, it contains
+        // Chinese ideographs as well as Latin glyphs. TTC face zero is the
+        // regular sans face on Android's Noto CJK installations.
         const char *paths[] = {
+            (weight >= 600) ? "/system/fonts/NotoSansCJK-Bold.ttc" : "/system/fonts/NotoSansCJK-Regular.ttc",
+            "/system/fonts/NotoSansSC-Regular.otf",
+            "/system/fonts/NotoSansCJKsc-Regular.otf",
             (weight >= 600) ? "/system/fonts/Roboto-Bold.ttf" : "/system/fonts/Roboto-Regular.ttf",
             "/system/fonts/Roboto-Regular.ttf",
             "/system/fonts/NotoSans-Regular.ttf",
