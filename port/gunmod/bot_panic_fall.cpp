@@ -55,8 +55,9 @@ PanicFallPlan ChoosePanicFallAction(const PanicFallContext& c, unsigned int even
     float chance = c.panicChance;
     if (chance < 0.0f) chance = 0.0f;
     if (chance > 1.0f) chance = 1.0f;
-    const float roll = float(r & 0x00ffffffu) / 16777215.0f;
-    if (roll > chance) return p;
+    // Use [0, 1) so zero chance never triggers and full chance always does.
+    const float roll = float(r & 0x00ffffffu) / 16777216.0f;
+    if (roll >= chance) return p;
     p.action = PanicFallAction::PanicSpinAndAirSteer;
     p.rotateView = true; p.applyAirSteer = true; p.attemptJumpInput = true;
     return p;
