@@ -652,22 +652,37 @@ bool CanKZJump(edict_t* bot, float yaw) {
 
     const float radians = yaw * 0.01745329252f;
     const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
-    const Vector lowStart = bot->v.origin + Vector(0, 0, 18);
-    const Vector highStart = bot->v.origin + Vector(0, 0, 50);
-    const Vector lowEnd = lowStart + forward * 86.0f;
-    const Vector highEnd = highStart + forward * 86.0f;
-    TraceResult lowTrace, highTrace, headroomTrace, landingTrace;
-    UTIL_TraceLine(lowStart, lowEnd, dont_ignore_monsters, bot, &lowTrace);
-    UTIL_TraceLine(highStart, highEnd, dont_ignore_monsters, bot, &highTrace);
 
-    // KZ obstacle hop: the lower body is blocked, but the jump arc is clear.
-    if (lowTrace.flFraction >= 0.97f || highTrace.flFraction < 0.97f)
+    // Probe several obstacle heights rather than recognizing only one
+    // railing profile. This covers boxes, low walls, raised trim and similar
+    // geometry as long as a normal jump can clear it.
+    static const float obstacleHeights[] = {12.0f, 20.0f, 28.0f, 36.0f, 44.0f, 52.0f, 60.0f};
+    bool jumpPathClear = false;
+    for (unsigned int i = 0; i < sizeof(obstacleHeights) / sizeof(obstacleHeights[0]); ++i) {
+        const float lowHeight = obstacleHeights[i];
+        const float highHeight = lowHeight + 34.0f;
+        const Vector lowStart = bot->v.origin + Vector(0, 0, lowHeight);
+        const Vector highStart = bot->v.origin + Vector(0, 0, highHeight);
+        TraceResult lowTrace, highTrace;
+        UTIL_TraceLine(lowStart, lowStart + forward * 86.0f,
+                       dont_ignore_monsters, bot, &lowTrace);
+        UTIL_TraceLine(highStart, highStart + forward * 86.0f,
+                       dont_ignore_monsters, bot, &highTrace);
+        if (lowTrace.flFraction < 0.97f && !lowTrace.fStartSolid &&
+            highTrace.flFraction >= 0.97f && !highTrace.fStartSolid) {
+            jumpPathClear = true;
+            break;
+        }
+    }
+    if (!jumpPathClear)
         return false;
 
+    // Check jump headroom and a safe landing beyond the obstacle.
+    TraceResult headroomTrace, landingTrace;
     const Vector headroomStart = bot->v.origin + Vector(0, 0, 58);
     const Vector headroomEnd = bot->v.origin + Vector(0, 0, 142);
     UTIL_TraceLine(headroomStart, headroomEnd, dont_ignore_monsters, bot, &headroomTrace);
-    if (headroomTrace.flFraction < 0.98f)
+    if (headroomTrace.fStartSolid || headroomTrace.flFraction < 0.98f)
         return false;
 
     const Vector landingStart = bot->v.origin + forward * 150.0f + Vector(0, 0, 76);
