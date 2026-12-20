@@ -1002,6 +1002,11 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
             ((!state.superMode && IsPreferredWeapon(state, player->m_pActiveItem))
                 ? (1.45f * state.hobbySkill) : 1.0f)
         : -1.0f;
+    if (player->m_pActiveItem && player->m_pActiveItem->pev &&
+        player->m_pActiveItem->pev->classname &&
+        !std::strcmp(STRING(player->m_pActiveItem->pev->classname), "weapon_portalgun"))
+        activeScore = state.hobbyWeapon == BOT_HOBBY_PORTALGUN && situation.targetDistance > 520.0f
+            ? 35.0f : 0.35f;
 
     for (int i = 0; i < MAX_WEAPONS; ++i) {
         CBasePlayerWeapon* candidate = player->m_rgpPlayerWeapons[i];
@@ -1009,9 +1014,13 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
             continue;
         if (candidate->IsOutOfAmmo())
             continue;
-        const float score = EvaluateWeapon(candidate, situation) *
+        float score = EvaluateWeapon(candidate, situation) *
             ((!state.superMode && IsPreferredWeapon(state, candidate))
                 ? (1.45f * state.hobbySkill) : 1.0f);
+        if (candidate->pev && candidate->pev->classname &&
+            !std::strcmp(STRING(candidate->pev->classname), "weapon_portalgun"))
+            score = state.hobbyWeapon == BOT_HOBBY_PORTALGUN && situation.targetDistance > 520.0f
+                ? 35.0f : 0.35f;
         if (score > bestScore) {
             bestScore = score;
             best = candidate;
