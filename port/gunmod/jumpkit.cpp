@@ -20,6 +20,19 @@ public:
     {
         PRECACHE_MODEL("models/w_longjump.mdl");
         PRECACHE_SOUND("items/gunpickup2.wav");
+        PRECACHE_SOUND("tf2/jumpjet_dj_1.wav");
+        PRECACHE_SOUND("tf2/jumpjet_dj_2.wav");
+        PRECACHE_SOUND("tf2/jumpjet_dj_3.wav");
+        PRECACHE_SOUND("tf2/jumpjet_jumpstart_1.wav");
+        PRECACHE_SOUND("tf2/jumpjet_jumpstart_2.wav");
+        PRECACHE_SOUND("tf2/jumpjet_jumpstart_3.wav");
+        PRECACHE_SOUND("tf2/jumpjet_wallrunbody_1.wav");
+        PRECACHE_SOUND("tf2/jumpjet_wallrunbody_2.wav");
+        PRECACHE_SOUND("tf2/jumpjet_wallrunbody_3.wav");
+        PRECACHE_SOUND("tf2/jumpjet_chuff_1.wav");
+        PRECACHE_SOUND("tf2/jumpjet_chuff_2.wav");
+        PRECACHE_SOUND("tf2/jumpjet_chuff_3.wav");
+        PRECACHE_SOUND("tf2/jumpjet_chuff_4.wav");
     }
 
     bool MyTouch(CBasePlayer* player) override
