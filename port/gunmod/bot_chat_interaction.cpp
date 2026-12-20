@@ -258,7 +258,7 @@ bool BotChat_TryClaimInteraction(BotChatInteractionState* state,
     if (state->lastEventToken[responderSlot] == eventToken ||
         now < state->nextBotReplyTime[responderSlot])
         return false;
-    if (MixInteraction(eventRandom) % 100u >= 90u)
+    if (MixInteraction(eventRandom) % 100u >= 95u)
         return false;
 
     state->lastEventToken[responderSlot] = eventToken;
