@@ -2128,16 +2128,30 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         buttons = 0;
         forwardMove = 0.0f;
         sideMove = 0.0f;
-        if (bluePlaced &&
-            GunmodPortalGun_GetBotPortalFireSerial(player, 0) != state.portalPreviousBlueSerial)
-            state.portalStage = 2;
-        else if (now > state.portalDeadline)
-        {
+        const unsigned int blueFireSerial =
+            GunmodPortalGun_GetBotPortalFireSerial(player, 0);
+        if (blueFireSerial != state.portalPreviousBlueSerial) {
+            if (bluePlaced)
+                state.portalStage = 2;
+            else if (now > state.portalDeadline) {
+                ResetPortalAssault(state);
+                return false;
+            } else {
+                return true; // The new projectile is still travelling.
+            }
+        } else if (now > state.portalDeadline) {
             ResetPortalAssault(state);
             return false;
-        }
-        else
+        } else {
+            // The weapon may have rejected the first input because its attack
+            // cooldown had not elapsed. Retry until a projectile is actually fired.
+            Vector retryAngles, retryPoint;
+            if (FindPortalWall(bot, enemy, true, retryAngles, retryPoint)) {
+                viewAngles = retryAngles;
+                buttons = IN_ATTACK;
+            }
             return true;
+        }
     }
     if (state.portalStage == 21)
     {
@@ -2145,16 +2159,28 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         buttons = 0;
         forwardMove = 0.0f;
         sideMove = 0.0f;
-        if (orangePlaced &&
-            GunmodPortalGun_GetBotPortalFireSerial(player, 1) != state.portalPreviousOrangeSerial)
-            state.portalStage = 3;
-        else if (now > state.portalDeadline)
-        {
+        const unsigned int orangeFireSerial =
+            GunmodPortalGun_GetBotPortalFireSerial(player, 1);
+        if (orangeFireSerial != state.portalPreviousOrangeSerial) {
+            if (orangePlaced)
+                state.portalStage = 3;
+            else if (now > state.portalDeadline) {
+                ResetPortalAssault(state);
+                return false;
+            } else {
+                return true; // The new projectile is still travelling.
+            }
+        } else if (now > state.portalDeadline) {
             ResetPortalAssault(state);
             return false;
-        }
-        else
+        } else {
+            Vector retryAngles, retryPoint;
+            if (FindPortalWall(bot, enemy, false, retryAngles, retryPoint)) {
+                viewAngles = retryAngles;
+                buttons = IN_ATTACK2;
+            }
             return true;
+        }
     }
 
     if (state.portalStage == 3)
