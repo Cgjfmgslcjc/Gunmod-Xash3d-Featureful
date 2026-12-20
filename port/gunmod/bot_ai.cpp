@@ -2186,7 +2186,6 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
 
     if (state.portalStage == 4)
     {
-        const float fromStart = std::sqrt(DistanceSquared(bot->v.origin, state.portalPlanOrigin));
         if (DistanceSquared(bot->v.origin, state.portalEntryOrigin) < 105.0f * 105.0f)
         {
             state.portalStage = 5;
@@ -2218,8 +2217,8 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
             viewAngles.x = 0.0f;
             viewAngles.z = 0.0f;
             state.yaw = viewAngles.y;
-            // The wall is the intended contact surface. Keep advancing into
-            // the portal even when the ordinary wall-avoidance trace sees it.
+            // Move onto the orange floor portal. The actual entry is triggered
+            // by the downward-facing IN_FORWARD command in the next stage.
             forwardMove = distance > 90.0f ? BOT_MOVE_SPEED : BOT_MOVE_SPEED * 0.72f;
             sideMove = 0.0f;
             buttons = 0;
