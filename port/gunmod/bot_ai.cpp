@@ -192,12 +192,12 @@ void AddBotPlayerModel(const char* name, size_t length) {
 
     for (int i = 0; i < g_botPlayerModelCount; ++i) {
         if (EqualModelTextNoCase(g_botPlayerModels[i], name, length) &&
-            g_botPlayerModels[i][length] == '\\0')
+            g_botPlayerModels[i][length] == '\0')
             return;
     }
 
     std::memcpy(g_botPlayerModels[g_botPlayerModelCount], name, length);
-    g_botPlayerModels[g_botPlayerModelCount][length] = '\\0';
+    g_botPlayerModels[g_botPlayerModelCount][length] = '\0';
     ++g_botPlayerModelCount;
 }
 
@@ -226,7 +226,7 @@ void ScanBotPlayerModels() {
                     continue;
 
                 const char* name = path + sizeof(prefix) - 1;
-                if (std::strchr(name, '/') || std::strchr(name, '\\\\'))
+                if (std::strchr(name, '/') || std::strchr(name, '\\'))
                     continue;
 
                 size_t nameLength = std::strlen(name);
