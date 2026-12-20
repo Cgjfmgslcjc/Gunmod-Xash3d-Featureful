@@ -885,7 +885,9 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
             state.weaponTacticNextFire = now + 2.8f;
         }
         UpdateWander(state, now, forwardMove, sideMove, buttons);
+        viewAngles.x = 0.0f;
         viewAngles.y = state.yaw;
+        viewAngles.z = 0.0f;
         return;
     }
 
@@ -1528,7 +1530,9 @@ bool UpdatePickupMovement(BotState& state, CBasePlayer* player, float now,
     g_engfuncs.pfnVecToAngles(&delta.x, &desiredAngles.x);
     desiredAngles.x = -desiredAngles.x;
     desiredAngles.z = 0.0f;
+    viewAngles.x = desiredAngles.x;
     viewAngles.y = desiredAngles.y;
+    viewAngles.z = 0.0f;
     state.yaw = desiredAngles.y;
 
     bool blocked = false;
