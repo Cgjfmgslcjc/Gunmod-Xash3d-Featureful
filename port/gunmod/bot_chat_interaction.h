@@ -33,7 +33,7 @@ int BotChat_SelectInteractionResponder(const unsigned char* botSlots,
     unsigned int botCount, unsigned int eventRandom);
 
 // The server scheduler drains delayed greetings and runs occasional two-bot exchanges.
-void GunmodBotChat_QueueReply(::edict_s* speaker, const char* line, float due);
+void GunmodBotChat_QueueReply(::edict_s* speaker, const char* line, float due, int teamOnly);
 void GunmodBotChat_Think();
 void GunmodBotChat_OnPlayerMessage(::edict_s* sender, const char* message, int teamOnly);
 
