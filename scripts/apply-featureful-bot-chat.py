@@ -6,7 +6,7 @@ from pathlib import Path
 
 INCLUDE_ANCHOR = '#include "error_collector.h"'
 DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
-namespace GunmodBot { void GunmodBotChat_OnPlayerMessage(edict_s* sender, const char* message, int teamOnly); }
+namespace GunmodBot { void GunmodBotChat_OnPlayerMessage(::edict_s* sender, const char* message, int teamOnly); }
 #endif
 """
 HOST_START = "void Host_Say( edict_t *pEntity, int teamonly )"
