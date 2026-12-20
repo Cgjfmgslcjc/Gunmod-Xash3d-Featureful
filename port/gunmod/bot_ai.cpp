@@ -186,7 +186,7 @@ bool CreateBot(const char* requestedName) {
     if (!entity->v.netname)
         entity->v.netname = ALLOC_STRING(name);
 
-    CBasePlayer* player = CBasePlayer::Instance(&entity->v);
+    CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
     if (player)
         player->SwitchToBestWeapon();
 
@@ -200,7 +200,7 @@ bool CreateBot(const char* requestedName) {
 bool IsValidPlayer(edict_t* entity) {
     if (!entity || entity->free || !entity->pvPrivateData)
         return false;
-    CBasePlayer* player = CBasePlayer::Instance(&entity->v);
+    CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
     return player && player->IsFullyAlive() && !player->IsObserver();
 }
 
@@ -218,7 +218,7 @@ edict_t* FindEnemy(edict_t* bot) {
     if (!bot || !g_pGameRules || g_pGameRules->IsCoOp())
         return nullptr;
 
-    CBasePlayer* botPlayer = CBasePlayer::Instance(&bot->v);
+    CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!botPlayer)
         return nullptr;
 
@@ -229,7 +229,7 @@ edict_t* FindEnemy(edict_t* bot) {
         if (!candidate || candidate == bot || !IsValidPlayer(candidate))
             continue;
 
-        CBasePlayer* candidatePlayer = CBasePlayer::Instance(&candidate->v);
+        CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
         if (!candidatePlayer)
             continue;
 
@@ -374,7 +374,7 @@ void ThinkBot(BotState& state, float now) {
         state = BotState();
         return;
     }
-    CBasePlayer* player = CBasePlayer::Instance(&bot->v);
+    CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!player)
         return;
 
