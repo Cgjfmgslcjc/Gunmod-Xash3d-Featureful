@@ -509,7 +509,7 @@ void RemoveBotAt(int slot) {
     }
 
     char command[48];
-    std::snprintf(command, sizeof(command), "kick #%d\\n", userId);
+    std::snprintf(command, sizeof(command), "kick #%d\n", userId);
     g_engfuncs.pfnServerCommand(command);
 }
 void RemoveAllBots() {
