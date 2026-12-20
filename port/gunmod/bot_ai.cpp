@@ -535,7 +535,11 @@ void ApplyKZAirControl(BotState& state, float now, float& forwardMove,
     }
 
     const float velocityYaw = std::atan2(bot->v.velocity.y, bot->v.velocity.x) * 57.2957795f;
-    const float desiredWishYaw = velocityYaw + state.strafeSign * (safeLanding ? 42.0f : 90.0f);
+    const float speedRatio = ClampFloat(BOT_MOVE_SPEED / speed, 0.05f, 0.98f);
+    const float optimalStrafeAngle = ClampFloat(
+        std::acos(speedRatio) * 57.2957795f, 18.0f, 72.0f);
+    const float desiredWishYaw = velocityYaw +
+        state.strafeSign * (safeLanding ? optimalStrafeAngle : 90.0f);
     const float relativeYaw = NormalizeAngle(desiredWishYaw - viewAngles.y) * 0.01745329252f;
     forwardMove = std::cos(relativeYaw) * BOT_MOVE_SPEED;
     sideMove = std::sin(relativeYaw) * BOT_MOVE_SPEED;
