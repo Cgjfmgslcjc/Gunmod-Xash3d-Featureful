@@ -381,10 +381,12 @@ def main() -> int:
 
     # Keep the user's confirmed sound mapping covered by source verification.
     for token in (
-        '"tf2/jumpjet_dj_1.wav"',
-        '"tf2/jumpjet_jumpstart_1.wav"',
-        '"tf2/jumpjet_wallrunbody_1.wav"',
-        '"tf2/jumpjet_chuff_1.wav"',
+        '"sound/tf2/jumpjet_dj_1.wav"',
+        '"sound/tf2/jumpjet_jumpstart_1.wav"',
+        '"sound/tf2/jumpjet_wallrunbody_1.wav"',
+        '"sound/tf2/jumpjet_chuff_1.wav"',
+        "move->COM_FileSize(const_cast<char*>(sounds[i]))",
+        "sounds[index] + 6",
         "PlayWallRunSound(move);",
         "PlayWallLeaveSound(move);",
         "PlayRechargeSound(move);",
@@ -393,6 +395,14 @@ def main() -> int:
             failures.append(f"Jump Kit sound mapping or playback is missing: {token}")
     if "FrameDelta(move)" not in jumpkit_shared or "move->frametime" in jumpkit_shared:
         failures.append("Jump Kit pre-move physics must use the current cmd.msec, not stale frametime")
+    for token in (
+        "ApplyWallAttachmentControl(move, wallDistance);",
+        "JUMPKIT_WALL_ATTACHMENT_GAIN",
+        "JUMPKIT_WALL_VIEW_TILT",
+        "ApplyWallRunViewTilt(move);",
+    ):
+        if token not in jumpkit_shared:
+            failures.append(f"Jump Kit no-input wall attachment or camera tilt is missing: {token}")
     pm_hook = (ROOT / "scripts" / "apply-gunmod-jumpkit-pm.py").read_text(encoding="utf-8")
     for token in ("GunmodJumpKit_PreMove(pmove);", "GunmodJumpKit_PostMove(pmove);"):
         if token not in pm_hook:
