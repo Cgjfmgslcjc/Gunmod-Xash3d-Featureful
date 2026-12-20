@@ -24,6 +24,11 @@ constexpr float JUMPKIT_WALL_ADHESION_MAX_ACCEL = 1400.0f;
 constexpr float JUMPKIT_WALL_RUN_ACCEL = 1100.0f;
 constexpr float JUMPKIT_WALL_RUN_DRAG = 180.0f;
 constexpr float JUMPKIT_WALL_RUN_SPEED_SCALE = 1.15f;
+constexpr float JUMPKIT_WALL_ATTACHMENT_GAIN = 8.0f;
+constexpr float JUMPKIT_WALL_ATTACHMENT_DAMPING = 0.85f;
+constexpr float JUMPKIT_WALL_ATTACHMENT_MAX_SPEED = 120.0f;
+constexpr float JUMPKIT_WALL_VIEW_TILT = 12.0f;
+constexpr float JUMPKIT_WALL_VIEW_TILT_RESPONSE = 12.0f;
 constexpr float JUMPKIT_WALL_RUN_DURATION = 1.75f;
 constexpr float JUMPKIT_WALL_RUN_EXIT_OUTWARD_SPEED = 15.0f;
 constexpr float JUMPKIT_WALL_CROUCH_EXIT_BOOST = 150.0f;
@@ -76,7 +81,10 @@ void AuditSoundGroup(playermove_s* move, const char* const* sounds,
 {
     for (int i = 0; i < count; ++i)
     {
-        available[i] = move->COM_FileSize && move->COM_FileSize((std::string("sound/") + sounds[i]).c_str()) > 0;
+        // COM_FileSize paths are relative to the active game directory (valve),
+        // while PM_PlaySound sample names are relative to its sound/ directory.
+        available[i] = move->COM_FileSize && move->COM_FileSize((std::string("sound/tf2/") +
+            std::string(sounds[i]).substr(std::string("tf2/").size())).c_str()) > 0;
         if (!available[i] && move->Con_Printf)
             move->Con_Printf("Gunmod Jump Kit: missing sound: %s\n", sounds[i]);
     }
@@ -339,6 +347,49 @@ void ApplyWallSlideVerticalControl(playermove_s* move)
     // after the engine's gravity step so gravity cannot rebuild fall speed
     // every frame. Leaving the wall restores normal airborne gravity.
     move->velocity.z = 0.0f;
+}
+
+void ApplyWallAttachmentControl(playermove_s* move, float wallDistance)
+{
+    // Keep the player at the wall-hull contact distance even with no movement
+    // input. The trace normal points away from the wall, so a distance error
+    // produces a small inward/outward correction along that normal.
+    const Vector normal = Normalize2D(move->vuser1);
+    const float normalSpeed = Dot2D(move->velocity, normal);
+    float targetNormalSpeed =
+        (JUMPKIT_WALL_TARGET_DISTANCE - wallDistance) * JUMPKIT_WALL_ATTACHMENT_GAIN -
+        normalSpeed * JUMPKIT_WALL_ATTACHMENT_DAMPING;
+
+    if (targetNormalSpeed > JUMPKIT_WALL_ATTACHMENT_MAX_SPEED)
+        targetNormalSpeed = JUMPKIT_WALL_ATTACHMENT_MAX_SPEED;
+    else if (targetNormalSpeed < -JUMPKIT_WALL_ATTACHMENT_MAX_SPEED)
+        targetNormalSpeed = -JUMPKIT_WALL_ATTACHMENT_MAX_SPEED;
+
+    const float correction = targetNormalSpeed - normalSpeed;
+    move->velocity.x += normal.x * correction;
+    move->velocity.y += normal.y * correction;
+}
+
+void ApplyWallRunViewTilt(playermove_s* move)
+{
+    float targetTilt = 0.0f;
+    if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
+    {
+        const Vector normal = Normalize2D(move->vuser1);
+        // Positive roll lowers the right side of the view. The wall normal
+        // points away from the surface, hence the negated side projection.
+        targetTilt = -Dot2D(normal, Normalize2D(move->right)) * JUMPKIT_WALL_VIEW_TILT;
+    }
+
+    float currentTilt = move->vuser4.x;
+    const float blend = FrameDelta(move) * JUMPKIT_WALL_VIEW_TILT_RESPONSE;
+    const float fraction = blend < 1.0f ? blend : 1.0f;
+    currentTilt += (targetTilt - currentTilt) * fraction;
+    move->vuser4.x = currentTilt;
+
+    // PM_CheckParameters rebuilds angles from cmd.viewangles every frame.
+    // Apply the additive roll after PM_PlayerMove so it does not accumulate.
+    move->angles.z += currentTilt;
 }
 
 void ApplyWallRunTimedExit(playermove_s* move)
@@ -625,14 +676,18 @@ void GunmodJumpKit_PostMove(playermove_s* move)
             move->vuser1 = normal;
             move->vuser3.x = CurrentTimeSeconds(move);
             ApplyWallSlideVerticalControl(move);
+            ApplyWallAttachmentControl(move, wallDistance);
             ApplyWallRunTangentControl(move);
         }
         else if (CurrentTimeSeconds(move) - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE)
         {
             ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
         }
+        ApplyWallRunViewTilt(move);
         return;
     }
+
+    ApplyWallRunViewTilt(move);
 
     if (move->waterlevel >= 2 || CurrentTimeSeconds(move) < move->fuser4)
         return;
