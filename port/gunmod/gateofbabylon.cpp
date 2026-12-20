@@ -538,9 +538,15 @@ bool CGateOfBabylonSpawner::FindAimPoint(Vector& direction)
         return false;
 
     direction = (trace.vecEndPos - source).Normalize();
-    direction += gpGlobals->v_right * RANDOM_FLOAT(0.0f, 0.02f);
-    direction -= gpGlobals->v_up * RANDOM_FLOAT(0.0f, 0.02f);
-    direction = direction.Normalize();
+    // Super bots use the exact portal-to-trace direction calculated by the
+    // server-side aiming helper. Keep the original randomized spread for
+    // human players.
+    if (!(player->pev->flags & FL_FAKECLIENT))
+    {
+        direction += gpGlobals->v_right * RANDOM_FLOAT(0.0f, 0.02f);
+        direction -= gpGlobals->v_up * RANDOM_FLOAT(0.0f, 0.02f);
+        direction = direction.Normalize();
+    }
     return true;
 }
 
@@ -864,11 +870,31 @@ bool GunmodGateOfBabylon_GetBotAimAngles(CBasePlayer* player,
     if (!spawner || !spawner->pev)
         return false;
 
-    // Aim from the selected portal muzzle, not from the player's eye position.
-    const Vector direction = (target - spawner->GetLaunchOrigin()).Normalize();
-    if (direction.Length() < 0.001f)
+    // FindAimPoint traces from the portal muzzle to a point exactly 8192
+    // units along the player's view ray. Make that endpoint collinear with
+    // the portal-to-target vector; simply aiming the crosshair at the target
+    // would produce a different projectile direction because the muzzle is
+    // offset from the player's eyes.
+    const Vector source = spawner->GetLaunchOrigin();
+    const Vector gunPosition = player->GetGunPosition();
+    const Vector portalDirection = (target - source).Normalize();
+    if (portalDirection.Length() < 0.001f)
         return false;
-    g_engfuncs.pfnVecToAngles(&direction.x, &angles.x);
+
+    const Vector offset = target - gunPosition;
+    const float projection = offset.Dot(portalDirection);
+    const float discriminant = projection * projection +
+        8192.0f * 8192.0f - offset.LengthSquared();
+    if (discriminant < 0.0f)
+        return false;
+
+    const float distanceBeyondTarget = -projection + std::sqrt(discriminant);
+    const Vector traceEndpoint = target + portalDirection * distanceBeyondTarget;
+    const Vector viewDirection = (traceEndpoint - gunPosition).Normalize();
+    if (viewDirection.Length() < 0.001f)
+        return false;
+
+    g_engfuncs.pfnVecToAngles(&viewDirection.x, &angles.x);
     angles.x = -angles.x;
     angles.z = 0.0f;
     return true;
