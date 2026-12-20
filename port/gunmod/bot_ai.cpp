@@ -23,40 +23,10 @@ extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
 #include <cstdio>
 #include <cstring>
 
-// Xash3D server PhysicsAPI prefix; only the VFS file-list callback is used.
-typedef char** (*GunmodGetFilesListFn)(const char*, int*, int);
-struct GunmodServerPhysicsApiPrefix {
-    void (*pfnLinkEdict)();
-    double (*pfnGetServerTime)();
-    double (*pfnGetFrameTime)();
-    void* (*pfnGetModel)(int);
-    void* (*pfnGetHeadnode)();
-    int (*pfnServerState)();
-    void (*pfnHost_Error)(const char*, ...);
-    void* pTriAPI;
-    int (*pfnDrawConsoleString)(int, int, char*);
-    void (*pfnDrawSetTextColor)(float, float, float);
-    void (*pfnDrawConsoleStringLen)(const char*, int*, int*);
-    void (*Con_NPrintf)(int, const char*, ...);
-    void (*Con_NXPrintf)(void*, const char*, ...);
-    const char* (*pfnGetLightStyle)(int);
-    void (*pfnUpdateFogSettings)(unsigned int);
-    GunmodGetFilesListFn pfnGetFilesList;
-};
-
-static GunmodGetFilesListFn g_gunmodGetFilesList = nullptr;
-
-// Called by Featureful's existing Server_GetPhysicsInterface implementation.
+// Keep the Featureful PhysicsAPI bridge inert until its exact ABI is verified.
+// Reading an assumed structure layout here can crash server initialization.
 extern "C" void Gunmod_StoreServerPhysicsAPI(
-    int version, server_physics_api_t* api) {
-    if (version != 6 || !api || !*api)
-        return;
-
-    // Featureful declares these API types as opaque void pointers. The engine
-    // passes a pointer to the actual server_physics_api_t through *api.
-    const GunmodServerPhysicsApiPrefix* physicsApi =
-        static_cast<const GunmodServerPhysicsApiPrefix*>(*api);
-    g_gunmodGetFilesList = physicsApi->pfnGetFilesList;
+    int, server_physics_api_t*) {
 }
 #include <dirent.h>
 #include <sys/stat.h>
@@ -208,54 +178,9 @@ void ScanBotPlayerModels() {
         return;
     g_botPlayerModelsScanned = true;
 
-    if (g_gunmodGetFilesList && g_engfuncs.pfnLoadFileForMe &&
-        g_engfuncs.pfnFreeFile) {
-        int entryCount = 0;
-        // Search the player-model directory itself. Xash FS_Search expands
-        // directory entries for PAK archives and enumerates loose directories.
-        // A nested wildcard here would miss loose files because FS_Search_DIR
-        // resolves the literal parent directory before applying its wildcard.
-        char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
-        if (entries && entryCount > 0) {
-            for (int i = 0; i < entryCount &&
-                 g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
-                if (!entries[i])
-                    continue;
-
-                const char* path = entries[i];
-                static const char prefix[] = "models/player/";
-                if (!EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
-                    continue;
-
-                const char* name = path + sizeof(prefix) - 1;
-                if (std::strchr(name, '/') || std::strchr(name, '\\'))
-                    continue;
-
-                size_t nameLength = std::strlen(name);
-                if (!IsValidBotModelName(name, nameLength))
-                    continue;
-
-                char modelPath[800] = {};
-                std::snprintf(modelPath, sizeof(modelPath),
-                    "models/player/%s/%s.mdl", name, name);
-                int modelLength = 0;
-                byte* modelData =
-                    g_engfuncs.pfnLoadFileForMe(modelPath, &modelLength);
-                if (!modelData || modelLength <= 0) {
-                    if (modelData)
-                        g_engfuncs.pfnFreeFile(modelData);
-                    continue;
-                }
-                g_engfuncs.pfnFreeFile(modelData);
-                AddBotPlayerModel(name, nameLength);
-            }
-        }
-    }
-
-    // Keep a single stock fallback for engines/builds that do not expose the
-    // FWGS PhysicsAPI. Normal Xash3D runs use the complete VFS enumeration.
-    if (g_botPlayerModelCount == 0)
-        AddBotPlayerModel("gordon", 6);
+    // Safe fallback only. VFS enumeration is disabled until the PhysicsAPI
+    // callback ABI and ownership rules are verified against the engine headers.
+    AddBotPlayerModel("gordon", 6);
 }
 
 const char* ChooseBotPlayerModel() {
@@ -3243,10 +3168,6 @@ void GunmodBot_RegisterCommands() {
 void GunmodBot_Think() {
     if (!gpGlobals || !g_engfuncs.pfnRunPlayerMove)
         return;
-
-    // Scan the mounted game VFS once on the first server frame, after map/server setup.
-    // Bot creation then only selects from the completed model list.
-    ScanBotPlayerModels();
 
 
     const float now = gpGlobals->time;
