@@ -64,6 +64,10 @@ struct BotState {
     int portalStage;
     int portalCrowbarThrows;
     int portalChainCount;
+    bool portalPreviousBluePlaced;
+    bool portalPreviousOrangePlaced;
+    Vector portalPreviousBlueOrigin;
+    Vector portalPreviousOrangeOrigin;
     float portalDeadline;
     float portalRetryAfter;
     float portalCrowbarNextThrow;
@@ -185,7 +189,11 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
         return;
     // Glock is deliberately absent: hobbies are assigned to advanced weapons
     // with distinct combat and mobility roles.
-    state.hobbyWeapon = g_engfuncs.pfnRandomLong(BOT_HOBBY_CROSSBOW, BOT_HOBBY_PORTALGUN);
+    // Keep portal specialists uncommon; most bots should fight with direct-damage weapons.
+    const int hobbyRoll = g_engfuncs.pfnRandomLong(1, 100);
+    state.hobbyWeapon = hobbyRoll <= 32 ? BOT_HOBBY_CROSSBOW :
+        (hobbyRoll <= 60 ? BOT_HOBBY_RPG :
+         (hobbyRoll <= 90 ? BOT_HOBBY_GAUSS : BOT_HOBBY_PORTALGUN));
     state.hobbySkill = g_engfuncs.pfnRandomFloat(1.25f, 1.65f);
 
     const int spawnChance = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_hobby_spawn_chance")), 0, 100);
@@ -1005,8 +1013,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
     if (player->m_pActiveItem && player->m_pActiveItem->pev &&
         player->m_pActiveItem->pev->classname &&
         !std::strcmp(STRING(player->m_pActiveItem->pev->classname), "weapon_portalgun"))
-        activeScore = state.hobbyWeapon == BOT_HOBBY_PORTALGUN && situation.targetDistance > 520.0f
-            ? 35.0f : 0.35f;
+        activeScore = !state.superMode && state.hobbyWeapon == BOT_HOBBY_PORTALGUN &&
+            situation.targetDistance > 520.0f ? 35.0f : 0.35f;
 
     for (int i = 0; i < MAX_WEAPONS; ++i) {
         CBasePlayerWeapon* candidate = player->m_rgpPlayerWeapons[i];
@@ -1019,8 +1027,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
                 ? (1.45f * state.hobbySkill) : 1.0f);
         if (candidate->pev && candidate->pev->classname &&
             !std::strcmp(STRING(candidate->pev->classname), "weapon_portalgun"))
-            score = state.hobbyWeapon == BOT_HOBBY_PORTALGUN && situation.targetDistance > 520.0f
-                ? 35.0f : 0.35f;
+            score = !state.superMode && state.hobbyWeapon == BOT_HOBBY_PORTALGUN &&
+                situation.targetDistance > 520.0f ? 35.0f : 0.35f;
         if (score > bestScore) {
             bestScore = score;
             best = candidate;
@@ -1437,6 +1445,13 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
             return false;
         }
         viewAngles = shotAngles;
+        if (entryShot) {
+            state.portalPreviousBluePlaced = bluePlaced;
+            state.portalPreviousBlueOrigin = blueOrigin;
+        } else {
+            state.portalPreviousOrangePlaced = orangePlaced;
+            state.portalPreviousOrangeOrigin = orangeOrigin;
+        }
         buttons = entryShot ? IN_ATTACK : IN_ATTACK2;
         state.portalDeadline = now + 1.8f;
         state.portalStage = entryShot ? 11 : 21;
@@ -1445,7 +1460,10 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
 
     if (state.portalStage == 11)
     {
-        if (bluePlaced)
+        const bool newBluePortal = bluePlaced &&
+            (!state.portalPreviousBluePlaced ||
+             DistanceSquared(blueOrigin, state.portalPreviousBlueOrigin) > 32.0f * 32.0f);
+        if (newBluePortal)
             state.portalStage = 2;
         else if (now > state.portalDeadline)
         {
@@ -1457,7 +1475,10 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
     }
     if (state.portalStage == 21)
     {
-        if (orangePlaced)
+        const bool newOrangePortal = orangePlaced &&
+            (!state.portalPreviousOrangePlaced ||
+             DistanceSquared(orangeOrigin, state.portalPreviousOrangeOrigin) > 32.0f * 32.0f);
+        if (newOrangePortal)
             state.portalStage = 3;
         else if (now > state.portalDeadline)
         {
@@ -1787,7 +1808,9 @@ void ThinkBot(BotState& state, float now) {
     if (!pursuingPickup)
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
 
-    const bool portalAssaultAction = !pursuingPickup &&
+    // Super bots prioritize direct combat. Portal planning is deliberately
+    // reserved for ordinary portal specialists so it cannot stall a super bot.
+    const bool portalAssaultAction = !superMode && !pursuingPickup &&
         UpdatePortalAssault(state, player, now, forwardMove, sideMove, buttons, viewAngles);
     const bool gaussJumpAction = !pursuingPickup && !portalAssaultAction &&
         UpdateGaussJump(state, player, now, buttons, viewAngles, forwardMove, sideMove);
