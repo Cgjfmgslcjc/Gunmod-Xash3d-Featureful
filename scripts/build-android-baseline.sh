@@ -63,6 +63,8 @@ HUD_MSG_FILE="$FEATUREFUL/cl_dll/hud_msg.cpp"
 SCHEME_FILE="$FEATUREFUL/cl_dll/vgui_SchemeManager.cpp"
 POSIX_FONT_FILE="$FEATUREFUL/freevgui/platform/posix/font.cpp"
 POSIX_STB_HEADER="$FEATUREFUL/freevgui/platform/posix/stb_truetype.h"
+UNICODE_SURFACE_FILE="$FEATUREFUL/freevgui/platform/xash3d-fwgs/surface.cpp"
+UNICODE_SUPPORT_FILE="$FEATUREFUL/freevgui/platform/xash3d-fwgs/support.h"
 GAME_BACKUP="$(mktemp)"
 CLIENT_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
@@ -79,8 +81,12 @@ HUD_RENDERER_BACKUP="$(mktemp)"
 HUD_MSG_BACKUP="$(mktemp)"
 SCHEME_BACKUP="$(mktemp)"
 POSIX_FONT_BACKUP="$(mktemp)"
+UNICODE_SURFACE_BACKUP="$(mktemp)"
+UNICODE_SUPPORT_BACKUP="$(mktemp)"
 [[ ! -e "$POSIX_STB_HEADER" ]] || { echo "Unexpected existing FreeVGUI stb_truetype.h; refusing to overwrite it" >&2; exit 9; }
 cp "$POSIX_FONT_FILE" "$POSIX_FONT_BACKUP"
+cp "$UNICODE_SURFACE_FILE" "$UNICODE_SURFACE_BACKUP"
+cp "$UNICODE_SUPPORT_FILE" "$UNICODE_SUPPORT_BACKUP"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
@@ -117,11 +123,15 @@ restore_featureful_gradle() {
   cp "$HUD_MSG_BACKUP" "$HUD_MSG_FILE"
   cp "$SCHEME_BACKUP" "$SCHEME_FILE"
   cp "$POSIX_FONT_BACKUP" "$POSIX_FONT_FILE"
+  cp "$UNICODE_SURFACE_BACKUP" "$UNICODE_SURFACE_FILE"
+  cp "$UNICODE_SUPPORT_BACKUP" "$UNICODE_SUPPORT_FILE"
   rm -f "$POSIX_STB_HEADER"
 }
 trap restore_featureful_gradle EXIT
 # Replace FreeVGUI's empty POSIX font stub with a real Android system-font rasterizer.
 python3 "$ROOT/scripts/apply-featureful-vgui-posix-font.py" "$FEATUREFUL"
+# Replace the fixed 256-glyph Xash surface cache with on-demand Unicode glyph caching.
+python3 "$ROOT/scripts/apply-featureful-vgui-unicode-cache.py" "$FEATUREFUL"
 # Validate the injected backend before any compilation begins.
 grep -q '^#define STB_TRUETYPE_IMPLEMENTATION$' "$POSIX_FONT_FILE" || {
   echo "Android POSIX font backend is missing STB_TRUETYPE_IMPLEMENTATION" >&2
