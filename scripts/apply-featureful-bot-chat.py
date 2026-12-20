@@ -42,7 +42,8 @@ def transform(source: str) -> str:
     spawn_anchor = "\tpPlayer->Spawn();"
     if source.count(spawn_anchor) != 1:
         raise SystemExit("Could not locate unique ClientPutInServer spawn point")
-    join_hook = """\n#ifdef GUNMOD_EXTENSION_BUILD
+    join_hook = """
+#ifdef GUNMOD_EXTENSION_BUILD
     // Greet newly spawned human players; fake clients are filtered by the handler.
     GunmodBot::GunmodBotChat_OnPlayerJoin(pEntity);
 #endif"""
