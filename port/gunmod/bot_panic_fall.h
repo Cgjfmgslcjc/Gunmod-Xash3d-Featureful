@@ -13,10 +13,10 @@ enum class PanicFallMessage : unsigned char {
     Omg,
     Wtf,
     Woah,
-    我去,
+    WoQu,
     Fk,
     Shit,
-    我靠
+    WoKao
 };
 
 struct PanicFallContext {
