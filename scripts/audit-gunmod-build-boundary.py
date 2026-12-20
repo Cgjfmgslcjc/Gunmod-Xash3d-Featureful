@@ -470,21 +470,26 @@ def main() -> int:
     for token in (
         "BotChat_ClassifyPlayerMessage",
         "ExplicitlyTargetsBot(message, botName)",
-        "state->lastEventToken[senderSlot] = eventToken;",
-        "state->nextGlobalReplyTime = now + 4.0f;",
-        "state->nextSenderReplyTime[senderSlot] = now + 12.0f;",
-        "state->nextBotReplyTime[responderSlot] = now + 24.0f;",
+        "state->lastEventToken[responderSlot] == eventToken",
+        "state->nextBotReplyTime[responderSlot] = now + 18.0f;",
         "if (sender->v.flags & FL_FAKECLIENT)",
         "BotChat_SelectInteractionResponder",
+        "GunmodBotChat_QueueReply",
+        "g_nextBotToBotChat",
+        "g_botChatReplyTime",
         "MESSAGE_BEGIN(MSG_ONE, gmsgSayText",
     ):
         if token not in bot_chat:
             failures.append(f"Bot chat interaction safeguard is missing: {token}")
+    if "candidates[i]" not in bot_chat or "BotChatInteraction::Greeting" not in bot_chat:
+        failures.append("Multi-bot greeting response path is missing")
+    if "BotChatInteraction::Insult" not in bot_chat:
+        failures.append("Single-target insult response path is missing")
     bot_chat_patch = (ROOT / "scripts" / "apply-featureful-bot-chat.py").read_text(encoding="utf-8")
-    if "GunmodBotChat_OnPlayerMessage(pEntity, p, teamonly);" not in bot_chat_patch or "Host_Say" not in bot_chat_patch:
-        failures.append("Featureful Host_Say bot-chat integration hook is missing")
+    if "GunmodBotChat_OnPlayerMessage(pEntity, p, teamonly);" not in bot_chat_patch or "GunmodBotChat_Think();" not in bot_chat_patch:
+        failures.append("Featureful Host_Say/StartFrame bot-chat integration hooks are missing")
     if "apply-featureful-bot-chat.py" not in build_script or "CLIENT_BACKUP" not in build_script:
-        failures.append("Android build must apply and restore the temporary Featureful Host_Say adapter")
+        failures.append("Android build must apply and restore the temporary Featureful bot-chat adapter")
     if "bot_chat_interaction.cpp" not in lists["server"] or "bot_chat_interaction.cpp" in lists["client"]:
         failures.append("Bot chat interaction must be compiled into the server DLL only")
 
