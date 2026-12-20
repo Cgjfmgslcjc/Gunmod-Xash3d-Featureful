@@ -701,11 +701,13 @@ void GunmodBotChat_Think()
             }
 
             char dynamicNameLine[128];
+            char dynamicNameFollowup[128];
             const char* targetName = targetPlayer && targetPlayer->pev->netname ?
                 STRING(targetPlayer->pev->netname) : "这位玩家";
             safe_snprintf(dynamicNameLine, sizeof(dynamicNameLine), "%s建国是谁呀？", targetName);
+            safe_snprintf(dynamicNameFollowup, sizeof(dynamicNameFollowup), "那%s建国又是谁呀？", targetName);
             GunmodBotChat_QueueReply(bots[first], dynamicNameLine, now + 0.2f, 0);
-            GunmodBotChat_QueueReply(bots[second], "那XX建国又是谁呀？", now + 0.2f + gap, 0);
+            GunmodBotChat_QueueReply(bots[second], dynamicNameFollowup, now + 0.2f + gap, 0);
             GunmodBotChat_QueueReply(bots[third], "你们太坏了，我不和你们玩了！", now + 0.2f + gap * 2.0f, 0);
             GunmodBotChat_QueueReply(bots[fourth], "这下玩大了。", now + 0.2f + gap * 3.0f, 0);
             GunmodBotChat_QueueReply(bots[first], "我要告老师！", now + 0.2f + gap * 4.0f, 0);
