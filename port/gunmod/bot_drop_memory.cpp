@@ -100,7 +100,7 @@ DropDecision DropMemory::Query(const DropQuery& q) const {
         r.requiresFreshInspection=(k.outcome==DropOutcome::Unknown || k.confidence<kKnownSafeConfidence);
         if (k.outcome==DropOutcome::Safe && k.successfullyTraversed && k.confidence>=kDirectJumpConfidence) {
             r.requiresFreshInspection=false;
-            r.mayUseDirectJump=true;
+            r.mayUseDirectJump=(k.traversal==DropTraversal::Jump || k.traversal==DropTraversal::KzChain);
             r.preferredTraversal=k.traversal;
             r.mayUseKzChain=(k.traversal==DropTraversal::KzChain && k.confidence>=kKzConfidence);
         } else if (k.outcome==DropOutcome::Cautious) {
