@@ -75,7 +75,15 @@ public:
         CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
         return weapon && weapon->GetOwnerPlayer() == player;
     }
-    Vector GetLaunchOrigin() const { return pev->origin + Vector(0.0f, 0.0f, 2.0f); }
+    Vector GetLaunchOrigin() const {
+        CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
+        CBasePlayer* player = weapon ? weapon->GetOwnerPlayer() : nullptr;
+        if (player && player->pev) {
+            UTIL_MakeVectors(player->pev->v_angle);
+            return pev->origin + gpGlobals->v_up * 2.0f;
+        }
+        return pev->origin + Vector(0.0f, 0.0f, 2.0f);
+    }
 
 private:
     void UpdatePosition();
@@ -765,12 +773,13 @@ void CGateOfBabylon::PrimaryAttack()
     if (m_iSpawnerCount > 0)
     {
         int start = RANDOM_LONG(0, m_iSpawnerCount - 1);
-        // Human players retain the original random portal selection. Bots use
-        // the same deterministic nearest portal selected by their aim helper,
-        // so the muzzle used for the shot matches the muzzle used for aiming.
-        if (m_pPlayer && (m_pPlayer->pev->flags & FL_FAKECLIENT))
+        const bool botOwner = m_pPlayer && (m_pPlayer->pev->flags & FL_FAKECLIENT);
+        // Bots fire only from the exact portal used by their muzzle-aim solver.
+        // Do not silently fall back to a different portal if that shot is blocked.
+        if (botOwner)
         {
             CGateOfBabylonSpawner* aimSpawner = FindBotAimSpawner(m_pPlayer);
+            start = -1;
             for (int i = 0; i < m_iSpawnerCount; ++i)
             {
                 if (m_hSpawners[i].Entity<CGateOfBabylonSpawner>() == aimSpawner)
@@ -780,9 +789,10 @@ void CGateOfBabylon::PrimaryAttack()
                 }
             }
         }
-        for (int attempt = 0; attempt < m_iSpawnerCount; ++attempt)
+        const int attempts = botOwner ? (start >= 0 ? 1 : 0) : m_iSpawnerCount;
+        for (int attempt = 0; attempt < attempts; ++attempt)
         {
-            const int index = (start + attempt) % m_iSpawnerCount;
+            const int index = botOwner ? start : (start + attempt) % m_iSpawnerCount;
             CGateOfBabylonSpawner* spawner =
                 m_hSpawners[index].Entity<CGateOfBabylonSpawner>();
             if (spawner && spawner->FireBolt(true))
@@ -882,9 +892,12 @@ bool GunmodGateOfBabylon_GetBotAimAngles(CBasePlayer* player,
         return false;
 
     const Vector offset = target - gunPosition;
-    const float projection = offset.Dot(portalDirection);
+    const float projection = offset.x * portalDirection.x +
+        offset.y * portalDirection.y + offset.z * portalDirection.z;
+    const float offsetLengthSquared = offset.x * offset.x +
+        offset.y * offset.y + offset.z * offset.z;
     const float discriminant = projection * projection +
-        8192.0f * 8192.0f - offset.LengthSquared();
+        8192.0f * 8192.0f - offsetLengthSquared;
     if (discriminant < 0.0f)
         return false;
 
