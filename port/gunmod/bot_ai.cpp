@@ -89,20 +89,11 @@ struct BotState {
     int gaussJumpStage;
     int portalStage;
     int portalCrowbarThrows;
-    int portalChainCount;
     unsigned int portalTeleportSerial;
-    bool portalPreviousBluePlaced;
-    bool portalPreviousOrangePlaced;
-    Vector portalPreviousBlueOrigin;
-    Vector portalPreviousOrangeOrigin;
     float portalDeadline;
     float portalRetryAfter;
     float portalCrowbarNextThrow;
     Vector portalEntryOrigin;
-    Vector portalExitOrigin;
-    Vector portalPredictedExit;
-    Vector portalPredictedLanding;
-    Vector portalPlanOrigin;
     edict_t* portalTarget;
     float lastProgressCheck;
     Vector lastOrigin;
@@ -1792,7 +1783,6 @@ void ResetPortalAssault(BotState& state)
 {
     state.portalStage = 0;
     state.portalCrowbarThrows = 0;
-    state.portalChainCount = 0;
     state.portalTeleportSerial = 0;
     state.portalDeadline = 0.0f;
     state.portalRetryAfter = gpGlobals ? gpGlobals->time + 2.4f : 0.0f;
@@ -2061,7 +2051,6 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
             return false;
         state.portalStage = 1;
         state.portalDeadline = now + 1.8f;
-        state.portalPlanOrigin = bot->v.origin;
     }
 
     Vector blueOrigin, blueNormal, orangeOrigin, orangeNormal;
@@ -2095,16 +2084,8 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
             return false;
         }
         viewAngles = shotAngles;
-        // FirePortal removes the old portal before spawning its replacement.
-        // Treat the new projectile as unplaced even when it lands at the same
-        // coordinates as the previous portal.
-        if (blueShot) {
-            state.portalPreviousBluePlaced = false;
-            state.portalPreviousBlueOrigin = blueOrigin;
-        } else {
-            state.portalPreviousOrangePlaced = false;
-            state.portalPreviousOrangeOrigin = orangeOrigin;
-        }
+        // FirePortal removes the old portal synchronously; its placed flag
+        // stays false until the replacement projectile mounts on a BSP surface.
         buttons = blueShot ? IN_ATTACK : IN_ATTACK2;
         state.portalDeadline = now + 1.8f;
         state.portalStage = blueShot ? 11 : 21;
@@ -2117,10 +2098,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         buttons = 0;
         forwardMove = 0.0f;
         sideMove = 0.0f;
-        const bool newBluePortal = bluePlaced &&
-            (!state.portalPreviousBluePlaced ||
-             DistanceSquared(blueOrigin, state.portalPreviousBlueOrigin) > 32.0f * 32.0f);
-        if (newBluePortal)
+        if (bluePlaced)
             state.portalStage = 2;
         else if (now > state.portalDeadline)
         {
@@ -2136,10 +2114,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         buttons = 0;
         forwardMove = 0.0f;
         sideMove = 0.0f;
-        const bool newOrangePortal = orangePlaced &&
-            (!state.portalPreviousOrangePlaced ||
-             DistanceSquared(orangeOrigin, state.portalPreviousOrangeOrigin) > 32.0f * 32.0f);
-        if (newOrangePortal)
+        if (orangePlaced)
             state.portalStage = 3;
         else if (now > state.portalDeadline)
         {
@@ -2171,7 +2146,6 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
                 return false;
             }
             entryForward = entryForward.Normalize();
-            state.portalPredictedExit = crossingPoint;
         }
         else
         {
@@ -2187,17 +2161,17 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         Vector exitVelocity;
         Vector exitForward;
         Vector predictedExit;
+        Vector predictedLanding;
         if (!GunmodPortalGun_PredictBotExit(player, entryVelocity, entryForward,
                 predictedExit, exitVelocity, exitForward) ||
             DistanceSquared(predictedExit, enemy->v.origin) > 1150.0f * 1150.0f ||
             !PredictPortalLanding(bot, predictedExit, exitVelocity,
-                state.portalPredictedLanding) ||
-            DistanceSquared(state.portalPredictedLanding, enemy->v.origin) > 1250.0f * 1250.0f)
+                predictedLanding) ||
+            DistanceSquared(predictedLanding, enemy->v.origin) > 1250.0f * 1250.0f)
         {
             ResetPortalAssault(state);
             return false;
         }
-        state.portalPredictedExit = predictedExit;
 
         // Do not commit to a portal route if its predicted exit has no clear
         // sightline to the target; the bot would emerge facing a dead end.
@@ -2211,7 +2185,6 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
             return false;
         }
         state.portalEntryOrigin = orangeOrigin;
-        state.portalExitOrigin = blueOrigin;
         state.portalStage = 4;
         state.portalDeadline = now + 5.0f;
     }
