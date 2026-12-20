@@ -3108,25 +3108,81 @@ void BotAddCommand() {
     }
 }
 
+bool BotMatchesSelector(edict_t* entity, const char* requested) {
+    if (!entity || entity->free || !requested || !requested[0])
+        return false;
+    if (entity->v.netname && !std::strcmp(STRING(entity->v.netname), requested))
+        return true;
+    char* info = g_engfuncs.pfnGetInfoKeyBuffer
+        ? g_engfuncs.pfnGetInfoKeyBuffer(entity) : nullptr;
+    const char* infoName = info && g_engfuncs.pfnInfoKeyValue
+        ? g_engfuncs.pfnInfoKeyValue(info, "name") : nullptr;
+    return infoName && !std::strcmp(infoName, requested);
+}
+
 void BotKickCommand() {
     const char* requested = g_engfuncs.pfnCmd_Argc() > 1 ? g_engfuncs.pfnCmd_Argv(1) : "";
     if (!requested[0] || !std::strcmp(requested, "all")) {
         RemoveAllBots();
         CVAR_SET_FLOAT("gm_bot_quota", 0.0f);
-        Print("[Gunmod Bot] Removed all bots.\n");
+        Print("[Gunmod Bot] Removed all bots.\\n");
         return;
     }
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
-        edict_t* entity = g_bots[i].entity;
-        if (entity && !entity->free && entity->v.netname &&
-            !std::strcmp(STRING(entity->v.netname), requested)) {
+        if (BotMatchesSelector(g_bots[i].entity, requested)) {
             RemoveBotAt(i);
             CVAR_SET_FLOAT("gm_bot_quota", static_cast<float>(CountBots()));
-            Print("[Gunmod Bot] Removed requested bot.\n");
+            Print("[Gunmod Bot] Removed requested bot.\\n");
             return;
         }
     }
-    Print("[Gunmod Bot] No bot with that name was found.\n");
+    Print("[Gunmod Bot] No bot with that name was found.\\n");
+}
+
+void BotKillCommand() {
+    const char* requested = g_engfuncs.pfnCmd_Argc() > 1 ? g_engfuncs.pfnCmd_Argv(1) : "";
+    if (!requested[0]) {
+        Print("[Gunmod Bot] Usage: bot_kill <bot_name|all>\\n");
+        return;
+    }
+
+    int killed = 0;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        edict_t* entity = g_bots[i].entity;
+        if (std::strcmp(requested, "all") != 0 &&
+            !BotMatchesSelector(entity, requested))
+            continue;
+        CBasePlayer* player = entity
+            ? (CBasePlayer*)CBasePlayer::Instance(&entity->v) : nullptr;
+        if (!player || !player->IsFullyAlive())
+            continue;
+        player->TakeDamage(&entity->v, &entity->v,
+            player->pev->health + 100.0f, DMG_GENERIC);
+        ++killed;
+    }
+
+    char message[112];
+    std::snprintf(message, sizeof(message),
+        "[Gunmod Bot] Killed %d bot(s); normal respawn rules still apply.\\n", killed);
+    Print(message);
+}
+
+void BotDifficultyCommand() {
+    if (g_engfuncs.pfnCmd_Argc() < 2) {
+        char message[96];
+        std::snprintf(message, sizeof(message),
+            "[Gunmod Bot] Difficulty is %d (range 1-5).\\n",
+            ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_skill")), 1, 5));
+        Print(message);
+        return;
+    }
+
+    const int difficulty = ClampInt(std::atoi(g_engfuncs.pfnCmd_Argv(1)), 1, 5);
+    CVAR_SET_FLOAT("gm_bot_skill", static_cast<float>(difficulty));
+    char message[96];
+    std::snprintf(message, sizeof(message),
+        "[Gunmod Bot] Difficulty set to %d (1=easy, 5=hard).\\n", difficulty);
+    Print(message);
 }
 
 void BotQuotaCommand() {
@@ -3228,6 +3284,10 @@ void GunmodBot_RegisterCommands() {
     g_engfuncs.pfnAddServerCommand("bot_add", BotAddCommand);
     g_engfuncs.pfnAddServerCommand("bot_super", BotSuperCommand);
     g_engfuncs.pfnAddServerCommand("bot_kick", BotKickCommand);
+    g_engfuncs.pfnAddServerCommand("bot_remove", BotKickCommand);
+    g_engfuncs.pfnAddServerCommand("bot_kill", BotKillCommand);
+    g_engfuncs.pfnAddServerCommand("bot_difficulty", BotDifficultyCommand);
+    g_engfuncs.pfnAddServerCommand("bot_skill", BotDifficultyCommand);
     g_engfuncs.pfnAddServerCommand("bot_quota", BotQuotaCommand);
     g_engfuncs.pfnAddServerCommand("bot_pause", BotPauseCommand);
     g_engfuncs.pfnAddServerCommand("bot_resume", BotResumeCommand);
