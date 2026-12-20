@@ -48,6 +48,7 @@ cvar_t gm_bot_quota = {"gm_bot_quota", "0", FCVAR_SERVER};
 cvar_t gm_bot_skill = {"gm_bot_skill", "3", FCVAR_SERVER};
 cvar_t gm_bot_enabled = {"gm_bot_enabled", "1", FCVAR_SERVER};
 cvar_t gm_bot_debug = {"gm_bot_debug", "0", FCVAR_SERVER};
+cvar_t gm_bot_super = {"gm_bot_super", "0", FCVAR_SERVER};
 
 void Print(const char* message) {
     if (g_engfuncs.pfnServerPrint)
@@ -225,7 +226,8 @@ edict_t* FindEnemy(edict_t* bot) {
         return nullptr;
 
     edict_t* best = nullptr;
-    float bestDistance = BOT_MAX_SIGHT * BOT_MAX_SIGHT;
+    const bool superMode = CVAR_GET_FLOAT("gm_bot_super") != 0.0f;
+    float bestDistance = superMode ? 1.0e30f : BOT_MAX_SIGHT * BOT_MAX_SIGHT;
 
     if (g_pGameRules->IsCoOp()) {
         // In Co-op, target hostile server-side monsters rather than players.
@@ -263,7 +265,7 @@ edict_t* FindEnemy(edict_t* bot) {
             continue;
 
         const float distance = DistanceSquared(bot->v.origin, candidate->v.origin);
-        if (distance >= bestDistance || !HasLineOfSight(bot, candidate))
+        if (distance >= bestDistance || (!superMode && !HasLineOfSight(bot, candidate)))
             continue;
         best = candidate;
         bestDistance = distance;
@@ -361,7 +363,8 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     edict_t* enemy = state.enemy;
     if (now >= state.nextEnemyScan) {
         state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
-        if (!enemy || enemy->free || !enemy->pvPrivateData || enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f || !HasLineOfSight(bot, enemy)) {
+        if (!enemy || enemy->free || !enemy->pvPrivateData || enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f ||
+            (CVAR_GET_FLOAT("gm_bot_super") == 0.0f && !HasLineOfSight(bot, enemy))) {
             state.enemy = FindEnemy(bot);
             enemy = state.enemy;
         }
@@ -373,7 +376,10 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     }
 
     const Vector eye = bot->v.origin + bot->v.view_ofs;
-    const Vector target = enemy->v.origin + enemy->v.view_ofs * 0.72f;
+    // Super mode uses authoritative server-side player coordinates and aims
+    // at the upper head region without visibility or distance gating.
+    const bool superMode = CVAR_GET_FLOAT("gm_bot_super") != 0.0f;
+    const Vector target = enemy->v.origin + enemy->v.view_ofs * (superMode ? 0.96f : 0.72f);
     const Vector direction = target - eye;
     const float distanceSquared = DistanceSquared(eye, target);
     Vector desiredAngles;
@@ -382,19 +388,26 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     desiredAngles.z = 0.0f;
 
     const int skill = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_skill")), 1, 5);
-    const float aimSpeed = 0.12f + 0.065f * skill;
     const float pitchError = NormalizeAngle(desiredAngles.x - viewAngles.x);
     const float yawError = NormalizeAngle(desiredAngles.y - viewAngles.y);
-    viewAngles.x = NormalizeAngle(viewAngles.x + pitchError * aimSpeed);
-    viewAngles.y = NormalizeAngle(viewAngles.y + yawError * aimSpeed);
+    if (superMode) {
+        // Zero-interpolation snap: the server sets the bot's view angles to
+        // the target point in this same AI tick.
+        viewAngles.x = desiredAngles.x;
+        viewAngles.y = desiredAngles.y;
+        state.aimJitter = 0.0f;
+    } else {
+        const float aimSpeed = 0.12f + 0.065f * skill;
+        viewAngles.x = NormalizeAngle(viewAngles.x + pitchError * aimSpeed);
+        viewAngles.y = NormalizeAngle(viewAngles.y + yawError * aimSpeed);
+        if (now >= state.nextAimJitter) {
+            const float spread = (6 - skill) * 1.35f;
+            state.aimJitter = g_engfuncs.pfnRandomFloat(-spread, spread);
+            state.nextAimJitter = now + g_engfuncs.pfnRandomFloat(0.18f, 0.38f);
+        }
+    }
     viewAngles.z = 0.0f;
     state.yaw = viewAngles.y;
-
-    if (now >= state.nextAimJitter) {
-        const float spread = (6 - skill) * 1.35f;
-        state.aimJitter = g_engfuncs.pfnRandomFloat(-spread, spread);
-        state.nextAimJitter = now + g_engfuncs.pfnRandomFloat(0.18f, 0.38f);
-    }
 
     const float horizontalDistance = std::sqrt(distanceSquared);
     if (horizontalDistance > 300.0f) {
@@ -413,8 +426,10 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
 
     const float aimError = std::fabs(pitchError) + std::fabs(yawError);
     const float allowedError = 24.0f - skill * 3.6f;
-    if (distanceSquared < 1850.0f * 1850.0f &&
-        aimError < allowedError + std::fabs(state.aimJitter)) {
+    if (superMode || (distanceSquared < 1850.0f * 1850.0f &&
+        aimError < allowedError + std::fabs(state.aimJitter))) {
+        // Fire through the normal weapon code; weapon spread and damage rules
+        // remain authoritative and are not bypassed.
         buttons |= IN_ATTACK;
     }
 
@@ -427,7 +442,10 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         forwardMove = 0.0f;
         sideMove = state.strafeSign * BOT_MOVE_SPEED * 0.65f;
     } else if (!safeFloor) {
-        forwardMove = 0.0f;
+        // Super mode fails closed at an unverified edge: actively brake
+        // instead of carrying momentum toward a possible drop.
+        forwardMove = superMode ? -BOT_MOVE_SPEED * 0.40f : 0.0f;
+        sideMove = 0.0f;
     }
 }
 
@@ -456,18 +474,37 @@ void ThinkBot(BotState& state, float now) {
         return;
     }
 
+    const bool superMode = CVAR_GET_FLOAT("gm_bot_super") != 0.0f;
     Vector viewAngles = bot->v.v_angle;
     float forwardMove = 0.0f;
     float sideMove = 0.0f;
     unsigned short buttons = 0;
     UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
 
+    if (superMode) {
+        bool blocked = false;
+        bool safeFloor = false;
+        TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
+        if ((bot->v.flags & FL_ONGROUND) && !blocked && safeFloor &&
+            forwardMove > 60.0f) {
+            // Continuous jump input lets the GoldSrc movement code perform
+            // grounded bunny-hop chaining while preserving normal physics.
+            buttons |= IN_JUMP;
+        } else if (!(bot->v.flags & FL_ONGROUND)) {
+            // Alternating air-strafe input approximates KZ-style air control;
+            // combat aim remains independent from the movement strafe.
+            const int phase = static_cast<int>(now * 12.0f + state.serial) & 1;
+            sideMove = phase ? BOT_MOVE_SPEED : -BOT_MOVE_SPEED;
+        }
+    }
+
     bot->v.v_angle = viewAngles;
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
+    const unsigned char moveMsec = superMode ? 20 : 100;
     g_engfuncs.pfnRunPlayerMove(bot, angles,
         ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
-        0.0f, buttons, 0, 100);
+        0.0f, buttons, 0, moveMsec);
 
     if (now - state.lastProgressCheck >= 1.2f) {
         const float moved = DistanceSquared(bot->v.origin, state.lastOrigin);
@@ -533,11 +570,20 @@ void BotResumeCommand() {
     Print("[Gunmod Bot] AI resumed.\n");
 }
 
+void BotSuperCommand() {
+    if (g_engfuncs.pfnCmd_Argc() > 1)
+        CVAR_SET_FLOAT("gm_bot_super", std::atoi(g_engfuncs.pfnCmd_Argv(1)) != 0 ? 1.0f : 0.0f);
+    Print(CVAR_GET_FLOAT("gm_bot_super") != 0.0f
+        ? "[Gunmod Bot] Super mode enabled.\n"
+        : "[Gunmod Bot] Super mode disabled.\n");
+}
+
 void BotStatusCommand() {
-    char message[128];
-    std::snprintf(message, sizeof(message), "[Gunmod Bot] active=%d quota=%d skill=%d paused=%s\n",
+    char message[160];
+    std::snprintf(message, sizeof(message), "[Gunmod Bot] active=%d quota=%d skill=%d super=%s paused=%s\n",
         CountBots(), static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")),
         ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_skill")), 1, 5),
+        CVAR_GET_FLOAT("gm_bot_super") != 0.0f ? "yes" : "no",
         g_aiPaused ? "yes" : "no");
     Print(message);
 }
@@ -548,8 +594,10 @@ void GunmodBot_RegisterCommands() {
     CVAR_REGISTER(&gm_bot_skill);
     CVAR_REGISTER(&gm_bot_enabled);
     CVAR_REGISTER(&gm_bot_debug);
+    CVAR_REGISTER(&gm_bot_super);
 
     g_engfuncs.pfnAddServerCommand("bot_add", BotAddCommand);
+    g_engfuncs.pfnAddServerCommand("bot_super", BotSuperCommand);
     g_engfuncs.pfnAddServerCommand("bot_kick", BotKickCommand);
     g_engfuncs.pfnAddServerCommand("bot_quota", BotQuotaCommand);
     g_engfuncs.pfnAddServerCommand("bot_pause", BotPauseCommand);
@@ -602,7 +650,8 @@ void GunmodBot_Think() {
             continue;
         if (now < state.nextThink)
             continue;
-        state.nextThink = now + BOT_THINK_INTERVAL;
+        const bool superMode = CVAR_GET_FLOAT("gm_bot_super") != 0.0f;
+        state.nextThink = now + (superMode ? 0.02f : BOT_THINK_INTERVAL);
         ThinkBot(state, now);
     }
 }
