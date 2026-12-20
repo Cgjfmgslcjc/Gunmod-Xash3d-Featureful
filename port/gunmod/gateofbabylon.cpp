@@ -71,19 +71,8 @@ public:
     void EXPORT FollowPlayerThink();
     bool FireBolt(bool ignoreCooldown = false);
     bool IsReady() const { return gpGlobals->time >= m_flNextBoltTime; }
-    bool IsOwnedBy(CBasePlayer* player) const {
-        CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
-        return weapon && weapon->GetOwnerPlayer() == player;
-    }
-    Vector GetLaunchOrigin() const {
-        CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
-        CBasePlayer* player = weapon ? weapon->GetOwnerPlayer() : nullptr;
-        if (player && player->pev) {
-            UTIL_MakeVectors(player->pev->v_angle);
-            return pev->origin + gpGlobals->v_up * 2.0f;
-        }
-        return pev->origin + Vector(0.0f, 0.0f, 2.0f);
-    }
+    bool IsOwnedBy(CBasePlayer* player);
+    Vector GetLaunchOrigin();
 
 private:
     void UpdatePosition();
@@ -160,6 +149,23 @@ private:
 
     friend class CGateOfBabylonSpawner;
 };
+
+bool CGateOfBabylonSpawner::IsOwnedBy(CBasePlayer* player)
+{
+    CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
+    return weapon && weapon->GetOwnerPlayer() == player;
+}
+
+Vector CGateOfBabylonSpawner::GetLaunchOrigin()
+{
+    CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
+    CBasePlayer* player = weapon ? weapon->GetOwnerPlayer() : nullptr;
+    if (player && player->pev) {
+        UTIL_MakeVectors(player->pev->v_angle);
+        return pev->origin + gpGlobals->v_up * 2.0f;
+    }
+    return pev->origin + Vector(0.0f, 0.0f, 2.0f);
+}
 
 TYPEDESCRIPTION CGateOfBabylonBolt::m_SaveData[] =
 {
