@@ -134,7 +134,7 @@ void ScanBotPlayerModels() {
 
     char gameDir[512] = {};
     g_engfuncs.pfnGetGameDir(gameDir);
-    gameDir[sizeof(gameDir) - 1] = '\\0';
+    gameDir[sizeof(gameDir) - 1] = '\0';
     if (!gameDir[0])
         return;
 
