@@ -2397,8 +2397,9 @@ bool IsElevatorMover(CBaseEntity* entity, const edict_t* bot, const edict_t* ene
         entity->pev->movedir.z > 0.35f;
     if (!platform && !risingDoor)
         return false;
-    return entity->pev->origin.z > bot->v.origin.z + 32.0f ||
-        enemy->v.origin.z > bot->v.origin.z + 96.0f;
+    if (platform)
+        return entity->pev->origin.z > bot->v.origin.z + 32.0f;
+    return risingDoor && enemy->v.origin.z > bot->v.origin.z + 96.0f;
 }
 
 bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
