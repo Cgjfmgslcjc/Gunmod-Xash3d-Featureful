@@ -329,7 +329,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     edict_t* enemy = state.enemy;
     if (now >= state.nextEnemyScan) {
         state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
-        if (!IsValidPlayer(enemy) || !HasLineOfSight(bot, enemy)) {
+        if (!enemy || enemy->free || !enemy->pvPrivateData || enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f || !HasLineOfSight(bot, enemy)) {
             state.enemy = FindEnemy(bot);
             enemy = state.enemy;
         }
