@@ -167,24 +167,42 @@ bool ExplicitlyTargetsBot(const char* message, const char* botName)
 static const char* const kGreetingZh[] = {
     "你好！", "嗨！", "哈喽！", "在呢。", "你好啊。", "嘿！",
     "来啦？欢迎欢迎。", "来了就别潜水了。", "哟，活人进服了。", "欢迎，祝你别秒躺。",
-    "兄弟来得正好。", "开整！", "欢迎来到黑山竞技场。", "来了来了，坐。"
+    "兄弟来得正好。", "开整！", "欢迎来到黑山竞技场。", "来了来了，坐。",
+    "哟，新的受害者……我是说队友来了。", "尊嘟假嘟？真有人进服了？",
+    "大的要来了？先欢迎一下。", "欢迎，先找把趁手的家伙。",
+    "好家伙，终于来人了。", "来都来了，打一把再走。",
+    "这位就是新来的？幸会幸会。", "欢迎加入本局节目效果。",
+    "你好，服务器刚刚还挺安静的。", "活人出现了，气氛组集合！"
 };
 static const char* const kGreetingEn[] = {
     "Hi!", "Hello!", "Hey!", "Hi there!", "Hey, hey!", "Hello there!",
     "Welcome aboard!", "A fresh face!", "Let's get this started!", "Good to see you!",
-    "Welcome to Black Mesa.", "Hey, have fun!", "What's up?", "Ready to frag?"
+    "Welcome to Black Mesa.", "Hey, have fun!", "What's up?", "Ready to frag?",
+    "Look who finally made it.", "The lobby has a pulse again.",
+    "Welcome in. Try not to explode.", "Fresh teammate detected.",
+    "Big things are coming. Probably.", "Good timing. We were getting bored."
 };
 static const char* const kInsultZh[] = {
     "说谁呢？", "你先照照镜子。", "嘴挺硬啊。", "急了？", "再说一遍？", "菜还嘴硬。",
     "绷不住了，开始了是吧？", "典，太典了。", "建议直接入典。", "6，真有你的。",
     "你这枪法我不好评价。", "哥打的不是嘴仗，是寂寞。", "别急，先把枪拿稳。",
-    "这就破防了？"
+    "这就破防了？", "你搁这儿搁这儿呢？", "我不好说，真的我不好说。",
+    "这位更是重量级。", "先别急，听我把弹匣打空。",
+    "你这属于反向高手。", "我不理解，但我大受震撼。",
+    "有一说一，你这话挺有节目效果。", "你先别急，急也没用。",
+    "这波属于经典复刻。", "建议先冷静一下再开麦。"
 };
 static const char* const kInsultEn[] = {
     "You talking to me?", "Look who's talking.", "Stay mad.", "That's rich.",
     "Say that again.", "Cry more.", "Classic.", "Cope harder.",
     "Skill issue.", "Nice argument.", "You done?", "Stay salty.",
-    "That's a bold claim.", "Try aiming first."
+    "That's a bold claim.", "Try aiming first.",
+    "Big words for someone out of ammo.",
+    "I have no idea what you just said.",
+    "That sounded better in your head.",
+    "Let's see you do better.",
+    "Take a breath. Then miss again.",
+    "You're making this lobby interesting."
 };
 
 }
