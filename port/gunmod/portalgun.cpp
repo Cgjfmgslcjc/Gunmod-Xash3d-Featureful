@@ -8,6 +8,7 @@
 #include "gunmod_weapon_ids.h"
 
 #include <cmath>
+#include <cstring>
 
 namespace
 {
