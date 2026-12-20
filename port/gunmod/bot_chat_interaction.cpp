@@ -212,7 +212,7 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
             "欸，Cgjfmgslcjc来了！这把听你的。",
             "老板上线了？我先把枪拿稳。",
             "终于见到本人了，今天打哪张图？",
-            "Cgjfmgslcjc，看到我没？我可是Cbot。",
+            "Cgjfmgslcjc，看到我没？我可是Cbot模块的机器人。",
             "这局有熟人，别让我丢脸啊。",
             "你来了，那我就不摸鱼了。"
         };
@@ -221,7 +221,7 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
             "The creator is in the server. I'll behave.",
             "Hey, Cgjfmgslcjc! Let's make this a good round.",
             "Boss is online. Better lock in.",
-            "Cgjfmgslcjc, it's me, Cbot!",
+            "Cgjfmgslcjc, one of the Cbot module bots reporting in!",
             "A familiar name. No pressure, right?",
             "You're here? I'll stop slacking off.",
             "Welcome back. Watch this."
