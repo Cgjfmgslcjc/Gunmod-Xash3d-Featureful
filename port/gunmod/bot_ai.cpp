@@ -516,12 +516,12 @@ void RemoveBotAt(int slot) {
     g_bots[slot] = BotState();
 
     if (userId < 0 || !g_engfuncs.pfnServerCommand) {
-        Debug("[Gunmod Bot] Could not queue engine disconnect for fake client.\\n");
+        Debug("[Gunmod Bot] Could not queue engine disconnect for fake client.\n");
         return;
     }
 
     char command[48];
-    std::snprintf(command, sizeof(command), "kick #%d\\n", userId);
+    std::snprintf(command, sizeof(command), "kick #%d\n", userId);
     g_engfuncs.pfnServerCommand(command);
 }
 void RemoveAllBots() {
