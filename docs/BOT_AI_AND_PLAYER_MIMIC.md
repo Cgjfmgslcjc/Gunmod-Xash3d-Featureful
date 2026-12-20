@@ -238,10 +238,19 @@ For a known safe drop, or a newly confirmed safe drop with a clear run-up:
 
 A remembered safe result never overrides the live safety gate. Recheck current health, velocity, landing surface, hazards and geometry before committing. If any check fails or the fall differs from prediction, switch to the normal recovery/landing controller. Combat, the mimicry damage-abort rule and survival always take priority.
 
-## Bot chat language
+## Bot chat and social interaction
+
+All chat dispatch remains server-side and uses the existing FakeClient player entity. No client library changes are required.
+
+- A human player is greeted after `ClientPutInServer` has spawned them. Each active Bot independently has a 90% chance to welcome the player, with staggered delivery to avoid a single-frame chat burst.
+- A player saying hello/hi triggers the same roster-wide welcome behavior. Per-Bot cooldowns prevent join greetings and chat greetings from duplicating each other.
+- The player name `Cgjfmgslcjc` is recognized by the Cbot module. On join, Bots use the dedicated owner-recognition replies instead of generic greetings; ordinary Bot instance names remain unchanged.
+- Chat classification includes greetings, targeted insults, thanks, questions, farewells and praise. A named Bot mention is routed to that specific instance. Untargeted insults are ignored so Bots do not jump into arguments between human players.
+- One Bot answers a normal question/thanks/praise/farewell or targeted insult; greetings are intentionally roster-wide.
+- Bot-to-Bot idle chatter uses delayed two-or-more-line exchanges and a cooldown, including contextual Half-Life/gameplay jokes and harmless internet meme phrasing.
 
 The server cvar `bot_language` selects the language policy for Bot chat:
 - `bot_language 0`: Chinese-first. Chinese phrases are selected 80% of the time; English phrases remain possible at 20%.
 - `bot_language 1`: English-only. Chinese phrases are never selected.
 
-The panic-fall reaction phrase pool includes separate survival and death reactions. Chat dispatch still belongs to the server Bot runtime; registering the cvar and phrase-selection policy does not by itself create Bot chat or FakeClient support.
+The panic-fall reaction phrase pool includes separate survival and death reactions. Chat dispatch is wired into Featureful's server-side `Host_Say`, `ClientPutInServer` and `StartFrame` hooks by the temporary build integration script.
