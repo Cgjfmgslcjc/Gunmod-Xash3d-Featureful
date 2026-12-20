@@ -486,36 +486,13 @@ void RemoveBotAt(int slot) {
         return;
 
     edict_t* entity = g_bots[slot].entity;
-    if (!entity || entity->free) {
-        g_bots[slot] = BotState();
+    g_bots[slot] = BotState();
+    if (!entity || entity->free)
         return;
-    }
-
-    // Fake clients occupy real engine client slots. Calling ClientDisconnect()
-    // and REMOVE_ENTITY() directly only tears down game-DLL state on some
-    // engines; the engine's client slot can remain connected as a ghost.
-    // Ask the server to kick the client by its engine-assigned userid instead.
-    const int userId = g_engfuncs.pfnGetPlayerUserId
-        ? g_engfuncs.pfnGetPlayerUserId(entity) : -1;
-    if (userId >= 0 && g_engfuncs.pfnServerCommand &&
-        g_engfuncs.pfnServerExecute) {
-        char command[48];
-        std::snprintf(command, sizeof(command), "kick #%d\n", userId);
-
-        // Clear our tracking before executing the command because the engine
-        // will synchronously call ClientDisconnect() while processing kick.
-        g_bots[slot] = BotState();
-        g_engfuncs.pfnServerCommand(command);
-        g_engfuncs.pfnServerExecute();
-        return;
-    }
-
-    // A connected fake client must never be treated as an ordinary entity.
-    // If the engine cannot provide the client-kick interface, leave it
-    // tracked rather than creating an invisible, still-connected client.
-    Print("[Gunmod Bot] Engine cannot safely kick this fake client (missing userid/server command API).\n");
+    if (entity->pvPrivateData)
+        ClientDisconnect(entity);
+    g_engfuncs.pfnRemoveEntity(entity);
 }
-
 void RemoveAllBots() {
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
         RemoveBotAt(i);
