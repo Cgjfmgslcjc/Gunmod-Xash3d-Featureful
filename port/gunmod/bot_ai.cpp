@@ -521,16 +521,16 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
 
     const float aimError = std::fabs(pitchError) + std::fabs(yawError);
     const float allowedError = 24.0f - skill * 3.6f;
-    const CombatSituation situation = AnalyzeCombatSituation(bot, enemy);
     bool usingGaussCharge = false;
     bool gaussReleaseShot = false;
     CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     CBasePlayerWeapon* activeWeapon = botPlayer ? botPlayer->m_pActiveItem : nullptr;
     const char* activeClass = activeWeapon && activeWeapon->pev && activeWeapon->pev->classname
         ? STRING(activeWeapon->pev->classname) : "";
-    if (superMode && activeWeapon && !std::strcmp(activeClass, "weapon_gauss") &&
-        situation.enemyCount == 1 && HasLineOfSight(bot, enemy) &&
-        now >= state.gaussNextCharge) {
+    if (superMode && activeWeapon && !std::strcmp(activeClass, "weapon_gauss")) {
+        const CombatSituation situation = AnalyzeCombatSituation(bot, enemy);
+        if (situation.enemyCount == 1 && HasLineOfSight(bot, enemy) &&
+            now >= state.gaussNextCharge) {
         const WeaponParameters::Fire& fire = activeWeapon->MyParameters().fire;
         const float chargeTime = fire.chargeTime.Get(true);
         const float chargedFactor = fire.damageChargedFactor.Get(true).max;
@@ -547,8 +547,12 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
                 gaussReleaseShot = true;
             }
         }
+        } else if (state.gaussChargeStart > 0.0f) {
+            // Losing the single-target firing solution cancels the charge safely.
+            state.gaussChargeStart = 0.0f;
+            state.gaussNextCharge = now + 0.5f;
+        }
     } else if (state.gaussChargeStart > 0.0f) {
-        // Losing the single-target firing solution cancels the charge safely.
         state.gaussChargeStart = 0.0f;
         state.gaussNextCharge = now + 0.5f;
     }
