@@ -100,3 +100,58 @@ Expose server console commands/CVars, with exact names finalized during implemen
 - Do not change the stock client to support bots.
 - Do not make bots replay arbitrary player input or coordinates without environment checks.
 - Do not let imitation override combat survival or the 40 HP/death safety gate.
+
+
+## Navigation without map files: autonomous terrain exploration
+
+Waypoint/navigation files are optional accelerators, never a hard requirement. If a map has no navigation file, bots must switch to a server-side local exploration mode and still be able to move, find routes and fight.
+
+### Local terrain sensing
+
+Before committing to a movement direction, build a short-range traversability assessment from server-side traces and hull checks:
+- multiple horizontal directions and heights to detect walls, low ceilings, overhangs and narrow passages;
+- player-sized hull sweeps, not point traces alone, to verify clearance;
+- downward floor probes at the current position and candidate landing/step positions;
+- floor normal and height-difference checks to classify flat ground, stairs and slopes;
+- drop/fall-risk estimates based on floor distance and the bot's current health/state;
+- checks for doors, ladders, water, breakable obstacles and moving entities where detectable.
+
+Use the actual player hull and movement limits. Never assume a route is traversable merely because a ray is clear.
+
+### Local navigation graph
+
+Build a lightweight, temporary graph from safe local samples:
+- nodes represent verified standable positions or safe movement states;
+- edges represent tested walk, step, crouch, jump or ladder transitions;
+- store clearance, floor normal, height delta, estimated traversal cost and failure count;
+- invalidate edges when doors/entities/geometry change or repeated movement tests fail;
+- bound memory and graph size, and expire stale observations.
+
+Explore incrementally: evaluate a small set of candidate directions, prefer safe reachable space, and expand the graph only as the bot moves. Use deterministic tie-breaking with per-bot variation to avoid all bots following identical paths.
+
+### Wall and stuck avoidance
+
+Do not repeatedly push into an obstruction. Detect low progress by comparing intended movement with actual displacement over a time window. When stuck:
+1. stop the current route edge;
+2. try a small set of locally sensed alternatives (back up, sidestep, crouch, step/jump only if clearance and landing are verified);
+3. mark the failed edge with a temporary penalty;
+4. replan from the last safe position;
+5. if no safe move exists, wait briefly or choose another exploration target rather than oscillating.
+
+Use hysteresis and cooldowns so the bot does not flip direction every update. Avoid wall-hugging caused by a single trace: combine hull clearance, floor continuity and progress feedback.
+
+### Exploration policy
+
+Select goals from reachable unexplored regions, visible landmarks, safe corridors and valid player spawn areas. Penalize dead ends, dangerous drops, repeated failed edges and areas already explored recently. Prefer routes with verified floor support and adequate width. Exploration must yield immediately to combat, retreat, damage recovery and player-behavior mimic safety rules.
+
+### Learning and reuse
+
+During the current map session, cache verified local geometry and successful transitions. Optionally serialize a map-specific navigation cache only after validation, using a versioned format and safe file handling. A generated cache must never be treated as trusted: revalidate important edges at runtime. If cache loading fails or is stale, fall back to fresh local exploration.
+
+### Relationship to KZ mimicry
+
+The terrain system is also the safety gate for mimicked movement. A learned KZ pattern can only be attempted when local sensing verifies its required run-up, takeoff clearance, landing surface and recovery space. If any check fails, the bot skips that pattern and continues normal navigation. During execution, continuously recheck the next movement phase and abort on unexpected geometry, stuck detection, death, or cumulative damage greater than 40 HP in that mimic attempt.
+
+### Performance constraints
+
+Throttle sensing and graph expansion across bot think intervals; do not issue a large fan-out of traces for every bot every server frame. Stagger bot updates, reuse recent local samples, cap traces per think, and expose debug counters for trace budget, graph size, invalidated edges and stuck recoveries. Keep all of this in the server extension layer; do not alter the stock client.
