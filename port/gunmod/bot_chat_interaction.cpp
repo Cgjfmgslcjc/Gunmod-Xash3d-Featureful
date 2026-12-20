@@ -615,7 +615,8 @@ void GunmodBotChat_Think()
         "这谁能想到啊？",
         "不是，怎么还能这样？",
         "我真的绷不住了。",
-        "我先说一句：离谱。"
+        "我先说一句：离谱。",
+        "这也太离谱了吧？"
     };
     static const char* const enOpen[] = {
         "This lobby is full of pros.", "Was that shot clean or what?",
