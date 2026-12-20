@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private static final String KEY_ARGV = "launch_args";
     private static final String ENGINE_PACKAGE = "su.xash.engine";
     private static final String TEST_ENGINE_PACKAGE = "su.xash.engine.test";
+    private static final String DEFAULT_ARGS = "-console -log +deathmatch 1 +mp_friendlyfire 0";
     private SharedPreferences prefs;
     private TextView engineStatus;
 
@@ -49,8 +50,13 @@ public class MainActivity extends Activity {
         engineStatus = findViewById(R.id.engine_status);
         updateEngineStatus();
 
+        String savedArgs = prefs.getString(KEY_ARGV, DEFAULT_ARGS);
+        String cleanArgs = sanitizeArguments(savedArgs);
+        if (!cleanArgs.equals(savedArgs))
+            prefs.edit().putString(KEY_ARGV, cleanArgs).apply();
+
         findViewById(R.id.button_launch).setOnClickListener(v ->
-            startGame(prefs.getString(KEY_ARGV, "-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0").trim()));
+            startGame(sanitizeArguments(prefs.getString(KEY_ARGV, DEFAULT_ARGS))));
         findViewById(R.id.button_arguments).setOnClickListener(v -> showArgumentsDialog());
         findViewById(R.id.button_features).setOnClickListener(v -> showFeatureGuide());
         findViewById(R.id.button_project).setOnClickListener(v ->
@@ -90,10 +96,27 @@ public class MainActivity extends Activity {
         engineStatus.setTextColor(installed ? Color.rgb(116, 220, 157) : Color.rgb(189, 189, 189));
     }
 
+    // Do not force Co-op from the launcher: it changes game rules and
+    // interferes with the server-side multiplayer bot behavior.
+    private String sanitizeArguments(String argv) {
+        String[] parts = argv.trim().split("\\s+");
+        StringBuilder clean = new StringBuilder();
+        for (int i = 0; i < parts.length; ++i) {
+            if (parts[i].equals("+coop") && i + 1 < parts.length && parts[i + 1].equals("1")) {
+                ++i;
+                continue;
+            }
+            if (parts[i].isEmpty()) continue;
+            if (clean.length() > 0) clean.append(' ');
+            clean.append(parts[i]);
+        }
+        return clean.toString();
+    }
+
     private void showArgumentsDialog() {
         EditText input = new EditText(this);
         input.setSingleLine(true);
-        input.setText(prefs.getString(KEY_ARGV, "-console -log +deathmatch 1 +coop 1 +mp_friendlyfire 0"));
+        input.setText(sanitizeArguments(prefs.getString(KEY_ARGV, DEFAULT_ARGS)));
         input.setSelection(input.getText().length());
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         input.setPadding(pad, pad, pad, pad);
