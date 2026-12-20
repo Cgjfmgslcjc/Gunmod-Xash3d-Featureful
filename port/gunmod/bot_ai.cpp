@@ -214,6 +214,21 @@ const char* HobbyWeaponClass(int hobby) {
     }
 }
 
+// Refill only extension weapons whose dedicated ammo has no normal map
+// pickup route. Do not top off shared Half-Life ammo such as 9mm or shells.
+void GrantSpecialtyWeaponAmmo(CBasePlayer* player, const char* classname) {
+    if (!player || !classname)
+        return;
+
+    if (!std::strcmp(classname, "weapon_ar2")) {
+        // AR2 owns two dedicated ammo pools: its primary rounds and the
+        // collision-kill energy ball. GiveAmmo applies the registered carry
+        // limits, so this cannot exceed the server's ammo configuration.
+        player->GiveAmmo(200, "AR2");
+        player->GiveAmmo(20, "AR2grenades");
+    }
+}
+
 bool IsPreferredWeapon(const BotState& state, const CBasePlayerWeapon* weapon) {
     if (!weapon || !weapon->pev || !weapon->pev->classname)
         return false;
@@ -269,6 +284,7 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
         const char* classname = HobbyWeaponClass(state.hobbyWeapon);
         if (classname) {
             player->GiveNamedItem(classname);
+            GrantSpecialtyWeaponAmmo(player, classname);
             player->SwitchToBestWeapon();
         }
     }
@@ -1037,13 +1053,13 @@ bool UpdateWeaponTactics(BotState& state, CBasePlayer* player, float now,
         }
     } else if (!std::strcmp(classname, "weapon_ar2")) {
         idealRange = 650.0f;
-        const CombatSituation situation = AnalyzeCombatSituation(state.entity, state.enemy);
-        if (situation.clusteredCount >= 2 && distance > 260.0f &&
-            distance < 1250.0f && !situation.friendlyNearTarget &&
-            now >= state.weaponTacticNextFire) {
+        // The energy ball is a direct collision-kill projectile, not primarily
+        // an area-damage grenade. Use it whenever ammo is available and let
+        // AR2's native weapon cooldown control the actual firing cadence.
+        const int energyAmmo = player->GetAmmoIndex("AR2grenades");
+        if (energyAmmo >= 0 && player->m_rgAmmo[energyAmmo] > 0) {
             buttons &= ~IN_ATTACK;
-            buttons |= IN_ATTACK2; // AR2 energy ball for grouped enemies.
-            state.weaponTacticNextFire = now + 2.1f;
+            buttons |= IN_ATTACK2;
             return true;
         }
         fireInterval = 0.16f;
@@ -2471,6 +2487,7 @@ void BotSuperCommand() {
                      ++weaponIndex) {
                     if (!FindBotWeapon(superPlayer, allSpecialtyWeapons[weaponIndex]))
                         superPlayer->GiveNamedItem(allSpecialtyWeapons[weaponIndex]);
+                    GrantSpecialtyWeaponAmmo(superPlayer, allSpecialtyWeapons[weaponIndex]);
                 }
                 superPlayer->SwitchToBestWeapon();
             }
