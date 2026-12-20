@@ -8,7 +8,8 @@ namespace GunmodBot {
 enum class BotChatInteraction : unsigned char {
     None,
     Greeting,
-    Insult
+    Insult,
+    KnownPlayer
 };
 
 enum {
