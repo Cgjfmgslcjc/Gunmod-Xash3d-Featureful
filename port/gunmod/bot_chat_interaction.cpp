@@ -312,7 +312,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         return;
 
     char text[192];
-    safe_snprintf(text, sizeof(text), "%c%s: %s\\n", 2,
+    safe_snprintf(text, sizeof(text), "%c%s: %s\n", 2,
         STRING(responder->player->pev->netname), reply);
 
     CBaseEntity* recipientEntity = nullptr;
