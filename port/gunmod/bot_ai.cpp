@@ -2047,17 +2047,30 @@ bool TryRecoverThrownCrowbar(CBasePlayer* player, edict_t* bot)
 {
     if (!player || !bot)
         return false;
+
+    // A thrown crowbar becomes a world pickup when it hits something.
+    // Do not call DefaultTouch merely because the pickup is somewhere within
+    // the old 900-unit search radius: DefaultTouch bypasses normal touch
+    // distance checks and instantly puts the weapon back in the bot's
+    // inventory, making it look as though the bot never threw it.
+    const float pickupReach = 48.0f;
+    const float pickupReachSquared = pickupReach * pickupReach;
     CBaseEntity* entity = nullptr;
     while ((entity = UTIL_FindEntityInSphere(entity, bot->v.origin, 900.0f)) != nullptr)
     {
         if (!entity->pev || !entity->pev->classname ||
             std::strcmp(STRING(entity->pev->classname), "weapon_crowbar") != 0)
             continue;
+
+        if (DistanceSquared(entity->pev->origin, bot->v.origin) > pickupReachSquared)
+            continue;
+
         CBasePlayerWeapon* weapon = entity->MyWeaponPointer();
         if (!weapon || weapon->m_pPlayer || !weapon->CanShowObjectHint())
             continue;
+
         weapon->DefaultTouch(player);
-        return true;
+        return FindBotWeapon(player, "weapon_crowbar") != nullptr;
     }
     return false;
 }
