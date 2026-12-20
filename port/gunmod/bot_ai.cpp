@@ -2642,12 +2642,6 @@ void ThinkBot(BotState& state, float now) {
         ClampInt(static_cast<int>(elapsed * 1000.0f + 0.5f), 1, 100));
     state.lastThinkTime = now;
 
-    if (player->m_pActiveItem && player->m_pActiveItem->IsOutOfAmmo()) {
-        if (player->m_pActiveItem->CanReload())
-            player->m_pActiveItem->Reload();
-        else
-            player->SwitchToBestWeapon();
-    }
     if (!player->IsFullyAlive()) {
         // Discard combat actions that cannot survive a death/respawn boundary.
         if (state.portalStage)
@@ -2668,6 +2662,12 @@ void ThinkBot(BotState& state, float now) {
         // input. Sending no buttons can leave fake clients dead indefinitely.
         g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, IN_ATTACK, 0, moveMsec);
         return;
+    }
+    if (player->m_pActiveItem && player->m_pActiveItem->IsOutOfAmmo()) {
+        if (player->m_pActiveItem->CanReload())
+            player->m_pActiveItem->Reload();
+        else
+            player->SwitchToBestWeapon();
     }
     // If the current target disappeared while a grenade was being cooked,
     // release the grenade even when pickup/elevator movement bypasses combat.
