@@ -41,7 +41,7 @@ def transform(source: str) -> str:
     start_frame = source.find("void StartFrame()")
     if start_frame < 0:
         raise SystemExit("Could not locate Featureful StartFrame")
-    frame_end = source.find("\\n}", start_frame)
+    frame_end = source.find("\n}", start_frame)
     if frame_end < 0:
         raise SystemExit("Could not locate StartFrame closing brace")
     frame_hook = """#ifdef GUNMOD_EXTENSION_BUILD
