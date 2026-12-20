@@ -242,6 +242,26 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     Candidate candidates[MAX_BOT_CHAT_CLIENTS];
     unsigned int candidateCount = 0;
 
+    // If a specific bot name is present alongside an insult, bind the reply
+    // to that named bot instead of letting the generic word "bot" match all.
+    bool namedBotTarget = false;
+    if (HasInsult(message))
+    {
+        CBaseEntity* scan = nullptr;
+        while ((scan = UTIL_FindEntityByClassname(scan, "player")) != nullptr)
+        {
+            CBasePlayer* candidate = (CBasePlayer*)CBasePlayer::Instance(scan->pev);
+            if (!candidate || !candidate->pev || !(candidate->pev->flags & FL_FAKECLIENT))
+                continue;
+            const char* name = candidate->pev->netname ? STRING(candidate->pev->netname) : "";
+            if (name[0] && ContainsAsciiInsensitive(message, name))
+            {
+                namedBotTarget = true;
+                break;
+            }
+        }
+    }
+
     CBaseEntity* entity = nullptr;
     while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr &&
         candidateCount < MAX_BOT_CHAT_CLIENTS)
@@ -255,6 +275,8 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
             continue;
 
         const char* botName = bot->pev->netname ? STRING(bot->pev->netname) : "";
+        if (namedBotTarget && !ContainsAsciiInsensitive(message, botName))
+            continue;
         const BotChatInteraction interaction = BotChat_ClassifyPlayerMessage(message, botName);
         if (interaction == BotChatInteraction::None)
             continue;
