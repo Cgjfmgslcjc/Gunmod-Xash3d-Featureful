@@ -997,7 +997,7 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
     if (blocked || safeFloor)
         return false;
 
-    Vector landing;
+    Vector landing = g_vecZero;
     float dropHeight = 0.0f;
     bool hullValid = false, hazardFree = false;
     const bool lowerGroundVisible = BuildDropLanding(bot, moveYaw, landing,
@@ -3462,7 +3462,7 @@ void ThinkBot(BotState& state, float now) {
     const bool groundedAfterMove = (bot->v.flags & FL_ONGROUND) != 0;
     if (state.wasGrounded && !groundedAfterMove &&
         !(buttons & IN_JUMP) && bot->v.velocity.z <= 1.0f &&
-        (forwardMove > 15.0f || std::fabs(sideMove) > 15.0f)) {
+        (std::fabs(forwardMove) > 15.0f || std::fabs(sideMove) > 15.0f)) {
         state.dropTracking = true;
         state.dropStartTime = now;
         state.dropStartHealth = bot->v.health;
@@ -3474,7 +3474,7 @@ void ThinkBot(BotState& state, float now) {
             const float yawRadians = viewAngles.y * 0.01745329252f;
             state.dropDirection = Vector(std::cos(yawRadians), std::sin(yawRadians), 0.0f);
         }
-        Vector landing;
+        Vector landing = g_vecZero;
         float dropHeight = 0.0f;
         bool hullValid = false, hazardFree = false;
         const float dropYaw = std::atan2(state.dropDirection.y,
