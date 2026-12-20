@@ -719,8 +719,11 @@ bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
     if (!weapon || !player || !player->pev)
         return false;
 
-    CPortalSurface* entry = weapon->GetPortal(0);
-    CPortalSurface* exit = weapon->GetPortal(1);
+    // Bot combat routes enter through the orange floor portal and emerge
+    // from the blue wall portal beside the target. Player traversal remains
+    // bidirectional; this helper only predicts the bot's chosen direction.
+    CPortalSurface* entry = weapon->GetPortal(1);
+    CPortalSurface* exit = weapon->GetPortal(0);
     if (!entry || !exit || !entry->IsPlaced() || !exit->IsPlaced())
         return false;
 
