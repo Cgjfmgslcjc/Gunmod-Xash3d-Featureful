@@ -88,3 +88,31 @@ The APK workflow now packages a multi-ABI partial test build on relevant integra
 The pinned Featureful submodule remains at its reviewed upstream commit and is never committed with local changes. The external `CMAKE_PROJECT_INCLUDE` overlay attaches Gunmod translation units, include paths and compile definitions to the `server` target only. The `client` target receives no Gunmod sources, include paths or compile definitions; its source set remains the stock Featureful SDK client. Temporary adapters touch only server-side GameDLL files (`dlls/game.cpp`, `dlls/multiplay_gamerules.cpp`, `dlls/world.cpp` and `dlls/player.cpp`), are backed up and restored on every build exit, and are checked by the post-build SDK cleanliness gate. No Gunmod gameplay implementation is compiled into `libclient_android*.so`.
 
 Weapons already implemented by Featureful are reused directly: M249, Knife, Shock Rifle, Displacer and Grapple. They are not copied into port/gunmod/, and their upstream gameplay values are not overridden. Only Gunmod-exclusive weapons and systems belong in the extension directory. Any further SDK integration must be justified by a concrete missing extension point and kept similarly narrow; no duplicate native weapon implementations or broad SDK rewrites are permitted.
+
+## HUD Colorful 模式进度（2026-12-20）
+
+- [x] 新增服务端 CVar：`hud_colorful_mode`，默认值为 `0`。
+- [x] 保留原有彩虹循环模式（0）。
+- [x] 新增呼吸效果（1）、RGB 脉冲（2）、多色渐变（3）和随机跳色（4）。
+- [x] 新增红、橙、黄、绿、青、蓝、紫、粉及灰阶九种色系（5–13），各色系在深浅之间循环。
+- [x] 保留 `hud_colorful` 总开关和 `hud_colorful_speed` 速度控制。
+- [x] 本次仅修改服务端模式计算及构建审计，不修改 HUD 客户端接收器。
+- [ ] 等待 ARM64 CI 编译，并进行游戏内模式切换验证。
+
+模式编号：
+| 数值 | 效果 |
+|---|---|
+| 0 | 彩虹循环 |
+| 1 | 青色呼吸 |
+| 2 | RGB 脉冲 |
+| 3 | 多色渐变 |
+| 4 | 随机跳色 |
+| 5 | 红色系深浅 |
+| 6 | 橙色系深浅 |
+| 7 | 黄色系深浅 |
+| 8 | 绿色系深浅 |
+| 9 | 青色系深浅 |
+| 10 | 蓝色系深浅 |
+| 11 | 紫色系深浅 |
+| 12 | 粉色系深浅 |
+| 13 | 灰阶深浅 |
