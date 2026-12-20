@@ -1088,7 +1088,9 @@ void ThinkBot(BotState& state, float now) {
         DistanceSquared(bot->v.origin, state.pickupTarget->v.origin) < 420.0f * 420.0f;
     const bool enemyIsDistant = !state.enemy || state.enemy->free ||
         DistanceSquared(bot->v.origin, state.enemy->v.origin) > 650.0f * 650.0f;
-    const bool pursuingPickup = superMode && (!state.enemy || (pickupIsNearby && enemyIsDistant)) &&
+    const bool canSeekPreferredPickup = superMode || state.hobbyWeapon != BOT_HOBBY_NONE;
+    const bool pursuingPickup = canSeekPreferredPickup &&
+        (!state.enemy || (pickupIsNearby && enemyIsDistant)) &&
         UpdatePickupMovement(state, player, now, forwardMove, sideMove, buttons, viewAngles);
     if (!pursuingPickup)
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
