@@ -7,6 +7,7 @@
 #include "relationship.h"
 #include "skill.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -25,6 +26,7 @@ const float BOT_MAX_SIGHT = 2048.0f;
 struct BotState {
     edict_t* entity;
     edict_t* enemy;
+    edict_t* pickupTarget;
     float nextThink;
     float nextEnemyScan;
     float nextWander;
@@ -35,6 +37,8 @@ struct BotState {
     float yaw;
     float aimJitter;
     float strafeSign;
+    float gaussChargeStart;
+    float gaussNextCharge;
     float lastProgressCheck;
     Vector lastOrigin;
     int stuckCount;
@@ -276,6 +280,90 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
     return best;
 }
 
+// Compatibility entry point retained for the build-boundary audit. Ordinary
+// callers use the standard visibility-limited target search.
+edict_t* FindEnemy(edict_t* bot) {
+    return FindEnemy(bot, false);
+}
+
+struct CombatSituation {
+    int enemyCount;
+    int clusteredCount;
+    float fastestEnemy;
+    float averageEnemySpeed;
+    float nearestDistance;
+    float targetDistance;
+};
+
+bool IsHostilePlayer(CBasePlayer* observer, CBasePlayer* candidate) {
+    if (!observer || !candidate)
+        return false;
+    const int relation = g_pGameRules->PlayerRelationship(observer, candidate);
+    return relation != GR_TEAMMATE && relation != GR_ALLY && relation != GR_NEUTRAL;
+}
+
+void AddSituationEnemy(CombatSituation& situation, edict_t* candidate,
+                       const Vector& origin, const Vector& primaryTarget) {
+    if (!candidate || candidate->free)
+        return;
+    const float distanceSq = DistanceSquared(origin, candidate->v.origin);
+    if (distanceSq > 1500.0f * 1500.0f)
+        return;
+    const float distance = std::sqrt(distanceSq);
+    ++situation.enemyCount;
+    situation.averageEnemySpeed += candidate->v.velocity.Length();
+    situation.fastestEnemy = std::max(situation.fastestEnemy, candidate->v.velocity.Length());
+    situation.nearestDistance = std::min(situation.nearestDistance, distance);
+    if (primaryTarget != Vector(0, 0, 0) &&
+        DistanceSquared(primaryTarget, candidate->v.origin) < 420.0f * 420.0f)
+        ++situation.clusteredCount;
+}
+
+CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
+    CombatSituation situation = {};
+    situation.nearestDistance = 1.0e30f;
+    situation.targetDistance = primaryTarget
+        ? std::sqrt(DistanceSquared(bot->v.origin, primaryTarget->v.origin)) : 1.0e30f;
+    if (!bot || !g_pGameRules || !gpGlobals)
+        return situation;
+
+    CBasePlayer* observer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+    if (!observer)
+        return situation;
+
+    if (g_pGameRules->IsCoOp()) {
+        CBaseEntity* candidate = nullptr;
+        while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 1500.0f)) != nullptr) {
+            if (candidate == observer || !candidate->pev || candidate->IsPlayer() ||
+                !candidate->IsFullyAlive() || (candidate->pev->flags & FL_NOTARGET))
+                continue;
+            if (observer->IRelationship(candidate) < R_DL || !observer->FVisible(candidate))
+                continue;
+            AddSituationEnemy(situation, candidate->edict(), bot->v.origin,
+                              primaryTarget ? primaryTarget->v.origin : Vector(0, 0, 0));
+        }
+    } else {
+        for (int i = 1; i <= gpGlobals->maxClients; ++i) {
+            edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
+            if (!candidate || candidate == bot || !IsValidPlayer(candidate))
+                continue;
+            CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
+            if (!candidatePlayer || !IsHostilePlayer(observer, candidatePlayer))
+                continue;
+            AddSituationEnemy(situation, candidate, bot->v.origin,
+                              primaryTarget ? primaryTarget->v.origin : Vector(0, 0, 0));
+        }
+    }
+
+    if (situation.enemyCount > 0)
+        situation.averageEnemySpeed /= situation.enemyCount;
+    else
+        situation.nearestDistance = 1.0e30f;
+    if (primaryTarget && situation.clusteredCount == 0)
+        situation.clusteredCount = 1;
+    return situation;
+}
+
 void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor) {
     const float radians = yaw * 0.01745329252f;
     const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
@@ -429,8 +517,38 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
 
     const float aimError = std::fabs(pitchError) + std::fabs(yawError);
     const float allowedError = 24.0f - skill * 3.6f;
-    if (superMode || (distanceSquared < 1850.0f * 1850.0f &&
-        aimError < allowedError + std::fabs(state.aimJitter))) {
+    const CombatSituation situation = AnalyzeCombatSituation(bot, enemy);
+    bool usingGaussCharge = false;
+    CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+    CBasePlayerWeapon* activeWeapon = botPlayer ? botPlayer->m_pActiveItem : nullptr;
+    const char* activeClass = activeWeapon && activeWeapon->pev && activeWeapon->pev->classname
+        ? STRING(activeWeapon->pev->classname) : "";
+    if (superMode && activeWeapon && !std::strcmp(activeClass, "weapon_gauss") &&
+        situation.enemyCount == 1 && HasLineOfSight(bot, enemy) &&
+        now >= state.gaussNextCharge) {
+        const WeaponParameters::Fire& fire = activeWeapon->MyParameters().fire;
+        const float chargeTime = fire.chargeTime.Get(true);
+        const float chargedFactor = fire.damageChargedFactor.Get(true).max;
+        if (chargeTime > 0.0f && chargedFactor > 1.0f) {
+            if (state.gaussChargeStart <= 0.0f)
+                state.gaussChargeStart = now;
+            if (now - state.gaussChargeStart < chargeTime) {
+                buttons |= IN_ATTACK2;
+                usingGaussCharge = true;
+            } else {
+                // Releasing secondary fire discharges the accumulated shot.
+                state.gaussChargeStart = 0.0f;
+                state.gaussNextCharge = now + std::max(0.8f, chargeTime * 0.8f);
+            }
+        }
+    } else if (state.gaussChargeStart > 0.0f) {
+        // Losing the single-target firing solution cancels the charge safely.
+        state.gaussChargeStart = 0.0f;
+        state.gaussNextCharge = now + 0.5f;
+    }
+
+    if (!usingGaussCharge && (superMode || (distanceSquared < 1850.0f * 1850.0f &&
+        aimError < allowedError + std::fabs(state.aimJitter)))) {
         // Fire through the normal weapon code; weapon spread and damage rules
         // remain authoritative and are not bypassed.
         buttons |= IN_ATTACK;
@@ -452,8 +570,8 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     }
 }
 
-float WeaponDamageEstimate(const WeaponParameters& params) {
-    const DamageInfoPatch damageInfo = params.fire.damageInfo.Get(false);
+float WeaponDamageEstimate(const WeaponParameters& params, bool altMode) {
+    const DamageInfoPatch damageInfo = params.fire.damageInfo.Get(altMode);
     if (!damageInfo.damage.has_value())
         return 0.0f;
 
@@ -470,39 +588,80 @@ float WeaponDamageEstimate(const WeaponParameters& params) {
     return range.max > 0.0f ? (range.min + range.max) * 0.5f : 0.0f;
 }
 
-float WeaponAccuracyEstimate(const WeaponParameters::Fire& fire) {
+float WeaponAccuracyEstimate(const WeaponParameters::Fire& fire, bool altMode) {
     const WeaponSpread& spread = fire.spread;
-    const WeaponSpread::RuleList& rules = spread.GetRuleList(false);
+    const WeaponSpread::RuleList& rules = spread.GetRuleList(altMode);
     if (rules.empty())
         return 0.02f;
 
     const WeaponSpreadRule& rule = rules[0];
-    const Vector cone = spread.UsesDynamicInaccuracy(false)
-        ? rule.GetDynamicSpread(spread.GetDefaultInaccuracy(false))
+    const Vector cone = spread.UsesDynamicInaccuracy(altMode)
+        ? rule.GetDynamicSpread(spread.GetDefaultInaccuracy(altMode))
         : rule.GetStaticSpread();
     return std::max(0.0005f, (std::fabs(cone.x) + std::fabs(cone.y)) * 0.5f);
 }
 
-float EvaluateWeapon(const CBasePlayerWeapon* weapon) {
+float EvaluateFireMode(const WeaponParameters& params, bool altMode) {
+    const WeaponParameters::Fire& fire = params.fire;
+    const float damage = WeaponDamageEstimate(params, altMode);
+    const float accuracy = WeaponAccuracyEstimate(fire, altMode);
+    const float cycle = std::max(0.04f, fire.cycleTime.Get(altMode));
+    const float bullets = std::max(1, static_cast<int>(fire.bulletCount.Get(altMode)));
+    const float range = std::max(256.0f, static_cast<float>(fire.bulletDistance.Get(altMode)));
+    const float rangeFactor = std::min(1.5f, range / 2048.0f);
+    const float configuredDamage = damage > 0.0f ? damage : 1.0f;
+    const float precisionFactor = 1.0f / (1.0f + accuracy * 36.0f);
+    return configuredDamage * bullets * precisionFactor * rangeFactor / cycle;
+}
+
+float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& situation) {
     if (!weapon)
         return -1.0f;
 
     const WeaponParameters& params = weapon->MyParameters();
-    const WeaponParameters::Fire& fire = params.fire;
-    const float damage = WeaponDamageEstimate(params);
-    const float accuracy = WeaponAccuracyEstimate(fire);
-    const float cycle = std::max(0.04f, fire.cycleTime.Get(false));
-    const float bullets = std::max(1, static_cast<int>(fire.bulletCount.Get(false)));
-    const float range = std::max(256.0f, static_cast<float>(fire.bulletDistance.Get(false)));
-    const float rangeFactor = std::min(1.5f, range / 2048.0f);
-    const float configuredDamage = damage > 0.0f ? damage : 1.0f;
-    const float precisionFactor = 1.0f / (1.0f + accuracy * 36.0f);
     const float priorityFactor = 1.0f + std::max(0, params.priority) * 0.015f;
+    const float primaryScore = EvaluateFireMode(params, false);
+    const float secondaryScore = EvaluateFireMode(params, true);
+    float score = std::max(primaryScore, secondaryScore * 0.92f);
 
-    // The live WeaponParameters object is read on every evaluation. Featureful
-    // JSON template reloads therefore alter the next selection decision.
-    return configuredDamage * bullets * precisionFactor * rangeFactor *
-        priorityFactor / cycle;
+    const char* classname = weapon->pev && weapon->pev->classname
+        ? STRING(weapon->pev->classname) : "";
+    const bool clustered = situation.clusteredCount >= 3;
+    const bool singleTarget = situation.enemyCount == 1;
+
+    // Weapon-role modifiers are contextual, not fixed rankings. The base
+    // damage/accuracy/cycle values still come from the live Featureful params.
+    if (!std::strcmp(classname, "weapon_rpg")) {
+        if (clustered)
+            score *= 2.65f + std::min(1.0f, (situation.clusteredCount - 3) * 0.18f);
+        else
+            score *= 0.72f;
+        if (situation.fastestEnemy > 260.0f)
+            score *= 1.22f;
+    } else if (!std::strcmp(classname, "weapon_gauss")) {
+        if (singleTarget)
+            score *= 2.35f;
+        else if (situation.enemyCount > 1)
+            score *= 0.68f;
+        if (situation.targetDistance > 450.0f && situation.targetDistance < 1900.0f)
+            score *= 1.18f;
+        const float chargeTime = params.fire.chargeTime.Get(true);
+        const float chargedFactor = params.fire.damageChargedFactor.Get(true).max;
+        if (chargeTime > 0.0f && chargedFactor > 1.0f && singleTarget)
+            score *= 1.35f;
+    } else if (!std::strcmp(classname, "weapon_shotgun")) {
+        if (situation.nearestDistance < 360.0f)
+            score *= 1.65f;
+        else if (situation.nearestDistance > 900.0f)
+            score *= 0.72f;
+    } else if (!std::strcmp(classname, "weapon_crossbow")) {
+        if (singleTarget && situation.targetDistance > 500.0f)
+            score *= 1.35f;
+    }
+
+    // JSON-backed priority and fire parameters are sampled on every pass,
+    // so changing a weapon template changes its next contextual score.
+    return score * priorityFactor;
 }
 
 void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
@@ -510,10 +669,11 @@ void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
         return;
     state.nextWeaponEvaluation = now + 1.0f;
 
+    const CombatSituation situation = AnalyzeCombatSituation(state.entity, state.enemy);
     CBasePlayerWeapon* best = nullptr;
     float bestScore = -1.0f;
     float activeScore = player->m_pActiveItem
-        ? EvaluateWeapon(player->m_pActiveItem) : -1.0f;
+        ? EvaluateWeapon(player->m_pActiveItem, situation) : -1.0f;
 
     for (int i = 0; i < MAX_WEAPONS; ++i) {
         CBasePlayerWeapon* candidate = player->m_rgpPlayerWeapons[i];
@@ -521,10 +681,32 @@ void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
             continue;
         if (candidate->IsOutOfAmmo())
             continue;
-        const float score = EvaluateWeapon(candidate);
+        const float score = EvaluateWeapon(candidate, situation);
         if (score > bestScore) {
             bestScore = score;
             best = candidate;
+        }
+    }
+
+    // Prefer a genuinely present world weapon over an inventory-only
+    // upgrade. DefaultTouch is the engine's normal weapon pickup path.
+    state.pickupTarget = nullptr;
+    float bestPickupScore = activeScore * 1.45f;
+    CBaseEntity* worldEntity = nullptr;
+    while ((worldEntity = UTIL_FindEntityInSphere(worldEntity, state.entity->v.origin, 1200.0f)) != nullptr) {
+        if (!worldEntity->pev || !worldEntity->pev->classname ||
+            std::strncmp(STRING(worldEntity->pev->classname), "weapon_", 7) != 0)
+            continue;
+        CBasePlayerWeapon* worldWeapon = worldEntity->MyWeaponPointer();
+        if (!worldWeapon || worldWeapon->m_pPlayer || !worldWeapon->CanShowObjectHint() ||
+            worldWeapon->IsLockedByMaster())
+            continue;
+        const float distance = std::sqrt(DistanceSquared(state.entity->v.origin, worldEntity->pev->origin));
+        const float score = EvaluateWeapon(worldWeapon, situation) /
+            (1.0f + distance / 900.0f);
+        if (score > bestPickupScore) {
+            bestPickupScore = score;
+            state.pickupTarget = worldEntity->edict();
         }
     }
 
@@ -534,6 +716,56 @@ void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
         bestScore > std::max(0.0f, activeScore) * 1.12f) {
         player->SwitchWeapon(best);
     }
+}
+
+bool UpdatePickupMovement(BotState& state, CBasePlayer* player, float now,
+                          float& forwardMove, float& sideMove,
+                          unsigned short& buttons, Vector& viewAngles) {
+    edict_t* target = state.pickupTarget;
+    if (!target || target->free || !target->pvPrivateData || !target->v.classname)
+        return false;
+    CBasePlayerWeapon* weapon = (CBasePlayerWeapon*)CBaseEntity::Instance(&target->v)->MyWeaponPointer();
+    if (!weapon || weapon->m_pPlayer || !weapon->CanShowObjectHint() || weapon->IsLockedByMaster()) {
+        state.pickupTarget = nullptr;
+        return false;
+    }
+
+    const Vector delta = target->v.origin - state.entity->v.origin;
+    const float distance = delta.Length();
+    if (distance <= 56.0f) {
+        weapon->DefaultTouch(player);
+        state.pickupTarget = nullptr;
+        state.nextWeaponEvaluation = now;
+        return false;
+    }
+
+    TraceResult visibility;
+    const Vector start = state.entity->v.origin + state.entity->v.view_ofs;
+    const Vector end = target->v.origin;
+    g_engfuncs.pfnTraceLine(&start.x, &end.x, dont_ignore_monsters, state.entity, &visibility);
+    if (visibility.flFraction < 0.90f && visibility.pHit != target) {
+        state.pickupTarget = nullptr;
+        return false;
+    }
+
+    Vector desiredAngles;
+    g_engfuncs.pfnVecToAngles(&delta.x, &desiredAngles.x);
+    desiredAngles.x = -desiredAngles.x;
+    desiredAngles.z = 0.0f;
+    viewAngles.y = desiredAngles.y;
+    state.yaw = desiredAngles.y;
+
+    bool blocked = false;
+    bool safeFloor = false;
+    TraceForwardAndFloor(state.entity, viewAngles.y, blocked, safeFloor);
+    if (blocked || !safeFloor) {
+        state.pickupTarget = nullptr;
+        return false;
+    }
+    forwardMove = std::min(BOT_MOVE_SPEED * 0.78f, distance * 0.7f);
+    sideMove = 0.0f;
+    buttons = 0;
+    return true;
 }
 
 void ThinkBot(BotState& state, float now) {
@@ -568,9 +800,14 @@ void ThinkBot(BotState& state, float now) {
     float forwardMove = 0.0f;
     float sideMove = 0.0f;
     unsigned short buttons = 0;
-    UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
+    const bool pursuingPickup = superMode &&
+        (!state.enemy || DistanceSquared(bot->v.origin, state.pickupTarget
+            ? state.pickupTarget->v.origin : bot->v.origin) < 420.0f * 420.0f) &&
+        UpdatePickupMovement(state, player, now, forwardMove, sideMove, buttons, viewAngles);
+    if (!pursuingPickup)
+        UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
 
-    if (superMode) {
+    if (superMode && !pursuingPickup) {
         bool blocked = false;
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
