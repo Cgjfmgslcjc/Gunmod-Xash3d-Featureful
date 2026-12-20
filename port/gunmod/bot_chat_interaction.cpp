@@ -554,7 +554,13 @@ void GunmodBotChat_Think()
         "我好像听懂了，又好像没有。",
         "今天的节目效果有了。",
         "不是吧，还能这样？",
-        "我先声明，我什么都没干。"
+        "我先声明，我什么都没干。",
+        "老牧师又开始了。",
+        "石螺母，这都能行？",
+        "老牧师，你怎么看？",
+        "石螺母已经沉默了。",
+        "这就是老牧师的判断？",
+        "石螺母：我先撤了。"
     };
     static const char* const zhReply[] = {
         "你先把人打中再说。",
@@ -616,7 +622,12 @@ void GunmodBotChat_Think()
         "不是，怎么还能这样？",
         "我真的绷不住了。",
         "我先说一句：离谱。",
-        "这也太离谱了吧？"
+        "这也太离谱了吧？",
+        "老牧师，别念了。",
+        "石螺母表示不理解。",
+        "老牧师都看不下去了。",
+        "石螺母：还有这种操作？",
+        "你这属于老牧师附体。"
     };
     static const char* const enOpen[] = {
         "This lobby is full of pros.", "Was that shot clean or what?",
@@ -673,9 +684,28 @@ void GunmodBotChat_Think()
         }
         else
         {
-            // MJ universe name-play and the classic classroom-style reaction.
-            GunmodBotChat_QueueReply(bots[first], "李建国是谁呀？", now + 0.2f, 0);
-            GunmodBotChat_QueueReply(bots[second], "王建国又是谁呀？", now + 0.2f + gap, 0);
+            // Build the "XX建国" gag from a real human player's current nickname.
+            // This keeps the name variable instead of hard-coding 李/王/张建国.
+            CBasePlayer* targetPlayer = nullptr;
+            unsigned int humanCount = 0;
+            CBaseEntity* targetEntity = nullptr;
+            while ((targetEntity = UTIL_FindEntityByClassname(targetEntity, "player")) != nullptr)
+            {
+                CBasePlayer* candidate = (CBasePlayer*)CBasePlayer::Instance(targetEntity->pev);
+                if (!candidate || !candidate->pev || (candidate->pev->flags & FL_FAKECLIENT) ||
+                    !candidate->IsNetClient())
+                    continue;
+                ++humanCount;
+                if ((BotChatRuntimeRandom() % humanCount) == 0u)
+                    targetPlayer = candidate;
+            }
+
+            char dynamicNameLine[128];
+            const char* targetName = targetPlayer && targetPlayer->pev->netname ?
+                STRING(targetPlayer->pev->netname) : "这位玩家";
+            safe_snprintf(dynamicNameLine, sizeof(dynamicNameLine), "%s建国是谁呀？", targetName);
+            GunmodBotChat_QueueReply(bots[first], dynamicNameLine, now + 0.2f, 0);
+            GunmodBotChat_QueueReply(bots[second], "那XX建国又是谁呀？", now + 0.2f + gap, 0);
             GunmodBotChat_QueueReply(bots[third], "你们太坏了，我不和你们玩了！", now + 0.2f + gap * 2.0f, 0);
             GunmodBotChat_QueueReply(bots[fourth], "这下玩大了。", now + 0.2f + gap * 3.0f, 0);
             GunmodBotChat_QueueReply(bots[first], "我要告老师！", now + 0.2f + gap * 4.0f, 0);
