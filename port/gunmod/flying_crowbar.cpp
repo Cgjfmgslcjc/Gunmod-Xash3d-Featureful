@@ -69,31 +69,25 @@ public:
 
         pev->effects |= EF_NODRAW;
         pev->solid = SOLID_NOT;
-        // Human players retain the recoverable thrown-crowbar pickup. A bot's
-        // throw is consumed on impact; otherwise its AI can immediately pick
-        // the same crowbar back up and throw it forever.
-        CBaseEntity* thrower = m_hOwner;
-        const bool botOwned = thrower && thrower->pev &&
-            (thrower->pev->flags & FL_FAKECLIENT);
-        if (!botOwned)
+        // The thrown crowbar becomes a recoverable world pickup for both
+        // human players and bots. Bot inventory consumption happens at launch;
+        // pickup recovery is a separate, later action handled by the Bot AI.
+        CBasePlayerWeapon* item = (CBasePlayerWeapon*)Create(
+            "weapon_crowbar", pev->origin, pev->angles, edict());
+        if (item)
         {
-            CBasePlayerWeapon* item = (CBasePlayerWeapon*)Create(
-                "weapon_crowbar", pev->origin, pev->angles, edict());
-            if (item)
-            {
-                item->pev->nextthink = gpGlobals->time + 240.0f;
-                item->SetThink(&CBasePlayerWeapon::Kill);
-                item->pev->angles.x = 0;
-                item->pev->angles.z = 0;
-                item->pev->solid = SOLID_TRIGGER;
-                item->pev->spawnflags |= SF_NORESPAWN;
-                UTIL_SetSize(item->pev, g_vecZero, g_vecZero);
-                Vector direction = pev->velocity.Normalize();
-                TraceResult trace;
-                UTIL_TraceLine(pev->origin, pev->origin + direction * 100.0f,
-                               dont_ignore_monsters, ENT(pev), &trace);
-                item->pev->velocity = trace.vecPlaneNormal * 300.0f;
-            }
+            item->pev->nextthink = gpGlobals->time + 240.0f;
+            item->SetThink(&CBasePlayerWeapon::Kill);
+            item->pev->angles.x = 0;
+            item->pev->angles.z = 0;
+            item->pev->solid = SOLID_TRIGGER;
+            item->pev->spawnflags |= SF_NORESPAWN;
+            UTIL_SetSize(item->pev, g_vecZero, g_vecZero);
+            Vector direction = pev->velocity.Normalize();
+            TraceResult trace;
+            UTIL_TraceLine(pev->origin, pev->origin + direction * 100.0f,
+                           dont_ignore_monsters, ENT(pev), &trace);
+            item->pev->velocity = trace.vecPlaneNormal * 300.0f;
         }
         UTIL_Remove(this);
     }
@@ -204,6 +198,17 @@ void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon
 
     if (player->RemovePlayerItem(weapon, false))
     {
+        // Featureful's native inventory unlink updates m_rgpPlayerItems, but
+        // Gunmod Bot weapon selection also reads this parallel weapon index.
+        // Clear every cached slot that still points at the consumed item;
+        // otherwise FindBotWeapon sees the stale pointer and the Bot can
+        // launch another crowbar despite having removed it from its inventory.
+        for (int i = 0; i < MAX_WEAPONS; ++i)
+        {
+            if (player->m_rgpPlayerWeapons[i] == weapon)
+                player->m_rgpPlayerWeapons[i] = nullptr;
+        }
+
         player->pev->weapons &= ~(1 << weapon->WeaponId());
         if (player->m_pActiveItem == weapon)
             player->m_pActiveItem = nullptr;
