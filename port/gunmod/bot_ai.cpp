@@ -491,25 +491,37 @@ void RemoveBotAt(int slot) {
         return;
     }
 
+    // Xash3D keeps client edicts allocated after disconnect. Neutralize the
+    // game entity immediately so other bots cannot acquire it as a live
+    // target and its old player model cannot remain visible while the engine
+    // processes the disconnect command.
+    entity->v.flags |= FL_NOTARGET;
+    entity->v.takedamage = DAMAGE_NO;
+    entity->v.solid = SOLID_NOT;
+    entity->v.movetype = MOVETYPE_NONE;
+    entity->v.health = 0.0f;
+    entity->v.deadflag = DEAD_DEAD;
+    entity->v.velocity = g_vecZero;
+    entity->v.modelindex = 0;
+    entity->v.model = 0;
+
     // A fake client occupies both a game edict and an engine sv_client_t
-    // slot. ClientDisconnect()+RemoveEntity() only destroys the game-side
-    // player; it leaves the engine client connected, producing a ghost
-    // scoreboard entry and a slot that still participates in client scans.
-    // Let Xash3D perform the complete SV_DropClient path through its kick
-    // command. Queue it without ServerExecute(): executing the command
-    // recursively from inside a game-DLL callback can interrupt the current
-    // server frame and leave client state half-updated.
+    // slot. Removing only the edict does not release the engine client slot.
+    // Queue Xash3D's kick command so SV_DropClient performs the real client
+    // disconnect, broadcasts the empty userinfo record and frees the slot.
+    // Do not call ServerExecute here: this function can run from a game-DLL
+    // callback, and recursively executing the command buffer is unsafe.
     const int userId = g_engfuncs.pfnGetPlayerUserId
         ? g_engfuncs.pfnGetPlayerUserId(entity) : -1;
     g_bots[slot] = BotState();
 
     if (userId < 0 || !g_engfuncs.pfnServerCommand) {
-        Debug("[Gunmod Bot] Could not queue engine disconnect for fake client.\n");
+        Debug("[Gunmod Bot] Could not queue engine disconnect for fake client.\\n");
         return;
     }
 
     char command[48];
-    std::snprintf(command, sizeof(command), "kick #%d\n", userId);
+    std::snprintf(command, sizeof(command), "kick #%d\\n", userId);
     g_engfuncs.pfnServerCommand(command);
 }
 void RemoveAllBots() {
