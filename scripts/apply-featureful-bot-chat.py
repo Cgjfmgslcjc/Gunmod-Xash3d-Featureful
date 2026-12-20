@@ -6,7 +6,7 @@ from pathlib import Path
 
 INCLUDE_ANCHOR = '#include "error_collector.h"'
 DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
-namespace GunmodBot { void GunmodBotChat_OnPlayerMessage(::edict_s* sender, const char* message, int teamOnly); void GunmodBotChat_Think(); }
+namespace GunmodBot { void GunmodBotChat_OnPlayerMessage(::edict_s* sender, const char* message, int teamOnly); void GunmodBotChat_OnPlayerJoin(::edict_s* player); void GunmodBotChat_Think(); }
 #endif
 """
 HOST_START = "void Host_Say( edict_t *pEntity, int teamonly )"
@@ -19,8 +19,8 @@ HOOK = """#ifdef GUNMOD_EXTENSION_BUILD
 
 def transform(source: str) -> str:
     if "GunmodBotChat_OnPlayerMessage(pEntity, p, teamonly);" in source:
-        if DECLARATION not in source or HOOK not in source:
-            raise SystemExit("Bot chat hook is partially applied or malformed")
+        if DECLARATION not in source or HOOK not in source or "GunmodBotChat_OnPlayerJoin(pEntity);" not in source:
+            raise SystemExit("Bot chat hooks are partially applied or malformed")
         return source
 
     if source.count(INCLUDE_ANCHOR) != 1:
@@ -37,6 +37,16 @@ def transform(source: str) -> str:
         raise SystemExit("Could not locate Host_Say closing brace")
     function = function[:close] + "\n\n" + HOOK.rstrip() + function[close:]
     source = source[:start] + function + source[end:]
+
+    # A real player is greeted immediately after the server has spawned them.
+    spawn_anchor = "\\tpPlayer->Spawn();"
+    if source.count(spawn_anchor) != 1:
+        raise SystemExit("Could not locate unique ClientPutInServer spawn point")
+    join_hook = """\\n#ifdef GUNMOD_EXTENSION_BUILD
+    // Greet newly spawned human players; fake clients are filtered by the handler.
+    GunmodBot::GunmodBotChat_OnPlayerJoin(pEntity);
+#endif"""
+    source = source.replace(spawn_anchor, spawn_anchor + join_hook, 1)
 
     start_frame = source.find("void StartFrame()")
     if start_frame < 0:
