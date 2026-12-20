@@ -220,7 +220,7 @@ bool CreateBot(const char* requestedName) {
         if (g_generatedName == 1)
             std::snprintf(name, sizeof(name), "Cbot");
         else
-            std::snprintf(name, sizeof(name), "Cbot%02d", g_generatedName);
+            std::snprintf(name, sizeof(name), "GunmodBot%02d", g_generatedName);
         ++g_generatedName;
     }
     name[sizeof(name) - 1] = '\0';
