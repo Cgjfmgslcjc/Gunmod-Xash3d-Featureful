@@ -71,6 +71,11 @@ public:
     void EXPORT FollowPlayerThink();
     bool FireBolt(bool ignoreCooldown = false);
     bool IsReady() const { return gpGlobals->time >= m_flNextBoltTime; }
+    bool IsOwnedBy(CBasePlayer* player) const {
+        CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
+        return weapon && weapon->GetOwnerPlayer() == player;
+    }
+    Vector GetLaunchOrigin() const { return pev->origin + Vector(0.0f, 0.0f, 2.0f); }
 
 private:
     void UpdatePosition();
@@ -479,6 +484,58 @@ void CGateOfBabylonSpawner::Animate()
     m_flLastTimeAnim = gpGlobals->time;
 }
 
+static float GateAimDistanceSquared(const Vector& a, const Vector& b)
+{
+    const Vector delta = a - b;
+    return delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+}
+
+static CGateOfBabylonSpawner* FindBotAimSpawner(CBasePlayer* player)
+{
+    if (!player || !player->pev)
+        return nullptr;
+
+    const Vector eye = player->GetGunPosition();
+    CGateOfBabylonSpawner* best = nullptr;
+    float bestDistance = 1.0e30f;
+    CBaseEntity* entity = nullptr;
+    while ((entity = UTIL_FindEntityByClassname(entity, "gateofbabylon_spawner")) != nullptr)
+    {
+        CGateOfBabylonSpawner* spawner =
+            (CGateOfBabylonSpawner*)CBaseEntity::Instance(entity->pev);
+        if (!spawner || !spawner->IsOwnedBy(player) || !spawner->pev ||
+            FBitSet(spawner->pev->effects, EF_NODRAW))
+            continue;
+
+        const float distance = GateAimDistanceSquared(spawner->GetLaunchOrigin(), eye);
+        if (distance < bestDistance)
+        {
+            bestDistance = distance;
+            best = spawner;
+        }
+    }
+    return best;
+}
+
+bool GunmodGateOfBabylon_GetBotAimAngles(CBasePlayer* player,
+    const Vector& target, Vector& angles)
+{
+    CGateOfBabylonSpawner* spawner = FindBotAimSpawner(player);
+    if (!spawner || !spawner->pev)
+        return false;
+
+    // The bolt is launched from the floating portal, not from the player's
+    // eyes. Aim the player's view ray so the portal's actual muzzle-to-target
+    // vector is the firing direction used by FindAimPoint().
+    const Vector direction = (target - spawner->GetLaunchOrigin()).Normalize();
+    if (direction.Length() < 0.001f)
+        return false;
+    g_engfuncs.pfnVecToAngles(&direction.x, &angles.x);
+    angles.x = -angles.x;
+    angles.z = 0.0f;
+    return true;
+}
+
 bool CGateOfBabylonSpawner::FindAimPoint(Vector& direction)
 {
     CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
@@ -720,7 +777,22 @@ void CGateOfBabylon::PrimaryAttack()
 
     if (m_iSpawnerCount > 0)
     {
-        const int start = RANDOM_LONG(0, m_iSpawnerCount - 1);
+        int start = RANDOM_LONG(0, m_iSpawnerCount - 1);
+        // Human players retain the original random portal selection. Bots use
+        // the same deterministic nearest portal selected by their aim helper,
+        // so the muzzle used for the shot matches the muzzle used for aiming.
+        if (m_pPlayer && (m_pPlayer->pev->flags & FL_FAKECLIENT))
+        {
+            CGateOfBabylonSpawner* aimSpawner = FindBotAimSpawner(m_pPlayer);
+            for (int i = 0; i < m_iSpawnerCount; ++i)
+            {
+                if (m_hSpawners[i].Entity<CGateOfBabylonSpawner>() == aimSpawner)
+                {
+                    start = i;
+                    break;
+                }
+            }
+        }
         for (int attempt = 0; attempt < m_iSpawnerCount; ++attempt)
         {
             const int index = (start + attempt) % m_iSpawnerCount;
