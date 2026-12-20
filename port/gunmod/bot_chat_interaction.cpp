@@ -540,7 +540,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         Candidate& bot = candidates[i];
         if (bot.slot != responderSlot)
             continue;
-        if (!BotChat_TryClaimInteraction(&state, static_cast<unsigned int>(senderIndex),
+        if (!BotChat_TryClaimInteraction(&g_interactionState, static_cast<unsigned int>(senderIndex),
             bot.slot, eventToken ? eventToken : 1u, gpGlobals->time, eventRandom, false))
             return;
         const char* reply = BotChat_SelectInteractionLine(bot.interaction, language, eventRandom >> 3);
