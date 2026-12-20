@@ -162,22 +162,15 @@ bool BotChat_TryClaimInteraction(BotChatInteractionState* state,
         responderSlot >= MAX_BOT_CHAT_CLIENTS || eventToken == 0)
         return false;
 
-    if (state->lastEventToken[senderSlot] == eventToken)
-        return false;
-    state->lastEventToken[senderSlot] = eventToken;
-    if (now < state->nextGlobalReplyTime ||
-        now < state->nextSenderReplyTime[senderSlot] ||
+    // Deduplicate per responding bot: every bot may welcome the same player.
+    if (state->lastEventToken[responderSlot] == eventToken ||
         now < state->nextBotReplyTime[responderSlot])
         return false;
-
-    // About 65% of eligible messages receive a reply. The decision is made
-    // once per chat event, never per frame.
-    if (MixInteraction(eventRandom) % 100u >= 65u)
+    if (MixInteraction(eventRandom) % 100u >= 90u)
         return false;
 
-    state->nextGlobalReplyTime = now + 4.0f;
-    state->nextSenderReplyTime[senderSlot] = now + 12.0f;
-    state->nextBotReplyTime[responderSlot] = now + 24.0f;
+    state->lastEventToken[responderSlot] = eventToken;
+    state->nextBotReplyTime[responderSlot] = now + 18.0f;
     return true;
 }
 
@@ -279,61 +272,196 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     for (const char* p = message; *p; ++p)
         eventRandom = (eventRandom ^ static_cast<unsigned char>(*p)) * 16777619u;
 
+    const unsigned int eventToken = eventSerial ^ (static_cast<unsigned int>(senderIndex + 1) << 24);
+    const BotLanguage language = GunmodBotLanguageMode() == 1 ?
+        BotLanguage::English : BotLanguage::Chinese;
+
+    // Join greetings are broadcast to almost the entire bot roster.
+    if (candidates[0].interaction == BotChatInteraction::Greeting)
+    {
+        for (unsigned int i = 0; i < candidateCount; ++i)
+        {
+            Candidate& bot = candidates[i];
+            const unsigned int botRandom = MixInteraction(eventRandom ^ (bot.slot * 0x9e3779b9u));
+            if (!BotChat_TryClaimInteraction(&state, static_cast<unsigned int>(senderIndex),
+                bot.slot, eventToken ? eventToken : 1u, gpGlobals->time, botRandom, false))
+                continue;
+            const char* reply = BotChat_SelectInteractionLine(BotChatInteraction::Greeting, language, botRandom >> 3);
+            if (reply && reply[0])
+                GunmodBotChat_QueueReply(bot.player->edict(), reply,
+                    gpGlobals->time + 0.25f + static_cast<float>(botRandom % 2600u) / 1000.0f);
+        }
+        return;
+    }
+
+    // A targeted insult gets one answer, never a chorus.
     unsigned char slots[MAX_BOT_CHAT_CLIENTS];
     for (unsigned int i = 0; i < candidateCount; ++i)
         slots[i] = candidates[i].slot;
-
     const int responderSlot = BotChat_SelectInteractionResponder(slots, candidateCount, eventRandom);
     if (responderSlot < 0)
         return;
-
-    Candidate* responder = nullptr;
     for (unsigned int i = 0; i < candidateCount; ++i)
     {
-        if (candidates[i].slot == responderSlot)
-        {
-            responder = &candidates[i];
-            break;
-        }
-    }
-    if (!responder)
-        return;
-
-    const unsigned int eventToken = eventSerial ^ (static_cast<unsigned int>(senderIndex + 1) << 24);
-    if (!BotChat_TryClaimInteraction(&state, static_cast<unsigned int>(senderIndex),
-        static_cast<unsigned int>(responderSlot), eventToken ? eventToken : 1u,
-        gpGlobals->time, eventRandom, false))
-        return;
-
-    const BotLanguage language = GunmodBotLanguageMode() == 1 ?
-        BotLanguage::English : BotLanguage::Chinese;
-    const char* reply = BotChat_SelectInteractionLine(responder->interaction, language, eventRandom >> 3);
-    if (!reply || !reply[0])
-        return;
-
-    char text[192];
-    safe_snprintf(text, sizeof(text), "%c%s: %s\n", 2,
-        STRING(responder->player->pev->netname), reply);
-
-    CBaseEntity* recipientEntity = nullptr;
-    while ((recipientEntity = UTIL_FindEntityByClassname(recipientEntity, "player")) != nullptr)
-    {
-        CBasePlayer* recipient = (CBasePlayer*)CBasePlayer::Instance(recipientEntity->pev);
-        if (!recipient || !recipient->pev || !recipient->IsNetClient())
+        Candidate& bot = candidates[i];
+        if (bot.slot != responderSlot)
             continue;
-        if (teamOnly && g_pGameRules &&
-            g_pGameRules->PlayerRelationship(recipient, responder->player) != GR_TEAMMATE)
-            continue;
-
-        MESSAGE_BEGIN(MSG_ONE, gmsgSayText, nullptr, recipient->pev);
-            WRITE_BYTE(ENTINDEX(responder->player->edict()));
-            WRITE_STRING(text);
-        MESSAGE_END();
+        if (!BotChat_TryClaimInteraction(&state, static_cast<unsigned int>(senderIndex),
+            bot.slot, eventToken ? eventToken : 1u, gpGlobals->time, eventRandom, false))
+            return;
+        const char* reply = BotChat_SelectInteractionLine(BotChatInteraction::Insult, language, eventRandom >> 3);
+        if (reply && reply[0])
+            GunmodBotChat_QueueReply(bot.player->edict(), reply, gpGlobals->time + 0.5f);
+        return;
     }
-
-    g_engfuncs.pfnServerPrint(text);
 }
 #endif
 
+
+
+#ifndef CLIENT_DLL
+namespace {
+struct PendingBotChat
+{
+    edict_t* speaker;
+    float due;
+    char line[128];
+};
+static PendingBotChat g_pendingBotChat[32] = {};
+static unsigned int g_pendingBotChatCount = 0;
+static float g_nextBotChatFlush = 0.0f;
+static float g_nextBotToBotChat = 0.0f;
+static edict_t* g_botChatReplySpeaker = nullptr;
+static float g_botChatReplyTime = 0.0f;
+static char g_botChatReplyLine[128] = {};
+
+static unsigned int BotChatRuntimeRandom()
+{
+    static unsigned int serial = 0x4f1bbcdcu;
+    ++serial;
+    return MixInteraction(serial ^ static_cast<unsigned int>(gpGlobals->time * 1000.0f));
+}
+
+static void BotChat_SendLine(edict_t* speakerEdict, const char* line)
+{
+    if (!speakerEdict || speakerEdict->free || !line || !line[0] ||
+        !(speakerEdict->v.flags & FL_FAKECLIENT))
+        return;
+    CBasePlayer* speaker = (CBasePlayer*)CBasePlayer::Instance(&speakerEdict->v);
+    if (!speaker || !speaker->pev)
+        return;
+
+    char text[192];
+    safe_snprintf(text, sizeof(text), "%c%s: %s\\n", 2,
+        STRING(speaker->pev->netname), line);
+    CBaseEntity* entity = nullptr;
+    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
+    {
+        CBasePlayer* recipient = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
+        if (!recipient || !recipient->pev || !recipient->IsNetClient())
+            continue;
+        MESSAGE_BEGIN(MSG_ONE, gmsgSayText, nullptr, recipient->pev);
+            WRITE_BYTE(ENTINDEX(speakerEdict));
+            WRITE_STRING(text);
+        MESSAGE_END();
+    }
+    g_engfuncs.pfnServerPrint(text);
+}
+}
+void GunmodBotChat_QueueReply(edict_t* speaker, const char* line, float due)
+{
+    if (!speaker || !line || !line[0] || g_pendingBotChatCount >= 32)
+        return;
+    PendingBotChat& item = g_pendingBotChat[g_pendingBotChatCount++];
+    item.speaker = speaker;
+    item.due = due;
+    safe_strncpy(item.line, line, sizeof(item.line));
+}
+
+void GunmodBotChat_Think()
+{
+    if (!gpGlobals)
+        return;
+    const float now = gpGlobals->time;
+
+    if (now >= g_nextBotChatFlush && g_pendingBotChatCount > 0)
+    {
+        unsigned int selected = g_pendingBotChatCount;
+        float earliest = 1.0e30f;
+        for (unsigned int i = 0; i < g_pendingBotChatCount; ++i)
+        {
+            if (g_pendingBotChat[i].due <= now && g_pendingBotChat[i].due < earliest)
+            {
+                selected = i;
+                earliest = g_pendingBotChat[i].due;
+            }
+        }
+        if (selected < g_pendingBotChatCount)
+        {
+            BotChat_SendLine(g_pendingBotChat[selected].speaker, g_pendingBotChat[selected].line);
+            for (unsigned int i = selected + 1; i < g_pendingBotChatCount; ++i)
+                g_pendingBotChat[i - 1] = g_pendingBotChat[i];
+            --g_pendingBotChatCount;
+            g_nextBotChatFlush = now + 0.42f;
+        }
+    }
+
+    if (g_botChatReplySpeaker && now >= g_botChatReplyTime)
+    {
+        GunmodBotChat_QueueReply(g_botChatReplySpeaker, g_botChatReplyLine, now);
+        g_botChatReplySpeaker = nullptr;
+        g_botChatReplyLine[0] = 0;
+    }
+    if (now < g_nextBotToBotChat || g_pendingBotChatCount != 0 || g_botChatReplySpeaker)
+        return;
+
+    edict_t* bots[32];
+    unsigned int count = 0;
+    CBaseEntity* entity = nullptr;
+    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr && count < 32)
+        if (entity->pev && (entity->pev->flags & FL_FAKECLIENT))
+            bots[count++] = entity->edict();
+
+    const unsigned int random = BotChatRuntimeRandom();
+    g_nextBotToBotChat = now + 45.0f + static_cast<float>(random % 75000u) / 1000.0f;
+    if (count < 2)
+        return;
+
+    const unsigned int first = random % count;
+    const unsigned int second = (first + 1u + ((random >> 8) % (count - 1u))) % count;
+    const BotLanguage language = GunmodBotLanguageMode() == 1 ?
+        BotLanguage::English : BotLanguage::Chinese;
+    static const char* const zhOpen[] = {
+        "这局怎么全是高手？", "我刚才那枪帅不帅？", "哥打的不是枪，是寂寞。",
+        "你看见刚才那个人怎么没的吗？", "这波属于是优势在我。", "我超，黑山基地！",
+        "你搁这儿练枪呢？", "典中典，刚复活就没了。", "别急，我在加载实力。",
+        "有一说一，这地图真不小。", "这枪法，建议直接入典。", "我先润了，回头再说。"
+    };
+    static const char* const zhReply[] = {
+        "你先把人打中再说。", "绷不住了。", "急了急了。", "你也没好到哪去。",
+        "别尬黑，我刚才是手滑。", "6，还是你会玩。", "典！太典了！",
+        "你这属于是五十步笑百步。", "懂了，下一把你C。", "别说了，黑山要塌了。"
+    };
+    static const char* const enOpen[] = {
+        "This lobby is full of pros.", "Was that shot clean or what?",
+        "I play for the sheer loneliness.", "Did you see that guy disappear?",
+        "Skill issue? Not mine.", "Black Mesa moment.", "Just warming up."
+    };
+    static const char* const enReply[] = {
+        "Try hitting something first.", "I'm dead serious.", "Cope harder.",
+        "That was definitely lag.", "Sure, buddy.", "Classic.", "Nice try."
+    };
+    const char* opening = language == BotLanguage::English ?
+        enOpen[random % (sizeof(enOpen) / sizeof(enOpen[0]))] :
+        zhOpen[random % (sizeof(zhOpen) / sizeof(zhOpen[0]))];
+    const char* answer = language == BotLanguage::English ?
+        enReply[(random >> 12) % (sizeof(enReply) / sizeof(enReply[0]))] :
+        zhReply[(random >> 12) % (sizeof(zhReply) / sizeof(zhReply[0]))];
+    GunmodBotChat_QueueReply(bots[first], opening, now + 0.2f);
+    g_botChatReplySpeaker = bots[second];
+    safe_strncpy(g_botChatReplyLine, answer, sizeof(g_botChatReplyLine));
+    g_botChatReplyTime = now + 2.5f + static_cast<float>((random >> 20) % 2500u) / 1000.0f;
+}
+#endif
 
 }
