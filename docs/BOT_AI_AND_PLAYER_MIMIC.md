@@ -155,3 +155,54 @@ The terrain system is also the safety gate for mimicked movement. A learned KZ p
 ### Performance constraints
 
 Throttle sensing and graph expansion across bot think intervals; do not issue a large fan-out of traces for every bot every server frame. Stagger bot updates, reuse recent local samples, cap traces per think, and expose debug counters for trace budget, graph size, invalidated edges and stuck recoveries. Keep all of this in the server extension layer; do not alter the stock client.
+
+
+## Opportunistic behavior: cautious cliff inspection
+
+Cliff inspection is a small, situational exploration behavior that makes bots appear curious without turning unsafe drops into mandatory traversal. It belongs to the autonomous exploration layer and must remain subordinate to combat, retreat, damage recovery and player safety.
+
+### Trigger and approach
+
+- Trigger only when forward terrain sensing finds a genuine ledge/drop-off, not merely a missing floor sample caused by a trace obstruction or temporary geometry.
+- First verify a stable, standable observation area behind the edge using the bot's real player hull.
+- Approach in short, controlled increments. Use crouch while approaching and inspecting, but stop at a configurable safety margin from the detected edge; do not require the bot to place its center or hull over unsupported space to look down.
+- Once stationary at the observation point, pitch the view downward briefly and inspect the drop with downward traces and hull-aware landing probes. Avoid repeated head movement or repeated inspection loops; use a per-edge cooldown.
+
+### Drop assessment
+
+Estimate the complete descent, not just vertical distance:
+- locate a continuous, sufficiently large landing surface and verify its clearance;
+- estimate fall distance and likely impact velocity using current vertical velocity and gravity;
+- account for the game's actual fall-damage rules where available, current health, maximum health and any relevant movement state;
+- check for hazards, water, damaging triggers, moving platforms/entities and other landing obstructions where detectable;
+- include a conservative safety margin because a trace prediction is not a guarantee of a safe landing.
+
+Classify the result:
+1. **Safe/low drop:** predicted impact is harmless or comfortably survivable, and a valid landing area is confirmed.
+2. **Risky but survivable:** only descend when ordinary route planning has no safer reasonable alternative and the predicted damage leaves a conservative health reserve; do not descend merely for curiosity.
+3. **Fatal/unknown:** treat lethal, obstructed, inconsistent or uncertain predictions as unsafe.
+
+Never use a fixed height threshold as the sole safety test. If the engine's fall-damage calculation cannot be reproduced reliably, use a conservative maximum-drop policy and classify uncertain cases as unsafe.
+
+### Descending behavior
+
+- For a confirmed safe descent, move toward the edge slowly while crouched, maintaining the verified approach direction and checking floor support at each movement step.
+- Do not issue a blind forward command once the hull loses floor support. Detect the transition to airborne from authoritative server movement state; immediately release crouch in that same control update and switch to normal air-control/landing logic.
+- During the fall, continuously validate the landing surface and abort any optional behavior if the trajectory diverges from the prediction. The bot must not attempt mid-air crouch as a substitute for fall protection.
+- On landing, verify grounded state and actual health/damage outcome before resuming exploration.
+
+### Rejection and retreat
+
+If the drop is fatal, too damaging, has no verified landing area, or cannot be assessed confidently:
+- stop the approach before the safety margin;
+- raise the view from the downward inspection posture;
+- turn away from the ledge and walk back toward the last verified safe node;
+- mark the edge as a rejected/dangerous transition with a temporary navigation cost or cooldown, so the bot does not immediately repeat the same inspection;
+- resume exploration from a safe position.
+
+### Interruptions and personality variation
+
+- Abort inspection immediately for a nearby enemy, incoming damage, urgent objective, unstable geometry, stuck detection or loss of the verified observation position.
+- Vary inspection frequency and pause duration slightly per bot, but keep the action bounded and deterministic enough to avoid jitter.
+- The behavior must never override the mimicry damage gate, navigation safety checks or combat survival priority.
+- Keep the entire behavior server-side; no client HUD, animation, prediction or input changes are required.
