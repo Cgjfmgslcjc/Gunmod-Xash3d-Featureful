@@ -355,7 +355,9 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
             continue;
 
         const int relation = g_pGameRules->PlayerRelationship(botPlayer, candidatePlayer);
-        if (relation == GR_TEAMMATE || relation == GR_ALLY || relation == GR_NEUTRAL)
+        // In free-for-all modes Xash may report GR_NEUTRAL for opponents.
+        // Only explicit teammates/allies should be excluded from targeting.
+        if (relation == GR_TEAMMATE || relation == GR_ALLY)
             continue;
 
         const float distance = DistanceSquared(bot->v.origin, candidate->v.origin);
@@ -387,7 +389,8 @@ bool IsHostilePlayer(CBasePlayer* observer, CBasePlayer* candidate) {
     if (!observer || !candidate)
         return false;
     const int relation = g_pGameRules->PlayerRelationship(observer, candidate);
-    return relation != GR_TEAMMATE && relation != GR_ALLY && relation != GR_NEUTRAL;
+    // Neutral is hostile in FFA; only explicit team/ally relations are friendly.
+    return relation != GR_TEAMMATE && relation != GR_ALLY;
 }
 
 void AddSituationEnemy(CombatSituation& situation, edict_t* candidate,
