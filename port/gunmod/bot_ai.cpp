@@ -208,54 +208,10 @@ void ScanBotPlayerModels() {
         return;
     g_botPlayerModelsScanned = true;
 
-    if (g_gunmodGetFilesList && g_engfuncs.pfnLoadFileForMe &&
-        g_engfuncs.pfnFreeFile) {
-        int entryCount = 0;
-        // Search the player-model directory itself. Xash FS_Search expands
-        // directory entries for PAK archives and enumerates loose directories.
-        // A nested wildcard here would miss loose files because FS_Search_DIR
-        // resolves the literal parent directory before applying its wildcard.
-        char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
-        if (entries && entryCount > 0) {
-            for (int i = 0; i < entryCount &&
-                 g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
-                if (!entries[i])
-                    continue;
-
-                const char* path = entries[i];
-                static const char prefix[] = "models/player/";
-                if (!EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
-                    continue;
-
-                const char* name = path + sizeof(prefix) - 1;
-                if (std::strchr(name, '/') || std::strchr(name, '\\'))
-                    continue;
-
-                size_t nameLength = std::strlen(name);
-                if (!IsValidBotModelName(name, nameLength))
-                    continue;
-
-                char modelPath[800] = {};
-                std::snprintf(modelPath, sizeof(modelPath),
-                    "models/player/%s/%s.mdl", name, name);
-                int modelLength = 0;
-                byte* modelData =
-                    g_engfuncs.pfnLoadFileForMe(modelPath, &modelLength);
-                if (!modelData || modelLength <= 0) {
-                    if (modelData)
-                        g_engfuncs.pfnFreeFile(modelData);
-                    continue;
-                }
-                g_engfuncs.pfnFreeFile(modelData);
-                AddBotPlayerModel(name, nameLength);
-            }
-        }
-    }
-
-    // Keep a single stock fallback for engines/builds that do not expose the
-    // FWGS PhysicsAPI. Normal Xash3D runs use the complete VFS enumeration.
-    if (g_botPlayerModelCount == 0)
-        AddBotPlayerModel("gordon", 6);
+    // Keep bot creation independent from optional engine VFS enumeration.
+    // The PhysicsAPI bridge is not yet runtime-validated on all Xash3D builds;
+    // a bad callback must never prevent bot_add from creating a fake client.
+    AddBotPlayerModel("gordon", 6);
 }
 
 const char* ChooseBotPlayerModel() {
