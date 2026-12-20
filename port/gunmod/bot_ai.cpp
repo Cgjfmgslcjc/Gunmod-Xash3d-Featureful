@@ -706,21 +706,19 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         const CombatSituation situation = AnalyzeCombatSituation(bot, enemy);
         if (situation.enemyCount == 1 && HasLineOfSight(bot, enemy) &&
             now >= state.gaussNextCharge) {
-        const WeaponParameters::Fire& fire = activeWeapon->MyParameters().fire;
-        const float chargeTime = fire.chargeTime.Get(true);
-        const float chargedFactor = fire.damageChargedFactor.Get(true).max;
-        if (chargeTime > 0.0f && chargedFactor > 1.0f) {
-            if (state.gaussChargeStart <= 0.0f)
-                state.gaussChargeStart = now;
-            if (now - state.gaussChargeStart < chargeTime) {
-                buttons |= IN_ATTACK2;
-                usingGaussCharge = true;
-            } else {
-                // Releasing secondary fire discharges the accumulated shot.
-                state.gaussChargeStart = 0.0f;
-                state.gaussNextCharge = now + std::max(0.8f, chargeTime * 0.8f);
-                gaussReleaseShot = true;
-            }
+        // Native Featureful Gauss uses a fixed 1.5s multiplayer charge;
+        // its max-spin damage is implemented in gauss.cpp rather than JSON.
+        const float chargeTime = 1.54f;
+        if (state.gaussChargeStart <= 0.0f)
+            state.gaussChargeStart = now;
+        if (now - state.gaussChargeStart < chargeTime) {
+            buttons |= IN_ATTACK2;
+            usingGaussCharge = true;
+        } else {
+            // Releasing secondary fire discharges the accumulated shot.
+            state.gaussChargeStart = 0.0f;
+            state.gaussNextCharge = now + 1.2f;
+            gaussReleaseShot = true;
         }
         } else if (state.gaussChargeStart > 0.0f) {
             // Losing the single-target firing solution cancels the charge safely.
@@ -830,6 +828,15 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
 
     const char* classname = weapon->pev && weapon->pev->classname
         ? STRING(weapon->pev->classname) : "";
+    // These native weapons calculate their actual damage in weapon code,
+    // outside WeaponParameters. Use the same skill variables as those classes
+    // when no JSON damage override is exposed.
+    if (!std::strcmp(classname, "weapon_rpg") &&
+        WeaponDamageEstimate(params, false) <= 0.0f)
+        score = std::max(score, GetSkillValue("plr_rpg") / 1.1f);
+    if (!std::strcmp(classname, "weapon_gauss") &&
+        WeaponDamageEstimate(params, true) <= 0.0f)
+        score = std::max(score, GetSkillValue("plr_gauss_maxspin") / 1.5f);
     const bool clustered = situation.clusteredCount >= 3;
     const bool singleTarget = situation.enemyCount == 1;
 
@@ -1020,8 +1027,21 @@ bool UpdateGaussJump(BotState& state, CBasePlayer* player, float now,
 
     CBasePlayerWeapon* active = player->m_pActiveItem;
     if (!active || !active->pev || !active->pev->classname ||
-        std::strcmp(STRING(active->pev->classname), "weapon_gauss") != 0 ||
-        active->IsOutOfAmmo())
+        std::strcmp(STRING(active->pev->classname), "weapon_gauss") != 0) {
+        // Equip the Gauss first if this obstacle cannot be cleared by a normal
+        // KZ hop. The actual charge begins on the next bot think after deploy.
+        for (int i = 0; i < MAX_WEAPONS; ++i) {
+            CBasePlayerWeapon* candidate = player->m_rgpPlayerWeapons[i];
+            if (!candidate || !candidate->pev || !candidate->pev->classname ||
+                std::strcmp(STRING(candidate->pev->classname), "weapon_gauss") != 0 ||
+                !candidate->CanDeploy() || !candidate->IsUseable() || candidate->IsOutOfAmmo())
+                continue;
+            player->SwitchWeapon(candidate);
+            return false;
+        }
+        return false;
+    }
+    if (active->IsOutOfAmmo())
         return false;
 
     if (state.enemy && !state.enemy->free &&
