@@ -20,6 +20,7 @@ on:
       - "scripts/apply-featureful-player-transition.py"
       - "scripts/apply-featureful-bot-chat.py"
       - "scripts/apply-featureful-hud-colorful.py"
+      - "scripts/apply-featureful-font-fallback.py"
       - "scripts/apply-gunmod-jumpkit-pm.py"
       - "scripts/apply-gunmod-hud-colorful.py"
       - "scripts/apply-gunmod-physics-friction.py"
