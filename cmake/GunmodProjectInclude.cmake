@@ -34,6 +34,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/portalgun.cpp"
         "${_gunmod_root}/jumpkit.cpp"
         "${_gunmod_root}/bot_drop_memory.cpp"
+        "${_gunmod_root}/bot_cliff_behavior.cpp"
         "${_gunmod_root}/jumpkit_shared.cpp"
     )
 
