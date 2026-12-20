@@ -402,6 +402,11 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
 
 namespace GunmodBot {
 #ifndef CLIENT_DLL
+namespace {
+static BotChatInteractionState g_interactionState = {};
+static unsigned int g_interactionEventSerial = 0;
+static float g_interactionLastGameTime = -1.0f;
+}
 void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int teamOnly)
 {
     if (!sender || !message || !message[0] || !gpGlobals)
@@ -416,12 +421,10 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         ? STRING(senderPlayer->pev->netname) : "";
     const bool isCgjfmgslcjc = std::strcmp(senderName, "Cgjfmgslcjc") == 0;
 
-    static BotChatInteractionState state = {};
-    static unsigned int eventSerial = 0;
-    static float lastGameTime = -1.0f;
-    if (lastGameTime >= 0.0f && gpGlobals->time < lastGameTime)
-        BotChat_ResetInteractionState(&state);
-    lastGameTime = gpGlobals->time;
+    if (g_interactionLastGameTime >= 0.0f &&
+        gpGlobals->time < g_interactionLastGameTime)
+        BotChat_ResetInteractionState(&g_interactionState);
+    g_interactionLastGameTime = gpGlobals->time;
 
     const int senderIndex = ENTINDEX(sender) - 1;
     if (senderIndex < 0 || senderIndex >= MAX_BOT_CHAT_CLIENTS)
@@ -494,16 +497,16 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     if (candidateCount == 0)
         return;
 
-    ++eventSerial;
-    if (eventSerial == 0)
-        ++eventSerial;
+    ++g_interactionEventSerial;
+    if (g_interactionEventSerial == 0)
+        ++g_interactionEventSerial;
 
-    unsigned int eventRandom = eventSerial * 2654435761u;
+    unsigned int eventRandom = g_interactionEventSerial * 2654435761u;
     eventRandom ^= static_cast<unsigned int>(senderIndex + 1) * 2246822519u;
     for (const char* p = message; *p; ++p)
         eventRandom = (eventRandom ^ static_cast<unsigned char>(*p)) * 16777619u;
 
-    const unsigned int eventToken = eventSerial ^ (static_cast<unsigned int>(senderIndex + 1) << 24);
+    const unsigned int eventToken = g_interactionEventSerial ^ (static_cast<unsigned int>(senderIndex + 1) << 24);
     const BotLanguage language = GunmodBotLanguageMode() == 1 ?
         BotLanguage::English : BotLanguage::Chinese;
 
@@ -514,7 +517,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         {
             Candidate& bot = candidates[i];
             const unsigned int botRandom = MixInteraction(eventRandom ^ (bot.slot * 0x9e3779b9u));
-            if (!BotChat_TryClaimInteraction(&state, static_cast<unsigned int>(senderIndex),
+            if (!BotChat_TryClaimInteraction(&g_interactionState, static_cast<unsigned int>(senderIndex),
                 bot.slot, eventToken ? eventToken : 1u, gpGlobals->time, botRandom, false))
                 continue;
             const char* reply = BotChat_SelectInteractionLine(BotChatInteraction::Greeting, language, botRandom >> 3);
@@ -544,6 +547,67 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         if (reply && reply[0])
             GunmodBotChat_QueueReply(bot.player->edict(), reply, gpGlobals->time + 0.5f, teamOnly);
         return;
+    }
+}
+
+void GunmodBotChat_OnPlayerJoin(edict_t* joined)
+{
+    if (!joined || joined->free || !gpGlobals || (joined->v.flags & FL_FAKECLIENT))
+        return;
+
+    CBasePlayer* joinedPlayer = (CBasePlayer*)CBasePlayer::Instance(&joined->v);
+    if (!joinedPlayer || !joinedPlayer->pev)
+        return;
+
+    const int senderIndex = ENTINDEX(joined) - 1;
+    if (senderIndex < 0 || senderIndex >= MAX_BOT_CHAT_CLIENTS)
+        return;
+
+    if (g_interactionLastGameTime >= 0.0f &&
+        gpGlobals->time < g_interactionLastGameTime)
+        BotChat_ResetInteractionState(&g_interactionState);
+    g_interactionLastGameTime = gpGlobals->time;
+
+    ++g_interactionEventSerial;
+    if (g_interactionEventSerial == 0)
+        ++g_interactionEventSerial;
+
+    const char* playerName = joinedPlayer->pev->netname
+        ? STRING(joinedPlayer->pev->netname) : "";
+    const BotChatInteraction interaction =
+        std::strcmp(playerName, "Cgjfmgslcjc") == 0
+            ? BotChatInteraction::KnownPlayer
+            : BotChatInteraction::Greeting;
+    const BotLanguage language = GunmodBotLanguageMode() == 1
+        ? BotLanguage::English : BotLanguage::Chinese;
+    const unsigned int eventToken = g_interactionEventSerial ^
+        (static_cast<unsigned int>(senderIndex + 1) << 24);
+
+    CBaseEntity* entity = nullptr;
+    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
+    {
+        CBasePlayer* bot = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
+        if (!bot || !bot->pev || !(bot->pev->flags & FL_FAKECLIENT))
+            continue;
+
+        const int slot = ENTINDEX(bot->edict()) - 1;
+        if (slot < 0 || slot >= MAX_BOT_CHAT_CLIENTS)
+            continue;
+
+        const unsigned int botRandom = MixInteraction(
+            g_interactionEventSerial * 2654435761u ^
+            static_cast<unsigned int>(senderIndex + 1) * 2246822519u ^
+            static_cast<unsigned int>(slot + 1) * 3266489917u);
+        if (!BotChat_TryClaimInteraction(&g_interactionState,
+            static_cast<unsigned int>(senderIndex), static_cast<unsigned int>(slot),
+            eventToken ? eventToken : 1u, gpGlobals->time, botRandom, false))
+            continue;
+
+        const char* reply = BotChat_SelectInteractionLine(interaction, language, botRandom >> 3);
+        if (reply && reply[0])
+            GunmodBotChat_QueueReply(bot->edict(), reply,
+                gpGlobals->time + 0.25f +
+                static_cast<float>(botRandom % 1800u) / 1000.0f, 0);
     }
 }
 #endif
