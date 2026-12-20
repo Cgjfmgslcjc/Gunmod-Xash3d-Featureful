@@ -85,11 +85,11 @@ bool HasGreeting(const char* message)
 bool HasInsult(const char* message)
 {
     static const char* const chinese[] = {
-        "傻逼", "煞笔", "蠢货", "废物", "垃圾", "弱智", "狗东西", "脑残", "菜狗"
+        "傻逼", "煞笔", "蠢货", "废物", "垃圾", "弱智", "狗东西", "脑残", "菜狗", "菜逼", "小丑", "废柴", "弱鸡", "脑瘫", "狗屎"
     };
     static const char* const english[] = {
-        "idiot", "stupid", "moron", "trash", "noob", "dumb", "loser",
-        "fuck", "shit", "asshole", "bastard"
+        "idiot", "stupid", "moron", "trash", "noob", "dumb", "loser", "clown",
+        "garbage", "useless", "bitch", "fuck", "shit", "asshole", "bastard", "sucks", "pathetic"
     };
     for (unsigned int i = 0; i < sizeof(chinese) / sizeof(chinese[0]); ++i)
         if (strstr(message, chinese[i]))
@@ -179,7 +179,7 @@ bool BotChat_TryClaimInteraction(BotChatInteractionState* state,
         return false;
 
     state->lastEventToken[responderSlot] = eventToken;
-    state->nextBotReplyTime[responderSlot] = now + 18.0f;
+    state->nextBotReplyTime[responderSlot] = now + 8.0f;
     return true;
 }
 
@@ -390,7 +390,7 @@ void GunmodBotChat_QueueReply(edict_t* speaker, const char* line, float due, int
     item.speaker = speaker;
     item.due = due;
     item.teamOnly = teamOnly;
-    safe_strncpy(item.line, line, sizeof(item.line));
+    strncpy(item.line, line, sizeof(item.line) - 1);\n    item.line[sizeof(item.line) - 1] = 0;
 }
 
 void GunmodBotChat_Think()
@@ -485,7 +485,7 @@ void GunmodBotChat_Think()
         zhReply[(random >> 12) % (sizeof(zhReply) / sizeof(zhReply[0]))];
     GunmodBotChat_QueueReply(bots[first], opening, now + 0.2f, 0);
     g_botChatReplySpeaker = bots[second];
-    safe_strncpy(g_botChatReplyLine, answer, sizeof(g_botChatReplyLine));
+    strncpy(g_botChatReplyLine, answer, sizeof(g_botChatReplyLine) - 1);\n    g_botChatReplyLine[sizeof(g_botChatReplyLine) - 1] = 0;
     g_botChatReplyTime = now + 2.5f + static_cast<float>((random >> 20) % 2500u) / 1000.0f;
 }
 #endif
