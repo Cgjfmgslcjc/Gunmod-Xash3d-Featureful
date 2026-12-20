@@ -2124,10 +2124,14 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         // Record the weapon's fire generation before issuing input. This
         // distinguishes a newly fired portal from an old portal that happens
         // to remain mounted at the same coordinates.
-        if (blueShot)
+        if (blueShot) {
             state.portalPreviousBlueSerial = GunmodPortalGun_GetBotPortalFireSerial(player, 0);
-        else
+        } else {
             state.portalPreviousOrangeSerial = GunmodPortalGun_GetBotPortalFireSerial(player, 1);
+            // From this point onward, any serial increment is proof that the
+            // bot has actually crossed its newly fired orange entrance.
+            state.portalTeleportSerial = GunmodPortalGun_GetBotTeleportSerial(player);
+        }
         buttons = blueShot ? IN_ATTACK : IN_ATTACK2;
         state.portalDeadline = now + 1.8f;
         state.portalStage = blueShot ? 11 : 21;
@@ -2197,6 +2201,11 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
 
     if (state.portalStage == 3)
     {
+        if (GunmodPortalGun_GetBotTeleportSerial(player) != state.portalTeleportSerial) {
+            // The bot can fall through the newly mounted floor portal while
+            // the AI is waiting for placement confirmation.
+            state.portalStage = 6;
+        } else {
         Vector entryForward;
         Vector entryVelocity;
         if (!(bot->v.flags & FL_ONGROUND))
@@ -2257,14 +2266,17 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         state.portalEntryOrigin = orangeOrigin;
         state.portalStage = 4;
         state.portalDeadline = now + 5.0f;
+        }
     }
 
     if (state.portalStage == 4)
     {
-        if (DistanceSquared(bot->v.origin, state.portalEntryOrigin) < 105.0f * 105.0f)
+        if (GunmodPortalGun_GetBotTeleportSerial(player) != state.portalTeleportSerial) {
+            state.portalStage = 6;
+        }
+        else if (DistanceSquared(bot->v.origin, state.portalEntryOrigin) < 105.0f * 105.0f)
         {
             state.portalStage = 5;
-            state.portalTeleportSerial = GunmodPortalGun_GetBotTeleportSerial(player);
             state.portalDeadline = now + 3.0f;
         }
         else if (now > state.portalDeadline)
