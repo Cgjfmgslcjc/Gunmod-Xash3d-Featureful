@@ -9,6 +9,7 @@
 #include "gateofbabylon.h"
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
+extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
 extern bool GunmodPortalGun_GetBotPortalState(CBasePlayer* player,
     Vector& blueOrigin, Vector& blueNormal, bool& bluePlaced,
     Vector& orangeOrigin, Vector& orangeNormal, bool& orangePlaced);
@@ -90,6 +91,8 @@ struct BotState {
     int portalStage;
     int portalCrowbarThrows;
     unsigned int portalTeleportSerial;
+    unsigned int portalPreviousBlueSerial;
+    unsigned int portalPreviousOrangeSerial;
     float portalDeadline;
     float portalRetryAfter;
     float portalCrowbarNextThrow;
@@ -1784,6 +1787,8 @@ void ResetPortalAssault(BotState& state)
     state.portalStage = 0;
     state.portalCrowbarThrows = 0;
     state.portalTeleportSerial = 0;
+    state.portalPreviousBlueSerial = 0;
+    state.portalPreviousOrangeSerial = 0;
     state.portalDeadline = 0.0f;
     state.portalRetryAfter = gpGlobals ? gpGlobals->time + 2.4f : 0.0f;
     state.portalCrowbarNextThrow = 0.0f;
@@ -2084,8 +2089,13 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
             return false;
         }
         viewAngles = shotAngles;
-        // FirePortal removes the old portal synchronously; its placed flag
-        // stays false until the replacement projectile mounts on a BSP surface.
+        // Record the weapon's fire generation before issuing input. This
+        // distinguishes a newly fired portal from an old portal that happens
+        // to remain mounted at the same coordinates.
+        if (blueShot)
+            state.portalPreviousBlueSerial = GunmodPortalGun_GetBotPortalFireSerial(player, 0);
+        else
+            state.portalPreviousOrangeSerial = GunmodPortalGun_GetBotPortalFireSerial(player, 1);
         buttons = blueShot ? IN_ATTACK : IN_ATTACK2;
         state.portalDeadline = now + 1.8f;
         state.portalStage = blueShot ? 11 : 21;
@@ -2098,7 +2108,8 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         buttons = 0;
         forwardMove = 0.0f;
         sideMove = 0.0f;
-        if (bluePlaced)
+        if (bluePlaced &&
+            GunmodPortalGun_GetBotPortalFireSerial(player, 0) != state.portalPreviousBlueSerial)
             state.portalStage = 2;
         else if (now > state.portalDeadline)
         {
@@ -2114,7 +2125,8 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         buttons = 0;
         forwardMove = 0.0f;
         sideMove = 0.0f;
-        if (orangePlaced)
+        if (orangePlaced &&
+            GunmodPortalGun_GetBotPortalFireSerial(player, 1) != state.portalPreviousOrangeSerial)
             state.portalStage = 3;
         else if (now > state.portalDeadline)
         {
