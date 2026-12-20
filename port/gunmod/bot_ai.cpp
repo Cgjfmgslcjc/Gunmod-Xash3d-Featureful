@@ -1148,11 +1148,12 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
         {
             const Vector fromEnemy = trace.vecEndPos - enemy->v.origin;
             const float enemyDistance = fromEnemy.Length();
-            const float projection = fromEnemy.x * toEnemy.x / targetDistance +
-                                     fromEnemy.y * toEnemy.y / targetDistance;
+            const Vector fromStart = trace.vecEndPos - start;
+            const float projection = fromStart.x * toEnemy.x / targetDistance +
+                                     fromStart.y * toEnemy.y / targetDistance;
             // The destination must be beyond the target, so the exit faces
             // back into the target's side of the room rather than behind a wall.
-            if (projection < targetDistance * 0.42f || enemyDistance < 100.0f ||
+            if (projection < targetDistance + 80.0f || enemyDistance < 100.0f ||
                 enemyDistance > 820.0f)
                 continue;
             const Vector exitSide = trace.vecEndPos + trace.vecPlaneNormal * 64.0f;
@@ -1303,36 +1304,29 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
 
     if (state.portalStage == 1 || state.portalStage == 2)
     {
-        if (state.portalStage == 1 && bluePlaced)
-            state.portalStage = 2;
-        else if (state.portalStage == 2 && orangePlaced)
-            state.portalStage = 3;
-        else if (now > state.portalDeadline)
+        if (now > state.portalDeadline)
         {
             ResetPortalAssault(state);
             return false;
         }
-        else
+        if (player->m_pActiveItem != portalWeapon)
         {
-            if (player->m_pActiveItem != portalWeapon)
-            {
-                player->SwitchWeapon(portalWeapon);
-                return true;
-            }
-            Vector shotAngles;
-            Vector wallPoint;
-            const bool entryShot = state.portalStage == 1;
-            if (!FindPortalWall(bot, enemy, entryShot, shotAngles, wallPoint))
-            {
-                ResetPortalAssault(state);
-                return false;
-            }
-            viewAngles = shotAngles;
-            buttons = entryShot ? IN_ATTACK : IN_ATTACK2;
-            state.portalDeadline = now + 1.8f;
-            state.portalStage = entryShot ? 11 : 21;
+            player->SwitchWeapon(portalWeapon);
             return true;
         }
+        Vector shotAngles;
+        Vector wallPoint;
+        const bool entryShot = state.portalStage == 1;
+        if (!FindPortalWall(bot, enemy, entryShot, shotAngles, wallPoint))
+        {
+            ResetPortalAssault(state);
+            return false;
+        }
+        viewAngles = shotAngles;
+        buttons = entryShot ? IN_ATTACK : IN_ATTACK2;
+        state.portalDeadline = now + 1.8f;
+        state.portalStage = entryShot ? 11 : 21;
+        return true;
     }
 
     if (state.portalStage == 11)
