@@ -2631,6 +2631,18 @@ void ThinkBot(BotState& state, float now) {
             player->SwitchToBestWeapon();
     }
     if (!player->IsFullyAlive()) {
+        // Discard combat actions that cannot survive a death/respawn boundary.
+        if (state.portalStage)
+            ResetPortalAssault(state);
+        state.pickupTarget = nullptr;
+        state.elevatorPlatform = nullptr;
+        state.elevatorWaitUntil = 0.0f;
+        state.gaussChargeStart = 0.0f;
+        state.gaussJumpStage = 0;
+        state.weaponTacticGrenadeCooking = false;
+        state.weaponTacticReleaseAt = 0.0f;
+        state.weaponTacticSatchelPlaced = false;
+        state.weaponTacticClass = nullptr;
         // Let native player/game-rule respawn logic run. Do not teleport or
         // rewrite health/inventory from the bot controller.
         const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
@@ -2638,6 +2650,15 @@ void ThinkBot(BotState& state, float now) {
         // input. Sending no buttons can leave fake clients dead indefinitely.
         g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, IN_ATTACK, 0, 100);
         return;
+    }
+    // If the current target disappeared while a grenade was being cooked,
+    // release the grenade even when pickup/elevator movement bypasses combat.
+    if ((!state.enemy || state.enemy->free || !state.enemy->pvPrivateData ||
+         state.enemy->v.deadflag != DEAD_NO || state.enemy->v.health <= 0.0f) &&
+        state.weaponTacticGrenadeCooking) {
+        state.weaponTacticGrenadeCooking = false;
+        state.weaponTacticReleaseAt = 0.0f;
+        state.weaponTacticNextFire = now + 2.8f;
     }
     // Weapon selection reads the current enemy and inventory; do not run it
     // for dead players while the engine is waiting for respawn.
