@@ -7,6 +7,11 @@
 #include "relationship.h"
 #include "skill.h"
 #include "gateofbabylon.h"
+#include "bot_cliff_behavior.h"
+#include "bot_drop_memory.h"
+#include "bot_panic_fall.h"
+#include "bot_chat_lines.h"
+#include "bot_chat_interaction.h"
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
@@ -143,9 +148,26 @@ struct BotState {
     Vector lastOrigin;
     int stuckCount;
     unsigned int serial;
+    bool wasGrounded;
+    bool dropTracking;
+    bool dropMisjudged;
+    bool panicReacted;
+    bool deathChatSent;
+    float dropStartTime;
+    float dropStartHealth;
+    float dropPredictedDamage;
+    float panicCooldownUntil;
+    float lastHealth;
+    float nextIdleChat;
+    Vector lastGroundedOrigin;
+    Vector dropEdgeOrigin;
+    Vector dropDirection;
+    edict_t* chatTrackedEnemy;
 };
 
 BotState g_bots[MAX_GUNMOD_BOTS] = {};
+DropMemory g_botDropMemory(256);
+std::uint32_t g_botDropMapCrc = 0;
 bool g_aiPaused = false;
 float g_lastGlobalTime = -1.0f;
 float g_nextBotQuotaRetry = 0.0f;
@@ -300,6 +322,9 @@ cvar_t gm_bot_enabled = {"gm_bot_enabled", "1", FCVAR_SERVER};
 cvar_t gm_bot_debug = {"gm_bot_debug", "0", FCVAR_SERVER};
 cvar_t gm_bot_hobby_enabled = {"gm_bot_hobby_enabled", "1", FCVAR_SERVER};
 cvar_t gm_bot_hobby_spawn_chance = {"gm_bot_hobby_spawn_chance", "20", FCVAR_SERVER};
+cvar_t gm_bot_panic_fall = {"gm_bot_panic_fall", "1", FCVAR_SERVER};
+cvar_t gm_bot_panic_chance = {"gm_bot_panic_chance", "0.18", FCVAR_SERVER};
+cvar_t gm_bot_chat_language = {"gm_bot_chat_language", "0", FCVAR_SERVER};
 
 void Print(const char* message) {
     if (g_engfuncs.pfnServerPrint)
@@ -317,6 +342,39 @@ int ClampInt(int value, int low, int high) {
 
 float ClampFloat(float value, float low, float high) {
     return value < low ? low : (value > high ? high : value);
+}
+
+std::uint32_t CurrentBotMapCrc() {
+    const char* mapName = gpGlobals ? STRING(gpGlobals->mapname) : nullptr;
+    std::uint32_t hash = 2166136261u;
+    if (mapName) {
+        for (const unsigned char* p = reinterpret_cast<const unsigned char*>(mapName); *p; ++p) {
+            hash ^= *p;
+            hash *= 16777619u;
+        }
+    }
+    return hash ? hash : 1u;
+}
+
+BotLanguage CurrentBotLanguage() {
+    return CVAR_GET_FLOAT("gm_bot_chat_language") >= 0.5f
+        ? BotLanguage::English : BotLanguage::Chinese;
+}
+
+void QueueBotChatLine(edict_t* bot, BotChatCategory category, float now) {
+    if (!bot || bot->free)
+        return;
+    const unsigned int random = static_cast<unsigned int>(
+        g_engfuncs.pfnRandomLong(1, 0x7fffffff));
+    const char* line = BotChat_SelectLine(category, CurrentBotLanguage(), random);
+    if (line && line[0])
+        GunmodBotChat_QueueReply(bot, line, now + 0.12f, 0);
+}
+
+void QueueBotPanicLine(edict_t* bot, PanicFallMessage message, float now) {
+    const char* line = PanicFallMessageText(message);
+    if (bot && !bot->free && line && line[0])
+        GunmodBotChat_QueueReply(bot, line, now + 0.12f, 0);
 }
 
 float Dot(const Vector& a, const Vector& b) {
@@ -371,6 +429,10 @@ void ResetState(BotState& state, edict_t* entity) {
     state.strafeSign = (g_engfuncs.pfnRandomLong(0, 1) == 0) ? -1.0f : 1.0f;
     state.lastProgressCheck = state.nextThink;
     state.lastOrigin = entity ? entity->v.origin : Vector(0, 0, 0);
+    state.wasGrounded = entity && (entity->v.flags & FL_ONGROUND);
+    state.lastGroundedOrigin = entity ? entity->v.origin : Vector(0, 0, 0);
+    state.lastHealth = entity ? entity->v.health : 100.0f;
+    state.nextIdleChat = state.nextThink + g_engfuncs.pfnRandomFloat(25.0f, 55.0f);
     state.serial = ++g_botSerial;
 }
 
@@ -873,6 +935,211 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
             }
         }
     }
+}
+
+bool BuildDropLanding(edict_t* bot, float yaw, Vector& landing,
+                      float& dropHeight, bool& hullValid, bool& hazardFree) {
+    hullValid = false;
+    hazardFree = false;
+    if (!bot)
+        return false;
+    const float radians = yaw * 0.01745329252f;
+    const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
+    const Vector edge = bot->v.origin + forward * 72.0f;
+    const Vector traceStart = edge + Vector(0, 0, 80.0f);
+    TraceResult floor;
+    UTIL_TraceLine(traceStart, traceStart - Vector(0, 0, 1200.0f),
+        dont_ignore_monsters, bot, &floor);
+    if (floor.fStartSolid || floor.flFraction >= 0.995f ||
+        floor.vecPlaneNormal[2] < 0.65f)
+        return false;
+    landing = floor.vecEndPos;
+    landing.z -= bot->v.mins.z;
+    dropHeight = bot->v.origin.z - landing.z;
+    if (dropHeight < 24.0f)
+        return false;
+
+    TraceResult landingHull;
+    UTIL_TraceHull(landing + Vector(0, 0, 24.0f),
+        landing - Vector(0, 0, 42.0f), dont_ignore_monsters, 1, bot, &landingHull);
+    hullValid = !landingHull.fStartSolid && !landingHull.fAllSolid &&
+        landingHull.flFraction < 0.995f && landingHull.vecPlaneNormal[2] > 0.65f;
+    if (!hullValid)
+        return true;
+
+    hazardFree = true;
+    CBaseEntity* nearby = nullptr;
+    while ((nearby = UTIL_FindEntityInSphere(nearby, landing, 64.0f)) != nullptr) {
+        if (nearby->edict() == bot || !nearby->pev)
+            continue;
+        if ((nearby->IsPlayer() || nearby->IsMonster()) && nearby->IsFullyAlive()) {
+            hazardFree = false;
+            break;
+        }
+    }
+    return true;
+}
+
+bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
+                      float& sideMove, unsigned short& buttons, Vector& viewAngles) {
+    edict_t* bot = state.entity;
+    if (!bot || !(bot->v.flags & FL_ONGROUND) ||
+        (std::fabs(forwardMove) < 20.0f && std::fabs(sideMove) < 20.0f))
+        return false;
+    const float radians = viewAngles.y * 0.01745329252f;
+    const float moveX = std::cos(radians) * forwardMove + std::sin(radians) * sideMove;
+    const float moveY = std::sin(radians) * forwardMove - std::cos(radians) * sideMove;
+    if (moveX * moveX + moveY * moveY < 400.0f)
+        return false;
+    const float moveYaw = std::atan2(moveY, moveX) * 57.29577951f;
+    bool blocked = false, safeFloor = false;
+    TraceForwardAndFloor(bot, moveYaw, blocked, safeFloor);
+    if (blocked || safeFloor)
+        return false;
+
+    Vector landing;
+    float dropHeight = 0.0f;
+    bool hullValid = false, hazardFree = false;
+    const bool lowerGroundVisible = BuildDropLanding(bot, moveYaw, landing,
+        dropHeight, hullValid, hazardFree);
+    const std::uint32_t mapCrc = CurrentBotMapCrc();
+    DropQuery query = {};
+    query.mapCrc = mapCrc;
+    query.edgeX = bot->v.origin.x + std::cos(moveYaw * 0.01745329252f) * 72.0f;
+    query.edgeY = bot->v.origin.y + std::sin(moveYaw * 0.01745329252f) * 72.0f;
+    query.edgeZ = bot->v.origin.z;
+    query.dirX = std::cos(moveYaw * 0.01745329252f);
+    query.dirY = std::sin(moveYaw * 0.01745329252f);
+    query.landingX = landing.x; query.landingY = landing.y; query.landingZ = landing.z;
+    query.maxEdgeError = 88.0f; query.maxLandingError = 128.0f;
+    const DropDecision memory = lowerGroundVisible
+        ? g_botDropMemory.Query(query) : DropDecision();
+
+    float gravity = CVAR_GET_FLOAT("sv_gravity");
+    if (gravity < 1.0f) gravity = 800.0f;
+    gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
+    const float impactSpeed = lowerGroundVisible
+        ? std::sqrt(std::max(0.0f, 2.0f * gravity * dropHeight)) : 1000.0f;
+    const float predictedDamage = std::max(0.0f, (impactSpeed - 580.0f) * 0.01f);
+
+    CliffContext context = {};
+    context.cliffDetected = true;
+    context.stableObservationPoint = (bot->v.flags & FL_ONGROUND) &&
+        std::sqrt(bot->v.velocity.x * bot->v.velocity.x +
+                  bot->v.velocity.y * bot->v.velocity.y) < 260.0f;
+    context.lowerGroundVisible = lowerGroundVisible;
+    context.landingHullValidated = hullValid;
+    context.landingHazardFree = hazardFree;
+    context.geometryMatchesMemory = memory.found;
+    context.grounded = (bot->v.flags & FL_ONGROUND) != 0;
+    context.enemyThreat = state.enemy && !state.enemy->free &&
+        DistanceSquared(bot->v.origin, state.enemy->v.origin) < 460.0f * 460.0f;
+    context.damagedRecently = bot->v.health < state.lastHealth - 3.0f;
+    context.enoughRunup = std::sqrt(bot->v.velocity.x * bot->v.velocity.x +
+        bot->v.velocity.y * bot->v.velocity.y) >= 180.0f;
+    context.hasAirControlSkill = state.superMode;
+    context.currentHealth = bot->v.health;
+    context.predictedDamage = predictedDamage;
+    context.horizontalSpeed = std::sqrt(bot->v.velocity.x * bot->v.velocity.x +
+        bot->v.velocity.y * bot->v.velocity.y);
+    context.requiredKzSpeed = 230.0f;
+
+    const CliffPlan plan = ChooseCliffAction(context, memory);
+    switch (plan.action) {
+    case CliffAction::Retreat:
+        forwardMove = -95.0f; sideMove = 0.0f;
+        buttons &= ~(IN_JUMP | IN_DUCK); return true;
+    case CliffAction::ApproachCrouched:
+        forwardMove = 0.0f; sideMove = 0.0f;
+        buttons |= IN_DUCK; viewAngles.x = 28.0f; return true;
+    case CliffAction::InspectDownward:
+        forwardMove = 0.0f; sideMove = 0.0f;
+        buttons |= IN_DUCK; viewAngles.x = 38.0f; return true;
+    case CliffAction::WalkDown:
+        forwardMove = std::min(forwardMove, 58.0f);
+        sideMove = 0.0f; buttons &= ~IN_JUMP; return true;
+    case CliffAction::ControlledDrop:
+        forwardMove = std::min(forwardMove, 42.0f);
+        sideMove = 0.0f; buttons |= IN_DUCK; return true;
+    case CliffAction::JumpDown:
+        forwardMove = std::max(forwardMove, 120.0f);
+        sideMove = 0.0f; buttons |= IN_JUMP; return true;
+    case CliffAction::KzChainDown:
+        forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.88f);
+        sideMove = 0.0f; buttons |= IN_JUMP; return true;
+    default:
+        (void)now; return false;
+    }
+}
+
+void RecordBotDrop(BotState& state, CBasePlayer* player, bool survived) {
+    if (!state.dropTracking || !state.entity)
+        return;
+    DropObservation observation = {};
+    observation.mapCrc = CurrentBotMapCrc();
+    observation.edgeX = static_cast<int>(state.dropEdgeOrigin.x);
+    observation.edgeY = static_cast<int>(state.dropEdgeOrigin.y);
+    observation.edgeZ = static_cast<int>(state.dropEdgeOrigin.z);
+    observation.dirX = static_cast<int>(state.dropDirection.x * 1000.0f);
+    observation.dirY = static_cast<int>(state.dropDirection.y * 1000.0f);
+    observation.landingX = static_cast<int>(state.entity->v.origin.x);
+    observation.landingY = static_cast<int>(state.entity->v.origin.y);
+    observation.landingZ = static_cast<int>(state.entity->v.origin.z);
+    observation.dropHeight = std::max(0.0f, state.dropEdgeOrigin.z - state.entity->v.origin.z);
+    observation.predictedDamage = state.dropPredictedDamage;
+    observation.actualDamage = player
+        ? std::max(0.0f, state.dropStartHealth - player->pev->health)
+        : state.dropStartHealth;
+    observation.confidence = survived ? 0.95f : 0.90f;
+    observation.outcome = !survived ? DropOutcome::Unsafe :
+        (observation.actualDamage > 30.0f ? DropOutcome::Cautious : DropOutcome::Safe);
+    observation.traversal = DropTraversal::WalkOff;
+    observation.successfullyTraversed = survived;
+    observation.validationStamp = static_cast<std::uint32_t>(gpGlobals->time * 1000.0f);
+    g_botDropMemory.Record(observation);
+    state.dropTracking = false;
+    state.dropMisjudged = false;
+}
+
+bool ApplyPanicFall(BotState& state, CBasePlayer* player, float now,
+                    float& forwardMove, float& sideMove,
+                    unsigned short& buttons, Vector& viewAngles) {
+    edict_t* bot = state.entity;
+    if (!bot || !player || !state.dropTracking || (bot->v.flags & FL_ONGROUND))
+        return false;
+    TraceResult below;
+    const Vector start = bot->v.origin + Vector(0, 0, 24.0f);
+    UTIL_TraceLine(start, start - Vector(0, 0, 1200.0f),
+        dont_ignore_monsters, bot, &below);
+    PanicFallContext context = {};
+    context.enabled = CVAR_GET_FLOAT("gm_bot_panic_fall") != 0.0f;
+    context.botAlive = player->IsFullyAlive();
+    context.falling = bot->v.velocity.z < -100.0f;
+    context.lowerGroundVisible = !below.fStartSolid && below.flFraction < 0.995f;
+    context.dropWasMisjudged = state.dropMisjudged;
+    context.fallDistance = std::max(0.0f, state.dropEdgeOrigin.z - bot->v.origin.z);
+    context.predictedDamage = state.dropPredictedDamage;
+    context.currentHealth = bot->v.health;
+    context.fallSpeed = -bot->v.velocity.z;
+    context.panicChance = CVAR_GET_FLOAT("gm_bot_panic_chance");
+    context.language = CurrentBotLanguage();
+    context.alreadyReacted = state.panicReacted;
+    context.cooldownReady = now >= state.panicCooldownUntil;
+    const PanicFallPlan plan = ChoosePanicFallAction(context,
+        static_cast<unsigned int>(g_engfuncs.pfnRandomLong(1, 0x7fffffff)));
+    if (plan.action != PanicFallAction::PanicSpinAndAirSteer)
+        return false;
+    state.panicReacted = true;
+    state.panicCooldownUntil = now + 12.0f;
+    viewAngles.y = NormalizeAngle(viewAngles.y +
+        g_engfuncs.pfnRandomFloat(85.0f, 175.0f) *
+        (g_engfuncs.pfnRandomLong(0, 1) ? 1.0f : -1.0f));
+    viewAngles.x = ClampFloat(viewAngles.x +
+        g_engfuncs.pfnRandomFloat(-20.0f, 20.0f), -60.0f, 60.0f);
+    sideMove = (g_engfuncs.pfnRandomLong(0, 1) ? 1.0f : -1.0f) * 145.0f;
+    forwardMove = std::max(forwardMove, 35.0f);
+    if (plan.attemptJumpInput) buttons |= IN_JUMP;
+    return true;
 }
 
 bool CanVaultRail(edict_t* bot, float yaw) {
@@ -2967,6 +3234,23 @@ void ThinkBot(BotState& state, float now) {
     state.lastThinkTime = now;
 
     if (!player->IsFullyAlive()) {
+        const bool diedDuringDrop = state.dropTracking;
+        if (state.dropTracking)
+            RecordBotDrop(state, nullptr, false);
+        if (!state.deathChatSent) {
+            PanicFallContext deathContext = {};
+            deathContext.enabled = true;
+            deathContext.deathConfirmed = true;
+            deathContext.language = CurrentBotLanguage();
+            deathContext.cooldownReady = now >= state.panicCooldownUntil;
+            const PanicFallPlan deathPlan = ChoosePanicFallAction(deathContext,
+                static_cast<unsigned int>(g_engfuncs.pfnRandomLong(1, 0x7fffffff)));
+            if (diedDuringDrop)
+                QueueBotPanicLine(bot, deathPlan.message, now);
+            else
+                QueueBotChatLine(bot, BotChatCategory::Death, now);
+            state.deathChatSent = true;
+        }
         // GoldSrc multiplayer respawn is edge-triggered: holding IN_ATTACK
         // continuously does not generate another button-pressed event after
         // the bot dies while already firing. Release the input between short
@@ -3002,6 +3286,43 @@ void ThinkBot(BotState& state, float now) {
     }
     state.respawnPending = false;
     state.nextRespawnPulse = 0.0f;
+    state.deathChatSent = false;
+
+    const bool currentlyGrounded = (bot->v.flags & FL_ONGROUND) != 0;
+    if (state.dropTracking && currentlyGrounded) {
+        if (state.dropMisjudged) {
+            PanicFallContext landingContext = {};
+            landingContext.enabled = CVAR_GET_FLOAT("gm_bot_panic_fall") != 0.0f;
+            landingContext.botAlive = true;
+            landingContext.grounded = true;
+            landingContext.landingConfirmed = true;
+            landingContext.language = CurrentBotLanguage();
+            landingContext.cooldownReady = now >= state.panicCooldownUntil;
+            const PanicFallPlan landingPlan = ChoosePanicFallAction(landingContext,
+                static_cast<unsigned int>(g_engfuncs.pfnRandomLong(1, 0x7fffffff)));
+            QueueBotPanicLine(bot, landingPlan.message, now);
+        }
+        RecordBotDrop(state, player, true);
+        state.panicReacted = false;
+    }
+
+    if (state.chatTrackedEnemy && !state.chatTrackedEnemy->free &&
+        (state.chatTrackedEnemy->v.deadflag != DEAD_NO ||
+         state.chatTrackedEnemy->v.health <= 0.0f)) {
+        QueueBotChatLine(bot, BotChatCategory::Kill, now);
+        state.chatTrackedEnemy = nullptr;
+    }
+    if (state.lastHealth > bot->v.health + 4.0f)
+        QueueBotChatLine(bot, BotChatCategory::TookDamage, now);
+    const float botMaxHealth = bot->v.max_health > 1.0f ? bot->v.max_health : 100.0f;
+    if (bot->v.health <= botMaxHealth * 0.35f &&
+        state.lastHealth > botMaxHealth * 0.35f)
+        QueueBotChatLine(bot, BotChatCategory::LowHealth, now);
+    state.lastHealth = bot->v.health;
+    if ((!state.enemy || state.enemy->free) && now >= state.nextIdleChat) {
+        QueueBotChatLine(bot, BotChatCategory::Idle, now);
+        state.nextIdleChat = now + g_engfuncs.pfnRandomFloat(55.0f, 95.0f);
+    }
 
     if (player->m_pActiveItem && player->m_pActiveItem->IsOutOfAmmo()) {
         if (player->m_pActiveItem->CanReload())
@@ -3040,6 +3361,11 @@ void ThinkBot(BotState& state, float now) {
         UpdateElevatorButton(state, player, now, forwardMove, sideMove, buttons, viewAngles);
     if (!pursuingPickup && !pursuingElevator) {
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
+        if (state.enemy && !state.enemy->free && state.enemy->v.health > 0.0f &&
+            state.enemy != state.chatTrackedEnemy) {
+            QueueBotChatLine(bot, BotChatCategory::EnemySpotted, now);
+            state.chatTrackedEnemy = state.enemy;
+        }
         if (state.enemy && !state.enemy->free && state.enemy->v.health > 0.0f) {
             const float targetDistance = std::sqrt(
                 DistanceSquared(bot->v.origin, state.enemy->v.origin));
@@ -3098,6 +3424,11 @@ void ThinkBot(BotState& state, float now) {
         }
     }
 
+    // Apply server-side cliff/drop policy after combat and hazard planning.
+    ApplyCliffPolicy(state, now, forwardMove, sideMove, buttons, viewAngles);
+    // Panic reaction is restricted to a fall the route planner misjudged.
+    ApplyPanicFall(state, player, now, forwardMove, sideMove, buttons, viewAngles);
+
     // Only jump when a grounded hull probe confirms a traversable stair step.
     if ((bot->v.flags & FL_ONGROUND) && forwardMove > 40.0f && !(buttons & IN_JUMP)) {
         const float yawRadians = viewAngles.y * 0.01745329252f;
@@ -3128,6 +3459,42 @@ void ThinkBot(BotState& state, float now) {
     bot->v.angles.x = 0.0f;
     bot->v.angles.y = viewAngles.y;
     bot->v.angles.z = 0.0f;
+
+    const bool groundedAfterMove = (bot->v.flags & FL_ONGROUND) != 0;
+    if (state.wasGrounded && !groundedAfterMove &&
+        !(buttons & IN_JUMP) && bot->v.velocity.z <= 1.0f &&
+        (forwardMove > 15.0f || std::fabs(sideMove) > 15.0f)) {
+        state.dropTracking = true;
+        state.dropStartTime = now;
+        state.dropStartHealth = bot->v.health;
+        state.dropEdgeOrigin = state.lastGroundedOrigin;
+        Vector horizontalVelocity(bot->v.velocity.x, bot->v.velocity.y, 0.0f);
+        if (horizontalVelocity.Length() > 1.0f) {
+            state.dropDirection = horizontalVelocity.Normalize();
+        } else {
+            const float yawRadians = viewAngles.y * 0.01745329252f;
+            state.dropDirection = Vector(std::cos(yawRadians), std::sin(yawRadians), 0.0f);
+        }
+        Vector landing;
+        float dropHeight = 0.0f;
+        bool hullValid = false, hazardFree = false;
+        const float dropYaw = std::atan2(state.dropDirection.y,
+            state.dropDirection.x) * 57.29577951f;
+        const bool landingVisible = BuildDropLanding(bot, dropYaw, landing,
+            dropHeight, hullValid, hazardFree);
+        const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
+        state.dropMisjudged = !landingVisible || !hullValid || !hazardFree ||
+            dropHeight > safeDrop;
+        float gravity = CVAR_GET_FLOAT("sv_gravity");
+        if (gravity < 1.0f) gravity = 800.0f;
+        gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
+        const float impactSpeed = landingVisible
+            ? std::sqrt(std::max(0.0f, 2.0f * gravity * dropHeight)) : 1000.0f;
+        state.dropPredictedDamage = std::max(0.0f, (impactSpeed - 580.0f) * 0.01f);
+    }
+    if (groundedAfterMove)
+        state.lastGroundedOrigin = bot->v.origin;
+    state.wasGrounded = groundedAfterMove;
 
     if (now - state.lastProgressCheck >= 1.2f) {
         const float moved = DistanceSquared(bot->v.origin, state.lastOrigin);
@@ -3338,6 +3705,9 @@ void GunmodBot_RegisterCommands() {
     g_engfuncs.pfnAddServerCommand("bot_status", BotStatusCommand);
     CVAR_REGISTER(&gm_bot_hobby_enabled);
     CVAR_REGISTER(&gm_bot_hobby_spawn_chance);
+    CVAR_REGISTER(&gm_bot_panic_fall);
+    CVAR_REGISTER(&gm_bot_panic_chance);
+    CVAR_REGISTER(&gm_bot_chat_language);
 }
 
 void GunmodBot_Think() {
@@ -3349,6 +3719,11 @@ void GunmodBot_Think() {
 
 
     const float now = gpGlobals->time;
+    const std::uint32_t currentMapCrc = CurrentBotMapCrc();
+    if (currentMapCrc != g_botDropMapCrc) {
+        g_botDropMapCrc = currentMapCrc;
+        g_botDropMemory.ResetForMap(currentMapCrc);
+    }
     if (g_lastGlobalTime >= 0.0f && now < g_lastGlobalTime) {
         g_nextBotQuotaRetry = now;
         for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
@@ -3356,6 +3731,14 @@ void GunmodBot_Think() {
                 BotState& state = g_bots[i];
                 state.enemy = nullptr;
                 state.pickupTarget = nullptr;
+                state.chatTrackedEnemy = nullptr;
+                state.dropTracking = false;
+                state.dropMisjudged = false;
+                state.panicReacted = false;
+                state.deathChatSent = false;
+                state.wasGrounded = (state.entity->v.flags & FL_ONGROUND) != 0;
+                state.lastGroundedOrigin = state.entity->v.origin;
+                state.lastHealth = state.entity->v.health;
                 state.elevatorPlatform = nullptr;
                 state.portalTarget = nullptr;
                 state.portalStage = 0;
