@@ -2,6 +2,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
+#include "weapons.h"
 #include "gamerules.h"
 #include "relationship.h"
 
@@ -408,6 +409,13 @@ void ThinkBot(BotState& state, float now) {
     CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!player)
         return;
+
+    if (player->m_pActiveItem && player->m_pActiveItem->IsOutOfAmmo()) {
+        if (player->m_pActiveItem->CanReload())
+            player->m_pActiveItem->Reload();
+        else
+            player->SwitchToBestWeapon();
+    }
 
     if (!player->IsFullyAlive()) {
         // Let native player/game-rule respawn logic run. Do not teleport or
