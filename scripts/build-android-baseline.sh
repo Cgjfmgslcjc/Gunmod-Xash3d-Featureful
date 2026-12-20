@@ -123,7 +123,23 @@ trap restore_featureful_gradle EXIT
 # Replace FreeVGUI's empty POSIX font stub with a real Android system-font rasterizer.
 python3 "$ROOT/scripts/apply-featureful-vgui-posix-font.py" "$FEATUREFUL"
 # Fail early if the Android font backend was not injected or stb implementation is absent.
-grep -q '^#define STB_TRUETYPE_IMPLEMENTATION
+grep -q '^#define STB_TRUETYPE_IMPLEMENTATION$' "$POSIX_FONT_FILE" || {
+  echo "Android POSIX font backend is missing STB_TRUETYPE_IMPLEMENTATION" >&2
+  exit 10
+}
+grep -q 'FontPlat_Posix::Create' "$POSIX_FONT_FILE" || {
+  echo "Android POSIX font backend was not installed" >&2
+  exit 11
+}
+grep -q 'int drawX = rgbaX;' "$POSIX_FONT_FILE" || {
+  echo "Android POSIX font backend has incorrect glyph atlas positioning" >&2
+  exit 12
+}
+
+# Register Gunmod-only IDs in Featureful native weapon registry; impulse 101
+# uses Featureful's own weapon-info table, so its standard ammo collection is retained.
+# will then discover them through AccessWeaponInfo, as in the original build.
+python3 "$ROOT/scripts/apply-featureful-weapon-registry.py" "$GAME_FILE"
 # Register the five inherited placeholder weapons in the server DLL only.
 python3 "$ROOT/scripts/apply-featureful-weapon-placeholders.py" "$WEAPONS_SHARED_FILE"
 python3 - "$GAME_FILE" <<'PY'
