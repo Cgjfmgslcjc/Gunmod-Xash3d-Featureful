@@ -23,6 +23,7 @@ extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
 extern qboolean ClientConnect(edict_t* entity, const char* name, const char* address, char rejectReason[128]);
 extern void ClientPutInServer(edict_t* entity);
 extern void ClientDisconnect(edict_t* entity);
+extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon);
 
 namespace GunmodBot {
 namespace {
@@ -1467,7 +1468,7 @@ bool TryRecoverThrownCrowbar(CBasePlayer* player, edict_t* bot)
     if (!player || !bot)
         return false;
     CBaseEntity* entity = nullptr;
-    while ((entity = UTIL_FindEntityInSphere(entity, bot->v.origin, 260.0f)) != nullptr)
+    while ((entity = UTIL_FindEntityInSphere(entity, bot->v.origin, 900.0f)) != nullptr)
     {
         if (!entity->pev || !entity->pev->classname ||
             std::strcmp(STRING(entity->pev->classname), "weapon_crowbar") != 0)
@@ -1544,7 +1545,8 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
     } else if (distance > 76.0f) {
         forwardMove = distance > 150.0f ? 150.0f : 65.0f;
         if (now >= state.portalCrowbarNextThrow) {
-            buttons = IN_ATTACK2; // Featureful alternative-fire path: throw.
+            GunmodCrowbarSecondaryAttack(player, crowbar);
+            buttons = 0;
             state.portalCrowbarNextThrow = now + 0.95f;
         } else {
             buttons = 0;
@@ -1564,6 +1566,7 @@ bool UpdateHazardResponse(BotState& state, CBasePlayer* player, float now,
         return false;
 
     CBaseEntity* threat = nullptr;
+    edict_t* bestHazard = nullptr;
     float bestThreat = 1.0e30f;
     const Vector botCenter = state.entity->v.origin + Vector(0, 0, 28);
     while ((threat = UTIL_FindEntityInSphere(threat, state.entity->v.origin, 850.0f)) != nullptr) {
@@ -1595,11 +1598,11 @@ bool UpdateHazardResponse(BotState& state, CBasePlayer* player, float now,
         if (score < bestThreat) {
             bestThreat = score;
             // Keep the edict with the best projected collision course.
-            state.pickupTarget = threat->edict();
+            bestHazard = threat->edict();
         }
     }
 
-    edict_t* hazard = state.pickupTarget;
+    edict_t* hazard = bestHazard;
     if (!hazard || hazard->free || !hazard->v.classname)
         return false;
     const char* hazardClass = STRING(hazard->v.classname);
@@ -1611,7 +1614,6 @@ bool UpdateHazardResponse(BotState& state, CBasePlayer* player, float now,
     const Vector velocity = hazard->v.velocity;
     const float speed = velocity.Length();
     if (speed < 1.0f || Dot(velocity / speed, relative / std::max(1.0f, distance)) < 0.1f) {
-        state.pickupTarget = nullptr;
         return false;
     }
 
@@ -1634,7 +1636,6 @@ bool UpdateHazardResponse(BotState& state, CBasePlayer* player, float now,
         forwardMove = 0.0f;
         sideMove = 0.0f;
         buttons = IN_ATTACK; // Gravity Gun primary attack launches/pushes.
-        state.pickupTarget = nullptr;
         return true;
     }
 
@@ -1666,7 +1667,6 @@ bool UpdateHazardResponse(BotState& state, CBasePlayer* player, float now,
     forwardMove = BOT_MOVE_SPEED;
     sideMove = 0.0f;
     buttons = (state.entity->v.flags & FL_ONGROUND) ? IN_JUMP : 0;
-    state.pickupTarget = nullptr;
     return true;
 }
 
