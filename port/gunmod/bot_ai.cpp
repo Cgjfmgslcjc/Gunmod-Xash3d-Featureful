@@ -1126,7 +1126,13 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
     if (targetDistance < 1.0f)
         return false;
 
-    const float baseYaw = std::atan2(toEnemy.y, toEnemy.x);
+    const bool airborne = !(bot->v.flags & FL_ONGROUND);
+    const float horizontalSpeed = std::sqrt(
+        bot->v.velocity.x * bot->v.velocity.x +
+        bot->v.velocity.y * bot->v.velocity.y);
+    const float baseYaw = entryWall && airborne && horizontalSpeed > 70.0f
+        ? std::atan2(bot->v.velocity.y, bot->v.velocity.x)
+        : std::atan2(toEnemy.y, toEnemy.x);
     static const float yawOffsets[] = {
         0.0f, -18.0f, 18.0f, -36.0f, 36.0f, -58.0f, 58.0f,
         -82.0f, 82.0f, -112.0f, 112.0f, 150.0f, -150.0f
@@ -1161,14 +1167,13 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
             {
                 // Prefer a raised, vertical surface. The higher entry point
                 // gives the bot a useful launch angle for the next portal hop.
-                const bool airborne = !(bot->v.flags & FL_ONGROUND);
                 if (distance < 105.0f || distance > 620.0f ||
                     normalVertical > 0.42f ||
                     (airborne ? elevation < 64.0f : (elevation < -48.0f || elevation > 112.0f)))
                     continue;
                 score = std::fabs(distance - (airborne ? 310.0f : 245.0f)) +
                     std::fabs(yawOffsets[yi]) * 1.6f +
-                    std::fabs(pitchOffsets[pi] - (airborne ? 24.0f : 0.0f)) * 1.4f +
+                    std::fabs(pitchOffsets[pi] - (airborne ? -24.0f : 0.0f)) * 1.4f +
                     (airborne ? -ClampFloat(elevation, 64.0f, 360.0f) * 0.18f
                               : std::fabs(elevation - 24.0f) * 0.65f);
             }
