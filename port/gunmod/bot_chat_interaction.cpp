@@ -481,19 +481,107 @@ void GunmodBotChat_Think()
     const BotLanguage language = GunmodBotLanguageMode() == 1 ?
         BotLanguage::English : BotLanguage::Chinese;
     static const char* const zhOpen[] = {
-        "这局怎么全是高手？", "我刚才那枪帅不帅？", "哥打的不是枪，是寂寞。",
-        "你看见刚才那个人怎么没的吗？", "这波属于是优势在我。", "我超，黑山基地！",
-        "你搁这儿练枪呢？", "典中典，刚复活就没了。", "别急，我在加载实力。",
-        "有一说一，这地图真不小。", "这枪法，建议直接入典。", "我先润了，回头再说。",
-        "我这波属于战略性撤退。", "我没输，我只是暂时退出战场。", "兄弟，你的鼠标是不是反着拿的？",
-        "我刚刚那波操作能上集锦。", "哥的枪法只发挥了百分之零点一。", "这波我在大气层。",
-        "对面肯定开挂，不然解释不通。", "我不是菜，我只是还没热身。", "这地图我熟，虽然第一次来。",
-        "别看我死得快，我复活也快。", "你看起来很像一个职业哥。", "这不是失误，这是战术性空枪。"
+        "康神开播了！",
+        "真的假的？",
+        "我去，真开播了！",
+        "你们不要再说我胖了！",
+        "我真比以前瘦了！",
+        "我真的受不了了嘞！",
+        "要炸就炸暴力点！",
+        "这不是外挂？",
+        "我中立的啊。",
+        "Nice！Let's go——！",
+        "李建国是谁呀？",
+        "王建国是谁呀？",
+        "张建国是谁呀？",
+        "灭建国是谁呀？",
+        "扎啤吧？",
+        "还有富哥？",
+        "！？富富？！",
+        "！？强强？！",
+        "！？弱弱？！",
+        "我的刀盾。",
+        "你们太坏了，我不和你们玩了。",
+        "我要告老师！",
+        "这下玩大了。",
+        "你们先别急，我有一个问题。",
+        "我刚才是不是说了什么？",
+        "有没有一种可能，事情没那么简单？",
+        "不是，怎么又是我？",
+        "等一下，这合理吗？",
+        "我宣布，这把有说法。",
+        "我刚进来，发生什么了？",
+        "谁能解释一下现在的情况？",
+        "这谁顶得住啊？",
+        "我本来不想笑的。",
+        "这也能接上？",
+        "你先说，我听着。",
+        "哥几个，出来说句话。",
+        "有人在吗？我测试一下……",
+        "刚才那一下谁看见了？",
+        "我有个大胆的想法。",
+        "别问，问就是意外。",
+        "这波属于是预料之外。",
+        "我感觉事情开始不对劲了。",
+        "先让我缓一缓。",
+        "我宣布暂停五秒。",
+        "刚才那位再说一遍？",
+        "你这句话信息量有点大。",
+        "我好像听懂了，又好像没有。",
+        "今天的节目效果有了。",
+        "不是吧，还能这样？",
+        "我先声明，我什么都没干。"
     };
     static const char* const zhReply[] = {
-        "你先把人打中再说。", "绷不住了。", "急了急了。", "你也没好到哪去。",
-        "别尬黑，我刚才是手滑。", "6，还是你会玩。", "典！太典了！",
-        "你这属于是五十步笑百步。", "懂了，下一把你C。", "别说了，黑山要塌了。"
+        "真的假的？",
+        "我去，真开播了！",
+        "你们不要再说我胖了！",
+        "我真比以前瘦了！",
+        "我真的受不了了嘞！",
+        "收到，暴力了啊！",
+        "你说的这个我不太能理解。",
+        "你先解释一下建国是谁。",
+        "还有富哥？",
+        "！？富富？！",
+        "！？强强？！",
+        "！？弱弱？！",
+        "不是哥们，你认真的吗？",
+        "你先别急着下结论。",
+        "这就开始了？",
+        "我还没反应过来呢。",
+        "你怎么知道的？",
+        "我不理解，但我大受震撼。",
+        "这合理吗？这不合理吧？",
+        "别急，先让我笑一会儿。",
+        "你把话说清楚。",
+        "细说，展开讲讲。",
+        "有没有懂哥解释一下？",
+        "我宣布你赢了，行了吧。",
+        "你先把刚才的话收回去。",
+        "这波我站旁边。",
+        "我只是个路过的。",
+        "怎么突然就变成这样了？",
+        "你们是不是串通好了？",
+        "我刚才就不该接话。",
+        "我现在退出还来得及吗？",
+        "这下玩大了。",
+        "我要告老师！",
+        "你们太坏了，我不和你们玩了。",
+        "这话可不兴乱说啊。",
+        "我听见了，但我不承认。",
+        "你这理解能力有待提高。",
+        "好好好，都让你说完了。",
+        "我先沉默一会儿。",
+        "这已经不是枪法的问题了。",
+        "你刚才是不是故意的？",
+        "我感觉你在针对我。",
+        "你先证明一下。",
+        "这波属于是反向操作。",
+        "我刚刚是不是错过了什么？",
+        "这谁能想到啊？",
+        "不是，怎么还能这样？",
+        "我真的绷不住了。",
+        "我先说一句：离谱。"
     };
     static const char* const enOpen[] = {
         "This lobby is full of pros.", "Was that shot clean or what?",
@@ -524,6 +612,41 @@ void GunmodBotChat_Think()
     const char* answer = language == BotLanguage::English ?
         enReply[(random >> 12) % (sizeof(enReply) / sizeof(enReply[0]))] :
         zhReply[(random >> 12) % (sizeof(zhReply) / sizeof(zhReply[0]))];
+    // Occasionally play a recognizable multi-bot meme as a timed sequence.
+    // The original two-line banter remains the default path.
+    if ((random % 100u) < 22u)
+    {
+        const float gap = 1.65f;
+        const unsigned int third = (second + 1u) % count;
+        const unsigned int fourth = (third + 1u) % count;
+        if ((random % 3u) == 0u)
+        {
+            // KSKBL: CXY discovers KangKang is live, then the familiar denial.
+            GunmodBotChat_QueueReply(bots[first], "康神开播了！", now + 0.2f, 0);
+            GunmodBotChat_QueueReply(bots[second], "真的假的？", now + 0.2f + gap, 0);
+            GunmodBotChat_QueueReply(bots[second], "我去，真开播了！", now + 0.2f + gap * 2.0f, 0);
+            GunmodBotChat_QueueReply(bots[third], "你们不要再说我胖了！", now + 0.2f + gap * 3.0f, 0);
+            GunmodBotChat_QueueReply(bots[third], "我真比以前瘦了！", now + 0.2f + gap * 4.0f, 0);
+            GunmodBotChat_QueueReply(bots[third], "你们再这么说，我真受不了了嘞！", now + 0.2f + gap * 5.0f, 0);
+        }
+        else if ((random % 3u) == 1u)
+        {
+            // CXY's paired explosive-callout line.
+            GunmodBotChat_QueueReply(bots[first], "要炸就炸暴力点！", now + 0.2f, 0);
+            GunmodBotChat_QueueReply(bots[second], "收到，暴力了啊！", now + 0.2f + gap, 0);
+            GunmodBotChat_QueueReply(bots[third], "这不是外挂？", now + 0.2f + gap * 2.0f, 0);
+        }
+        else
+        {
+            // MJ universe name-play and the classic classroom-style reaction.
+            GunmodBotChat_QueueReply(bots[first], "李建国是谁呀？", now + 0.2f, 0);
+            GunmodBotChat_QueueReply(bots[second], "王建国又是谁呀？", now + 0.2f + gap, 0);
+            GunmodBotChat_QueueReply(bots[third], "你们太坏了，我不和你们玩了！", now + 0.2f + gap * 2.0f, 0);
+            GunmodBotChat_QueueReply(bots[fourth], "这下玩大了。", now + 0.2f + gap * 3.0f, 0);
+            GunmodBotChat_QueueReply(bots[first], "我要告老师！", now + 0.2f + gap * 4.0f, 0);
+        }
+        return;
+    }
     GunmodBotChat_QueueReply(bots[first], opening, now + 0.2f, 0);
     g_botChatReplySpeaker = bots[second];
     strncpy(g_botChatReplyLine, answer, sizeof(g_botChatReplyLine) - 1);
