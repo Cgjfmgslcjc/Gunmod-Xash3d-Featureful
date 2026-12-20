@@ -17,10 +17,10 @@ const char* PanicFallMessageText(PanicFallMessage message) {
     case PanicFallMessage::Omg: return "omg";
     case PanicFallMessage::Wtf: return "wtf";
     case PanicFallMessage::Woah: return "woah";
-    case PanicFallMessage::我去: return "我去";
+    case PanicFallMessage::WoQu: return "我去";
     case PanicFallMessage::Fk: return "fk";
     case PanicFallMessage::Shit: return "shit";
-    case PanicFallMessage::我靠: return "我靠";
+    case PanicFallMessage::WoKao: return "我靠";
     default: return "";
     }
 }
