@@ -109,6 +109,10 @@ float ClampFloat(float value, float low, float high) {
     return value < low ? low : (value > high ? high : value);
 }
 
+float Dot(const Vector& a, const Vector& b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
 float NormalizeAngle(float angle) {
     while (angle > 180.0f) angle -= 360.0f;
     while (angle < -180.0f) angle += 360.0f;
