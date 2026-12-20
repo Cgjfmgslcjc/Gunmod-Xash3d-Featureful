@@ -13,7 +13,8 @@ enum class BotChatInteraction : unsigned char {
     Thanks,
     Question,
     Farewell,
-    Praise
+    Praise,
+    Meme
 };
 
 enum {
