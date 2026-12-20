@@ -3022,6 +3022,7 @@ void GunmodBot_Think() {
                 state.elevatorPlatform = nullptr;
                 state.portalTarget = nullptr;
                 state.portalStage = 0;
+                state.portalCrowbarThrows = 0;
                 state.portalTeleportSerial = 0;
                 state.portalDeadline = 0.0f;
                 state.portalRetryAfter = now;
@@ -3030,12 +3031,16 @@ void GunmodBot_Think() {
                 state.gaussNextCharge = now;
                 state.gaussJumpStage = 0;
                 state.gaussJumpCooldown = now;
+                state.weaponTacticClass = nullptr;
                 state.weaponTacticGrenadeCooking = false;
                 state.weaponTacticReleaseAt = 0.0f;
                 state.weaponTacticSatchelPlaced = false;
                 state.weaponTacticNextFire = now;
                 state.nextWeaponEvaluation = now;
                 state.nextElevatorScan = now;
+                state.nextStrafe = now;
+                state.nextAimJitter = now;
+                state.nextKZStrafe = now;
                 state.elevatorWaitUntil = 0.0f;
                 state.nextThink = now;
                 state.lastThinkTime = now;
@@ -3043,6 +3048,7 @@ void GunmodBot_Think() {
                 state.nextWander = now + 1.0f;
                 state.lastProgressCheck = now;
                 state.lastOrigin = state.entity->v.origin;
+                state.stuckCount = 0;
             }
         }
     }
