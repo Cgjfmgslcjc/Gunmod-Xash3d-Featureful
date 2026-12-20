@@ -486,12 +486,31 @@ void RemoveBotAt(int slot) {
         return;
 
     edict_t* entity = g_bots[slot].entity;
-    g_bots[slot] = BotState();
-    if (!entity || entity->free)
+    if (!entity || entity->free) {
+        g_bots[slot] = BotState();
         return;
-    if (entity->pvPrivateData)
-        ClientDisconnect(entity);
-    g_engfuncs.pfnRemoveEntity(entity);
+    }
+
+    // A fake client occupies both a game edict and an engine sv_client_t
+    // slot. ClientDisconnect()+RemoveEntity() only destroys the game-side
+    // player; it leaves the engine client connected, producing a ghost
+    // scoreboard entry and a slot that still participates in client scans.
+    // Let Xash3D perform the complete SV_DropClient path through its kick
+    // command. Queue it without ServerExecute(): executing the command
+    // recursively from inside a game-DLL callback can interrupt the current
+    // server frame and leave client state half-updated.
+    const int userId = g_engfuncs.pfnGetPlayerUserId
+        ? g_engfuncs.pfnGetPlayerUserId(entity) : -1;
+    g_bots[slot] = BotState();
+
+    if (userId < 0 || !g_engfuncs.pfnServerCommand) {
+        Debug("[Gunmod Bot] Could not queue engine disconnect for fake client.\n");
+        return;
+    }
+
+    char command[48];
+    std::snprintf(command, sizeof(command), "kick #%d\\n", userId);
+    g_engfuncs.pfnServerCommand(command);
 }
 void RemoveAllBots() {
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
