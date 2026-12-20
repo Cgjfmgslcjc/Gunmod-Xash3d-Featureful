@@ -2231,8 +2231,11 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         // Stand on the orange floor portal, look down through its opening and
         // press forward. The server portal trigger accepts this intentional
         // entry input even though the player's feet cannot pass below the floor.
-        if (DistanceSquared(bot->v.origin, state.portalPredictedExit) < 260.0f * 260.0f ||
-            DistanceSquared(bot->v.origin, state.portalExitOrigin) < 300.0f * 300.0f)
+        const bool movedThroughPortal =
+            DistanceSquared(bot->v.origin, state.portalPlanOrigin) > 300.0f * 300.0f;
+        if (movedThroughPortal &&
+            (DistanceSquared(bot->v.origin, state.portalPredictedExit) < 260.0f * 260.0f ||
+             DistanceSquared(bot->v.origin, state.portalExitOrigin) < 220.0f * 220.0f))
         {
             state.portalStage = 6;
         }
