@@ -1,0 +1,529 @@
+#include "extdll.h"
+#include "util.h"
+#include "cbase.h"
+#include "player.h"
+#include "gamerules.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace GunmodBot {
+namespace {
+const int MAX_GUNMOD_BOTS = 32;
+const float BOT_THINK_INTERVAL = 0.05f;
+const float BOT_MOVE_SPEED = 260.0f;
+const float BOT_MAX_SIGHT = 2048.0f;
+
+struct BotState {
+    edict_t* entity;
+    edict_t* enemy;
+    float nextThink;
+    float nextWander;
+    float nextStrafe;
+    float nextAimJitter;
+    float yaw;
+    float aimJitter;
+    float strafeSign;
+    float lastProgressCheck;
+    Vector lastOrigin;
+    int stuckCount;
+    unsigned int serial;
+};
+
+BotState g_bots[MAX_GUNMOD_BOTS] = {};
+bool g_aiPaused = false;
+float g_lastGlobalTime = -1.0f;
+unsigned int g_botSerial = 0;
+int g_generatedName = 1;
+
+cvar_t gm_bot_quota = {"gm_bot_quota", "0", FCVAR_SERVER};
+cvar_t gm_bot_skill = {"gm_bot_skill", "3", FCVAR_SERVER};
+cvar_t gm_bot_enabled = {"gm_bot_enabled", "1", FCVAR_SERVER};
+cvar_t gm_bot_debug = {"gm_bot_debug", "0", FCVAR_SERVER};
+
+extern qboolean ClientConnect(edict_t* entity, const char* name, const char* address, char rejectReason[128]);
+extern void ClientPutInServer(edict_t* entity);
+extern void ClientDisconnect(edict_t* entity);
+
+void Print(const char* message) {
+    if (g_engfuncs.pfnServerPrint)
+        g_engfuncs.pfnServerPrint(message);
+}
+
+void Debug(const char* message) {
+    if (CVAR_GET_FLOAT("gm_bot_debug") != 0.0f)
+        Print(message);
+}
+
+int ClampInt(int value, int low, int high) {
+    return value < low ? low : (value > high ? high : value);
+}
+
+float ClampFloat(float value, float low, float high) {
+    return value < low ? low : (value > high ? high : value);
+}
+
+float NormalizeAngle(float angle) {
+    while (angle > 180.0f) angle -= 360.0f;
+    while (angle < -180.0f) angle += 360.0f;
+    return angle;
+}
+
+float DistanceSquared(const Vector& a, const Vector& b) {
+    const float x = a.x - b.x;
+    const float y = a.y - b.y;
+    const float z = a.z - b.z;
+    return x*x + y*y + z*z;
+}
+
+int BotSlot(edict_t* entity) {
+    if (!entity || !g_engfuncs.pfnIndexOfEdict)
+        return -1;
+    const int slot = g_engfuncs.pfnIndexOfEdict(entity) - 1;
+    return slot >= 0 && slot < MAX_GUNMOD_BOTS ? slot : -1;
+}
+
+int CountBots() {
+    int count = 0;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        if (g_bots[i].entity && !g_bots[i].entity->free)
+            ++count;
+    }
+    return count;
+}
+
+void ResetState(BotState& state, edict_t* entity) {
+    state = BotState();
+    state.entity = entity;
+    state.nextThink = gpGlobals ? gpGlobals->time : 0.0f;
+    state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
+    state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
+    state.nextAimJitter = state.nextThink;
+    state.yaw = entity ? entity->v.angles.y : 0.0f;
+    state.strafeSign = (g_engfuncs.pfnRandomLong(0, 1) == 0) ? -1.0f : 1.0f;
+    state.lastProgressCheck = state.nextThink;
+    state.lastOrigin = entity ? entity->v.origin : Vector(0, 0, 0);
+    state.serial = ++g_botSerial;
+}
+
+bool IsTrackedBot(edict_t* entity) {
+    const int slot = BotSlot(entity);
+    return slot >= 0 && g_bots[slot].entity == entity;
+}
+
+void RemoveBotAt(int slot) {
+    if (slot < 0 || slot >= MAX_GUNMOD_BOTS)
+        return;
+    edict_t* entity = g_bots[slot].entity;
+    g_bots[slot] = BotState();
+    if (!entity || entity->free)
+        return;
+    if (entity->pvPrivateData)
+        ClientDisconnect(entity);
+    g_engfuncs.pfnRemoveEntity(entity);
+}
+
+void RemoveAllBots() {
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
+        RemoveBotAt(i);
+}
+
+bool CreateBot(const char* requestedName) {
+    if (!g_pGameRules || !g_pGameRules->IsMultiplayer()) {
+        Print("[Gunmod Bot] Bots require a multiplayer game.\n");
+        return false;
+    }
+
+    int slot = -1;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        if (!g_bots[i].entity || g_bots[i].entity->free) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        Print("[Gunmod Bot] Bot tracking capacity reached.\n");
+        return false;
+    }
+
+    char name[32];
+    if (requestedName && requestedName[0]) {
+        std::snprintf(name, sizeof(name), "%s", requestedName);
+    } else {
+        std::snprintf(name, sizeof(name), "GunmodBot%02d", g_generatedName++);
+    }
+    name[sizeof(name) - 1] = '\0';
+
+    edict_t* entity = g_engfuncs.pfnCreateFakeClient(name);
+    if (!entity) {
+        Print("[Gunmod Bot] Engine could not allocate a fake client slot.\n");
+        return false;
+    }
+
+    entity->v.flags |= FL_FAKECLIENT;
+    char* info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
+    if (info) {
+        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("name"), name);
+        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), const_cast<char*>("gordon"));
+        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("topcolor"), const_cast<char*>("0"));
+        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("bottomcolor"), const_cast<char*>("0"));
+    }
+
+    char rejectReason[128] = {};
+    if (!ClientConnect(entity, name, "127.0.0.1", rejectReason)) {
+        Print("[Gunmod Bot] ClientConnect rejected bot: ");
+        Print(rejectReason);
+        Print("\n");
+        g_engfuncs.pfnRemoveEntity(entity);
+        return false;
+    }
+
+    ClientPutInServer(entity);
+    entity->v.flags |= FL_FAKECLIENT;
+    if (!entity->v.netname)
+        entity->v.netname = ALLOC_STRING(name);
+
+    CBasePlayer* player = CBasePlayer::Instance(&entity->v);
+    if (player)
+        player->SwitchToBestWeapon();
+
+    ResetState(g_bots[slot], entity);
+    char message[96];
+    std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d).\n", name, slot + 1);
+    Print(message);
+    return true;
+}
+
+bool IsValidPlayer(edict_t* entity) {
+    if (!entity || entity->free || !entity->pvPrivateData)
+        return false;
+    CBasePlayer* player = CBasePlayer::Instance(&entity->v);
+    return player && player->IsFullyAlive() && !player->IsObserver();
+}
+
+bool HasLineOfSight(edict_t* observer, edict_t* target) {
+    if (!observer || !target)
+        return false;
+    const Vector start = observer->v.origin + observer->v.view_ofs;
+    const Vector end = target->v.origin + target->v.view_ofs * 0.72f;
+    TraceResult trace;
+    g_engfuncs.pfnTraceLine(&start.x, &end.x, 0, observer, &trace);
+    return trace.flFraction >= 0.995f || trace.pHit == target;
+}
+
+edict_t* FindEnemy(edict_t* bot) {
+    if (!bot || !g_pGameRules || g_pGameRules->IsCoOp())
+        return nullptr;
+
+    CBasePlayer* botPlayer = CBasePlayer::Instance(&bot->v);
+    if (!botPlayer)
+        return nullptr;
+
+    edict_t* best = nullptr;
+    float bestDistance = BOT_MAX_SIGHT * BOT_MAX_SIGHT;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i) {
+        edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
+        if (!candidate || candidate == bot || !IsValidPlayer(candidate))
+            continue;
+
+        CBasePlayer* candidatePlayer = CBasePlayer::Instance(&candidate->v);
+        if (!candidatePlayer)
+            continue;
+
+        const int relation = g_pGameRules->PlayerRelationship(botPlayer, candidatePlayer);
+        if (relation == GR_TEAMMATE || relation == GR_ALLY || relation == GR_NEUTRAL)
+            continue;
+
+        const float distance = DistanceSquared(bot->v.origin, candidate->v.origin);
+        if (distance >= bestDistance || !HasLineOfSight(bot, candidate))
+            continue;
+        best = candidate;
+        bestDistance = distance;
+    }
+    return best;
+}
+
+void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor) {
+    const float radians = yaw * 0.01745329252f;
+    const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
+    const Vector start = bot->v.origin + bot->v.view_ofs * 0.55f;
+    const Vector end = start + forward * 72.0f;
+    TraceResult wall;
+    g_engfuncs.pfnTraceLine(&start.x, &end.x, 0, bot, &wall);
+    blocked = wall.flFraction < 0.55f;
+
+    const Vector floorStart = bot->v.origin + forward * 64.0f + Vector(0, 0, 20);
+    const Vector floorEnd = floorStart - Vector(0, 0, 180);
+    TraceResult floor;
+    g_engfuncs.pfnTraceLine(&floorStart.x, &floorEnd.x, 0, bot, &floor);
+    safeFloor = floor.flFraction < 0.98f && floor.vecPlaneNormal.z > 0.55f;
+}
+
+void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMove, unsigned short& buttons) {
+    edict_t* bot = state.entity;
+    if (now >= state.nextWander) {
+        state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(-105.0f, 105.0f));
+        state.nextWander = now + g_engfuncs.pfnRandomFloat(1.5f, 4.5f);
+    }
+
+    bool blocked = false;
+    bool safeFloor = false;
+    TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
+    if (blocked || !safeFloor) {
+        state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(95.0f, 165.0f));
+        state.nextWander = now + g_engfuncs.pfnRandomFloat(0.8f, 2.0f);
+        forwardMove = 0.0f;
+        sideMove = state.strafeSign * 120.0f;
+        return;
+    }
+
+    forwardMove = BOT_MOVE_SPEED * 0.72f;
+    if (now >= state.nextStrafe) {
+        state.strafeSign = -state.strafeSign;
+        state.nextStrafe = now + g_engfuncs.pfnRandomFloat(1.0f, 2.8f);
+    }
+    sideMove = state.strafeSign * 25.0f;
+
+    // Never jump blindly during exploration. A jump is issued only when a
+    // later movement planner has verified both obstacle clearance and landing.
+    (void)buttons;
+}
+
+void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMove,
+                  unsigned short& buttons, Vector& viewAngles) {
+    edict_t* bot = state.entity;
+    edict_t* enemy = state.enemy;
+    if (!IsValidPlayer(enemy) || !HasLineOfSight(bot, enemy)) {
+        state.enemy = FindEnemy(bot);
+        enemy = state.enemy;
+    }
+    if (!enemy) {
+        UpdateWander(state, now, forwardMove, sideMove, buttons);
+        viewAngles.y = state.yaw;
+        return;
+    }
+
+    const Vector eye = bot->v.origin + bot->v.view_ofs;
+    const Vector target = enemy->v.origin + enemy->v.view_ofs * 0.72f;
+    const Vector direction = target - eye;
+    const float distanceSquared = DistanceSquared(eye, target);
+    Vector desiredAngles;
+    g_engfuncs.pfnVecToAngles(&direction.x, &desiredAngles.x);
+    desiredAngles.x = -desiredAngles.x;
+    desiredAngles.z = 0.0f;
+
+    const int skill = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_skill")), 1, 5);
+    const float aimSpeed = 0.12f + 0.065f * skill;
+    const float pitchError = NormalizeAngle(desiredAngles.x - viewAngles.x);
+    const float yawError = NormalizeAngle(desiredAngles.y - viewAngles.y);
+    viewAngles.x = NormalizeAngle(viewAngles.x + pitchError * aimSpeed);
+    viewAngles.y = NormalizeAngle(viewAngles.y + yawError * aimSpeed);
+    viewAngles.z = 0.0f;
+    state.yaw = viewAngles.y;
+
+    if (now >= state.nextAimJitter) {
+        const float spread = (6 - skill) * 1.35f;
+        state.aimJitter = g_engfuncs.pfnRandomFloat(-spread, spread);
+        state.nextAimJitter = now + g_engfuncs.pfnRandomFloat(0.18f, 0.38f);
+    }
+
+    const float horizontalDistance = std::sqrt(distanceSquared);
+    if (horizontalDistance > 300.0f) {
+        forwardMove = BOT_MOVE_SPEED;
+    } else if (horizontalDistance < 120.0f) {
+        forwardMove = -BOT_MOVE_SPEED * 0.45f;
+    } else {
+        forwardMove = BOT_MOVE_SPEED * 0.12f;
+    }
+
+    if (now >= state.nextStrafe) {
+        state.strafeSign = -state.strafeSign;
+        state.nextStrafe = now + g_engfuncs.pfnRandomFloat(0.7f, 1.8f);
+    }
+    sideMove = state.strafeSign * (horizontalDistance < 180.0f ? 135.0f : 75.0f);
+
+    const float aimError = std::fabs(pitchError) + std::fabs(yawError);
+    const float allowedError = 24.0f - skill * 3.6f;
+    if (distanceSquared < 1850.0f * 1850.0f &&
+        aimError < allowedError + std::fabs(state.aimJitter)) {
+        buttons |= IN_ATTACK;
+    }
+
+    // If the bot is pressing into a wall while tracking a target, briefly
+    // favor a lateral escape rather than repeatedly pushing forward.
+    bool blocked = false;
+    bool safeFloor = false;
+    TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
+    if (blocked) {
+        forwardMove = 0.0f;
+        sideMove = state.strafeSign * BOT_MOVE_SPEED * 0.65f;
+    } else if (!safeFloor) {
+        forwardMove = 0.0f;
+    }
+}
+
+void ThinkBot(BotState& state, float now) {
+    edict_t* bot = state.entity;
+    if (!bot || bot->free || !bot->pvPrivateData) {
+        state = BotState();
+        return;
+    }
+    CBasePlayer* player = CBasePlayer::Instance(&bot->v);
+    if (!player)
+        return;
+
+    if (!player->IsFullyAlive()) {
+        // Let native player/game-rule respawn logic run. Do not teleport or
+        // rewrite health/inventory from the bot controller.
+        const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
+        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, 0, 0, 50);
+        return;
+    }
+
+    Vector viewAngles = bot->v.v_angle;
+    float forwardMove = 0.0f;
+    float sideMove = 0.0f;
+    unsigned short buttons = 0;
+    state.enemy = FindEnemy(bot);
+    UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
+
+    bot->v.v_angle = viewAngles;
+    const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
+    g_engfuncs.pfnRunPlayerMove(bot, angles,
+        ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
+        ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
+        0.0f, buttons, 0, 50);
+
+    if (now - state.lastProgressCheck >= 1.2f) {
+        const float moved = DistanceSquared(bot->v.origin, state.lastOrigin);
+        if (forwardMove > 80.0f && moved < 18.0f * 18.0f) {
+            ++state.stuckCount;
+            state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(105.0f, 175.0f));
+            state.nextWander = now + 0.5f;
+        } else if (state.stuckCount > 0) {
+            --state.stuckCount;
+        }
+        state.lastOrigin = bot->v.origin;
+        state.lastProgressCheck = now;
+    }
+}
+
+void BotAddCommand() {
+    const char* name = g_engfuncs.pfnCmd_Argc() > 1 ? g_engfuncs.pfnCmd_Argv(1) : nullptr;
+    CreateBot(name);
+}
+
+void BotKickCommand() {
+    const char* requested = g_engfuncs.pfnCmd_Argc() > 1 ? g_engfuncs.pfnCmd_Argv(1) : "";
+    if (!requested[0] || !std::strcmp(requested, "all")) {
+        RemoveAllBots();
+        Print("[Gunmod Bot] Removed all bots.\n");
+        return;
+    }
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        edict_t* entity = g_bots[i].entity;
+        if (entity && !entity->free && entity->v.netname &&
+            !std::strcmp(STRING(entity->v.netname), requested)) {
+            RemoveBotAt(i);
+            Print("[Gunmod Bot] Removed requested bot.\n");
+            return;
+        }
+    }
+    Print("[Gunmod Bot] No bot with that name was found.\n");
+}
+
+void BotQuotaCommand() {
+    if (g_engfuncs.pfnCmd_Argc() < 2) {
+        char message[96];
+        std::snprintf(message, sizeof(message), "gm_bot_quota is %d\n", static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")));
+        Print(message);
+        return;
+    }
+    const int quota = ClampInt(std::atoi(g_engfuncs.pfnCmd_Argv(1)), 0, MAX_GUNMOD_BOTS);
+    CVAR_SET_FLOAT("gm_bot_quota", static_cast<float>(quota));
+}
+
+void BotPauseCommand() {
+    g_aiPaused = true;
+    Print("[Gunmod Bot] AI paused; bots remain connected.\n");
+}
+
+void BotResumeCommand() {
+    g_aiPaused = false;
+    Print("[Gunmod Bot] AI resumed.\n");
+}
+
+void BotStatusCommand() {
+    char message[128];
+    std::snprintf(message, sizeof(message), "[Gunmod Bot] active=%d quota=%d skill=%d paused=%s\n",
+        CountBots(), static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")),
+        ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_skill")), 1, 5),
+        g_aiPaused ? "yes" : "no");
+    Print(message);
+}
+} // namespace
+
+void GunmodBot_RegisterCommands() {
+    CVAR_REGISTER(&gm_bot_quota);
+    CVAR_REGISTER(&gm_bot_skill);
+    CVAR_REGISTER(&gm_bot_enabled);
+    CVAR_REGISTER(&gm_bot_debug);
+
+    g_engfuncs.pfnAddServerCommand("bot_add", BotAddCommand);
+    g_engfuncs.pfnAddServerCommand("bot_kick", BotKickCommand);
+    g_engfuncs.pfnAddServerCommand("bot_quota", BotQuotaCommand);
+    g_engfuncs.pfnAddServerCommand("bot_pause", BotPauseCommand);
+    g_engfuncs.pfnAddServerCommand("bot_resume", BotResumeCommand);
+    g_engfuncs.pfnAddServerCommand("bot_status", BotStatusCommand);
+}
+
+void GunmodBot_Think() {
+    if (!gpGlobals || !g_engfuncs.pfnRunPlayerMove)
+        return;
+
+    const float now = gpGlobals->time;
+    if (g_lastGlobalTime >= 0.0f && now < g_lastGlobalTime) {
+        for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+            if (g_bots[i].entity && !g_bots[i].entity->free) {
+                g_bots[i].enemy = nullptr;
+                g_bots[i].nextThink = now;
+                g_bots[i].nextWander = now + 1.0f;
+                g_bots[i].lastProgressCheck = now;
+                g_bots[i].lastOrigin = g_bots[i].entity->v.origin;
+            }
+        }
+    }
+    g_lastGlobalTime = now;
+
+    if (CVAR_GET_FLOAT("gm_bot_enabled") == 0.0f)
+        return;
+
+    const int quota = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")), 0, MAX_GUNMOD_BOTS);
+    while (CountBots() < quota) {
+        if (!CreateBot(nullptr))
+            break;
+    }
+    while (CountBots() > quota) {
+        for (int i = MAX_GUNMOD_BOTS - 1; i >= 0; --i) {
+            if (g_bots[i].entity && !g_bots[i].entity->free) {
+                RemoveBotAt(i);
+                break;
+            }
+        }
+    }
+
+    if (g_aiPaused)
+        return;
+
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        BotState& state = g_bots[i];
+        if (!state.entity || state.entity->free)
+            continue;
+        if (now < state.nextThink)
+            continue;
+        state.nextThink = now + BOT_THINK_INTERVAL;
+        ThinkBot(state, now);
+    }
+}
+} // namespace GunmodBot
