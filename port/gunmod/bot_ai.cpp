@@ -6,6 +6,7 @@
 #include "gamerules.h"
 #include "relationship.h"
 #include "skill.h"
+#include "gateofbabylon.h"
 
 #include <algorithm>
 #include <cmath>
@@ -216,7 +217,11 @@ bool CreateBot(const char* requestedName) {
     if (requestedName && requestedName[0]) {
         std::snprintf(name, sizeof(name), "%s", requestedName);
     } else {
-        std::snprintf(name, sizeof(name), "GunmodBot%02d", g_generatedName++);
+        if (g_generatedName == 1)
+            std::snprintf(name, sizeof(name), "Cbot");
+        else
+            std::snprintf(name, sizeof(name), "Cbot%02d", g_generatedName);
+        ++g_generatedName;
     }
     name[sizeof(name) - 1] = '\0';
 
@@ -639,9 +644,18 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     const Vector direction = target - eye;
     const float distanceSquared = DistanceSquared(eye, target);
     Vector desiredAngles;
-    g_engfuncs.pfnVecToAngles(&direction.x, &desiredAngles.x);
-    desiredAngles.x = -desiredAngles.x;
-    desiredAngles.z = 0.0f;
+    CBasePlayer* aimPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+    CBasePlayerWeapon* aimWeapon = aimPlayer ? aimPlayer->m_pActiveItem : nullptr;
+    const char* aimWeaponClass = aimWeapon && aimWeapon->pev && aimWeapon->pev->classname
+        ? STRING(aimWeapon->pev->classname) : "";
+    const bool gateMuzzleAim = aimPlayer &&
+        !std::strcmp(aimWeaponClass, "weapon_gateofbabylon") &&
+        GunmodGateOfBabylon_GetBotAimAngles(aimPlayer, target, desiredAngles);
+    if (!gateMuzzleAim) {
+        g_engfuncs.pfnVecToAngles(&direction.x, &desiredAngles.x);
+        desiredAngles.x = -desiredAngles.x;
+        desiredAngles.z = 0.0f;
+    }
 
     const int skill = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_skill")), 1, 5);
     const float pitchError = NormalizeAngle(desiredAngles.x - viewAngles.x);
