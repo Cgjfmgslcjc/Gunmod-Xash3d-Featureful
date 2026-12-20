@@ -41,6 +41,7 @@ int BotChat_SelectInteractionResponder(const unsigned char* botSlots,
 void GunmodBotChat_QueueReply(::edict_s* speaker, const char* line, float due, int teamOnly);
 void GunmodBotChat_Think();
 void GunmodBotChat_OnPlayerMessage(::edict_s* sender, const char* message, int teamOnly);
+void GunmodBotChat_OnPlayerJoin(::edict_s* player);
 
 bool BotChat_TryClaimInteraction(BotChatInteractionState* state,
     unsigned int senderSlot, unsigned int responderSlot,
