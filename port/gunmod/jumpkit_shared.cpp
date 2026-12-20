@@ -43,32 +43,30 @@ constexpr int JUMPKIT_SOUND_CHANNEL_BODY = 4; // GoldSrc CHAN_BODY
 bool IsGrounded(const playermove_s* move);
 constexpr float JUMPKIT_SOUND_ATTENUATION = 0.8f;
 
-// PM_PlaySound and PRECACHE_SOUND use paths relative to the sound/
-// directory. COM_FileSize, in contrast, checks the game-root path.
 static const char* const g_doubleJumpSounds[] =
 {
-    "tf2/jumpjet_dj_1.wav",
-    "tf2/jumpjet_dj_2.wav",
-    "tf2/jumpjet_dj_3.wav"
+    "sound/tf2/jumpjet_dj_1.wav",
+    "sound/tf2/jumpjet_dj_2.wav",
+    "sound/tf2/jumpjet_dj_3.wav"
 };
 static const char* const g_wallRunSounds[] =
 {
-    "tf2/jumpjet_jumpstart_1.wav",
-    "tf2/jumpjet_jumpstart_2.wav",
-    "tf2/jumpjet_jumpstart_3.wav"
+    "sound/tf2/jumpjet_jumpstart_1.wav",
+    "sound/tf2/jumpjet_jumpstart_2.wav",
+    "sound/tf2/jumpjet_jumpstart_3.wav"
 };
 static const char* const g_rechargeSounds[] =
 {
-    "tf2/jumpjet_wallrunbody_1.wav",
-    "tf2/jumpjet_wallrunbody_2.wav",
-    "tf2/jumpjet_wallrunbody_3.wav"
+    "sound/tf2/jumpjet_wallrunbody_1.wav",
+    "sound/tf2/jumpjet_wallrunbody_2.wav",
+    "sound/tf2/jumpjet_wallrunbody_3.wav"
 };
 static const char* const g_wallLeaveSounds[] =
 {
-    "tf2/jumpjet_chuff_1.wav",
-    "tf2/jumpjet_chuff_2.wav",
-    "tf2/jumpjet_chuff_3.wav",
-    "tf2/jumpjet_chuff_4.wav"
+    "sound/tf2/jumpjet_chuff_1.wav",
+    "sound/tf2/jumpjet_chuff_2.wav",
+    "sound/tf2/jumpjet_chuff_3.wav",
+    "sound/tf2/jumpjet_chuff_4.wav"
 };
 
 static bool g_jumpKitSoundAuditDone = false;
@@ -82,10 +80,9 @@ void AuditSoundGroup(playermove_s* move, const char* const* sounds,
 {
     for (int i = 0; i < count; ++i)
     {
-        char gamePath[128];
-        std::snprintf(gamePath, sizeof(gamePath), "sound/%s", sounds[i]);
+        // These are game-directory paths: valve/sound/tf2/*.wav.
         available[i] = move->COM_FileSize &&
-            move->COM_FileSize(gamePath) > 0;
+            move->COM_FileSize(const_cast<char*>(sounds[i])) > 0;
         if (!available[i] && move->Con_Printf)
             move->Con_Printf("Gunmod Jump Kit: missing sound: %s\n", sounds[i]);
     }
@@ -113,8 +110,8 @@ void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
     if (index < 0 || index >= count || !available[index])
         return;
 
-    // Sound names are stored relative to sound/ and are passed unchanged.
-    move->PM_PlaySound(JUMPKIT_SOUND_CHANNEL_BODY, sounds[index],
+    // PM_PlaySound expects a path relative to sound/, unlike COM_FileSize.
+    move->PM_PlaySound(JUMPKIT_SOUND_CHANNEL_BODY, sounds[index] + 6,
                        1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
 }
 
