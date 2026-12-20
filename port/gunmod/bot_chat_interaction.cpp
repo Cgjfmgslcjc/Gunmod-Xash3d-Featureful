@@ -497,7 +497,15 @@ void GunmodBotChat_Think()
     };
     static const char* const enReply[] = {
         "Try hitting something first.", "I'm dead serious.", "Cope harder.",
-        "That was definitely lag.", "Sure, buddy.", "Classic.", "Nice try."
+        "That was definitely lag.", "Sure, buddy.", "Classic.", "Nice try.", "Don't hype yourself up.",
+        "Professional gamer, huh?", "You said that last respawn.",
+        "Maybe hit the wall first.", "Is that your highlight reel?",
+        "That was a tactical miss.", "You call that a strategy?",
+        "Not the flex you think it is.", "I saw that wall collision.",
+        "Five-star confidence, zero-star aim.", "Let's win one first.",
+        "You're in the stratosphere; I'm underground.", "I have no comment.",
+        "Good speech. Stop talking now.", "Sure, I'll believe that.",
+        "Your confidence is impressive.", "Was that lag or was that you?"
     };
     const char* opening = language == BotLanguage::English ?
         enOpen[random % (sizeof(enOpen) / sizeof(enOpen[0]))] :
