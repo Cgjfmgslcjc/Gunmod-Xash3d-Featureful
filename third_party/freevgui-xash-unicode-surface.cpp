@@ -210,7 +210,7 @@ void XashSurface::uploadFontPage( FontCache *cache, int index, const unsigned ch
 	g_engine->UploadTexture( cache->texture[index], (const char *)pixels, FONT_PAGE_SIZE, FONT_PAGE_SIZE );
 }
 
-XashSurface::GlyphCache *XashSurface::cacheGlyph( FontCache *cache, Font *font, int codepoint )
+XashSurface::GlyphCache *XashSurface::cacheGlyph( FontCache *cache, Font *font, int codepoint, bool upload )
 {
 	auto found = cache->glyphs.find( codepoint );
 	if( found != cache->glyphs.end() )
@@ -262,7 +262,8 @@ XashSurface::GlyphCache *XashSurface::cacheGlyph( FontCache *cache, Font *font, 
 	if( tall > cache->rowTall )
 		cache->rowTall = tall;
 
-	uploadFontPage( cache, page, cache->pixels[page].data() );
+	if( upload )
+		uploadFontPage( cache, page, cache->pixels[page].data() );
 	return &inserted.first->second;
 }
 
@@ -274,7 +275,12 @@ XashSurface::FontCache *XashSurface::buildFontCache( Font *font )
 
 	// Keep the common single-byte glyphs ready; Unicode glyphs are cached on demand.
 	for( int ch = 32; ch < 256; ch++ )
-		cacheGlyph( cache, font, ch );
+		cacheGlyph( cache, font, ch, false );
+
+	// Upload each populated atlas page once, rather than re-uploading a full
+	// 512x512 texture for every ASCII glyph during font creation.
+	for( int page = 0; page < cache->pageCount; page++ )
+		uploadFontPage( cache, page, cache->pixels[page].data() );
 
 	fontCacheDar.addElement( cache );
 	return cache;
