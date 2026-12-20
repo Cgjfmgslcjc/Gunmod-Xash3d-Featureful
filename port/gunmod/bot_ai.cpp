@@ -3125,24 +3125,24 @@ void BotKickCommand() {
     if (!requested[0] || !std::strcmp(requested, "all")) {
         RemoveAllBots();
         CVAR_SET_FLOAT("gm_bot_quota", 0.0f);
-        Print("[Gunmod Bot] Removed all bots.\\n");
+        Print("[Gunmod Bot] Removed all bots.\n");
         return;
     }
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         if (BotMatchesSelector(g_bots[i].entity, requested)) {
             RemoveBotAt(i);
             CVAR_SET_FLOAT("gm_bot_quota", static_cast<float>(CountBots()));
-            Print("[Gunmod Bot] Removed requested bot.\\n");
+            Print("[Gunmod Bot] Removed requested bot.\n");
             return;
         }
     }
-    Print("[Gunmod Bot] No bot with that name was found.\\n");
+    Print("[Gunmod Bot] No bot with that name was found.\n");
 }
 
 void BotKillCommand() {
     const char* requested = g_engfuncs.pfnCmd_Argc() > 1 ? g_engfuncs.pfnCmd_Argv(1) : "";
     if (!requested[0]) {
-        Print("[Gunmod Bot] Usage: bot_kill <bot_name|all>\\n");
+        Print("[Gunmod Bot] Usage: bot_kill <bot_name|all>\n");
         return;
     }
 
@@ -3163,7 +3163,7 @@ void BotKillCommand() {
 
     char message[112];
     std::snprintf(message, sizeof(message),
-        "[Gunmod Bot] Killed %d bot(s); normal respawn rules still apply.\\n", killed);
+        "[Gunmod Bot] Killed %d bot(s); normal respawn rules still apply.\n", killed);
     Print(message);
 }
 
@@ -3171,7 +3171,7 @@ void BotDifficultyCommand() {
     if (g_engfuncs.pfnCmd_Argc() < 2) {
         char message[96];
         std::snprintf(message, sizeof(message),
-            "[Gunmod Bot] Difficulty is %d (range 1-5).\\n",
+            "[Gunmod Bot] Difficulty is %d (range 1-5).\n",
             ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_skill")), 1, 5));
         Print(message);
         return;
@@ -3181,7 +3181,7 @@ void BotDifficultyCommand() {
     CVAR_SET_FLOAT("gm_bot_skill", static_cast<float>(difficulty));
     char message[96];
     std::snprintf(message, sizeof(message),
-        "[Gunmod Bot] Difficulty set to %d (1=easy, 5=hard).\\n", difficulty);
+        "[Gunmod Bot] Difficulty set to %d (1=easy, 5=hard).\n", difficulty);
     Print(message);
 }
 
