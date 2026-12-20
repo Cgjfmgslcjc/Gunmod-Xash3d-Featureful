@@ -65,6 +65,7 @@ struct BotState {
     float nextStrafe;
     float nextAimJitter;
     float nextWeaponEvaluation;
+    float nextElevatorScan;
     float weaponTacticNextFire;
     float weaponTacticReleaseAt;
     const char* weaponTacticClass;
@@ -171,7 +172,8 @@ int CountBots() {
 void ResetState(BotState& state, edict_t* entity) {
     state = BotState();
     state.entity = entity;
-    state.nextThink = gpGlobals ? gpGlobals->time : 0.0f;
+    state.nextThink = (gpGlobals ? gpGlobals->time : 0.0f) +
+        g_engfuncs.pfnRandomFloat(0.0f, BOT_THINK_INTERVAL);
     state.nextEnemyScan = state.nextThink + 0.2f;
     state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
     state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
@@ -574,19 +576,28 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
     blocked = wall.fStartSolid || wall.flFraction < 0.82f;
 
     const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
-    const Vector floorStart = bot->v.origin + forward * 64.0f + Vector(0, 0, 20);
-    const Vector floorEnd = floorStart - Vector(0, 0, safeDrop + 32.0f);
+    // Start above the expected ground plane so uphill ramps do not begin
+    // the floor trace inside the slope.
+    const Vector floorStart = bot->v.origin + forward * 64.0f + Vector(0, 0, 64);
+    const Vector floorEnd = floorStart - Vector(0, 0, safeDrop + 96.0f);
     TraceResult floor;
     UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters, bot, &floor);
     const float floorDelta = bot->v.origin.z - floor.vecEndPos.z;
     safeFloor = floor.flFraction < 0.98f &&
         floor.vecPlaneNormal[2] > 0.55f &&
-        floorDelta >= -18.0f && floorDelta <= safeDrop;
+        floorDelta >= -64.0f && floorDelta <= safeDrop;
 
     // A horizontal standing-hull sweep treats every stair riser as a wall.
     // Test the GoldSrc-sized step-up envelope before declaring the route blocked.
     // The short probe avoids skipping several steps at once.
     if (blocked && (bot->v.flags & FL_ONGROUND)) {
+        // A walkable ramp may intersect the horizontal hull sweep even though
+        // GoldSrc movement can climb it. Accept a verified upward floor plane.
+        if (floor.flFraction < 0.98f && floor.vecPlaneNormal[2] > 0.70f &&
+            floorDelta < -18.0f && floorDelta >= -64.0f) {
+            blocked = false;
+            safeFloor = true;
+        }
         const Vector stepOffset(0, 0, 18.0f);
         const Vector stepStart = bot->v.origin + stepOffset;
         const Vector stepEnd = stepStart + forward * 28.0f;
@@ -1007,8 +1018,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     CBasePlayerWeapon* activeWeapon = botPlayer ? botPlayer->m_pActiveItem : nullptr;
     const char* activeClass = activeWeapon && activeWeapon->pev && activeWeapon->pev->classname
         ? STRING(activeWeapon->pev->classname) : "";
-    if (activeWeapon && !std::strcmp(activeClass, "weapon_gauss") &&
-        (superMode || state.hobbyWeapon == BOT_HOBBY_GAUSS)) {
+    if (activeWeapon && !std::strcmp(activeClass, "weapon_gauss")) {
         const CombatSituation situation = AnalyzeCombatSituation(bot, enemy);
         if (situation.enemyCount == 1 && HasLineOfSight(bot, enemy) &&
             now >= state.gaussNextCharge) {
@@ -1023,7 +1033,8 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         } else {
             // Releasing secondary fire discharges the accumulated shot.
             state.gaussChargeStart = 0.0f;
-            state.gaussNextCharge = now + 1.2f;
+            state.gaussNextCharge = now + g_engfuncs.pfnRandomFloat(1.0f, 1.45f);
+            buttons &= ~(IN_ATTACK | IN_ATTACK2);
             gaussReleaseShot = true;
         }
         } else if (state.gaussChargeStart > 0.0f) {
@@ -1122,12 +1133,11 @@ bool UpdateWeaponTactics(BotState& state, CBasePlayer* player, float now,
         }
     } else if (!std::strcmp(classname, "weapon_gauss")) {
         idealRange = 900.0f; fireInterval = 0.22f;
-        // The charge/release controller owns Gauss while charging and during
-        // its post-discharge cooldown; do not mix a primary shot into release.
-        if (state.gaussChargeStart > 0.0f || now < state.gaussNextCharge) {
-            buttons &= ~IN_ATTACK;
-            return true;
-        }
+        // Gauss is controlled exclusively by the charge/release state machine.
+        buttons &= ~IN_ATTACK;
+        if (state.gaussChargeStart <= 0.0f && now < state.gaussNextCharge)
+            buttons &= ~IN_ATTACK2;
+        return true;
     } else if (!std::strcmp(classname, "weapon_ar2")) {
         idealRange = 650.0f;
         // The energy ball is a direct collision-kill projectile, not primarily
@@ -1236,14 +1246,16 @@ bool UpdateWeaponTactics(BotState& state, CBasePlayer* player, float now,
         // fire indefinitely. The normal weapon code still sets their cadence.
         if (now >= state.weaponTacticNextFire) {
             buttons |= IN_ATTACK;
-            state.weaponTacticNextFire = now + 0.34f;
+            state.weaponTacticNextFire = now + g_engfuncs.pfnRandomFloat(0.27f, 0.49f);
         } else {
             buttons &= ~IN_ATTACK;
         }
     } else if (fireInterval > 0.0f) {
         if (now >= state.weaponTacticNextFire) {
             buttons |= IN_ATTACK;
-            state.weaponTacticNextFire = now + fireInterval;
+            state.weaponTacticNextFire = now + fireInterval *
+                g_engfuncs.pfnRandomFloat(0.86f, 1.16f) +
+                g_engfuncs.pfnRandomFloat(0.0f, 0.08f);
         } else {
             buttons &= ~IN_ATTACK;
         }
@@ -1809,7 +1821,8 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
     // as horizontal separation; beyond 100 units normal weapon tactics remain in control.
     const float distance = std::sqrt(
         DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
-    if (distance > 100.0f)
+    // Crowbar is a close-to-midrange thrown weapon as well as a melee tool.
+    if (distance > 440.0f)
         return false;
 
     const Vector target = state.enemy->v.origin + state.enemy->v.view_ofs * 0.72f;
@@ -1845,18 +1858,17 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
 
     // Do not inherit the generic gun's retreat band: the crowbar is a
     // committed close-range weapon and must close distance continuously.
-    if (distance > 220.0f) {
-        forwardMove = BOT_MOVE_SPEED;
+    if (distance > 100.0f) {
+        // Throw at useful midrange instead of requiring near-melee distance.
+        forwardMove = distance > 260.0f ? 145.0f : 55.0f;
         buttons = 0;
-    } else if (distance > 76.0f) {
-        forwardMove = distance > 150.0f ? 150.0f : 65.0f;
         if (now >= state.portalCrowbarNextThrow) {
             GunmodCrowbarSecondaryAttack(player, crowbar);
-            buttons = 0;
-            state.portalCrowbarNextThrow = now + 0.95f;
-        } else {
-            buttons = 0;
+            state.portalCrowbarNextThrow = now + g_engfuncs.pfnRandomFloat(1.05f, 1.55f);
         }
+    } else if (distance > 76.0f) {
+        forwardMove = 48.0f;
+        buttons = 0;
     } else {
         forwardMove = 0.0f;
         buttons = IN_ATTACK; // ordinary melee only at actual melee range
@@ -2387,8 +2399,8 @@ void ThinkBot(BotState& state, float now) {
         else
             player->SwitchToBestWeapon();
     }
-    if ((state.superMode || state.hobbyWeapon != BOT_HOBBY_NONE) &&
-        !state.gaussJumpStage && state.gaussChargeStart <= 0.0f &&
+    // Every bot periodically compares its inventory with reachable world pickups.
+    if (!state.gaussJumpStage && state.gaussChargeStart <= 0.0f &&
         state.portalStage == 0)
         SelectBotWeapon(player, state, now);
 
@@ -2493,7 +2505,8 @@ void ThinkBot(BotState& state, float now) {
     // Fake clients do not always receive the same render-angle synchronization
     // as a networked human client. Keep the server model yaw aligned to its view.
     bot->v.angles.y = viewAngles.y;
-    bot->v.angles.x = 0.0f;
+    // Fake clients have no client-side prediction pass to mirror vertical aim.
+    bot->v.angles.x = viewAngles.x;
     bot->v.angles.z = 0.0f;
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
     const unsigned char moveMsec = superMode ? 20 : 100;
@@ -2698,7 +2711,10 @@ void GunmodBot_Think() {
             continue;
         if (now < state.nextThink)
             continue;
-        state.nextThink = now + (state.superMode ? 0.02f : BOT_THINK_INTERVAL);
+        // Independent phases keep bots from firing and turning in lockstep.
+        state.nextThink = now + (state.superMode
+            ? g_engfuncs.pfnRandomFloat(0.012f, 0.032f)
+            : g_engfuncs.pfnRandomFloat(0.075f, 0.135f));
         ThinkBot(state, now);
     }
 }
