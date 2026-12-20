@@ -23,6 +23,8 @@ constexpr float PORTAL_HALF_DEPTH = 8.0f;
 constexpr float PORTAL_PROJECTILE_HALF_SIZE = 3.0f;
 constexpr float PORTAL_THINK_INTERVAL = 0.02f;
 constexpr int PORTAL_MAX_CLIENTS = 32;
+constexpr float PORTAL_BOT_LIFETIME = 25.0f;
+unsigned int g_botOrangeTeleportSerial[PORTAL_MAX_CLIENTS + 1] = {};
 
 float Dot(const Vector& a, const Vector& b)
 {
@@ -219,7 +221,9 @@ void CPortalSurface::Spawn()
     pev->scale = m_bPlaced ? 0.65f : 0.12f;
     pev->framerate = 10.0f;
     pev->frame = 0.0f;
-    m_flExpireTime = gpGlobals->time + 12.0f;
+    const bool botOwned = pev->owner && !pev->owner->free &&
+        (pev->owner->v.flags & FL_FAKECLIENT);
+    m_flExpireTime = gpGlobals->time + (botOwned ? PORTAL_BOT_LIFETIME : 12.0f);
     pev->angles = UTIL_VecToAngles(m_vecNormal);
     pev->avelocity = Vector(0, 0, 0);
     UTIL_SetOrigin(pev, pev->origin);
@@ -480,6 +484,14 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
     partner->m_flPreviousDistance[clientIndex] = PORTAL_EXIT_OFFSET;
     partner->m_vecPreviousCenter[clientIndex] = exitOrigin + hullCenterOffset;
     partner->m_bInitialized[clientIndex] = true;
+    // Increment only after a real successful traversal through this bot's
+    // orange entrance. The AI uses this as authoritative completion evidence.
+    if (m_iColor == 1 && pev->owner == player->edict() &&
+        (player->pev->flags & FL_FAKECLIENT)) {
+        ++g_botOrangeTeleportSerial[clientIndex];
+        if (g_botOrangeTeleportSerial[clientIndex] == 0)
+            ++g_botOrangeTeleportSerial[clientIndex];
+    }
     EMIT_SOUND_DYN(ENT(player->pev), CHAN_ITEM, "weapons/xbow_hit1.wav",
         0.8f, ATTN_NORM, 0, PITCH_NORM);
     return true;
@@ -682,6 +694,16 @@ CPortalGun* FindPortalGunForBot(CBasePlayer* player)
     }
     return nullptr;
 }
+}
+
+unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player)
+{
+    if (!player || !player->edict())
+        return 0;
+    const int clientIndex = ENTINDEX(player->edict());
+    if (clientIndex < 1 || clientIndex > PORTAL_MAX_CLIENTS)
+        return 0;
+    return g_botOrangeTeleportSerial[clientIndex];
 }
 
 bool GunmodPortalGun_GetBotPortalState(CBasePlayer* player,
