@@ -2066,6 +2066,18 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         return false;
     }
 
+    // Keep the portal gun equipped throughout portal placement and traversal.
+    // Hazard responses may temporarily switch to the Gravity Gun; restore the
+    // portal weapon before issuing another portal attack or entry command.
+    if (state.portalStage > 0 && state.portalStage < 6 &&
+        player->m_pActiveItem != portalWeapon) {
+        player->SwitchWeapon(portalWeapon);
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        buttons = 0;
+        return true;
+    }
+
     if (state.portalStage == 0)
     {
         if (state.hobbyWeapon != BOT_HOBBY_PORTALGUN ||
