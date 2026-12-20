@@ -2478,6 +2478,26 @@ void ThinkBot(BotState& state, float now) {
         }
     }
 
+    // Apply stair assistance after every movement mode (combat, pickup and
+    // recovery included), using the actual combined forward/side movement.
+    // Only jump when a grounded hull probe confirms a traversable stair step.
+    if ((bot->v.flags & FL_ONGROUND) && forwardMove > 40.0f && !(buttons & IN_JUMP)) {
+        const float yawRadians = viewAngles.y * 0.01745329252f;
+        const float moveX = std::cos(yawRadians) * forwardMove +
+            std::sin(yawRadians) * sideMove;
+        const float moveY = std::sin(yawRadians) * forwardMove -
+            std::cos(yawRadians) * sideMove;
+        if (moveX * moveX + moveY * moveY > 1600.0f) {
+            const float movementYaw = std::atan2(moveY, moveX) * 57.29577951f;
+            bool stairBlocked = false;
+            bool stairFloor = false;
+            float stairRise = 0.0f;
+            TraceForwardAndFloor(bot, movementYaw, stairBlocked, stairFloor, &stairRise);
+            if (!stairBlocked && stairFloor && stairRise > 5.0f)
+                buttons |= IN_JUMP;
+        }
+    }
+
     bot->v.v_angle = viewAngles;
     // Fake clients do not always receive the same render-angle synchronization
     // as a networked human client. Keep the server model yaw aligned to its view.
