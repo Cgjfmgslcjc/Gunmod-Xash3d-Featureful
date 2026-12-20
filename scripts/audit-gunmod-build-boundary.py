@@ -14,7 +14,7 @@ EXPECTED = {
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
-        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp",
+        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp",
     },
     "client": {"gunmod_client_weapons.cpp", "jumpkit_shared.cpp"},
 }
