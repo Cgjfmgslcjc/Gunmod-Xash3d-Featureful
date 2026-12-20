@@ -136,7 +136,7 @@ private:
 	};
 
 	FontCache *buildFontCache( Font *font );
-	GlyphCache *cacheGlyph( FontCache *cache, Font *font, int codepoint );
+	GlyphCache *cacheGlyph( FontCache *cache, Font *font, int codepoint, bool upload = true );
 	void uploadFontPage( FontCache *cache, int index, const unsigned char *pixels );
 	void makeCurrent( const PaintState *ps );
 
