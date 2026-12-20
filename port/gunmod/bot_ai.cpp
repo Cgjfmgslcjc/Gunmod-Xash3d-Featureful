@@ -562,7 +562,9 @@ float MaxSafeFallDrop(edict_t* bot, float verticalVelocity)
     return std::max(0.0f, remainingSpeedSq / (2.0f * gravity) - 4.0f);
 }
 
-void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor) {
+void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor, float* stairRiseOut = nullptr) {
+    if (stairRiseOut)
+        *stairRiseOut = 0.0f;
     const float radians = yaw * 0.01745329252f;
     const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
 
@@ -602,6 +604,8 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
                 stepRise >= -8.0f && stepRise <= 18.0f) {
                 blocked = false;
                 safeFloor = true;
+                if (stairRiseOut)
+                    *stairRiseOut = std::max(0.0f, stepRise);
             }
         }
     }
@@ -2464,6 +2468,24 @@ void ThinkBot(BotState& state, float now) {
             sideMove = 0.0f;
         } else if (blocked && CanKZJump(bot, viewAngles.y)) {
             buttons |= IN_JUMP;
+        }
+    }
+
+    // Only jump when a grounded hull probe confirms a traversable stair step.
+    if ((bot->v.flags & FL_ONGROUND) && forwardMove > 40.0f && !(buttons & IN_JUMP)) {
+        const float yawRadians = viewAngles.y * 0.01745329252f;
+        const float moveX = std::cos(yawRadians) * forwardMove +
+            std::sin(yawRadians) * sideMove;
+        const float moveY = std::sin(yawRadians) * forwardMove -
+            std::cos(yawRadians) * sideMove;
+        if (moveX * moveX + moveY * moveY > 1600.0f) {
+            const float movementYaw = std::atan2(moveY, moveX) * 57.29577951f;
+            bool stairBlocked = false;
+            bool stairFloor = false;
+            float stairRise = 0.0f;
+            TraceForwardAndFloor(bot, movementYaw, stairBlocked, stairFloor, &stairRise);
+            if (!stairBlocked && stairFloor && stairRise > 5.0f)
+                buttons |= IN_JUMP;
         }
     }
 
