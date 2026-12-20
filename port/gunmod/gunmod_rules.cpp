@@ -81,6 +81,7 @@ cvar_t mp_ar2_mp5 = {"mp_ar2_mp5", "0", FCVAR_SERVER};
 cvar_t hud_colorful = {"hud_colorful", "0", FCVAR_SERVER};
 cvar_t hud_colorful_speed = {"hud_colorful_speed", "0.35", FCVAR_SERVER};
 cvar_t hud_colorful_mode = {"hud_colorful_mode", "0", FCVAR_SERVER};
+cvar_t bot_language = {"bot_language", "0", FCVAR_SERVER}; // 0=Chinese, 1=English
 }
 
 static void GM_AllowWeapon()
@@ -234,6 +235,7 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&hud_colorful);
     CVAR_REGISTER(&hud_colorful_speed);
     CVAR_REGISTER(&hud_colorful_mode);
+    CVAR_REGISTER(&bot_language);
     // Existing ammo types (including 9mm and 556) remain entirely under
     // Featureful's maxammo.cfg / ModFeatures configuration. Gunmod only
     // registers and configures ammo types that it adds itself.
@@ -577,3 +579,5 @@ void GameDLL_ExtensionPlayerRestore(CBasePlayer* player)
     GunmodGateOfBabylon_OnPlayerRestore(player);
 #endif
 }
+
+int GunmodBotLanguageMode() { return bot_language.value == 1.0f ? 1 : 0; }
