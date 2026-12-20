@@ -9,7 +9,11 @@ enum class BotChatInteraction : unsigned char {
     None,
     Greeting,
     Insult,
-    KnownPlayer
+    KnownPlayer,
+    Thanks,
+    Question,
+    Farewell,
+    Praise
 };
 
 enum {
