@@ -748,7 +748,7 @@ bool PredictSafeLanding(edict_t* bot, float horizon, Vector& landing) {
 
     TraceResult pathTrace;
     UTIL_TraceHull(bot->v.origin, predicted, dont_ignore_monsters, 1, bot, &pathTrace);
-    if (pathTrace.fStartSolid)
+    if (pathTrace.fStartSolid || pathTrace.fAllSolid)
         return false;
     if (pathTrace.flFraction < 0.995f && pathTrace.vecPlaneNormal[2] > 0.65f) {
         const float drop = bot->v.origin.z - pathTrace.vecEndPos.z;
