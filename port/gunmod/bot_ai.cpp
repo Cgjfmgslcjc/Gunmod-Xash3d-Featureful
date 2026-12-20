@@ -914,7 +914,8 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     CBasePlayerWeapon* activeWeapon = botPlayer ? botPlayer->m_pActiveItem : nullptr;
     const char* activeClass = activeWeapon && activeWeapon->pev && activeWeapon->pev->classname
         ? STRING(activeWeapon->pev->classname) : "";
-    if (superMode && activeWeapon && !std::strcmp(activeClass, "weapon_gauss")) {
+    if (activeWeapon && !std::strcmp(activeClass, "weapon_gauss") &&
+        (superMode || state.hobbyWeapon == BOT_HOBBY_GAUSS)) {
         const CombatSituation situation = AnalyzeCombatSituation(bot, enemy);
         if (situation.enemyCount == 1 && HasLineOfSight(bot, enemy) &&
             now >= state.gaussNextCharge) {
@@ -1033,7 +1034,17 @@ bool UpdateWeaponTactics(BotState& state, CBasePlayer* player, float now,
         if (state.superMode && state.gaussChargeStart > 0.0f)
             return true;
     } else if (!std::strcmp(classname, "weapon_ar2")) {
-        idealRange = 650.0f; special = true;
+        idealRange = 650.0f;
+        const CombatSituation situation = AnalyzeCombatSituation(state.entity, state.enemy);
+        if (situation.clusteredCount >= 2 && distance > 260.0f &&
+            distance < 1250.0f && !situation.friendlyNearTarget &&
+            now >= state.weaponTacticNextFire) {
+            buttons &= ~IN_ATTACK;
+            buttons |= IN_ATTACK2; // AR2 energy ball for grouped enemies.
+            state.weaponTacticNextFire = now + 2.1f;
+            return true;
+        }
+        fireInterval = 0.16f;
     } else if (!std::strcmp(classname, "weapon_tripmine")) {
         idealRange = 360.0f;
         // A tripmine is only useful when a BSP surface is actually in front
@@ -2455,8 +2466,10 @@ void BotSuperCommand() {
             if (superPlayer) {
                 for (unsigned int weaponIndex = 0;
                      weaponIndex < sizeof(allSpecialtyWeapons) / sizeof(allSpecialtyWeapons[0]);
-                     ++weaponIndex)
-                    superPlayer->GiveNamedItem(allSpecialtyWeapons[weaponIndex]);
+                     ++weaponIndex) {
+                    if (!FindBotWeapon(superPlayer, allSpecialtyWeapons[weaponIndex]))
+                        superPlayer->GiveNamedItem(allSpecialtyWeapons[weaponIndex]);
+                }
                 superPlayer->SwitchToBestWeapon();
             }
         }
