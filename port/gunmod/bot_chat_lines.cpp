@@ -42,7 +42,7 @@ static const char* const zh18[] = {"赢了！","干得漂亮，大家！","这�
 static const char* const en18[] = {"We won!","Great work, everyone!","Good teamwork.","Finally over.","Beautiful victory.","Mission complete!","We did it.","Well played."};
 static const char* const zh19[] = {"这局输了……","下次再来。","没能守住。","我们尽力了。","撤退失败。","情况失控了。","这次不太走运。","结束了……"};
 static const char* const en19[] = {"We lost...","We'll get them next time.","Couldn't hold it.","We tried.","Retreat failed.","Things got out of hand.","Unlucky this time.","It's over..."};
-struct Set { const char* const* zh; unsigned int zn; const char* const* en; unsigned int en; };
+struct Set { const char* const* zh; unsigned int zn; const char* const* enLines; unsigned int enCount; };
 static const Set sets[] = {
 {zh0,8,en0,8},
 {zh1,8,en1,8},
@@ -68,13 +68,13 @@ static const Set sets[] = {
 }
 unsigned int BotChat_LineCount(BotChatCategory category, BotLanguage language) {
  unsigned int i=static_cast<unsigned int>(category); if(i>=sizeof(sets)/sizeof(sets[0])) return 0;
- return language==BotLanguage::English ? sets[i].en : sets[i].zn+sets[i].en;
+ return language==BotLanguage::English ? sets[i].en : sets[i].zn+sets[i].enCount;
 }
 const char* BotChat_SelectLine(BotChatCategory category, BotLanguage language, unsigned int eventRandom) {
  unsigned int i=static_cast<unsigned int>(category); if(i>=sizeof(sets)/sizeof(sets[0])) return "";
  const Set& s=sets[i]; unsigned int r=MixChat(eventRandom);
- if(language==BotLanguage::English) return s.en[r%s.en];
- if(r%10u<2u) return s.en[(r>>4)%s.en];
+ if(language==BotLanguage::English) return s.enLines[r%s.enCount];
+ if(r%10u<2u) return s.enLines[(r>>4)%s.enCount];
  return s.zh[(r>>4)%s.zn];
 }
 }
