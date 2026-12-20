@@ -222,7 +222,12 @@ void ScanBotPlayerModels() {
 
                 const char* relative = path + sizeof(prefix) - 1;
                 const char* slash = std::strchr(relative, '/');
-                if (!slash || slash == relative)
+                if (!slash) {
+                    const size_t nameLength = std::strlen(relative);
+                    AddBotPlayerModel(relative, nameLength);
+                    continue;
+                }
+                if (slash == relative)
                     continue;
 
                 const size_t nameLength = static_cast<size_t>(slash - relative);
