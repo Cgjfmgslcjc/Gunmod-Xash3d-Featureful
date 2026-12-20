@@ -1203,6 +1203,14 @@ void ThinkBot(BotState& state, float now) {
         } else {
             ApplyKZAirControl(state, now, forwardMove, sideMove, viewAngles);
         }
+    } else if (!superMode && !pursuingPickup && (bot->v.flags & FL_ONGROUND)) {
+        // Ordinary bots do not bunny-hop or use advanced air strafing, but
+        // they can clear a verified low obstacle instead of walking into it.
+        bool blocked = false;
+        bool safeFloor = false;
+        TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
+        if (blocked && CanKZJump(bot, viewAngles.y))
+            buttons |= IN_JUMP;
     }
 
     bot->v.v_angle = viewAngles;
