@@ -273,17 +273,24 @@ edict_t* FindEnemy(edict_t* bot) {
 void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor) {
     const float radians = yaw * 0.01745329252f;
     const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
-    const Vector start = bot->v.origin + bot->v.view_ofs * 0.55f;
-    const Vector end = start + forward * 72.0f;
-    TraceResult wall;
-    g_engfuncs.pfnTraceLine(&start.x, &end.x, 0, bot, &wall);
-    blocked = wall.flFraction < 0.55f;
 
+    // Hull 1 is the standing player hull in GoldSrc/Xash3D. A point ray
+    // misses shoulder-width obstructions that a real player cannot pass.
+    const Vector hullEnd = bot->v.origin + forward * 72.0f;
+    TraceResult wall;
+    UTIL_TraceHull(bot->v.origin, hullEnd, dont_ignore_monsters, 1, bot, &wall);
+    blocked = wall.fStartSolid || wall.flFraction < 0.82f;
+
+    // Probe the candidate footfall, not just whether some floor exists far
+    // below. Large drops are rejected here and handled by the cliff planner.
     const Vector floorStart = bot->v.origin + forward * 64.0f + Vector(0, 0, 20);
     const Vector floorEnd = floorStart - Vector(0, 0, 180);
     TraceResult floor;
-    g_engfuncs.pfnTraceLine(&floorStart.x, &floorEnd.x, 0, bot, &floor);
-    safeFloor = floor.flFraction < 0.98f && floor.vecPlaneNormal[2] > 0.55f;
+    UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters, bot, &floor);
+    const float floorDelta = bot->v.origin.z - floor.vecEndPos.z;
+    safeFloor = floor.flFraction < 0.98f &&
+        floor.vecPlaneNormal[2] > 0.55f &&
+        floorDelta >= -18.0f && floorDelta <= 48.0f;
 }
 
 void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMove, unsigned short& buttons) {
