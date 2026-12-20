@@ -1,4 +1,5 @@
 #include "bot_panic_fall.h"
+#include <cmath>
 
 namespace GunmodBot {
 namespace {
@@ -49,8 +50,11 @@ PanicFallPlan ChoosePanicFallAction(const PanicFallContext& c, unsigned int even
         p.stopPanicInput = true; return p;
     }
     if (!c.botAlive || !c.falling || !c.lowerGroundVisible || !c.dropWasMisjudged || c.grounded) return p;
+    if (!std::isfinite(c.panicChance))
+        return p;
     float chance = c.panicChance;
-    if (chance < 0.0f) chance = 0.0f; if (chance > 1.0f) chance = 1.0f;
+    if (chance < 0.0f) chance = 0.0f;
+    if (chance > 1.0f) chance = 1.0f;
     const float roll = float(r & 0x00ffffffu) / 16777215.0f;
     if (roll > chance) return p;
     p.action = PanicFallAction::PanicSpinAndAirSteer;
