@@ -35,15 +35,23 @@ enum BotHobby {
     BOT_HOBBY_NONE = 0,
     BOT_HOBBY_SHOTGUN,
     BOT_HOBBY_MP5,
+    BOT_HOBBY_PISTOL,
+    BOT_HOBBY_MAGNUM,
     BOT_HOBBY_CROSSBOW,
     BOT_HOBBY_RPG,
     BOT_HOBBY_GAUSS,
     BOT_HOBBY_AR2,
     BOT_HOBBY_TRIPMINE,
     BOT_HOBBY_EGON,
+    BOT_HOBBY_HORNETGUN,
+    BOT_HOBBY_DISPLACER,
+    BOT_HOBBY_HANDGRENADE,
+    BOT_HOBBY_SATCHEL,
+    BOT_HOBBY_SNARK,
     BOT_HOBBY_GRAVGUN,
     BOT_HOBBY_PORTALGUN,
-    BOT_HOBBY_GATEOFBABYLON
+    BOT_HOBBY_GATEOFBABYLON,
+    BOT_HOBBY_BIG_COCK
 };
 
 struct BotState {
@@ -178,6 +186,8 @@ const char* HobbyWeaponClass(int hobby) {
     switch (hobby) {
     case BOT_HOBBY_SHOTGUN: return "weapon_shotgun";
     case BOT_HOBBY_MP5: return "weapon_9mmAR";
+    case BOT_HOBBY_PISTOL: return "weapon_9mmhandgun";
+    case BOT_HOBBY_MAGNUM: return "weapon_357";
     case BOT_HOBBY_CROSSBOW: return "weapon_crossbow";
     case BOT_HOBBY_RPG: return "weapon_rpg";
     case BOT_HOBBY_GAUSS: return "weapon_gauss";
@@ -185,9 +195,15 @@ const char* HobbyWeaponClass(int hobby) {
     // GoldSrc's laser tripmine is exposed as weapon_tripmine.
     case BOT_HOBBY_TRIPMINE: return "weapon_tripmine";
     case BOT_HOBBY_EGON: return "weapon_egon";
+    case BOT_HOBBY_HORNETGUN: return "weapon_hornetgun";
+    case BOT_HOBBY_DISPLACER: return "weapon_displacer";
+    case BOT_HOBBY_HANDGRENADE: return "weapon_handgrenade";
+    case BOT_HOBBY_SATCHEL: return "weapon_satchel";
+    case BOT_HOBBY_SNARK: return "weapon_snark";
     case BOT_HOBBY_GRAVGUN: return "weapon_gravgun";
     case BOT_HOBBY_PORTALGUN: return "weapon_portalgun";
     case BOT_HOBBY_GATEOFBABYLON: return "weapon_gateofbabylon";
+    case BOT_HOBBY_BIG_COCK: return "weapon_big_cock";
     default: return nullptr;
     }
 }
@@ -209,19 +225,31 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
     // saturation in ordinary matches.
     state.hobbyWeapon = BOT_HOBBY_NONE;
     if (CVAR_GET_FLOAT("gm_bot_hobby_enabled") != 0.0f) {
-        const int roll = g_engfuncs.pfnRandomLong(1, 100);
-        if (roll <= 25) state.hobbyWeapon = BOT_HOBBY_NONE;
-        else if (roll <= 37) state.hobbyWeapon = BOT_HOBBY_SHOTGUN;
-        else if (roll <= 49) state.hobbyWeapon = BOT_HOBBY_MP5;
-        else if (roll <= 57) state.hobbyWeapon = BOT_HOBBY_CROSSBOW;
-        else if (roll <= 65) state.hobbyWeapon = BOT_HOBBY_RPG;
-        else if (roll <= 72) state.hobbyWeapon = BOT_HOBBY_GAUSS;
-        else if (roll <= 82) state.hobbyWeapon = BOT_HOBBY_AR2;
-        else if (roll <= 87) state.hobbyWeapon = BOT_HOBBY_TRIPMINE;
-        else if (roll <= 92) state.hobbyWeapon = BOT_HOBBY_EGON;
-        else if (roll <= 96) state.hobbyWeapon = BOT_HOBBY_GRAVGUN;
-        else if (roll <= 98) state.hobbyWeapon = BOT_HOBBY_GATEOFBABYLON;
-        else state.hobbyWeapon = BOT_HOBBY_PORTALGUN;
+        struct HobbyChoice { int hobby; int weight; };
+        static const HobbyChoice choices[] = {
+            {BOT_HOBBY_NONE, 20},
+            {BOT_HOBBY_SHOTGUN, 9}, {BOT_HOBBY_MP5, 10},
+            {BOT_HOBBY_PISTOL, 7}, {BOT_HOBBY_MAGNUM, 5},
+            {BOT_HOBBY_CROSSBOW, 6}, {BOT_HOBBY_RPG, 7},
+            {BOT_HOBBY_GAUSS, 5}, {BOT_HOBBY_AR2, 8},
+            {BOT_HOBBY_TRIPMINE, 6}, {BOT_HOBBY_EGON, 4},
+            {BOT_HOBBY_HORNETGUN, 4}, {BOT_HOBBY_DISPLACER, 3},
+            {BOT_HOBBY_HANDGRENADE, 3}, {BOT_HOBBY_SATCHEL, 2},
+            {BOT_HOBBY_SNARK, 2}, {BOT_HOBBY_GRAVGUN, 2},
+            {BOT_HOBBY_GATEOFBABYLON, 1}, {BOT_HOBBY_PORTALGUN, 1},
+            {BOT_HOBBY_BIG_COCK, 2}
+        };
+        int totalWeight = 0;
+        for (unsigned int i = 0; i < sizeof(choices) / sizeof(choices[0]); ++i)
+            totalWeight += choices[i].weight;
+        int roll = g_engfuncs.pfnRandomLong(1, totalWeight);
+        for (unsigned int i = 0; i < sizeof(choices) / sizeof(choices[0]); ++i) {
+            roll -= choices[i].weight;
+            if (roll <= 0) {
+                state.hobbyWeapon = choices[i].hobby;
+                break;
+            }
+        }
     }
 
     state.hobbySkill = state.hobbyWeapon == BOT_HOBBY_NONE
@@ -783,15 +811,23 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         switch (state.hobbyWeapon) {
         case BOT_HOBBY_SHOTGUN:
         case BOT_HOBBY_GRAVGUN: preferredRange = 260.0f; break;
+        case BOT_HOBBY_PISTOL: preferredRange = 480.0f; break;
+        case BOT_HOBBY_MAGNUM: preferredRange = 600.0f; break;
         case BOT_HOBBY_MP5:
         case BOT_HOBBY_AR2: preferredRange = 620.0f; break;
         case BOT_HOBBY_CROSSBOW: preferredRange = 760.0f; break;
         case BOT_HOBBY_RPG: preferredRange = 650.0f; break;
         case BOT_HOBBY_GAUSS: preferredRange = 850.0f; break;
         case BOT_HOBBY_TRIPMINE: preferredRange = 320.0f; break;
-        case BOT_HOBBY_EGON: preferredRange = 450.0f; break;
+        case BOT_HOBBY_EGON:
+        case BOT_HOBBY_HORNETGUN: preferredRange = 450.0f; break;
+        case BOT_HOBBY_DISPLACER: preferredRange = 700.0f; break;
+        case BOT_HOBBY_HANDGRENADE:
+        case BOT_HOBBY_SATCHEL:
+        case BOT_HOBBY_SNARK: preferredRange = 500.0f; break;
         case BOT_HOBBY_PORTALGUN: preferredRange = 800.0f; break;
-        case BOT_HOBBY_GATEOFBABYLON: preferredRange = 600.0f; break;
+        case BOT_HOBBY_GATEOFBABYLON:
+        case BOT_HOBBY_BIG_COCK: preferredRange = 600.0f; break;
         default: preferredRange = 700.0f; break;
         }
         if (horizontalDistance > preferredRange + 120.0f)
