@@ -293,6 +293,7 @@ struct CombatSituation {
     float averageEnemySpeed;
     float nearestDistance;
     float targetDistance;
+    bool friendlyNearTarget;
 };
 
 bool IsHostilePlayer(CBasePlayer* observer, CBasePlayer* candidate) {
@@ -347,8 +348,13 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
             if (!candidate || candidate == bot || !IsValidPlayer(candidate))
                 continue;
             CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
-            if (!candidatePlayer || !IsHostilePlayer(observer, candidatePlayer))
+            if (!candidatePlayer)
                 continue;
+            if (!IsHostilePlayer(observer, candidatePlayer)) {
+                if (primaryTarget && DistanceSquared(primaryTarget->v.origin, candidate->v.origin) < 520.0f * 520.0f)
+                    situation.friendlyNearTarget = true;
+                continue;
+            }
             AddSituationEnemy(situation, candidate, bot->v.origin, primaryTarget);
         }
     }
@@ -614,6 +620,25 @@ float EvaluateFireMode(const WeaponParameters& params, bool altMode) {
     return configuredDamage * bullets * precisionFactor * rangeFactor / cycle;
 }
 
+float WeaponPickupTier(const char* classname) {
+    if (!classname)
+        return 1.0f;
+    if (!std::strcmp(classname, "weapon_ar2") ||
+        !std::strcmp(classname, "weapon_gravgun") ||
+        !std::strcmp(classname, "weapon_gateofbabylon") ||
+        !std::strcmp(classname, "weapon_portalgun"))
+        return 1.55f;
+    if (!std::strcmp(classname, "weapon_gauss") ||
+        !std::strcmp(classname, "weapon_rpg") ||
+        !std::strcmp(classname, "weapon_egon") ||
+        !std::strcmp(classname, "weapon_displacer"))
+        return 1.35f;
+    if (!std::strcmp(classname, "weapon_crossbow") ||
+        !std::strcmp(classname, "weapon_big_cock"))
+        return 1.20f;
+    return 1.0f;
+}
+
 float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& situation) {
     if (!weapon)
         return -1.0f;
@@ -638,6 +663,8 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
             score *= 0.72f;
         if (situation.fastestEnemy > 260.0f)
             score *= 1.22f;
+        if (situation.friendlyNearTarget)
+            score *= 0.38f;
     } else if (!std::strcmp(classname, "weapon_gauss")) {
         if (singleTarget)
             score *= 2.35f;
@@ -702,8 +729,9 @@ void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
             worldWeapon->IsLockedByMaster())
             continue;
         const float distance = std::sqrt(DistanceSquared(state.entity->v.origin, worldEntity->pev->origin));
-        const float score = EvaluateWeapon(worldWeapon, situation) /
-            (1.0f + distance / 900.0f);
+        const char* worldClass = STRING(worldWeapon->pev->classname);
+        const float score = EvaluateWeapon(worldWeapon, situation) *
+            WeaponPickupTier(worldClass) / (1.0f + distance / 900.0f);
         if (score > bestPickupScore) {
             bestPickupScore = score;
             state.pickupTarget = worldEntity->edict();
@@ -724,7 +752,8 @@ bool UpdatePickupMovement(BotState& state, CBasePlayer* player, float now,
     edict_t* target = state.pickupTarget;
     if (!target || target->free || !target->pvPrivateData || !target->v.classname)
         return false;
-    CBasePlayerWeapon* weapon = (CBasePlayerWeapon*)CBaseEntity::Instance(&target->v)->MyWeaponPointer();
+    CBaseEntity* pickupEntity = CBaseEntity::Instance(&target->v);
+    CBasePlayerWeapon* weapon = pickupEntity ? pickupEntity->MyWeaponPointer() : nullptr;
     if (!weapon || weapon->m_pPlayer || !weapon->CanShowObjectHint() || weapon->IsLockedByMaster()) {
         state.pickupTarget = nullptr;
         return false;
