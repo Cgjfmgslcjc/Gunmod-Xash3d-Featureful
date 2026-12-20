@@ -22,6 +22,8 @@ extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <dirent.h>
+#include <sys/stat.h>
 
 extern qboolean ClientConnect(edict_t* entity, const char* name, const char* address, char rejectReason[128]);
 extern void ClientPutInServer(edict_t* entity);
@@ -110,7 +112,122 @@ bool g_aiPaused = false;
 float g_lastGlobalTime = -1.0f;
 float g_nextBotQuotaRetry = 0.0f;
 unsigned int g_botSerial = 0;
+
 int g_generatedName = 1;
+
+// Player models are selected from the active game's loose models/player
+// directory. The engine VFS is used to validate each candidate, so a model
+// must also be visible to Xash before it can be assigned to a fake client.
+const int MAX_BOT_PLAYER_MODELS = 128;
+char g_botPlayerModels[MAX_BOT_PLAYER_MODELS][32] = {};
+int g_botPlayerModelCount = 0;
+bool g_botPlayerModelsScanned = false;
+
+void ScanBotPlayerModels() {
+    if (g_botPlayerModelsScanned)
+        return;
+    g_botPlayerModelsScanned = true;
+
+    if (!g_engfuncs.pfnGetGameDir || !g_engfuncs.pfnLoadFileForMe ||
+        !g_engfuncs.pfnFreeFile)
+        return;
+
+    char gameDir[512] = {};
+    g_engfuncs.pfnGetGameDir(gameDir);
+    gameDir[sizeof(gameDir) - 1] = '\0';
+    if (!gameDir[0])
+        return;
+
+    char playerDir[640] = {};
+    std::snprintf(playerDir, sizeof(playerDir), "%s/models/player", gameDir);
+    DIR* directory = opendir(playerDir);
+    if (!directory)
+        return;
+
+    struct dirent* entry = nullptr;
+    while ((entry = readdir(directory)) != nullptr &&
+           g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS) {
+        const char* name = entry->d_name;
+        if (!name[0] || name[0] == '.' || std::strlen(name) >= sizeof(g_botPlayerModels[0]))
+            continue;
+
+        char modelDir[768] = {};
+        std::snprintf(modelDir, sizeof(modelDir), "%s/%s", playerDir, name);
+        struct stat info;
+        if (stat(modelDir, &info) != 0 || !S_ISDIR(info.st_mode))
+            continue;
+
+        char modelPath[800] = {};
+        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl", name, name);
+        int modelLength = 0;
+        byte* modelData = g_engfuncs.pfnLoadFileForMe(modelPath, &modelLength);
+        if (!modelData || modelLength <= 0) {
+            if (modelData)
+                g_engfuncs.pfnFreeFile(modelData);
+            continue;
+        }
+        g_engfuncs.pfnFreeFile(modelData);
+
+        bool duplicate = false;
+        for (int i = 0; i < g_botPlayerModelCount; ++i) {
+            if (!std::strcmp(g_botPlayerModels[i], name)) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (!duplicate)
+            std::snprintf(g_botPlayerModels[g_botPlayerModelCount++],
+                sizeof(g_botPlayerModels[0]), "%s", name);
+    }
+    closedir(directory);
+
+    // Keep the stock model as a deterministic fallback even when the game
+    // directory cannot be enumerated (for example, packed-only installations).
+    if (g_botPlayerModelCount == 0) {
+        std::snprintf(g_botPlayerModels[g_botPlayerModelCount++],
+            sizeof(g_botPlayerModels[0]), "gordon");
+    }
+}
+
+const char* ChooseBotPlayerModel() {
+    ScanBotPlayerModels();
+    if (g_botPlayerModelCount <= 0)
+        return "gordon";
+
+    bool available[MAX_BOT_PLAYER_MODELS] = {};
+    int availableCount = 0;
+    for (int i = 0; i < g_botPlayerModelCount; ++i) {
+        bool inUse = false;
+        for (int slot = 0; slot < MAX_GUNMOD_BOTS; ++slot) {
+            edict_t* other = g_bots[slot].entity;
+            if (!other || other->free)
+                continue;
+            char* otherInfo = g_engfuncs.pfnGetInfoKeyBuffer(other);
+            const char* otherModel = otherInfo
+                ? g_engfuncs.pfnInfoKeyValue(otherInfo, "model") : nullptr;
+            if (otherModel && !std::strcmp(otherModel, g_botPlayerModels[i])) {
+                inUse = true;
+                break;
+            }
+        }
+        if (!inUse) {
+            available[i] = true;
+            ++availableCount;
+        }
+    }
+
+    // Prefer a model not already used by another bot; reuse only when the
+    // available model pool is smaller than the current bot population.
+    int pick = g_engfuncs.pfnRandomLong(0,
+        (availableCount > 0 ? availableCount : g_botPlayerModelCount) - 1);
+    for (int i = 0; i < g_botPlayerModelCount; ++i) {
+        if (availableCount > 0 && !available[i])
+            continue;
+        if (pick-- == 0)
+            return g_botPlayerModels[i];
+    }
+    return "gordon";
+}
 
 cvar_t gm_bot_quota = {"gm_bot_quota", "0", FCVAR_SERVER};
 cvar_t gm_bot_skill = {"gm_bot_skill", "3", FCVAR_SERVER};
@@ -352,7 +469,8 @@ bool CreateBot(const char* requestedName) {
     char* info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
     if (info) {
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("name"), name);
-        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), const_cast<char*>("gordon"));
+        const char* botModel = ChooseBotPlayerModel();
+        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), const_cast<char*>(botModel));
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("topcolor"), const_cast<char*>("0"));
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("bottomcolor"), const_cast<char*>("0"));
     }
