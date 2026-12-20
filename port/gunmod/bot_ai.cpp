@@ -33,10 +33,17 @@ const float BOT_MAX_SIGHT = 2048.0f;
 
 enum BotHobby {
     BOT_HOBBY_NONE = 0,
-    BOT_HOBBY_CROSSBOW = 1,
-    BOT_HOBBY_RPG = 2,
-    BOT_HOBBY_GAUSS = 3,
-    BOT_HOBBY_PORTALGUN = 4
+    BOT_HOBBY_SHOTGUN,
+    BOT_HOBBY_MP5,
+    BOT_HOBBY_CROSSBOW,
+    BOT_HOBBY_RPG,
+    BOT_HOBBY_GAUSS,
+    BOT_HOBBY_AR2,
+    BOT_HOBBY_TRIPMINE,
+    BOT_HOBBY_EGON,
+    BOT_HOBBY_GRAVGUN,
+    BOT_HOBBY_PORTALGUN,
+    BOT_HOBBY_GATEOFBABYLON
 };
 
 struct BotState {
@@ -169,10 +176,18 @@ void ResetState(BotState& state, edict_t* entity) {
 
 const char* HobbyWeaponClass(int hobby) {
     switch (hobby) {
+    case BOT_HOBBY_SHOTGUN: return "weapon_shotgun";
+    case BOT_HOBBY_MP5: return "weapon_9mmAR";
     case BOT_HOBBY_CROSSBOW: return "weapon_crossbow";
     case BOT_HOBBY_RPG: return "weapon_rpg";
     case BOT_HOBBY_GAUSS: return "weapon_gauss";
+    case BOT_HOBBY_AR2: return "weapon_ar2";
+    // GoldSrc's laser tripmine is exposed as weapon_tripmine.
+    case BOT_HOBBY_TRIPMINE: return "weapon_tripmine";
+    case BOT_HOBBY_EGON: return "weapon_egon";
+    case BOT_HOBBY_GRAVGUN: return "weapon_gravgun";
     case BOT_HOBBY_PORTALGUN: return "weapon_portalgun";
+    case BOT_HOBBY_GATEOFBABYLON: return "weapon_gateofbabylon";
     default: return nullptr;
     }
 }
@@ -185,19 +200,38 @@ bool IsPreferredWeapon(const BotState& state, const CBasePlayerWeapon* weapon) {
 }
 
 void AssignBotHobby(BotState& state, CBasePlayer* player) {
-    if (!player || CVAR_GET_FLOAT("gm_bot_hobby_enabled") == 0.0f)
+    if (!player)
         return;
-    // Glock is deliberately absent: hobbies are assigned to advanced weapons
-    // with distinct combat and mobility roles.
-    // Keep portal specialists uncommon; most bots should fight with direct-damage weapons.
-    const int hobbyRoll = g_engfuncs.pfnRandomLong(1, 100);
-    state.hobbyWeapon = hobbyRoll <= 32 ? BOT_HOBBY_CROSSBOW :
-        (hobbyRoll <= 60 ? BOT_HOBBY_RPG :
-         (hobbyRoll <= 90 ? BOT_HOBBY_GAUSS : BOT_HOBBY_PORTALGUN));
-    state.hobbySkill = g_engfuncs.pfnRandomFloat(1.25f, 1.65f);
 
+    // A quarter of bots have no fixed weapon specialty. The remaining
+    // distribution covers ordinary HL weapons and Gunmod extensions.
+    // Portal specialists are intentionally rare to prevent portal-gun
+    // saturation in ordinary matches.
+    state.hobbyWeapon = BOT_HOBBY_NONE;
+    if (CVAR_GET_FLOAT("gm_bot_hobby_enabled") != 0.0f) {
+        const int roll = g_engfuncs.pfnRandomLong(1, 100);
+        if (roll <= 25) state.hobbyWeapon = BOT_HOBBY_NONE;
+        else if (roll <= 37) state.hobbyWeapon = BOT_HOBBY_SHOTGUN;
+        else if (roll <= 49) state.hobbyWeapon = BOT_HOBBY_MP5;
+        else if (roll <= 57) state.hobbyWeapon = BOT_HOBBY_CROSSBOW;
+        else if (roll <= 65) state.hobbyWeapon = BOT_HOBBY_RPG;
+        else if (roll <= 72) state.hobbyWeapon = BOT_HOBBY_GAUSS;
+        else if (roll <= 82) state.hobbyWeapon = BOT_HOBBY_AR2;
+        else if (roll <= 87) state.hobbyWeapon = BOT_HOBBY_TRIPMINE;
+        else if (roll <= 92) state.hobbyWeapon = BOT_HOBBY_EGON;
+        else if (roll <= 96) state.hobbyWeapon = BOT_HOBBY_GRAVGUN;
+        else if (roll <= 98) state.hobbyWeapon = BOT_HOBBY_GATEOFBABYLON;
+        else state.hobbyWeapon = BOT_HOBBY_PORTALGUN;
+    }
+
+    state.hobbySkill = state.hobbyWeapon == BOT_HOBBY_NONE
+        ? 1.0f : g_engfuncs.pfnRandomFloat(1.15f, 1.55f);
+
+    // Hobbies influence preference, not free inventory grants. Only grant
+    // the preferred weapon occasionally, preserving normal map pickup flow.
     const int spawnChance = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_hobby_spawn_chance")), 0, 100);
-    if (g_engfuncs.pfnRandomLong(1, 100) <= spawnChance) {
+    if (state.hobbyWeapon != BOT_HOBBY_NONE &&
+        g_engfuncs.pfnRandomLong(1, 100) <= spawnChance) {
         const char* classname = HobbyWeaponClass(state.hobbyWeapon);
         if (classname) {
             player->GiveNamedItem(classname);
@@ -745,8 +779,21 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     const bool hobbyWeapon = !superMode && combatPlayer &&
         IsPreferredWeapon(state, combatPlayer->m_pActiveItem);
     if (hobbyWeapon) {
-        const float preferredRange = state.hobbyWeapon == BOT_HOBBY_CROSSBOW ? 760.0f :
-            (state.hobbyWeapon == BOT_HOBBY_RPG ? 650.0f : 850.0f);
+        float preferredRange = 700.0f;
+        switch (state.hobbyWeapon) {
+        case BOT_HOBBY_SHOTGUN:
+        case BOT_HOBBY_GRAVGUN: preferredRange = 260.0f; break;
+        case BOT_HOBBY_MP5:
+        case BOT_HOBBY_AR2: preferredRange = 620.0f; break;
+        case BOT_HOBBY_CROSSBOW: preferredRange = 760.0f; break;
+        case BOT_HOBBY_RPG: preferredRange = 650.0f; break;
+        case BOT_HOBBY_GAUSS: preferredRange = 850.0f; break;
+        case BOT_HOBBY_TRIPMINE: preferredRange = 320.0f; break;
+        case BOT_HOBBY_EGON: preferredRange = 450.0f; break;
+        case BOT_HOBBY_PORTALGUN: preferredRange = 800.0f; break;
+        case BOT_HOBBY_GATEOFBABYLON: preferredRange = 600.0f; break;
+        default: preferredRange = 700.0f; break;
+        }
         if (horizontalDistance > preferredRange + 120.0f)
             forwardMove = BOT_MOVE_SPEED * 0.72f;
         else if (horizontalDistance < preferredRange - 120.0f)
@@ -1073,8 +1120,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
         if (!worldWeapon || worldWeapon->m_pPlayer || !worldWeapon->CanShowObjectHint() ||
             worldWeapon->IsLockedByMaster())
             continue;
-        if (!state.superMode && !IsPreferredWeapon(state, worldWeapon))
-            continue;
+        // Every bot may collect useful weapons. A matching specialty only
+        // adds a preference bonus; it never blocks other weapon pickups.
         const float distance = std::sqrt(DistanceSquared(state.entity->v.origin, worldEntity->pev->origin));
         const char* worldClass = STRING(worldWeapon->pev->classname);
         const float hobbyFactor = (!state.superMode && IsPreferredWeapon(state, worldWeapon))
@@ -1834,8 +1881,7 @@ void ThinkBot(BotState& state, float now) {
         DistanceSquared(bot->v.origin, state.pickupTarget->v.origin) < 420.0f * 420.0f;
     const bool enemyIsDistant = !state.enemy || state.enemy->free ||
         DistanceSquared(bot->v.origin, state.enemy->v.origin) > 650.0f * 650.0f;
-    const bool canSeekPreferredPickup = superMode || state.hobbyWeapon != BOT_HOBBY_NONE;
-    const bool pursuingPickup = canSeekPreferredPickup &&
+    const bool pursuingPickup =
         (!state.enemy || (pickupIsNearby && enemyIsDistant)) &&
         UpdatePickupMovement(state, player, now, forwardMove, sideMove, buttons, viewAngles);
     if (!pursuingPickup)
