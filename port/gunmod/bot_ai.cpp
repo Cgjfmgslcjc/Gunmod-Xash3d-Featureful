@@ -35,7 +35,8 @@ enum BotHobby {
     BOT_HOBBY_NONE = 0,
     BOT_HOBBY_CROSSBOW = 1,
     BOT_HOBBY_RPG = 2,
-    BOT_HOBBY_GAUSS = 3
+    BOT_HOBBY_GAUSS = 3,
+    BOT_HOBBY_PORTALGUN = 4
 };
 
 struct BotState {
@@ -161,6 +162,7 @@ const char* HobbyWeaponClass(int hobby) {
     case BOT_HOBBY_CROSSBOW: return "weapon_crossbow";
     case BOT_HOBBY_RPG: return "weapon_rpg";
     case BOT_HOBBY_GAUSS: return "weapon_gauss";
+    case BOT_HOBBY_PORTALGUN: return "weapon_portalgun";
     default: return nullptr;
     }
 }
@@ -177,7 +179,7 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
         return;
     // Glock is deliberately absent: hobbies are only assigned to these three
     // advanced weapons with distinct combat roles.
-    state.hobbyWeapon = g_engfuncs.pfnRandomLong(BOT_HOBBY_CROSSBOW, BOT_HOBBY_GAUSS);
+    state.hobbyWeapon = g_engfuncs.pfnRandomLong(BOT_HOBBY_CROSSBOW, BOT_HOBBY_PORTALGUN);
     state.hobbySkill = g_engfuncs.pfnRandomFloat(1.25f, 1.65f);
 
     const int spawnChance = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_hobby_spawn_chance")), 0, 100);
@@ -968,6 +970,11 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
     } else if (!std::strcmp(classname, "weapon_crossbow")) {
         if (singleTarget && situation.targetDistance > 500.0f)
             score *= 1.35f;
+    } else if (!std::strcmp(classname, "weapon_portalgun")) {
+        // The portal gun is a mobility weapon, not a hitscan damage weapon.
+        // Keep it highly desirable at long range and let the portal assault
+        // controller hand off to the crowbar once the bot reaches melee range.
+        score = situation.targetDistance > 520.0f ? 150.0f : 0.8f;
     }
 
     // JSON-backed priority and fire parameters are sampled on every pass,
@@ -1195,7 +1202,7 @@ bool PredictPortalLanding(edict_t* bot, const Vector& origin,
         Vector point = origin + velocity * t;
         point.z -= 0.5f * gravity * t * t;
         TraceResult path;
-        UTIL_TraceHull(previous, point, dont_ignore_monsters, 1, bot, &path);
+        UTIL_TraceHull(previous, point, ignore_monsters, 1, bot, &path);
         if (path.fStartSolid || path.fAllSolid)
             return false;
         if (path.flFraction < 0.995f)
