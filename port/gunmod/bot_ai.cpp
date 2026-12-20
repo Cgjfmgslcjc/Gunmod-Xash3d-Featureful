@@ -8,6 +8,13 @@
 #include "skill.h"
 #include "gateofbabylon.h"
 
+extern bool GunmodPortalGun_GetBotPortalState(CBasePlayer* player,
+    Vector& blueOrigin, Vector& blueNormal, bool& bluePlaced,
+    Vector& orangeOrigin, Vector& orangeNormal, bool& orangePlaced);
+extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
+    const Vector& entryVelocity, const Vector& entryForward,
+    Vector& exitOrigin, Vector& exitVelocity, Vector& exitForward);
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -53,6 +60,16 @@ struct BotState {
     float gaussJumpCooldown;
     float nextKZStrafe;
     int gaussJumpStage;
+    int portalStage;
+    int portalCrowbarThrows;
+    float portalDeadline;
+    float portalCrowbarNextThrow;
+    Vector portalEntryOrigin;
+    Vector portalExitOrigin;
+    Vector portalPredictedExit;
+    Vector portalPredictedLanding;
+    Vector portalPlanOrigin;
+    edict_t* portalTarget;
     float lastProgressCheck;
     Vector lastOrigin;
     int stuckCount;
@@ -1074,6 +1091,419 @@ bool UpdatePickupMovement(BotState& state, CBasePlayer* player, float now,
     return true;
 }
 
+
+CBasePlayerWeapon* FindBotWeapon(CBasePlayer* player, const char* classname)
+{
+    if (!player || !classname)
+        return nullptr;
+    for (int i = 0; i < MAX_WEAPONS; ++i)
+    {
+        CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[i];
+        if (weapon && weapon->pev && weapon->pev->classname &&
+            !std::strcmp(STRING(weapon->pev->classname), classname))
+            return weapon;
+    }
+    return nullptr;
+}
+
+bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
+                    Vector& aimAngles, Vector& hitPoint)
+{
+    if (!bot || !enemy)
+        return false;
+    const Vector start = bot->v.origin + bot->v.view_ofs;
+    Vector toEnemy = enemy->v.origin + enemy->v.view_ofs * 0.55f - start;
+    const float targetDistance = std::sqrt(toEnemy.x * toEnemy.x + toEnemy.y * toEnemy.y);
+    if (targetDistance < 1.0f)
+        return false;
+    const float baseYaw = std::atan2(toEnemy.y, toEnemy.x);
+    static const float yawOffsets[] = {0.0f, -18.0f, 18.0f, -36.0f, 36.0f, -58.0f, 58.0f, -82.0f, 82.0f};
+    float bestScore = 1.0e30f;
+    bool found = false;
+
+    for (unsigned int i = 0; i < sizeof(yawOffsets) / sizeof(yawOffsets[0]); ++i)
+    {
+        const float yaw = baseYaw + yawOffsets[i] * 0.01745329252f;
+        const Vector direction(std::cos(yaw), std::sin(yaw), 0.0f);
+        const float rayLength = entryWall ? 520.0f : 2600.0f;
+        const Vector end = start + direction * rayLength;
+        TraceResult trace;
+        UTIL_TraceLine(start, end, ignore_monsters, bot, &trace);
+        if (trace.fStartSolid || trace.flFraction >= 0.995f || !trace.pHit ||
+            trace.pHit->v.solid != SOLID_BSP)
+            continue;
+
+        const float distance = (trace.vecEndPos - start).Length();
+        if (std::fabs(trace.vecPlaneNormal.z) > 0.42f)
+            continue;
+
+        float score = 0.0f;
+        if (entryWall)
+        {
+            if (distance < 115.0f || distance > 430.0f)
+                continue;
+            score = std::fabs(distance - 245.0f) + std::fabs(yawOffsets[i]) * 1.8f;
+        }
+        else
+        {
+            const Vector fromEnemy = trace.vecEndPos - enemy->v.origin;
+            const float enemyDistance = fromEnemy.Length();
+            const float projection = fromEnemy.x * toEnemy.x / targetDistance +
+                                     fromEnemy.y * toEnemy.y / targetDistance;
+            // The destination must be beyond the target, so the exit faces
+            // back into the target's side of the room rather than behind a wall.
+            if (projection < targetDistance * 0.42f || enemyDistance < 100.0f ||
+                enemyDistance > 820.0f)
+                continue;
+            const Vector exitSide = trace.vecEndPos + trace.vecPlaneNormal * 64.0f;
+            TraceResult targetSight;
+            UTIL_TraceLine(exitSide, enemy->v.origin + enemy->v.view_ofs * 0.55f,
+                dont_ignore_monsters, bot, &targetSight);
+            if (targetSight.flFraction < 0.98f && targetSight.pHit != enemy)
+                continue;
+            score = enemyDistance + std::fabs(yawOffsets[i]) * 2.0f;
+        }
+
+        if (!found || score < bestScore)
+        {
+            found = true;
+            bestScore = score;
+            hitPoint = trace.vecEndPos;
+            const Vector directionToHit = trace.vecEndPos - start;
+            g_engfuncs.pfnVecToAngles(&directionToHit.x, &aimAngles.x);
+            aimAngles.x = -aimAngles.x;
+            aimAngles.z = 0.0f;
+        }
+    }
+    return found;
+}
+
+bool PredictPortalLanding(edict_t* bot, const Vector& origin,
+                          const Vector& velocity, Vector& landing)
+{
+    if (!bot)
+        return false;
+    float gravity = CVAR_GET_FLOAT("sv_gravity");
+    if (gravity < 1.0f)
+        gravity = 800.0f;
+    gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
+
+    Vector previous = origin;
+    for (float t = 0.10f; t <= 1.30f; t += 0.10f)
+    {
+        Vector point = origin + velocity * t;
+        point.z -= 0.5f * gravity * t * t;
+        TraceResult path;
+        UTIL_TraceHull(previous, point, dont_ignore_monsters, 1, bot, &path);
+        if (path.fStartSolid || path.fAllSolid)
+            return false;
+        if (path.flFraction < 0.995f)
+        {
+            if (path.vecPlaneNormal[2] < 0.58f)
+                return false;
+            landing = path.vecEndPos;
+            return true;
+        }
+
+        const Vector floorStart = point + Vector(0, 0, 28);
+        const Vector floorEnd = point - Vector(0, 0, 190);
+        TraceResult floor;
+        UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters, bot, &floor);
+        if (floor.flFraction < 0.98f && floor.vecPlaneNormal[2] >= 0.58f)
+        {
+            const float drop = point.z - floor.vecEndPos.z;
+            if (drop >= -12.0f && drop <= 150.0f)
+            {
+                landing = floor.vecEndPos;
+                return true;
+            }
+        }
+        previous = point;
+    }
+    return false;
+}
+
+void ResetPortalAssault(BotState& state)
+{
+    state.portalStage = 0;
+    state.portalCrowbarThrows = 0;
+    state.portalDeadline = 0.0f;
+    state.portalCrowbarNextThrow = 0.0f;
+    state.portalTarget = nullptr;
+}
+
+bool TryRecoverThrownCrowbar(CBasePlayer* player, edict_t* bot)
+{
+    if (!player || !bot)
+        return false;
+    CBaseEntity* entity = nullptr;
+    while ((entity = UTIL_FindEntityInSphere(entity, bot->v.origin, 260.0f)) != nullptr)
+    {
+        if (!entity->pev || !entity->pev->classname ||
+            std::strcmp(STRING(entity->pev->classname), "weapon_crowbar") != 0)
+            continue;
+        CBasePlayerWeapon* weapon = entity->MyWeaponPointer();
+        if (!weapon || weapon->m_pPlayer || !weapon->CanShowObjectHint())
+            continue;
+        weapon->DefaultTouch(player);
+        return true;
+    }
+    return false;
+}
+
+// A portal assault is a real weapon-driven maneuver: the bot fires both
+// portals at BSP surfaces, predicts the transformed exit trajectory, walks
+// into the entry portal, then transitions into a crowbar execution routine.
+bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
+                         float& forwardMove, float& sideMove,
+                         unsigned short& buttons, Vector& viewAngles)
+{
+    edict_t* bot = state.entity;
+    edict_t* enemy = state.enemy;
+    if (!bot || !player || !enemy || enemy->free || enemy->v.deadflag != DEAD_NO ||
+        enemy->v.health <= 0.0f)
+    {
+        if (state.portalStage)
+            ResetPortalAssault(state);
+        return false;
+    }
+
+    if (state.portalTarget != enemy)
+    {
+        ResetPortalAssault(state);
+        state.portalTarget = enemy;
+    }
+
+    const float enemyDistance = std::sqrt(DistanceSquared(bot->v.origin, enemy->v.origin));
+    CBasePlayerWeapon* portalWeapon = FindBotWeapon(player, "weapon_portalgun");
+    if (!portalWeapon)
+    {
+        ResetPortalAssault(state);
+        return false;
+    }
+
+    if (state.portalStage == 0)
+    {
+        if (enemyDistance < 520.0f)
+            return false;
+        state.portalStage = 1;
+        state.portalDeadline = now + 1.8f;
+        state.portalPlanOrigin = bot->v.origin;
+    }
+
+    Vector blueOrigin, blueNormal, orangeOrigin, orangeNormal;
+    bool bluePlaced = false;
+    bool orangePlaced = false;
+    if (!GunmodPortalGun_GetBotPortalState(player, blueOrigin, blueNormal, bluePlaced,
+            orangeOrigin, orangeNormal, orangePlaced))
+    {
+        ResetPortalAssault(state);
+        return false;
+    }
+
+    if (state.portalStage == 1 || state.portalStage == 2)
+    {
+        if (state.portalStage == 1 && bluePlaced)
+            state.portalStage = 2;
+        else if (state.portalStage == 2 && orangePlaced)
+            state.portalStage = 3;
+        else if (now > state.portalDeadline)
+        {
+            ResetPortalAssault(state);
+            return false;
+        }
+        else
+        {
+            if (player->m_pActiveItem != portalWeapon)
+            {
+                player->SwitchWeapon(portalWeapon);
+                return true;
+            }
+            Vector shotAngles;
+            Vector wallPoint;
+            const bool entryShot = state.portalStage == 1;
+            if (!FindPortalWall(bot, enemy, entryShot, shotAngles, wallPoint))
+            {
+                ResetPortalAssault(state);
+                return false;
+            }
+            viewAngles = shotAngles;
+            buttons = entryShot ? IN_ATTACK : IN_ATTACK2;
+            state.portalDeadline = now + 1.8f;
+            state.portalStage = entryShot ? 11 : 21;
+            return true;
+        }
+    }
+
+    if (state.portalStage == 11)
+    {
+        if (bluePlaced)
+            state.portalStage = 2;
+        else if (now > state.portalDeadline)
+        {
+            ResetPortalAssault(state);
+            return false;
+        }
+        else
+            return true;
+    }
+    if (state.portalStage == 21)
+    {
+        if (orangePlaced)
+            state.portalStage = 3;
+        else if (now > state.portalDeadline)
+        {
+            ResetPortalAssault(state);
+            return false;
+        }
+        else
+            return true;
+    }
+
+    if (state.portalStage == 3)
+    {
+        Vector toEntry = blueOrigin - bot->v.origin;
+        toEntry.z = 0.0f;
+        if (toEntry.Length() < 1.0f)
+            return false;
+        const Vector entryForward = toEntry.Normalize();
+        const Vector entryVelocity = entryForward * BOT_MOVE_SPEED;
+        Vector exitVelocity;
+        Vector exitForward;
+        if (!GunmodPortalGun_PredictBotExit(player, entryVelocity, entryForward,
+                state.portalPredictedExit, exitVelocity, exitForward) ||
+            DistanceSquared(state.portalPredictedExit, enemy->v.origin) > 760.0f * 760.0f ||
+            !PredictPortalLanding(bot, state.portalPredictedExit, exitVelocity,
+                state.portalPredictedLanding) ||
+            DistanceSquared(state.portalPredictedLanding, enemy->v.origin) > 900.0f * 900.0f)
+        {
+            ResetPortalAssault(state);
+            return false;
+        }
+
+        // Do not commit to a portal route if its predicted exit has no clear
+        // sightline to the target; the bot would emerge facing a dead end.
+        TraceResult exitSight;
+        UTIL_TraceLine(state.portalPredictedExit + Vector(0, 0, 30),
+            enemy->v.origin + enemy->v.view_ofs * 0.55f,
+            dont_ignore_monsters, bot, &exitSight);
+        if (exitSight.flFraction < 0.98f && exitSight.pHit != enemy)
+        {
+            ResetPortalAssault(state);
+            return false;
+        }
+        state.portalEntryOrigin = blueOrigin;
+        state.portalExitOrigin = orangeOrigin;
+        state.portalStage = 4;
+        state.portalDeadline = now + 5.0f;
+    }
+
+    if (state.portalStage == 4)
+    {
+        const float fromStart = std::sqrt(DistanceSquared(bot->v.origin, state.portalPlanOrigin));
+        if (fromStart > 260.0f &&
+            DistanceSquared(bot->v.origin, state.portalPredictedExit) < 230.0f * 230.0f)
+        {
+            state.portalStage = 5;
+        }
+        else if (now > state.portalDeadline)
+        {
+            ResetPortalAssault(state);
+            return false;
+        }
+        else
+        {
+            Vector toPortal = state.portalEntryOrigin - bot->v.origin;
+            toPortal.z = 0.0f;
+            const float distance = toPortal.Length();
+            if (distance < 1.0f)
+                return false;
+            const Vector direction = toPortal / distance;
+            viewAngles.y = std::atan2(direction.y, direction.x) * 57.2957795f;
+            viewAngles.x = 0.0f;
+            viewAngles.z = 0.0f;
+            state.yaw = viewAngles.y;
+            // The wall is the intended contact surface. Keep advancing into
+            // the portal even when the ordinary wall-avoidance trace sees it.
+            forwardMove = distance > 90.0f ? BOT_MOVE_SPEED : BOT_MOVE_SPEED * 0.72f;
+            sideMove = 0.0f;
+            buttons = 0;
+            return true;
+        }
+    }
+
+    if (state.portalStage == 5)
+    {
+        if (enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f)
+        {
+            ResetPortalAssault(state);
+            return false;
+        }
+
+        const Vector eye = bot->v.origin + bot->v.view_ofs;
+        const Vector target = enemy->v.origin + enemy->v.view_ofs * 0.72f;
+        const Vector delta = target - eye;
+        g_engfuncs.pfnVecToAngles(&delta.x, &viewAngles.x);
+        viewAngles.x = -viewAngles.x;
+        viewAngles.z = 0.0f;
+        state.yaw = viewAngles.y;
+        const float distance = std::sqrt(DistanceSquared(bot->v.origin, enemy->v.origin));
+
+        CBasePlayerWeapon* crowbar = FindBotWeapon(player, "weapon_crowbar");
+        if (!crowbar)
+            TryRecoverThrownCrowbar(player, bot);
+        crowbar = FindBotWeapon(player, "weapon_crowbar");
+
+        if (distance > 104.0f)
+        {
+            forwardMove = ClampFloat((distance - 76.0f) * 1.25f, 110.0f, BOT_MOVE_SPEED);
+            sideMove = 0.0f;
+            buttons = 0;
+            if (crowbar && player->m_pActiveItem != crowbar)
+                player->SwitchWeapon(crowbar);
+            return true;
+        }
+
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        if (crowbar)
+        {
+            if (player->m_pActiveItem != crowbar)
+                player->SwitchWeapon(crowbar);
+
+            // The thrown crowbar deals a high, variable hit and its collision
+            // path creates a recoverable weapon pickup. Throw twice at most;
+            // if the target survives, finish with the ordinary melee swing.
+            if (state.portalCrowbarThrows < 2 && now >= state.portalCrowbarNextThrow)
+            {
+                buttons = IN_ATTACK2;
+                ++state.portalCrowbarThrows;
+                state.portalCrowbarNextThrow = now + 0.72f;
+            }
+            else
+            {
+                buttons = IN_ATTACK;
+            }
+        }
+        else
+        {
+            // If the thrown weapon is still travelling, let its pickup return.
+            // Fall back to the currently equipped weapon after a bounded wait.
+            if (now < state.portalCrowbarNextThrow + 1.6f &&
+                state.portalCrowbarThrows > 0)
+            {
+                buttons = 0;
+                TryRecoverThrownCrowbar(player, bot);
+                return true;
+            }
+            buttons = IN_ATTACK;
+        }
+        return true;
+    }
+
+    return false;
+}
+
 bool UpdateGaussJump(BotState& state, CBasePlayer* player, float now,
                      unsigned short& buttons, Vector& viewAngles,
                      float& forwardMove, float& sideMove) {
@@ -1169,7 +1599,8 @@ void ThinkBot(BotState& state, float now) {
             player->SwitchToBestWeapon();
     }
     if ((state.superMode || state.hobbyWeapon != BOT_HOBBY_NONE) &&
-        !state.gaussJumpStage && state.gaussChargeStart <= 0.0f)
+        !state.gaussJumpStage && state.gaussChargeStart <= 0.0f &&
+        state.portalStage == 0)
         SelectBotWeapon(player, state, now);
 
     if (!player->IsFullyAlive()) {
@@ -1196,9 +1627,11 @@ void ThinkBot(BotState& state, float now) {
     if (!pursuingPickup)
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
 
-    const bool gaussJumpAction = !pursuingPickup &&
+    const bool portalAssaultAction = !pursuingPickup &&
+        UpdatePortalAssault(state, player, now, forwardMove, sideMove, buttons, viewAngles);
+    const bool gaussJumpAction = !pursuingPickup && !portalAssaultAction &&
         UpdateGaussJump(state, player, now, buttons, viewAngles, forwardMove, sideMove);
-    if (superMode && !pursuingPickup && !gaussJumpAction) {
+    if (superMode && !pursuingPickup && !portalAssaultAction && !gaussJumpAction) {
         bool blocked = false;
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
@@ -1212,7 +1645,7 @@ void ThinkBot(BotState& state, float now) {
         } else {
             ApplyKZAirControl(state, now, forwardMove, sideMove, viewAngles);
         }
-    } else if (!superMode && !pursuingPickup && (bot->v.flags & FL_ONGROUND)) {
+    } else if (!superMode && !pursuingPickup && !portalAssaultAction && (bot->v.flags & FL_ONGROUND)) {
         // Ordinary bots do not bunny-hop or use advanced air strafing, but
         // they can clear a verified low obstacle instead of walking into it.
         bool blocked = false;
