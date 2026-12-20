@@ -2078,6 +2078,9 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         if (player->m_pActiveItem != portalWeapon)
         {
             player->SwitchWeapon(portalWeapon);
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+            buttons = 0;
             return true;
         }
         Vector shotAngles;
@@ -2314,8 +2317,11 @@ chain        if (enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f)
         sideMove = 0.0f;
         if (crowbar)
         {
-            if (player->m_pActiveItem != crowbar)
+            if (player->m_pActiveItem != crowbar) {
                 player->SwitchWeapon(crowbar);
+                buttons = 0;
+                return true;
+            }
 
             // The thrown crowbar deals a high, variable hit and its collision
             // path creates a recoverable weapon pickup. Throw twice at most;
@@ -2406,7 +2412,10 @@ bool UpdateGaussJump(BotState& state, CBasePlayer* player, float now,
                 !candidate->CanDeploy() || !candidate->IsUseable() || candidate->IsOutOfAmmo())
                 continue;
             player->SwitchWeapon(candidate);
-            return false;
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+            buttons = 0;
+            return true;
         }
         return false;
     }
