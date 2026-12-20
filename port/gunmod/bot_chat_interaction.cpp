@@ -649,7 +649,7 @@ void GunmodBotChat_Think()
         zhReply[(random >> 12) % (sizeof(zhReply) / sizeof(zhReply[0]))];
     // Occasionally play a recognizable multi-bot meme as a timed sequence.
     // The original two-line banter remains the default path.
-    if ((random % 100u) < 22u)
+    if (language == BotLanguage::Chinese && (random % 100u) < 22u)
     {
         const float gap = 1.65f;
         const unsigned int third = (second + 1u) % count;
