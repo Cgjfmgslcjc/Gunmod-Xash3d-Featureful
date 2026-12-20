@@ -1,4 +1,5 @@
 #pragma once
+#include "bot_panic_fall.h"
 
 namespace GunmodBot {
 
