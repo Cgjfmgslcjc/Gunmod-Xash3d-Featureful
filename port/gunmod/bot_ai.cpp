@@ -504,6 +504,7 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
     if (!bot || bot->free || !g_pGameRules || !gpGlobals)
         return situation;
     if (primaryTarget && (primaryTarget->free || !primaryTarget->pvPrivateData ||
+        (primaryTarget->v.flags & FL_NOTARGET) ||
         primaryTarget->v.deadflag != DEAD_NO || primaryTarget->v.health <= 0.0f))
         primaryTarget = nullptr;
     situation.targetDistance = primaryTarget
@@ -1830,6 +1831,7 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
                          unsigned short& buttons, Vector& viewAngles)
 {
     if (!player || !state.enemy || state.enemy->free ||
+        (state.enemy->v.flags & FL_NOTARGET) ||
         state.enemy->v.deadflag != DEAD_NO || state.enemy->v.health <= 0.0f)
         return false;
 
@@ -2035,8 +2037,9 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
 {
     edict_t* bot = state.entity;
     edict_t* enemy = state.enemy;
-    if (!bot || !player || !enemy || enemy->free || enemy->v.deadflag != DEAD_NO ||
-        enemy->v.health <= 0.0f)
+    if (!bot || !player || !enemy || enemy->free ||
+        (enemy->v.flags & FL_NOTARGET) ||
+        enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f)
     {
         if (state.portalStage)
             ResetPortalAssault(state);
