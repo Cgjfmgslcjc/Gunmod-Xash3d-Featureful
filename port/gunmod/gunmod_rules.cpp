@@ -415,10 +415,19 @@ Color3 GunmodHudColorfulColor(float time, int slot)
     }
     else if (mode == 1)
     {
-        // Cyan breathing: smoothly move between a dim and bright version.
-        r = static_cast<int>(20 * brightness);
-        g = static_cast<int>(190 * brightness);
-        b = static_cast<int>(255 * brightness);
+        // Smoothly cycle through the rainbow while independently breathing
+        // brightness, combining continuous hue changes with a soft pulse.
+        float p = phase;
+        p -= floorf(p / 6.0f) * 6.0f;
+        const int segment = static_cast<int>(p);
+        const int next = (segment + 1) % 6;
+        const float fraction = p - segment;
+        const float hueR = rainbow[segment][0] * (1.0f - fraction) + rainbow[next][0] * fraction;
+        const float hueG = rainbow[segment][1] * (1.0f - fraction) + rainbow[next][1] * fraction;
+        const float hueB = rainbow[segment][2] * (1.0f - fraction) + rainbow[next][2] * fraction;
+        r = static_cast<int>(hueR * brightness);
+        g = static_cast<int>(hueG * brightness);
+        b = static_cast<int>(hueB * brightness);
     }
     else if (mode == 2)
     {
