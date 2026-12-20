@@ -65,6 +65,7 @@ struct BotState {
     int portalCrowbarThrows;
     int portalChainCount;
     float portalDeadline;
+    float portalRetryAfter;
     float portalCrowbarNextThrow;
     Vector portalEntryOrigin;
     Vector portalExitOrigin;
@@ -464,9 +465,11 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
     TraceResult floor;
     UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters, bot, &floor);
     const float floorDelta = bot->v.origin.z - floor.vecEndPos.z;
+    // Permit ordinary stair descent and short controlled drops. Larger drops
+    // remain rejected and are left to a dedicated landing/ledge route.
     safeFloor = floor.flFraction < 0.98f &&
         floor.vecPlaneNormal[2] > 0.55f &&
-        floorDelta >= -18.0f && floorDelta <= 48.0f;
+        floorDelta >= -18.0f && floorDelta <= 112.0f;
 }
 
 bool CanKZJump(edict_t* bot, float yaw) {
@@ -976,10 +979,9 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
         if (singleTarget && situation.targetDistance > 500.0f)
             score *= 1.35f;
     } else if (!std::strcmp(classname, "weapon_portalgun")) {
-        // The portal gun is a mobility weapon, not a hitscan damage weapon.
-        // Keep it highly desirable at long range and let the portal assault
-        // controller hand off to the crowbar once the bot reaches melee range.
-        score = situation.targetDistance > 520.0f ? 150.0f : 0.8f;
+        // Only portal specialists should value it as a combat mobility tool.
+        // Non-specialists keep selecting conventional damage weapons.
+        score = 0.35f;
     }
 
     // JSON-backed priority and fire parameters are sampled on every pass,
@@ -1171,21 +1173,27 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
             {
                 // Prefer a raised, vertical surface. The higher entry point
                 // gives the bot a useful launch angle for the next portal hop.
-                if (distance < 105.0f || distance > 620.0f ||
+                // The entry portal belongs on a reachable low wall beside
+                // the bot, not high above its head. It can then walk straight
+                // into the opening instead of repeatedly firing at rooftops.
+                if (distance < 52.0f || distance > 300.0f ||
                     normalVertical > 0.42f ||
-                    (airborne ? elevation < 64.0f : (elevation < -48.0f || elevation > 112.0f)))
+                    (airborne ? elevation < -24.0f : (elevation < -24.0f || elevation > 48.0f)))
                     continue;
-                score = std::fabs(distance - (airborne ? 310.0f : 245.0f)) +
+                score = std::fabs(distance - 125.0f) +
                     std::fabs(yawOffsets[yi]) * 1.6f +
-                    std::fabs(pitchOffsets[pi] - (airborne ? -24.0f : 0.0f)) * 1.4f +
-                    (airborne ? -ClampFloat(elevation, 64.0f, 360.0f) * 0.18f
-                              : std::fabs(elevation - 24.0f) * 0.65f);
+                    std::fabs(pitchOffsets[pi]) * 1.4f +
+                    std::fabs(elevation - 4.0f) * 1.1f;
             }
             else
             {
                 const Vector fromTarget = trace.vecEndPos - enemy->v.origin;
                 const float enemyDistance = fromTarget.Length();
-                if (enemyDistance < 90.0f || enemyDistance > 980.0f)
+                const float exitElevation = trace.vecEndPos.z - bot->v.origin.z;
+                // The destination portal should be on an elevated wall so
+                // the transformed exit can launch the bot into the approach.
+                if (enemyDistance < 90.0f || enemyDistance > 1200.0f ||
+                    exitElevation < 144.0f || exitElevation > 720.0f)
                     continue;
 
                 // The exit's front face must point generally toward the
@@ -1207,7 +1215,8 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
                     continue;
 
                 score = enemyDistance + std::fabs(yawOffsets[yi]) * 1.8f +
-                    std::fabs(pitchOffsets[pi]) * 0.8f - facing * 80.0f;
+                    std::fabs(pitchOffsets[pi]) * 0.8f - facing * 80.0f -
+                    ClampFloat(exitElevation, 144.0f, 720.0f) * 0.22f;
             }
 
             if (!found || score < bestScore)
@@ -1323,6 +1332,7 @@ void ResetPortalAssault(BotState& state)
     state.portalCrowbarThrows = 0;
     state.portalChainCount = 0;
     state.portalDeadline = 0.0f;
+    state.portalRetryAfter = gpGlobals ? gpGlobals->time + 2.4f : 0.0f;
     state.portalCrowbarNextThrow = 0.0f;
     state.portalTarget = nullptr;
 }
@@ -1379,7 +1389,8 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
 
     if (state.portalStage == 0)
     {
-        if (enemyDistance < 520.0f)
+        if (state.hobbyWeapon != BOT_HOBBY_PORTALGUN ||
+            now < state.portalRetryAfter || enemyDistance < 520.0f)
             return false;
         state.portalStage = 1;
         state.portalDeadline = now + 1.8f;
@@ -1796,6 +1807,11 @@ void ThinkBot(BotState& state, float now) {
     }
 
     bot->v.v_angle = viewAngles;
+    // Fake clients do not always receive the same render-angle synchronization
+    // as a networked human client. Keep the server model yaw aligned to its view.
+    bot->v.angles.y = viewAngles.y;
+    bot->v.angles.x = 0.0f;
+    bot->v.angles.z = 0.0f;
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
     const unsigned char moveMsec = superMode ? 20 : 100;
     g_engfuncs.pfnRunPlayerMove(bot, angles,
