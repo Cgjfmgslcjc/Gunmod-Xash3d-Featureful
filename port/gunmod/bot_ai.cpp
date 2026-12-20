@@ -1824,8 +1824,20 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
     const float distance = std::sqrt(
         DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
     // Crowbar is a close-to-midrange thrown weapon as well as a melee tool.
-    if (distance > 440.0f)
+    if (distance > 440.0f) {
+        if (player->m_pActiveItem == crowbar) {
+            player->SwitchToBestWeapon();
+            if (player->m_pActiveItem != crowbar) {
+                buttons = 0;
+                return true;
+            }
+            // If the crowbar is the only weapon, close the gap without swinging.
+            forwardMove = BOT_MOVE_SPEED * 0.88f;
+            buttons = 0;
+            return true;
+        }
         return false;
+    }
 
     const Vector target = state.enemy->v.origin + state.enemy->v.view_ofs * 0.72f;
     const Vector delta = target - (state.entity->v.origin + state.entity->v.view_ofs);
@@ -2408,19 +2420,59 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
 {
     edict_t* bot = state.entity;
     edict_t* enemy = state.enemy;
-    if (!bot || !player || !enemy || enemy->free ||
-        enemy->v.origin.z < bot->v.origin.z + 96.0f)
+    if (!bot || !player)
         return false;
 
     // Once a lift control has been pressed, remain nearby long enough for the
-    // platform to arrive instead of immediately abandoning the call button.
+    // platform to arrive even if the upstairs target is temporarily occluded.
     if (now < state.elevatorWaitUntil) {
         forwardMove = 0.0f;
         sideMove = 0.0f;
         buttons = 0;
         return true;
     }
-    if (now < state.nextElevatorScan)
+
+    // Find a hostile on a higher level even when walls or the lift shaft hide
+    // it from ordinary combat visibility checks.
+    edict_t* destinationEnemy = state.enemy;
+    if (!destinationEnemy || destinationEnemy->free ||
+        destinationEnemy->v.origin.z < bot->v.origin.z + 96.0f) {
+        destinationEnemy = nullptr;
+        float nearestHigher = 2048.0f * 2048.0f;
+        CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+        if (g_pGameRules && g_pGameRules->IsCoOp() && botPlayer) {
+            CBaseEntity* candidate = nullptr;
+            while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 2048.0f)) != nullptr) {
+                if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
+                    !candidate->IsFullyAlive() || candidate->pev->origin.z < bot->v.origin.z + 96.0f ||
+                    botPlayer->IRelationship(candidate) < R_DL)
+                    continue;
+                const float distance = DistanceSquared(bot->v.origin, candidate->pev->origin);
+                if (distance < nearestHigher) {
+                    nearestHigher = distance;
+                    destinationEnemy = candidate->edict();
+                }
+            }
+        } else if (g_pGameRules && botPlayer) {
+            for (int i = 1; i <= gpGlobals->maxClients; ++i) {
+                edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
+                if (!candidate || candidate == bot || !IsValidPlayer(candidate) ||
+                    candidate->v.origin.z < bot->v.origin.z + 96.0f)
+                    continue;
+                CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
+                if (!candidatePlayer || !IsHostilePlayer(botPlayer, candidatePlayer))
+                    continue;
+                const float distance = DistanceSquared(bot->v.origin, candidate->v.origin);
+                if (distance < nearestHigher) {
+                    nearestHigher = distance;
+                    destinationEnemy = candidate;
+                }
+            }
+        }
+    }
+    if (!destinationEnemy || destinationEnemy->free ||
+        destinationEnemy->v.origin.z < bot->v.origin.z + 96.0f ||
+        now < state.nextElevatorScan)
         return false;
     state.nextElevatorScan = now + 0.55f;
 
@@ -2448,10 +2500,10 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
                 while ((mover = UTIL_FindEntityByClassname(mover, moverClasses[mi])) != nullptr) {
                     if (!mover->pev || FStringNull(mover->pev->targetname) ||
                         std::strcmp(STRING(mover->pev->targetname), targetName) != 0 ||
-                        !IsElevatorMover(mover, bot, enemy))
+                        !IsElevatorMover(mover, bot, destinationEnemy))
                         continue;
                     const float score = buttonDistance +
-                        std::fabs(mover->pev->origin.z - enemy->v.origin.z) * 0.18f;
+                        std::fabs(mover->pev->origin.z - destinationEnemy->v.origin.z) * 0.18f;
                     if (score < bestScore) {
                         bestScore = score;
                         selectedButton = button;
