@@ -50,7 +50,7 @@ def transform(source: str) -> str:
 #endif
 """
     if "GunmodBotChat_Think();" not in source[start_frame:frame_end]:
-        source = source[:frame_end] + "\\n" + frame_hook.rstrip() + source[frame_end:]
+        source = source[:frame_end] + "\n" + frame_hook.rstrip() + source[frame_end:]
     return source
 
 def main() -> int:
