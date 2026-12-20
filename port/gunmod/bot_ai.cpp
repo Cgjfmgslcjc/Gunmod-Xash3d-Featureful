@@ -259,7 +259,7 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
     const Vector floorEnd = floorStart - Vector(0, 0, 180);
     TraceResult floor;
     g_engfuncs.pfnTraceLine(&floorStart.x, &floorEnd.x, 0, bot, &floor);
-    safeFloor = floor.flFraction < 0.98f && floor.vecPlaneNormal.z > 0.55f;
+    safeFloor = floor.flFraction < 0.98f && floor.vecPlaneNormal[2] > 0.55f;
 }
 
 void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMove, unsigned short& buttons) {
