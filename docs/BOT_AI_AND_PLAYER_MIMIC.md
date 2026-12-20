@@ -254,3 +254,15 @@ The server cvar `bot_language` selects the language policy for Bot chat:
 - `bot_language 1`: English-only. Chinese phrases are never selected.
 
 The panic-fall reaction phrase pool includes separate survival and death reactions. Chat dispatch is wired into Featureful's server-side `Host_Say`, `ClientPutInServer` and `StartFrame` hooks by the temporary build integration script.
+
+
+## 已接入的 Bot 运行时模块
+
+以下模块已由服务端 Bot 主循环实际调用：
+
+- **悬崖行为**：结合移动方向的前方地面探测、落点 hull 检查、落点附近活体检查和坠落记忆，执行撤退、蹲伏观察、缓降或跳下决策。
+- **坠落记忆**：每张地图维护有限容量的记忆；记录 Bot 离开边缘后的落点、方向、预测伤害和实际结果。地图切换时清空，Bot 重生不会清空。记忆只作为建议，实时碰撞与危险检查优先。
+- **惊慌坠落**：仅在 Bot 被判定误判坠落路线且正在下落时按概率触发视角旋转和空中修正；落地或坠落死亡时生成反应台词。
+- **分类聊天台词**：敌人出现、受伤、低生命、击杀、死亡和空闲事件调用分类台词选择器。默认中文；`gm_bot_chat_language 1` 切换英文。惊慌反应由 `gm_bot_panic_fall` 控制，触发概率由 `gm_bot_panic_chance` 控制（0–1）。
+
+以上为服务端代码接入状态，仍需通过实际地图和多人服务器测试。
