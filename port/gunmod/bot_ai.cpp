@@ -50,6 +50,7 @@ struct BotState {
     float gaussNextCharge;
     float gaussJumpStart;
     float gaussJumpCooldown;
+    float nextKZStrafe;
     int gaussJumpStage;
     float lastProgressCheck;
     Vector lastOrigin;
@@ -124,6 +125,7 @@ void ResetState(BotState& state, edict_t* entity) {
     state.nextEnemyScan = state.nextThink + 0.2f;
     state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
     state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
+    state.nextKZStrafe = state.nextThink;
     state.nextAimJitter = state.nextThink;
     state.nextWeaponEvaluation = state.nextThink;
     state.superMode = false;
@@ -440,6 +442,110 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
     safeFloor = floor.flFraction < 0.98f &&
         floor.vecPlaneNormal[2] > 0.55f &&
         floorDelta >= -18.0f && floorDelta <= 48.0f;
+}
+
+bool CanKZJump(edict_t* bot, float yaw) {
+    if (!bot || !(bot->v.flags & FL_ONGROUND))
+        return false;
+
+    const float radians = yaw * 0.01745329252f;
+    const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
+    const Vector lowStart = bot->v.origin + Vector(0, 0, 18);
+    const Vector highStart = bot->v.origin + Vector(0, 0, 50);
+    const Vector lowEnd = lowStart + forward * 86.0f;
+    const Vector highEnd = highStart + forward * 86.0f;
+    TraceResult lowTrace, highTrace, headroomTrace, landingTrace;
+    UTIL_TraceLine(lowStart, lowEnd, dont_ignore_monsters, bot, &lowTrace);
+    UTIL_TraceLine(highStart, highEnd, dont_ignore_monsters, bot, &highTrace);
+
+    // KZ obstacle hop: the lower body is blocked, but the jump arc is clear.
+    if (lowTrace.flFraction >= 0.97f || highTrace.flFraction < 0.97f)
+        return false;
+
+    const Vector headroomStart = bot->v.origin + Vector(0, 0, 58);
+    const Vector headroomEnd = bot->v.origin + Vector(0, 0, 142);
+    UTIL_TraceLine(headroomStart, headroomEnd, dont_ignore_monsters, bot, &headroomTrace);
+    if (headroomTrace.flFraction < 0.98f)
+        return false;
+
+    const Vector landingStart = bot->v.origin + forward * 150.0f + Vector(0, 0, 76);
+    const Vector landingEnd = landingStart - Vector(0, 0, 240);
+    UTIL_TraceLine(landingStart, landingEnd, dont_ignore_monsters, bot, &landingTrace);
+    if (landingTrace.flFraction >= 0.98f || landingTrace.vecPlaneNormal[2] < 0.65f)
+        return false;
+
+    const float landingDelta = bot->v.origin.z - landingTrace.vecEndPos.z;
+    return landingDelta >= -48.0f && landingDelta <= 96.0f;
+}
+
+bool PredictSafeLanding(edict_t* bot, float horizon, Vector& landing) {
+    if (!bot || horizon <= 0.0f)
+        return false;
+
+    float gravity = CVAR_GET_FLOAT("sv_gravity");
+    if (gravity < 1.0f)
+        gravity = 800.0f;
+    gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
+
+    Vector predicted = bot->v.origin + bot->v.velocity * horizon;
+    predicted.z -= 0.5f * gravity * horizon * horizon;
+
+    TraceResult pathTrace;
+    UTIL_TraceHull(bot->v.origin, predicted, dont_ignore_monsters, 1, bot, &pathTrace);
+    if (pathTrace.fStartSolid)
+        return false;
+    if (pathTrace.flFraction < 0.995f && pathTrace.vecPlaneNormal[2] > 0.65f) {
+        const float drop = bot->v.origin.z - pathTrace.vecEndPos.z;
+        if (drop > 180.0f)
+            return false;
+        landing = pathTrace.vecEndPos;
+        return true;
+    }
+
+    const Vector floorStart = predicted + Vector(0, 0, 36);
+    const Vector floorEnd = predicted - Vector(0, 0, 220);
+    TraceResult floorTrace;
+    UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters, bot, &floorTrace);
+    if (floorTrace.flFraction >= 0.98f || floorTrace.vecPlaneNormal[2] < 0.65f)
+        return false;
+
+    const float drop = bot->v.origin.z - floorTrace.vecEndPos.z;
+    if (drop > 180.0f || drop < -128.0f)
+        return false;
+    landing = floorTrace.vecEndPos;
+    return true;
+}
+
+void ApplyKZAirControl(BotState& state, float now, float& forwardMove,
+                       float& sideMove, const Vector& viewAngles) {
+    edict_t* bot = state.entity;
+    const float speed = std::sqrt(bot->v.velocity.x * bot->v.velocity.x +
+                                  bot->v.velocity.y * bot->v.velocity.y);
+    if (speed < 25.0f) {
+        forwardMove = BOT_MOVE_SPEED;
+        sideMove = 0.0f;
+        return;
+    }
+
+    Vector landing;
+    const bool safeLanding = PredictSafeLanding(bot, 0.42f, landing);
+    if (now >= state.nextKZStrafe) {
+        state.strafeSign = -state.strafeSign;
+        state.nextKZStrafe = now + g_engfuncs.pfnRandomFloat(0.16f, 0.28f);
+    }
+
+    const float velocityYaw = std::atan2(bot->v.velocity.y, bot->v.velocity.x) * 57.2957795f;
+    const float desiredWishYaw = velocityYaw + state.strafeSign * (safeLanding ? 42.0f : 90.0f);
+    const float relativeYaw = NormalizeAngle(desiredWishYaw - viewAngles.y) * 0.01745329252f;
+    forwardMove = std::cos(relativeYaw) * BOT_MOVE_SPEED;
+    sideMove = std::sin(relativeYaw) * BOT_MOVE_SPEED;
+
+    // If the ballistic probe finds no safe landing, bias the air input toward
+    // braking instead of continuing to accelerate toward an unverified drop.
+    if (!safeLanding) {
+        forwardMove *= -0.35f;
+        sideMove *= 0.35f;
+    }
 }
 
 bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
@@ -880,6 +986,71 @@ bool UpdatePickupMovement(BotState& state, CBasePlayer* player, float now,
     return true;
 }
 
+bool UpdateGaussJump(BotState& state, CBasePlayer* player, float now,
+                     unsigned short& buttons, Vector& viewAngles,
+                     float& forwardMove, float& sideMove) {
+    if (!state.superMode || !player)
+        return false;
+
+    if (state.gaussJumpStage == 1) {
+        viewAngles.x = 76.0f;
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        if (now - state.gaussJumpStart < 1.54f) {
+            buttons = IN_ATTACK2;
+            return true;
+        }
+        // Featureful's native multiplayer Gauss full-charge interval is 1.5s.
+        // Releasing after a small margin triggers StartFire without approaching
+        // its ten-second overcharge self-damage path.
+        state.gaussJumpStage = 2;
+        state.gaussJumpCooldown = now + 4.0f;
+        buttons = 0;
+        return true;
+    }
+    if (state.gaussJumpStage == 2) {
+        state.gaussJumpStage = 0;
+        return false;
+    }
+    if (now < state.gaussJumpCooldown ||
+        !(state.entity->v.flags & FL_ONGROUND) ||
+        state.entity->v.waterlevel >= WL_Eyes ||
+        player->pev->health < 70.0f)
+        return false;
+
+    CBasePlayerWeapon* active = player->m_pActiveItem;
+    if (!active || !active->pev || !active->pev->classname ||
+        std::strcmp(STRING(active->pev->classname), "weapon_gauss") != 0 ||
+        active->IsOutOfAmmo())
+        return false;
+
+    if (state.enemy && !state.enemy->free &&
+        DistanceSquared(state.entity->v.origin, state.enemy->v.origin) < 700.0f * 700.0f)
+        return false;
+
+    bool blocked = false;
+    bool safeFloor = false;
+    TraceForwardAndFloor(state.entity, viewAngles.y, blocked, safeFloor);
+    if (!blocked || !safeFloor || CanKZJump(state.entity, viewAngles.y))
+        return false;
+
+    // Leave enough vertical clearance for the recoil-assisted ascent.
+    TraceResult ceiling;
+    const Vector ceilingStart = state.entity->v.origin + Vector(0, 0, 36);
+    const Vector ceilingEnd = state.entity->v.origin + Vector(0, 0, 190);
+    UTIL_TraceHull(ceilingStart, ceilingEnd, dont_ignore_monsters, 1, state.entity, &ceiling);
+    if (ceiling.fStartSolid || ceiling.flFraction < 0.98f)
+        return false;
+
+    state.gaussJumpStage = 1;
+    state.gaussJumpStart = now;
+    viewAngles.x = 76.0f;
+    forwardMove = 0.0f;
+    sideMove = 0.0f;
+    buttons = IN_ATTACK2;
+    return true;
+}
+
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
     if (!bot || bot->free || !bot->pvPrivateData) {
@@ -922,20 +1093,21 @@ void ThinkBot(BotState& state, float now) {
     if (!pursuingPickup)
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
 
-    if (superMode && !pursuingPickup) {
+    const bool gaussJumpAction = !pursuingPickup &&
+        UpdateGaussJump(state, player, now, buttons, viewAngles, forwardMove, sideMove);
+    if (superMode && !pursuingPickup && !gaussJumpAction) {
         bool blocked = false;
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
-        if ((bot->v.flags & FL_ONGROUND) && !blocked && safeFloor &&
-            forwardMove > 60.0f) {
-            // Continuous jump input lets the GoldSrc movement code perform
-            // grounded bunny-hop chaining while preserving normal physics.
-            buttons |= IN_JUMP;
-        } else if (!(bot->v.flags & FL_ONGROUND)) {
-            // Alternating air-strafe input approximates KZ-style air control;
-            // combat aim remains independent from the movement strafe.
-            const int phase = static_cast<int>(now * 12.0f + state.serial) & 1;
-            sideMove = phase ? BOT_MOVE_SPEED : -BOT_MOVE_SPEED;
+        if (bot->v.flags & FL_ONGROUND) {
+            const bool obstacleHop = blocked && CanKZJump(bot, viewAngles.y);
+            if (obstacleHop || (!blocked && safeFloor && forwardMove > 60.0f)) {
+                // Release jump during flight; press again on landing for
+                // consistent bunny-hop chaining in GoldSrc movement.
+                buttons |= IN_JUMP;
+            }
+        } else {
+            ApplyKZAirControl(state, now, forwardMove, sideMove, viewAngles);
         }
     }
 
