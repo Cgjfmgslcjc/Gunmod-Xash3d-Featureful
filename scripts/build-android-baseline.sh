@@ -60,6 +60,10 @@ WEAPONS_SHARED_FILE="$FEATUREFUL/dlls/weapons_shared.cpp"
 HUD_UTIL_FILE="$FEATUREFUL/cl_dll/cl_util.h"
 HUD_RENDERER_FILE="$FEATUREFUL/cl_dll/hud_renderer.cpp"
 HUD_MSG_FILE="$FEATUREFUL/cl_dll/hud_msg.cpp"
+POSIX_FONT_FILE="$FEATUREFUL/freevgui/platform/posix/font.cpp"
+POSIX_STB_HEADER="$FEATUREFUL/freevgui/platform/posix/stb_truetype.h"
+UNICODE_SURFACE_FILE="$FEATUREFUL/freevgui/platform/xash3d-fwgs/surface.cpp"
+UNICODE_SUPPORT_FILE="$FEATUREFUL/freevgui/platform/xash3d-fwgs/support.h"
 GAME_BACKUP="$(mktemp)"
 CLIENT_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
@@ -74,6 +78,10 @@ WEAPONS_SHARED_BACKUP="$(mktemp)"
 HUD_UTIL_BACKUP="$(mktemp)"
 HUD_RENDERER_BACKUP="$(mktemp)"
 HUD_MSG_BACKUP="$(mktemp)"
+POSIX_FONT_BACKUP="$(mktemp)"
+UNICODE_SURFACE_BACKUP="$(mktemp)"
+UNICODE_SUPPORT_BACKUP="$(mktemp)"
+[[ ! -e "$POSIX_STB_HEADER" ]] || { echo "Unexpected existing FreeVGUI stb_truetype.h; refusing to overwrite it" >&2; exit 9; }
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
@@ -90,6 +98,9 @@ cp "$WEAPONS_SHARED_FILE" "$WEAPONS_SHARED_BACKUP"
 cp "$HUD_UTIL_FILE" "$HUD_UTIL_BACKUP"
 cp "$HUD_RENDERER_FILE" "$HUD_RENDERER_BACKUP"
 cp "$HUD_MSG_FILE" "$HUD_MSG_BACKUP"
+cp "$POSIX_FONT_FILE" "$POSIX_FONT_BACKUP"
+cp "$UNICODE_SURFACE_FILE" "$UNICODE_SURFACE_BACKUP"
+cp "$UNICODE_SUPPORT_FILE" "$UNICODE_SUPPORT_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_BACKUP" "$ROOT_GRADLE_FILE"
@@ -107,8 +118,19 @@ restore_featureful_gradle() {
   cp "$HUD_UTIL_BACKUP" "$HUD_UTIL_FILE"
   cp "$HUD_RENDERER_BACKUP" "$HUD_RENDERER_FILE"
   cp "$HUD_MSG_BACKUP" "$HUD_MSG_FILE"
+  cp "$POSIX_FONT_BACKUP" "$POSIX_FONT_FILE"
+  cp "$UNICODE_SURFACE_BACKUP" "$UNICODE_SURFACE_FILE"
+  cp "$UNICODE_SUPPORT_BACKUP" "$UNICODE_SUPPORT_FILE"
+  rm -f "$POSIX_STB_HEADER"
 }
 trap restore_featureful_gradle EXIT
+
+# Install Android system-font rasterization and on-demand Unicode glyph caching for FreeVGUI.
+python3 "$ROOT/scripts/apply-featureful-vgui-posix-font.py" "$FEATUREFUL"
+python3 "$ROOT/scripts/apply-featureful-vgui-unicode-cache.py" "$FEATUREFUL"
+grep -q "STB_TRUETYPE_IMPLEMENTATION" "$POSIX_FONT_FILE" || { echo "Missing Android POSIX font backend" >&2; exit 10; }
+grep -q "FontPlat_Posix::Create" "$POSIX_FONT_FILE" || { echo "POSIX font backend was not installed" >&2; exit 11; }
+grep -q "int drawX = rgbaX;" "$POSIX_FONT_FILE" || { echo "Incorrect glyph atlas positioning" >&2; exit 12; }
 
 # Register Gunmod-only IDs in Featureful native weapon registry; impulse 101
 # uses Featureful's own weapon-info table, so its standard ammo collection is retained.
