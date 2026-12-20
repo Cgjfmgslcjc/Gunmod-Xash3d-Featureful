@@ -497,6 +497,7 @@ void GunmodBot_Think() {
             if (g_bots[i].entity && !g_bots[i].entity->free) {
                 g_bots[i].enemy = nullptr;
                 g_bots[i].nextThink = now;
+                g_bots[i].nextEnemyScan = now;
                 g_bots[i].nextWander = now + 1.0f;
                 g_bots[i].lastProgressCheck = now;
                 g_bots[i].lastOrigin = g_bots[i].entity->v.origin;
