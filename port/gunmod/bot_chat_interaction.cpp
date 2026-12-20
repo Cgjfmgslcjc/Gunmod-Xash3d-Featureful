@@ -1,4 +1,12 @@
 #include "bot_chat_interaction.h"
+#ifndef CLIENT_DLL
+#include "extdll.h"
+#include "util.h"
+#include "cbase.h"
+#include "player.h"
+#include "gunmod_rules.h"
+extern int gmsgSayText;
+#endif
 #include <string.h>
 #include "bot_chat_lines.h"
 
@@ -197,3 +205,132 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
 }
 
 }
+
+
+#ifndef CLIENT_DLL
+void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int teamOnly)
+{
+    if (!sender || !message || !message[0] || !gpGlobals)
+        return;
+    if (sender->v.flags & FL_FAKECLIENT)
+        return;
+
+    CBasePlayer* senderPlayer = (CBasePlayer*)CBasePlayer::Instance(&sender->v);
+    if (!senderPlayer)
+        return;
+
+    static BotChatInteractionState state = {};
+    static unsigned int eventSerial = 0;
+    static float lastGameTime = -1.0f;
+    if (lastGameTime >= 0.0f && gpGlobals->time < lastGameTime)
+        BotChat_ResetInteractionState(&state);
+    lastGameTime = gpGlobals->time;
+
+    const int senderIndex = ENTINDEX(sender) - 1;
+    if (senderIndex < 0 || senderIndex >= MAX_BOT_CHAT_CLIENTS)
+        return;
+
+    struct Candidate
+    {
+        CBasePlayer* player;
+        unsigned char slot;
+        BotChatInteraction interaction;
+    };
+    Candidate candidates[MAX_BOT_CHAT_CLIENTS];
+    unsigned int candidateCount = 0;
+
+    CBaseEntity* entity = nullptr;
+    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr &&
+        candidateCount < MAX_BOT_CHAT_CLIENTS)
+    {
+        CBasePlayer* bot = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
+        if (!bot || !bot->pev || !(bot->pev->flags & FL_FAKECLIENT))
+            continue;
+
+        if (teamOnly && g_pGameRules &&
+            g_pGameRules->PlayerRelationship(bot, senderPlayer) != GR_TEAMMATE)
+            continue;
+
+        const char* botName = bot->pev->netname ? STRING(bot->pev->netname) : "";
+        const BotChatInteraction interaction = BotChat_ClassifyPlayerMessage(message, botName);
+        if (interaction == BotChatInteraction::None)
+            continue;
+
+        const int slot = ENTINDEX(bot->edict()) - 1;
+        if (slot < 0 || slot >= MAX_BOT_CHAT_CLIENTS)
+            continue;
+
+        candidates[candidateCount].player = bot;
+        candidates[candidateCount].slot = static_cast<unsigned char>(slot);
+        candidates[candidateCount].interaction = interaction;
+        ++candidateCount;
+    }
+
+    if (candidateCount == 0)
+        return;
+
+    ++eventSerial;
+    if (eventSerial == 0)
+        ++eventSerial;
+
+    unsigned int eventRandom = eventSerial * 2654435761u;
+    eventRandom ^= static_cast<unsigned int>(senderIndex + 1) * 2246822519u;
+    for (const char* p = message; *p; ++p)
+        eventRandom = (eventRandom ^ static_cast<unsigned char>(*p)) * 16777619u;
+
+    unsigned char slots[MAX_BOT_CHAT_CLIENTS];
+    for (unsigned int i = 0; i < candidateCount; ++i)
+        slots[i] = candidates[i].slot;
+
+    const int responderSlot = BotChat_SelectInteractionResponder(slots, candidateCount, eventRandom);
+    if (responderSlot < 0)
+        return;
+
+    Candidate* responder = nullptr;
+    for (unsigned int i = 0; i < candidateCount; ++i)
+    {
+        if (candidates[i].slot == responderSlot)
+        {
+            responder = &candidates[i];
+            break;
+        }
+    }
+    if (!responder)
+        return;
+
+    const unsigned int eventToken = eventSerial ^ (static_cast<unsigned int>(senderIndex + 1) << 24);
+    if (!BotChat_TryClaimInteraction(&state, static_cast<unsigned int>(senderIndex),
+        static_cast<unsigned int>(responderSlot), eventToken ? eventToken : 1u,
+        gpGlobals->time, eventRandom, false))
+        return;
+
+    const BotLanguage language = GunmodBotLanguageMode() == 1 ?
+        BotLanguage::English : BotLanguage::Chinese;
+    const char* reply = BotChat_SelectInteractionLine(responder->interaction, language, eventRandom >> 3);
+    if (!reply || !reply[0])
+        return;
+
+    char text[192];
+    safe_snprintf(text, sizeof(text), "%c%s: %s\\n", 2,
+        STRING(responder->player->pev->netname), reply);
+
+    CBaseEntity* recipientEntity = nullptr;
+    while ((recipientEntity = UTIL_FindEntityByClassname(recipientEntity, "player")) != nullptr)
+    {
+        CBasePlayer* recipient = (CBasePlayer*)CBasePlayer::Instance(recipientEntity->pev);
+        if (!recipient || !recipient->pev || !recipient->IsNetClient())
+            continue;
+        if (teamOnly && g_pGameRules &&
+            g_pGameRules->PlayerRelationship(recipient, responder->player) != GR_TEAMMATE)
+            continue;
+
+        MESSAGE_BEGIN(MSG_ONE, gmsgSayText, nullptr, recipient->pev);
+            WRITE_BYTE(ENTINDEX(responder->player->edict()));
+            WRITE_STRING(text);
+        MESSAGE_END();
+    }
+
+    g_engfuncs.pfnServerPrint(text);
+}
+#endif
+
