@@ -458,6 +458,26 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
     return situation;
 }
 
+float MaxSafeFallDrop(edict_t* bot, float verticalVelocity)
+{
+    if (!bot)
+        return 0.0f;
+    float gravity = CVAR_GET_FLOAT("sv_gravity");
+    if (gravity < 1.0f)
+        gravity = 800.0f;
+    gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
+
+    // GoldSrc starts applying fall damage above 580 units/sec. Keep a small
+    // margin so movement and hull-trace quantization cannot cross that limit.
+    const float maxSafeSpeed = 580.0f;
+    const float downwardSpeed = std::max(0.0f, -verticalVelocity);
+    const float remainingSpeedSq = maxSafeSpeed * maxSafeSpeed -
+        downwardSpeed * downwardSpeed;
+    if (remainingSpeedSq <= 0.0f)
+        return 0.0f;
+    return std::max(0.0f, remainingSpeedSq / (2.0f * gravity) - 4.0f);
+}
+
 void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor) {
     const float radians = yaw * 0.01745329252f;
     const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
@@ -471,8 +491,9 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
 
     // Probe the candidate footfall, not just whether some floor exists far
     // below. Large drops are rejected here and handled by the cliff planner.
+    const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
     const Vector floorStart = bot->v.origin + forward * 64.0f + Vector(0, 0, 20);
-    const Vector floorEnd = floorStart - Vector(0, 0, 180);
+    const Vector floorEnd = floorStart - Vector(0, 0, safeDrop + 32.0f);
     TraceResult floor;
     UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters, bot, &floor);
     const float floorDelta = bot->v.origin.z - floor.vecEndPos.z;
@@ -480,7 +501,7 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
     // remain rejected and are left to a dedicated landing/ledge route.
     safeFloor = floor.flFraction < 0.98f &&
         floor.vecPlaneNormal[2] > 0.55f &&
-        floorDelta >= -18.0f && floorDelta <= 112.0f;
+        floorDelta >= -18.0f && floorDelta <= safeDrop;
 }
 
 bool CanKZJump(edict_t* bot, float yaw) {
@@ -514,7 +535,8 @@ bool CanKZJump(edict_t* bot, float yaw) {
         return false;
 
     const float landingDelta = bot->v.origin.z - landingTrace.vecEndPos.z;
-    return landingDelta >= -48.0f && landingDelta <= 96.0f;
+    return landingDelta >= -48.0f &&
+        landingDelta <= MaxSafeFallDrop(bot, bot->v.velocity.z);
 }
 
 bool PredictSafeLanding(edict_t* bot, float horizon, Vector& landing) {
@@ -535,7 +557,7 @@ bool PredictSafeLanding(edict_t* bot, float horizon, Vector& landing) {
         return false;
     if (pathTrace.flFraction < 0.995f && pathTrace.vecPlaneNormal[2] > 0.65f) {
         const float drop = bot->v.origin.z - pathTrace.vecEndPos.z;
-        if (drop > 180.0f)
+        if (drop > MaxSafeFallDrop(bot, bot->v.velocity.z))
             return false;
         landing = pathTrace.vecEndPos;
         return true;
@@ -549,7 +571,7 @@ bool PredictSafeLanding(edict_t* bot, float horizon, Vector& landing) {
         return false;
 
     const float drop = bot->v.origin.z - floorTrace.vecEndPos.z;
-    if (drop > 180.0f || drop < -128.0f)
+    if (drop > MaxSafeFallDrop(bot, bot->v.velocity.z) || drop < -128.0f)
         return false;
     landing = floorTrace.vecEndPos;
     return true;
@@ -1335,7 +1357,7 @@ bool PredictPortalLanding(edict_t* bot, const Vector& origin,
         if (floor.flFraction < 0.98f && floor.vecPlaneNormal[2] >= 0.58f)
         {
             const float drop = point.z - floor.vecEndPos.z;
-            if (drop >= -12.0f && drop <= 150.0f)
+            if (drop >= -12.0f && drop <= MaxSafeFallDrop(bot, velocity.z))
             {
                 landing = floor.vecEndPos;
                 return true;
@@ -1463,6 +1485,10 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
 
     if (state.portalStage == 11)
     {
+        // Wait for the projectile to mount without inheriting combat fire input.
+        buttons = 0;
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
         const bool newBluePortal = bluePlaced &&
             (!state.portalPreviousBluePlaced ||
              DistanceSquared(blueOrigin, state.portalPreviousBlueOrigin) > 32.0f * 32.0f);
@@ -1478,6 +1504,10 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
     }
     if (state.portalStage == 21)
     {
+        // Same guard while the orange projectile is mounting.
+        buttons = 0;
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
         const bool newOrangePortal = orangePlaced &&
             (!state.portalPreviousOrangePlaced ||
              DistanceSquared(orangeOrigin, state.portalPreviousOrangeOrigin) > 32.0f * 32.0f);
