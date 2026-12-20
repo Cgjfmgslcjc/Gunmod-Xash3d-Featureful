@@ -46,7 +46,7 @@ struct GunmodServerPhysicsApiPrefix {
 
 static GunmodGetFilesListFn g_gunmodGetFilesList = nullptr;
 
-extern \"C\" __attribute__((visibility(\"default\")))
+extern "C" __attribute__((visibility("default")))
 int Server_GetPhysicsInterface(int version, void* api, void* callbacks) {
     (void)callbacks;
     if (version != 6 || !api)
