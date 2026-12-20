@@ -23,10 +23,39 @@ extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
 #include <cstdio>
 #include <cstring>
 
-// Keep the Featureful PhysicsAPI bridge inert until its exact ABI is verified.
-// Reading an assumed structure layout here can crash server initialization.
+// Xash3D PhysicsAPI v6 prefix through pfnGetFilesList.
+// The API pointer passed by Server_GetPhysicsInterface points directly to
+// the structure; it is NOT a pointer-to-pointer.
+typedef char** (*GunmodGetFilesListFn)(const char*, int*, int);
+struct GunmodServerPhysicsApiPrefix {
+    void (*pfnLinkEdict)(edict_t*, qboolean);
+    double (*pfnGetServerTime)();
+    double (*pfnGetFrameTime)();
+    void* (*pfnGetModel)(int);
+    void* (*pfnGetHeadnode)();
+    int (*pfnServerState)();
+    void (*pfnHost_Error)(const char*, ...);
+    void* pTriAPI;
+    int (*pfnDrawConsoleString)(int, int, char*);
+    void (*pfnDrawSetTextColor)(float, float, float);
+    void (*pfnDrawConsoleStringLen)(const char*, int*, int*);
+    void (*Con_NPrintf)(int, const char*, ...);
+    void (*Con_NXPrintf)(void*, const char*, ...);
+    const char* (*pfnGetLightStyle)(int);
+    void (*pfnUpdateFogSettings)(unsigned int);
+    GunmodGetFilesListFn pfnGetFilesList;
+};
+
+static GunmodGetFilesListFn g_gunmodGetFilesList = nullptr;
+
 extern "C" void Gunmod_StoreServerPhysicsAPI(
-    int, server_physics_api_t*) {
+    int version, server_physics_api_t* api) {
+    if (version != 6 || !api)
+        return;
+
+    const GunmodServerPhysicsApiPrefix* physicsApi =
+        reinterpret_cast<const GunmodServerPhysicsApiPrefix*>(api);
+    g_gunmodGetFilesList = physicsApi->pfnGetFilesList;
 }
 #include <dirent.h>
 #include <sys/stat.h>
@@ -178,9 +207,46 @@ void ScanBotPlayerModels() {
         return;
     g_botPlayerModelsScanned = true;
 
-    // Safe fallback only. VFS enumeration is disabled until the PhysicsAPI
-    // callback ABI and ownership rules are verified against the engine headers.
-    AddBotPlayerModel("gordon", 6);
+    if (g_gunmodGetFilesList) {
+        int entryCount = 0;
+        // Enumerate path names only. Do not load or parse any model data.
+        // FS_Search returns VFS paths, including files inside mounted PAKs.
+        char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
+        if (entries && entryCount > 0) {
+            static const char prefix[] = "models/player/";
+            for (int i = 0; i < entryCount &&
+                 g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
+                const char* path = entries[i];
+                if (!path || !EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
+                    continue;
+
+                const char* relative = path + sizeof(prefix) - 1;
+                const char* slash = std::strchr(relative, '/');
+                if (!slash || slash == relative)
+                    continue;
+
+                const size_t nameLength = static_cast<size_t>(slash - relative);
+                if (!IsValidBotModelName(relative, nameLength))
+                    continue;
+
+                // Only accept the canonical <name>/<name>.mdl entry.
+                const char* filename = slash + 1;
+                const size_t filenameLength = std::strlen(filename);
+                if (filenameLength != nameLength + 4 ||
+                    !EqualModelTextNoCase(filename, relative, nameLength) ||
+                    filename[nameLength] != '.' ||
+                    (filename[nameLength + 1] != 'm' && filename[nameLength + 1] != 'M') ||
+                    (filename[nameLength + 2] != 'd' && filename[nameLength + 2] != 'D') ||
+                    (filename[nameLength + 3] != 'l' && filename[nameLength + 3] != 'L'))
+                    continue;
+
+                AddBotPlayerModel(relative, nameLength);
+            }
+        }
+    }
+
+    if (g_botPlayerModelCount == 0)
+        AddBotPlayerModel("gordon", 6);
 }
 
 const char* ChooseBotPlayerModel() {
@@ -3168,6 +3234,9 @@ void GunmodBot_RegisterCommands() {
 void GunmodBot_Think() {
     if (!gpGlobals || !g_engfuncs.pfnRunPlayerMove)
         return;
+
+    // One lightweight VFS filename scan per server/map initialization.
+    ScanBotPlayerModels();
 
 
     const float now = gpGlobals->time;
