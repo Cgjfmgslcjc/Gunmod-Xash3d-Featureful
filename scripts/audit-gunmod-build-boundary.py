@@ -463,6 +463,31 @@ def main() -> int:
     if "if(NOT TARGET server)" not in text:
         failures.append("CMake does not fail when the server target is absent")
 
+    # Human chat is hooked after Featureful validates and broadcasts it. The
+    # server interaction policy requires explicit bot targeting for insults,
+    # excludes FakeClient senders, and arbitrates a single responder.
+    bot_chat = (ROOT / "port" / "gunmod" / "bot_chat_interaction.cpp").read_text(encoding="utf-8")
+    for token in (
+        "BotChat_ClassifyPlayerMessage",
+        "ExplicitlyTargetsBot(message, botName)",
+        "state->lastEventToken[senderSlot] = eventToken;",
+        "state->nextGlobalReplyTime = now + 4.0f;",
+        "state->nextSenderReplyTime[senderSlot] = now + 12.0f;",
+        "state->nextBotReplyTime[responderSlot] = now + 24.0f;",
+        "if (sender->v.flags & FL_FAKECLIENT)",
+        "BotChat_SelectInteractionResponder",
+        "MESSAGE_BEGIN(MSG_ONE, gmsgSayText",
+    ):
+        if token not in bot_chat:
+            failures.append(f"Bot chat interaction safeguard is missing: {token}")
+    bot_chat_patch = (ROOT / "scripts" / "apply-featureful-bot-chat.py").read_text(encoding="utf-8")
+    if "GunmodBotChat_OnPlayerMessage(pEntity, p, teamonly);" not in bot_chat_patch or "Host_Say" not in bot_chat_patch:
+        failures.append("Featureful Host_Say bot-chat integration hook is missing")
+    if "apply-featureful-bot-chat.py" not in build_script or "CLIENT_BACKUP" not in build_script:
+        failures.append("Android build must apply and restore the temporary Featureful Host_Say adapter")
+    if "bot_chat_interaction.cpp" not in lists["server"] or "bot_chat_interaction.cpp" in lists["client"]:
+        failures.append("Bot chat interaction must be compiled into the server DLL only")
+
     if failures:
         for failure in failures:
             print("FAIL:", failure, file=sys.stderr)
