@@ -206,3 +206,34 @@ If the drop is fatal, too damaging, has no verified landing area, or cannot be a
 - Vary inspection frequency and pause duration slightly per bot, but keep the action bounded and deterministic enough to avoid jitter.
 - The behavior must never override the mimicry damage gate, navigation safety checks or combat survival priority.
 - Keep the entire behavior server-side; no client HUD, animation, prediction or input changes are required.
+
+### Remembered drops and direct traversal
+
+A bot should not need to perform the full crouch-and-look inspection every time it encounters a ledge it has already evaluated. Keep a map-session drop record that survives an individual bot's death and respawn (and can be shared by bots on the same server), keyed by map identity plus a quantized ledge/landing-region signature rather than world-space position alone.
+
+Each record should contain:
+- observed ledge and candidate landing-region signatures;
+- estimated drop distance and landing surface/clearance;
+- predicted and, when observed, actual fall damage;
+- outcome (safe, survivable-with-caution, unsafe, unknown);
+- confidence, last validation time and geometry-change indicators;
+- whether the route has been traversed successfully and by which movement class (walk-off, controlled drop, jump, KZ-style approach).
+
+Reuse is conditional, not blind trust:
+- If a previous bot or the same bot in an earlier life successfully descended and landed safely, mark that transition as a high-confidence known route.
+- On later encounters, skip the theatrical inspection and proceed directly to the appropriate traversal, provided a cheap current hull/floor/landing revalidation still agrees with the cached geometry.
+- If the bot previously judged the drop unsafe, it should remember that decision across respawns and avoid repeating the inspection unless the geometry or relevant conditions have changed.
+- If the map geometry is dynamic, the landing area is obstructed, the map identity differs, or current probes conflict with the record, invalidate or downgrade the cache and perform a fresh inspection.
+
+### Visible-ground shortcut and KZ chaining
+
+When the lower floor/landing region is already visible from the bot's current view or from a small set of downward/forward traces, the bot may assess the drop without crouching or performing a deliberate look-down animation. Visibility alone is not enough: the landing hull, clearance, hazards and fall trajectory still need validation.
+
+For a known safe drop, or a newly confirmed safe drop with a clear run-up:
+- allow the navigation planner to select a direct jump/drop transition instead of the slow crouch-walk descent;
+- permit a KZ-style approach such as maintaining a bunny-hop/air-strafe sequence, then chaining a jump off the ledge into the lower area;
+- choose takeoff point, approach speed and air-control target from current geometry and the bot's actual movement capability, not from a fixed scripted trajectory;
+- only choose this faster route if the predicted landing remains within the safety envelope and the bot has adequate control/recovery space;
+- otherwise use the cautious walk-off descent or retreat.
+
+A remembered safe result never overrides the live safety gate. Recheck current health, velocity, landing surface, hazards and geometry before committing. If any check fails or the fall differs from prediction, switch to the normal recovery/landing controller. Combat, the mimicry damage-abort rule and survival always take priority.
