@@ -29,8 +29,8 @@ struct BotChatInteractionState {
 
 void BotChat_ResetInteractionState(BotChatInteractionState* state);
 
-// Only greetings are allowed to be generic. Insults require an explicit
-// bot name, the word "bot", or "机器人" in the same message.
+// Greetings, thanks, questions, farewells and praise may be generic.
+// Insults require an explicit bot name, the word "bot", or "机器人".
 BotChatInteraction BotChat_ClassifyPlayerMessage(const char* message, const char* botName);
 
 // Select exactly one candidate before calling the reply gate.
