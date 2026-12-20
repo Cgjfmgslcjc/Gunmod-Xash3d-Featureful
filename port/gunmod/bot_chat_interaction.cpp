@@ -9,6 +9,7 @@
 extern int gmsgSayText;
 #endif
 #include <string.h>
+#include <cstring>
 #include "bot_chat_lines.h"
 
 namespace GunmodBot {
@@ -203,6 +204,32 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
             return kInsultEn[(r >> 4) % (sizeof(kInsultEn) / sizeof(kInsultEn[0]))];
         return kInsultZh[(r >> 4) % (sizeof(kInsultZh) / sizeof(kInsultZh[0]))];
     }
+    if (interaction == BotChatInteraction::KnownPlayer)
+    {
+        static const char* const zh[] = {
+            "Cgjfmgslcjc？你也在这啊。",
+            "本人来了？那我可得认真点了。",
+            "欸，Cgjfmgslcjc来了！这把听你的。",
+            "老板上线了？我先把枪拿稳。",
+            "终于见到本人了，今天打哪张图？",
+            "Cgjfmgslcjc，看到我没？我可是Cbot。",
+            "这局有熟人，别让我丢脸啊。",
+            "你来了，那我就不摸鱼了。"
+        };
+        static const char* const en[] = {
+            "Cgjfmgslcjc? You're here!",
+            "The creator is in the server. I'll behave.",
+            "Hey, Cgjfmgslcjc! Let's make this a good round.",
+            "Boss is online. Better lock in.",
+            "Cgjfmgslcjc, it's me, Cbot!",
+            "A familiar name. No pressure, right?",
+            "You're here? I'll stop slacking off.",
+            "Welcome back. Watch this."
+        };
+        return language == BotLanguage::English
+            ? en[r % (sizeof(en) / sizeof(en[0]))]
+            : zh[r % (sizeof(zh) / sizeof(zh[0]))];
+    }
     return "";
 }
 
@@ -221,6 +248,9 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     CBasePlayer* senderPlayer = (CBasePlayer*)CBasePlayer::Instance(&sender->v);
     if (!senderPlayer)
         return;
+    const char* senderName = senderPlayer->pev && senderPlayer->pev->netname
+        ? STRING(senderPlayer->pev->netname) : "";
+    const bool isCgjfmgslcjc = std::strcmp(senderName, "Cgjfmgslcjc") == 0;
 
     static BotChatInteractionState state = {};
     static unsigned int eventSerial = 0;
@@ -275,9 +305,17 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
             continue;
 
         const char* botName = bot->pev->netname ? STRING(bot->pev->netname) : "";
-        if (namedBotTarget && !ContainsAsciiInsensitive(message, botName))
+        if (isCgjfmgslcjc) {
+            // The named Cbot reacts personally to the creator's presence;
+            // other bots keep their normal chat behavior.
+            if (std::strcmp(botName, "Cbot") != 0)
+                continue;
+        } else if (namedBotTarget && !ContainsAsciiInsensitive(message, botName)) {
             continue;
-        const BotChatInteraction interaction = BotChat_ClassifyPlayerMessage(message, botName);
+        }
+        const BotChatInteraction interaction = isCgjfmgslcjc
+            ? BotChatInteraction::KnownPlayer
+            : BotChat_ClassifyPlayerMessage(message, botName);
         if (interaction == BotChatInteraction::None)
             continue;
 
@@ -340,7 +378,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         if (!BotChat_TryClaimInteraction(&state, static_cast<unsigned int>(senderIndex),
             bot.slot, eventToken ? eventToken : 1u, gpGlobals->time, eventRandom, false))
             return;
-        const char* reply = BotChat_SelectInteractionLine(BotChatInteraction::Insult, language, eventRandom >> 3);
+        const char* reply = BotChat_SelectInteractionLine(bot.interaction, language, eventRandom >> 3);
         if (reply && reply[0])
             GunmodBotChat_QueueReply(bot.player->edict(), reply, gpGlobals->time + 0.5f, teamOnly);
         return;
