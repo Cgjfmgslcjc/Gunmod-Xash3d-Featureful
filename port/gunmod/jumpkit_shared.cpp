@@ -650,8 +650,12 @@ void GunmodJumpKit_PostMove(playermove_s* move)
                           GUNMOD_JUMPKIT_WALLRUN |
                           GUNMOD_JUMPKIT_AIRBORNE |
                           GUNMOD_JUMPKIT_JUMP_RELEASED);
+        move->vuser4.x = 0.0f;
         return;
     }
+
+    // Also decay the lean when landing or when the wallrun ended in PreMove.
+    ApplyWallRunViewTilt(move);
 
     if (IsGrounded(move))
     {
@@ -682,11 +686,8 @@ void GunmodJumpKit_PostMove(playermove_s* move)
         {
             ClearWallRun(move, JUMPKIT_WALL_REENTRY_DELAY);
         }
-        ApplyWallRunViewTilt(move);
         return;
     }
-
-    ApplyWallRunViewTilt(move);
 
     if (move->waterlevel >= 2 || CurrentTimeSeconds(move) < move->fuser4)
         return;
