@@ -83,6 +83,58 @@ bool HasGreeting(const char* message)
         HasWord(message, "hey") || HasWord(message, "howdy");
 }
 
+bool HasThanks(const char* message)
+{
+    static const char* const chinese[] = {
+        "谢谢", "感谢", "多谢", "谢了", "辛苦了", "好人", "谢啦"
+    };
+    for (unsigned int i = 0; i < sizeof(chinese) / sizeof(chinese[0]); ++i)
+        if (strstr(message, chinese[i]))
+            return true;
+    return HasWord(message, "thanks") || HasWord(message, "thank") ||
+        HasWord(message, "thx") || HasWord(message, "ty");
+}
+
+bool HasFarewell(const char* message)
+{
+    static const char* const chinese[] = {
+        "再见", "拜拜", "下次见", "我先走", "溜了", "撤了", "下了"
+    };
+    for (unsigned int i = 0; i < sizeof(chinese) / sizeof(chinese[0]); ++i)
+        if (strstr(message, chinese[i]))
+            return true;
+    return HasWord(message, "bye") || HasWord(message, "goodbye") ||
+        HasWord(message, "cya") || HasWord(message, "later");
+}
+
+bool HasPraise(const char* message)
+{
+    static const char* const chinese[] = {
+        "牛逼", "牛批", "厉害", "漂亮", "干得好", "666", "可以啊", "神了"
+    };
+    for (unsigned int i = 0; i < sizeof(chinese) / sizeof(chinese[0]); ++i)
+        if (strstr(message, chinese[i]))
+            return true;
+    return HasWord(message, "nice") || HasWord(message, "great") ||
+        HasWord(message, "good shot") || HasWord(message, "well played") ||
+        HasWord(message, "wp");
+}
+
+bool HasQuestion(const char* message)
+{
+    static const char* const chinese[] = {
+        "吗", "怎么", "为什么", "谁", "哪里", "在哪", "什么", "干嘛", "咋", "有没有", "有人吗"
+    };
+    if (strchr(message, '?') || strstr(message, "？"))
+        return true;
+    for (unsigned int i = 0; i < sizeof(chinese) / sizeof(chinese[0]); ++i)
+        if (strstr(message, chinese[i]))
+            return true;
+    return HasWord(message, "who") || HasWord(message, "what") ||
+        HasWord(message, "where") || HasWord(message, "why") ||
+        HasWord(message, "how") || HasWord(message, "anyone");
+}
+
 bool HasInsult(const char* message)
 {
     static const char* const chinese[] = {
@@ -150,6 +202,14 @@ BotChatInteraction BotChat_ClassifyPlayerMessage(const char* message, const char
         return BotChatInteraction::Insult;
     if (HasGreeting(message))
         return BotChatInteraction::Greeting;
+    if (HasThanks(message))
+        return BotChatInteraction::Thanks;
+    if (HasFarewell(message))
+        return BotChatInteraction::Farewell;
+    if (HasPraise(message))
+        return BotChatInteraction::Praise;
+    if (HasQuestion(message))
+        return BotChatInteraction::Question;
     return BotChatInteraction::None;
 }
 
@@ -203,6 +263,110 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
         if (r % 10u < 2u)
             return kInsultEn[(r >> 4) % (sizeof(kInsultEn) / sizeof(kInsultEn[0]))];
         return kInsultZh[(r >> 4) % (sizeof(kInsultZh) / sizeof(kInsultZh[0]))];
+    }
+    if (interaction == BotChatInteraction::Thanks)
+    {
+        static const char* const zh[] = {
+            "客气啥，队友之间应该的。",
+            "小事，先把这局打好。",
+            "不用谢，记得帮我看着后面。",
+            "收到你的好人卡了。",
+            "别客气，下次换你救我。",
+            "这点事，不足挂齿。",
+            "队友互助，应该的。",
+            "谢意我收下了，补给记得分我点。"
+        };
+        static const char* const en[] = {
+            "No problem, teammate.",
+            "Anytime. Let's win this.",
+            "You got it.",
+            "Don't mention it.",
+            "I've got your back.",
+            "Happy to help.",
+            "Teamwork makes it work.",
+            "You owe me one. Just kidding."
+        };
+        return language == BotLanguage::English
+            ? en[r % (sizeof(en) / sizeof(en[0]))]
+            : zh[r % (sizeof(zh) / sizeof(zh[0]))];
+    }
+    if (interaction == BotChatInteraction::Question)
+    {
+        static const char* const zh[] = {
+            "你先说具体点，我这边信号不太好。",
+            "我也在研究，等我先活过这一轮。",
+            "这个问题超出我的弹药储备范围了。",
+            "不知道，但我觉得可以先开一枪。",
+            "有没有懂哥？我先蹲一个答案。",
+            "你问我我问谁？我只是个Bot。",
+            "先别急，答案可能就在下个拐角。",
+            "这问题有点深，我先浅浅地活着。"
+        };
+        static const char* const en[] = {
+            "Could you be more specific?",
+            "I'm working on it. Staying alive first.",
+            "That's beyond my ammo capacity.",
+            "No clue, but we can try shooting it.",
+            "Anyone got an answer?",
+            "I'm just a bot. Give me a second.",
+            "Maybe the answer is around the next corner.",
+            "Good question. Terrible timing."
+        };
+        return language == BotLanguage::English
+            ? en[r % (sizeof(en) / sizeof(en[0]))]
+            : zh[r % (sizeof(zh) / sizeof(zh[0]))];
+    }
+    if (interaction == BotChatInteraction::Farewell)
+    {
+        static const char* const zh[] = {
+            "拜拜，下次别忘了回来。",
+            "先撤了？路上小心，别被绊雷送走。",
+            "下次见，服务器里给你留个位置。",
+            "走好，我继续替你看着黑山基地。",
+            "溜了溜了？那我也摸会儿鱼。",
+            "回见，记得带上弹药。",
+            "再见，祝你下把开局捡到好枪。",
+            "先走一步，回头再战。"
+        };
+        static const char* const en[] = {
+            "See you next round.",
+            "Take care out there.",
+            "Catch you later.",
+            "We'll save you a spot.",
+            "Don't forget your ammo next time.",
+            "Later, teammate.",
+            "Stay safe. Black Mesa is weird.",
+            "Until next time."
+        };
+        return language == BotLanguage::English
+            ? en[r % (sizeof(en) / sizeof(en[0]))]
+            : zh[r % (sizeof(zh) / sizeof(zh[0]))];
+    }
+    if (interaction == BotChatInteraction::Praise)
+    {
+        static const char* const zh[] = {
+            "这波确实有点东西。",
+            "稳住，别让夸奖冲昏了头。",
+            "你也不赖，继续保持。",
+            "好好好，这把算你C。",
+            "别夸了，我要开始飘了。",
+            "基操，勿六。",
+            "这配合可以，建议再来一局。",
+            "你这波操作我愿称之为合理。"
+        };
+        static const char* const en[] = {
+            "That was clean. Nice work.",
+            "You did well too.",
+            "Let's keep that energy.",
+            "Just doing my job.",
+            "Careful, I'll get a big head.",
+            "Good teamwork.",
+            "We take those.",
+            "That was pretty solid."
+        };
+        return language == BotLanguage::English
+            ? en[r % (sizeof(en) / sizeof(en[0]))]
+            : zh[r % (sizeof(zh) / sizeof(zh[0]))];
     }
     if (interaction == BotChatInteraction::KnownPlayer)
     {
