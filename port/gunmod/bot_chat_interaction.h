@@ -32,6 +32,8 @@ int BotChat_SelectInteractionResponder(const unsigned char* botSlots,
 
 // A bot-originated message is always rejected. eventToken must identify one
 // incoming human chat event and remain unchanged for that event.
+void GunmodBotChat_OnPlayerMessage(struct edict_s* sender, const char* message, int teamOnly);
+
 bool BotChat_TryClaimInteraction(BotChatInteractionState* state,
     unsigned int senderSlot, unsigned int responderSlot,
     unsigned int eventToken, float now, unsigned int eventRandom,
