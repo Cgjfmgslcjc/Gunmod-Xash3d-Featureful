@@ -303,7 +303,7 @@ bool IsHostilePlayer(CBasePlayer* observer, CBasePlayer* candidate) {
 }
 
 void AddSituationEnemy(CombatSituation& situation, edict_t* candidate,
-                       const Vector& origin, const Vector& primaryTarget) {
+                       const Vector& origin, const edict_t* primaryTarget) {
     if (!candidate || candidate->free)
         return;
     const float distanceSq = DistanceSquared(origin, candidate->v.origin);
@@ -314,8 +314,8 @@ void AddSituationEnemy(CombatSituation& situation, edict_t* candidate,
     situation.averageEnemySpeed += candidate->v.velocity.Length();
     situation.fastestEnemy = std::max(situation.fastestEnemy, candidate->v.velocity.Length());
     situation.nearestDistance = std::min(situation.nearestDistance, distance);
-    if (primaryTarget != Vector(0, 0, 0) &&
-        DistanceSquared(primaryTarget, candidate->v.origin) < 420.0f * 420.0f)
+    if (primaryTarget &&
+        DistanceSquared(primaryTarget->v.origin, candidate->v.origin) < 420.0f * 420.0f)
         ++situation.clusteredCount;
 }
 
@@ -339,8 +339,7 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
                 continue;
             if (observer->IRelationship(candidate) < R_DL || !observer->FVisible(candidate))
                 continue;
-            AddSituationEnemy(situation, candidate->edict(), bot->v.origin,
-                              primaryTarget ? primaryTarget->v.origin : Vector(0, 0, 0));
+            AddSituationEnemy(situation, candidate->edict(), bot->v.origin, primaryTarget);
         }
     } else {
         for (int i = 1; i <= gpGlobals->maxClients; ++i) {
@@ -350,8 +349,7 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
             CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
             if (!candidatePlayer || !IsHostilePlayer(observer, candidatePlayer))
                 continue;
-            AddSituationEnemy(situation, candidate, bot->v.origin,
-                              primaryTarget ? primaryTarget->v.origin : Vector(0, 0, 0));
+            AddSituationEnemy(situation, candidate, bot->v.origin, primaryTarget);
         }
     }
 
@@ -519,6 +517,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     const float allowedError = 24.0f - skill * 3.6f;
     const CombatSituation situation = AnalyzeCombatSituation(bot, enemy);
     bool usingGaussCharge = false;
+    bool gaussReleaseShot = false;
     CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     CBasePlayerWeapon* activeWeapon = botPlayer ? botPlayer->m_pActiveItem : nullptr;
     const char* activeClass = activeWeapon && activeWeapon->pev && activeWeapon->pev->classname
@@ -539,6 +538,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
                 // Releasing secondary fire discharges the accumulated shot.
                 state.gaussChargeStart = 0.0f;
                 state.gaussNextCharge = now + std::max(0.8f, chargeTime * 0.8f);
+                gaussReleaseShot = true;
             }
         }
     } else if (state.gaussChargeStart > 0.0f) {
@@ -547,7 +547,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         state.gaussNextCharge = now + 0.5f;
     }
 
-    if (!usingGaussCharge && (superMode || (distanceSquared < 1850.0f * 1850.0f &&
+    if (!usingGaussCharge && !gaussReleaseShot && (superMode || (distanceSquared < 1850.0f * 1850.0f &&
         aimError < allowedError + std::fabs(state.aimJitter)))) {
         // Fire through the normal weapon code; weapon spread and damage rules
         // remain authoritative and are not bypassed.
