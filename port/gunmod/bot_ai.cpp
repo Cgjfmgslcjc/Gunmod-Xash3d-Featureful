@@ -3157,7 +3157,7 @@ void BotKillCommand() {
         if (!player || !player->IsFullyAlive())
             continue;
         player->TakeDamage(&entity->v, &entity->v,
-            player->pev->health + 100.0f, DMG_GENERIC);
+            DamageInfo(player->pev->health + 100.0f, DMG_GENERIC));
         ++killed;
     }
 
