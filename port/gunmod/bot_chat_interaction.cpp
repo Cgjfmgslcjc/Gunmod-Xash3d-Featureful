@@ -305,14 +305,12 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
             continue;
 
         const char* botName = bot->pev->netname ? STRING(bot->pev->netname) : "";
-        if (isCgjfmgslcjc) {
-            // The named Cbot reacts personally to the creator's presence;
-            // other bots keep their normal chat behavior.
-            if (std::strcmp(botName, "Cbot") != 0)
-                continue;
-        } else if (namedBotTarget && !ContainsAsciiInsensitive(message, botName)) {
+        if (!isCgjfmgslcjc && namedBotTarget &&
+            !ContainsAsciiInsensitive(message, botName))
             continue;
-        }
+
+        // Cbot is the name of this Bot module, not an individual bot.
+        // Every bot instance managed by the module can recognize the owner.
         const BotChatInteraction interaction = isCgjfmgslcjc
             ? BotChatInteraction::KnownPlayer
             : BotChat_ClassifyPlayerMessage(message, botName);
