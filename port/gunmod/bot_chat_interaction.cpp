@@ -207,6 +207,7 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
 }
 
 
+namespace GunmodBot {
 #ifndef CLIENT_DLL
 void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int teamOnly)
 {
@@ -334,3 +335,5 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
 }
 #endif
 
+
+}
