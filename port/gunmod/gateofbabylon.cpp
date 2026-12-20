@@ -517,25 +517,6 @@ static CGateOfBabylonSpawner* FindBotAimSpawner(CBasePlayer* player)
     return best;
 }
 
-bool GunmodGateOfBabylon_GetBotAimAngles(CBasePlayer* player,
-    const Vector& target, Vector& angles)
-{
-    CGateOfBabylonSpawner* spawner = FindBotAimSpawner(player);
-    if (!spawner || !spawner->pev)
-        return false;
-
-    // The bolt is launched from the floating portal, not from the player's
-    // eyes. Aim the player's view ray so the portal's actual muzzle-to-target
-    // vector is the firing direction used by FindAimPoint().
-    const Vector direction = (target - spawner->GetLaunchOrigin()).Normalize();
-    if (direction.Length() < 0.001f)
-        return false;
-    g_engfuncs.pfnVecToAngles(&direction.x, &angles.x);
-    angles.x = -angles.x;
-    angles.z = 0.0f;
-    return true;
-}
-
 bool CGateOfBabylonSpawner::FindAimPoint(Vector& direction)
 {
     CGateOfBabylon* weapon = m_hWeapon.Entity<CGateOfBabylon>();
@@ -875,6 +856,23 @@ int CGateOfBabylon::Restore(CRestore& restore)
     return result;
 }
 } // namespace
+
+bool GunmodGateOfBabylon_GetBotAimAngles(CBasePlayer* player,
+    const Vector& target, Vector& angles)
+{
+    CGateOfBabylonSpawner* spawner = FindBotAimSpawner(player);
+    if (!spawner || !spawner->pev)
+        return false;
+
+    // Aim from the selected portal muzzle, not from the player's eye position.
+    const Vector direction = (target - spawner->GetLaunchOrigin()).Normalize();
+    if (direction.Length() < 0.001f)
+        return false;
+    g_engfuncs.pfnVecToAngles(&direction.x, &angles.x);
+    angles.x = -angles.x;
+    angles.z = 0.0f;
+    return true;
+}
 
 void GunmodGateOfBabylon_OnMapTransition()
 {
