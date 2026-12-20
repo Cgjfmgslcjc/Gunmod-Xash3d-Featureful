@@ -79,8 +79,12 @@ bool HasGreeting(const char* message)
     // use word boundaries so "this" does not accidentally match "hi".
     return strstr(message, "你好") || strstr(message, "您好") ||
         strstr(message, "嗨") || strstr(message, "哈喽") ||
+        strstr(message, "早上好") || strstr(message, "晚上好") ||
+        strstr(message, "各位好") || strstr(message, "在吗") ||
         HasWord(message, "hi") || HasWord(message, "hello") ||
-        HasWord(message, "hey") || HasWord(message, "howdy");
+        HasWord(message, "hey") || HasWord(message, "howdy") ||
+        HasWord(message, "yo") || HasWord(message, "sup") ||
+        HasWord(message, "morning");
 }
 
 bool HasThanks(const char* message)
@@ -439,23 +443,20 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     Candidate candidates[MAX_BOT_CHAT_CLIENTS];
     unsigned int candidateCount = 0;
 
-    // If a specific bot name is present alongside an insult, bind the reply
-    // to that named bot instead of letting the generic word "bot" match all.
+    // If a specific bot name is mentioned, direct the interaction to that
+    // instance instead of allowing another bot to answer in its place.
     bool namedBotTarget = false;
-    if (HasInsult(message))
+    CBaseEntity* scan = nullptr;
+    while ((scan = UTIL_FindEntityByClassname(scan, "player")) != nullptr)
     {
-        CBaseEntity* scan = nullptr;
-        while ((scan = UTIL_FindEntityByClassname(scan, "player")) != nullptr)
+        CBasePlayer* candidate = (CBasePlayer*)CBasePlayer::Instance(scan->pev);
+        if (!candidate || !candidate->pev || !(candidate->pev->flags & FL_FAKECLIENT))
+            continue;
+        const char* name = candidate->pev->netname ? STRING(candidate->pev->netname) : "";
+        if (name[0] && ContainsAsciiInsensitive(message, name))
         {
-            CBasePlayer* candidate = (CBasePlayer*)CBasePlayer::Instance(scan->pev);
-            if (!candidate || !candidate->pev || !(candidate->pev->flags & FL_FAKECLIENT))
-                continue;
-            const char* name = candidate->pev->netname ? STRING(candidate->pev->netname) : "";
-            if (name[0] && ContainsAsciiInsensitive(message, name))
-            {
-                namedBotTarget = true;
-                break;
-            }
+            namedBotTarget = true;
+            break;
         }
     }
 
@@ -472,8 +473,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
             continue;
 
         const char* botName = bot->pev->netname ? STRING(bot->pev->netname) : "";
-        if (!isCgjfmgslcjc && namedBotTarget &&
-            !ContainsAsciiInsensitive(message, botName))
+        if (namedBotTarget && !ContainsAsciiInsensitive(message, botName))
             continue;
 
         // Cbot is the name of this Bot module, not an individual bot.
