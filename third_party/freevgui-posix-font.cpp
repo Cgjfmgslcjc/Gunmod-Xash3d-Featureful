@@ -3,6 +3,7 @@
 // Uses stb_truetype (public domain) to rasterise Android's bundled Roboto fonts.
 #include "platform/common/font.h"
 #include "vgui_internal.h"
+#define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
 #include <stdio.h>
 #include <stdlib.h>
