@@ -298,7 +298,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
             const char* reply = BotChat_SelectInteractionLine(BotChatInteraction::Greeting, language, botRandom >> 3);
             if (reply && reply[0])
                 GunmodBotChat_QueueReply(bot.player->edict(), reply,
-                    gpGlobals->time + 0.25f + static_cast<float>(botRandom % 2600u) / 1000.0f);
+                    gpGlobals->time + 0.25f + static_cast<float>(botRandom % 2600u) / 1000.0f, teamOnly);
         }
         return;
     }
@@ -320,7 +320,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
             return;
         const char* reply = BotChat_SelectInteractionLine(BotChatInteraction::Insult, language, eventRandom >> 3);
         if (reply && reply[0])
-            GunmodBotChat_QueueReply(bot.player->edict(), reply, gpGlobals->time + 0.5f);
+            GunmodBotChat_QueueReply(bot.player->edict(), reply, gpGlobals->time + 0.5f, teamOnly);
         return;
     }
 }
@@ -335,6 +335,7 @@ struct PendingBotChat
     edict_t* speaker;
     float due;
     char line[128];
+    int teamOnly;
 };
 static PendingBotChat g_pendingBotChat[32] = {};
 static unsigned int g_pendingBotChatCount = 0;
@@ -352,7 +353,7 @@ static unsigned int BotChatRuntimeRandom()
     return MixInteraction(serial ^ static_cast<unsigned int>(gpGlobals->time * 1000.0f));
 }
 
-static void BotChat_SendLine(edict_t* speakerEdict, const char* line)
+static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOnly)
 {
     if (!speakerEdict || speakerEdict->free || !line || !line[0] ||
         !(speakerEdict->v.flags & FL_FAKECLIENT))
@@ -370,6 +371,9 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line)
         CBasePlayer* recipient = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
         if (!recipient || !recipient->pev || !recipient->IsNetClient())
             continue;
+        if (teamOnly && g_pGameRules &&
+            g_pGameRules->PlayerRelationship(recipient, speaker) != GR_TEAMMATE)
+            continue;
         MESSAGE_BEGIN(MSG_ONE, gmsgSayText, nullptr, recipient->pev);
             WRITE_BYTE(ENTINDEX(speakerEdict));
             WRITE_STRING(text);
@@ -378,13 +382,14 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line)
     g_engfuncs.pfnServerPrint(text);
 }
 }
-void GunmodBotChat_QueueReply(edict_t* speaker, const char* line, float due)
+void GunmodBotChat_QueueReply(edict_t* speaker, const char* line, float due, int teamOnly)
 {
     if (!speaker || !line || !line[0] || g_pendingBotChatCount >= 32)
         return;
     PendingBotChat& item = g_pendingBotChat[g_pendingBotChatCount++];
     item.speaker = speaker;
     item.due = due;
+    item.teamOnly = teamOnly;
     safe_strncpy(item.line, line, sizeof(item.line));
 }
 
@@ -419,7 +424,7 @@ void GunmodBotChat_Think()
         }
         if (selected < g_pendingBotChatCount)
         {
-            BotChat_SendLine(g_pendingBotChat[selected].speaker, g_pendingBotChat[selected].line);
+            BotChat_SendLine(g_pendingBotChat[selected].speaker, g_pendingBotChat[selected].line, g_pendingBotChat[selected].teamOnly);
             for (unsigned int i = selected + 1; i < g_pendingBotChatCount; ++i)
                 g_pendingBotChat[i - 1] = g_pendingBotChat[i];
             --g_pendingBotChatCount;
@@ -429,7 +434,7 @@ void GunmodBotChat_Think()
 
     if (g_botChatReplySpeaker && now >= g_botChatReplyTime)
     {
-        GunmodBotChat_QueueReply(g_botChatReplySpeaker, g_botChatReplyLine, now);
+        GunmodBotChat_QueueReply(g_botChatReplySpeaker, g_botChatReplyLine, now, 0);
         g_botChatReplySpeaker = nullptr;
         g_botChatReplyLine[0] = 0;
     }
@@ -478,7 +483,7 @@ void GunmodBotChat_Think()
     const char* answer = language == BotLanguage::English ?
         enReply[(random >> 12) % (sizeof(enReply) / sizeof(enReply[0]))] :
         zhReply[(random >> 12) % (sizeof(zhReply) / sizeof(zhReply[0]))];
-    GunmodBotChat_QueueReply(bots[first], opening, now + 0.2f);
+    GunmodBotChat_QueueReply(bots[first], opening, now + 0.2f, 0);
     g_botChatReplySpeaker = bots[second];
     safe_strncpy(g_botChatReplyLine, answer, sizeof(g_botChatReplyLine));
     g_botChatReplyTime = now + 2.5f + static_cast<float>((random >> 20) % 2500u) / 1000.0f;
