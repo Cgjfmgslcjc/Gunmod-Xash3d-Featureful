@@ -46,13 +46,16 @@ struct GunmodServerPhysicsApiPrefix {
 
 static GunmodGetFilesListFn g_gunmodGetFilesList = nullptr;
 
-extern "C" __attribute__((visibility("default")))
-int Server_GetPhysicsInterface(int version, void* api, void* callbacks) {
-    (void)callbacks;
-    if (version != 6 || !api)
+extern "C" EXPORT int Server_GetPhysicsInterface(
+    int version, server_physics_api_t* api, physics_interface_t* interface) {
+    (void)interface;
+    if (version != 6 || !api || !*api)
         return 0;
+
+    // Featureful declares these API types as opaque void pointers. The engine
+    // passes a pointer to the actual server_physics_api_t through *api.
     const GunmodServerPhysicsApiPrefix* physicsApi =
-        static_cast<const GunmodServerPhysicsApiPrefix*>(api);
+        static_cast<const GunmodServerPhysicsApiPrefix*>(*api);
     g_gunmodGetFilesList = physicsApi->pfnGetFilesList;
     return g_gunmodGetFilesList ? 1 : 0;
 }
