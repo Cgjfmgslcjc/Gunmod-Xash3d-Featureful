@@ -161,8 +161,6 @@ python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-bot-chat.py" "$CLIENT_FILE"
 # Add native FakeClient creation and the server-only Bot AI think loop.
 python3 "$ROOT/scripts/apply-featureful-bot-ai.py" "$CLIENT_FILE" "$GAME_FILE"
-# Avoid broken/missing optional bitmap-font atlases in the Featureful VGUI; keep a runtime opt-in CVar.
-python3 "$ROOT/scripts/apply-featureful-font-fallback.py" "$SCHEME_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"

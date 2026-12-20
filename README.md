@@ -126,12 +126,15 @@ Weapons already implemented by Featureful are reused directly: M249, Knife, Shoc
 - Gate of Babylon 的 Bot 瞄准以实际传送门发射点为基准，避免直接使用玩家准心方向造成弹道偏移。
 
 
-## Featureful 积分表与 VGUI 字体修复（独立测试分支）
+## Featureful 积分表字体故障排查（独立测试分支）
 
 - 分支：`fix/featureful-scoreboard-font-rendering`，不直接改动 `main`。
-- 已确认普通积分表的 `CHud::UtfText` 实际调用 Xash3D 的 `pfnDrawConsoleString`；VGUI 积分表和菜单则通过 Featureful 的 `CSchemeManager` 创建字体。
-- 当前测试补丁将 Featureful 的 `bitmapfonts` 默认值从 `1` 改为 `0`，优先使用可缩放字体，避免默认启用可能不兼容或错误的位图字体图集。仍可在控制台执行 `bitmapfonts 1` 手动启用位图字体。
-- 补丁只改变 Featureful 客户端的字体选择默认值，不加入 Gunmod 客户端玩法代码；构建脚本会备份并恢复 SDK 文件，保持上游子模块干净。
-- [ ] ARM64 客户端/服务端库构建验证。
-- [ ] 在 Xash3D FWGS 0.21 Android 实机检查积分表、VGUI 菜单和其他 HUD 文本。
-- [ ] 确认修复有效后再合并回 `main`；未经实机验证不视为完成。
+- 已根据 Android 实机截图确认：计分板文字呈现的是 FreeVGUI 内置的 `StubFontPlat` 调试字形（每个字符被绘制成带十六进制字符编号的方框），不是单纯的中文编码转换错误。
+- 根因路径：Featureful 的 VGUI Scheme Manager 在 `bitmapfonts 1` 时尝试加载 `gfx/vgui/fonts/{分辨率}_{方案名}.tga`；当位图字体数据缺失或加载失败时，FreeVGUI POSIX 平台没有系统字体后端，最终回退到 `StubFontPlat`。因此英文、数字和中文会一起变成方框。
+- 已撤销此前错误的 `bitmapfonts=0` 构建补丁；该设置会跳过位图字体加载，在 POSIX 平台必然走到调试字体回退。构建脚本不再修改 Featureful 的字体默认值。
+- [ ] 核实运行时所需 VGUI TGA 字体图集是否存在并能被引擎加载。
+- [ ] 修复缺失图集的资源供给/加载问题，或为 Android POSIX 增加真正可用的系统字体后端。
+- [ ] 构建 ARM64 APK，并检查实机计分板中标题、玩家名、数字和滚动区域文字。
+- [ ] 实机验证通过后再合并回 `main`。
+
+**当前状态：尚未完成修复，也没有可交付的新 APK。** 本分支接下来以恢复正常字形为目标，不再把调试方框误判为普通 UTF-8 字符集问题。
