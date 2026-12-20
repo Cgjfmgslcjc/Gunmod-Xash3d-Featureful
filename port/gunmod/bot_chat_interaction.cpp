@@ -724,7 +724,10 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
     while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
     {
         CBasePlayer* recipient = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
-        if (!recipient || !recipient->pev || !recipient->IsNetClient())
+        // Listen-server hosts are real recipients even though IsNetClient()
+        // is false for the local host. Skip only other fake clients.
+        if (!recipient || !recipient->pev ||
+            (recipient->pev->flags & FL_FAKECLIENT))
             continue;
         if (teamOnly && g_pGameRules &&
             g_pGameRules->PlayerRelationship(recipient, speaker) != GR_TEAMMATE)
