@@ -1029,10 +1029,12 @@ bool UpdateWeaponTactics(BotState& state, CBasePlayer* player, float now,
         }
     } else if (!std::strcmp(classname, "weapon_gauss")) {
         idealRange = 900.0f; fireInterval = 0.22f;
-        // Super mode's dedicated charge/release controller handles Gauss
-        // alt-fire. Normal specialists use the reliable primary beam.
-        if (state.superMode && state.gaussChargeStart > 0.0f)
+        // The charge/release controller owns Gauss while charging and during
+        // its post-discharge cooldown; do not mix a primary shot into release.
+        if (state.gaussChargeStart > 0.0f || now < state.gaussNextCharge) {
+            buttons &= ~IN_ATTACK;
             return true;
+        }
     } else if (!std::strcmp(classname, "weapon_ar2")) {
         idealRange = 650.0f;
         const CombatSituation situation = AnalyzeCombatSituation(state.entity, state.enemy);
