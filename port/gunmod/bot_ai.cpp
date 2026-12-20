@@ -8,6 +8,7 @@
 #include "skill.h"
 #include "gateofbabylon.h"
 
+extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern bool GunmodPortalGun_GetBotPortalState(CBasePlayer* player,
     Vector& blueOrigin, Vector& blueNormal, bool& bluePlaced,
     Vector& orangeOrigin, Vector& orangeNormal, bool& orangePlaced);
@@ -88,6 +89,7 @@ struct BotState {
     int portalStage;
     int portalCrowbarThrows;
     int portalChainCount;
+    unsigned int portalTeleportSerial;
     bool portalPreviousBluePlaced;
     bool portalPreviousOrangePlaced;
     Vector portalPreviousBlueOrigin;
@@ -474,7 +476,7 @@ struct CombatSituation {
 };
 
 bool IsHostilePlayer(CBasePlayer* observer, CBasePlayer* candidate) {
-    if (!observer || !candidate)
+    if (!observer || !candidate || !g_pGameRules)
         return false;
     const int relation = g_pGameRules->PlayerRelationship(observer, candidate);
     // Neutral is hostile in FFA; only explicit team/ally relations are friendly.
@@ -501,10 +503,13 @@ void AddSituationEnemy(CombatSituation& situation, edict_t* candidate,
 CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
     CombatSituation situation = {};
     situation.nearestDistance = 1.0e30f;
+    if (!bot || bot->free || !g_pGameRules || !gpGlobals)
+        return situation;
+    if (primaryTarget && (primaryTarget->free || !primaryTarget->pvPrivateData ||
+        primaryTarget->v.deadflag != DEAD_NO || primaryTarget->v.health <= 0.0f))
+        primaryTarget = nullptr;
     situation.targetDistance = primaryTarget
         ? std::sqrt(DistanceSquared(bot->v.origin, primaryTarget->v.origin)) : 1.0e30f;
-    if (!bot || !g_pGameRules || !gpGlobals)
-        return situation;
 
     CBasePlayer* observer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!observer)
@@ -519,6 +524,16 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
             if (observer->IRelationship(candidate) < R_DL || !observer->FVisible(candidate))
                 continue;
             AddSituationEnemy(situation, candidate->edict(), bot->v.origin, primaryTarget);
+        }
+        // Co-op players are allies, not targets, but their proximity to an
+        // explosive splash point must still suppress unsafe RPG shots.
+        for (int i = 1; i <= gpGlobals->maxClients; ++i) {
+            edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
+            if (!candidate || candidate == bot || !IsValidPlayer(candidate))
+                continue;
+            if (primaryTarget &&
+                DistanceSquared(primaryTarget->v.origin, candidate->v.origin) < 520.0f * 520.0f)
+                situation.friendlyNearTarget = true;
         }
     } else {
         for (int i = 1; i <= gpGlobals->maxClients; ++i) {
@@ -864,6 +879,13 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         if (state.gaussChargeStart > 0.0f) {
             state.gaussChargeStart = 0.0f;
             state.gaussNextCharge = now + 0.5f;
+        }
+        // Releasing IN_ATTACK is required to throw a cooked hand grenade.
+        // Clear stale cook state when the target disappears.
+        if (state.weaponTacticGrenadeCooking) {
+            state.weaponTacticGrenadeCooking = false;
+            state.weaponTacticReleaseAt = 0.0f;
+            state.weaponTacticNextFire = now + 2.8f;
         }
         UpdateWander(state, now, forwardMove, sideMove, buttons);
         viewAngles.y = state.yaw;
@@ -1765,6 +1787,7 @@ void ResetPortalAssault(BotState& state)
     state.portalStage = 0;
     state.portalCrowbarThrows = 0;
     state.portalChainCount = 0;
+    state.portalTeleportSerial = 0;
     state.portalDeadline = 0.0f;
     state.portalRetryAfter = gpGlobals ? gpGlobals->time + 2.4f : 0.0f;
     state.portalCrowbarNextThrow = 0.0f;
@@ -2066,11 +2089,14 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
             return false;
         }
         viewAngles = shotAngles;
+        // FirePortal removes the old portal before spawning its replacement.
+        // Treat the new projectile as unplaced even when it lands at the same
+        // coordinates as the previous portal.
         if (blueShot) {
-            state.portalPreviousBluePlaced = bluePlaced;
+            state.portalPreviousBluePlaced = false;
             state.portalPreviousBlueOrigin = blueOrigin;
         } else {
-            state.portalPreviousOrangePlaced = orangePlaced;
+            state.portalPreviousOrangePlaced = false;
             state.portalPreviousOrangeOrigin = orangeOrigin;
         }
         buttons = blueShot ? IN_ATTACK : IN_ATTACK2;
@@ -2189,6 +2215,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         if (DistanceSquared(bot->v.origin, state.portalEntryOrigin) < 105.0f * 105.0f)
         {
             state.portalStage = 5;
+            state.portalTeleportSerial = GunmodPortalGun_GetBotTeleportSerial(player);
             state.portalDeadline = now + 3.0f;
         }
         else if (now > state.portalDeadline)
@@ -2231,12 +2258,10 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         // Stand on the orange floor portal, look down through its opening and
         // press forward. The server portal trigger accepts this intentional
         // entry input even though the player's feet cannot pass below the floor.
-        const bool movedThroughPortal =
-            DistanceSquared(bot->v.origin, state.portalPlanOrigin) > 300.0f * 300.0f;
-        if (movedThroughPortal &&
-            (DistanceSquared(bot->v.origin, state.portalPredictedExit) < 260.0f * 260.0f ||
-             DistanceSquared(bot->v.origin, state.portalExitOrigin) < 220.0f * 220.0f))
-        {
+        // Only the portal collision handler can confirm a completed traversal.
+        const unsigned int teleportSerial = GunmodPortalGun_GetBotTeleportSerial(player);
+        if (teleportSerial != state.portalTeleportSerial) {
+            state.portalTeleportSerial = teleportSerial;
             state.portalStage = 6;
         }
         else if (now > state.portalDeadline)
@@ -2264,19 +2289,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         // while still airborne. Every hop is ballistic: the next entry portal
         // must intersect the current arc, and the transformed exit must have a
         // clear, safe predicted landing near the opponent.
-        if (!(bot->v.flags & FL_ONGROUND) && enemyDistance > 600.0f &&
-            state.portalChainCount < 5)
-        {
-            ++state.portalChainCount;
-            state.portalStage = 1;
-            state.portalDeadline = now + 2.2f;
-            state.portalPlanOrigin = bot->v.origin;
-            if (player->m_pActiveItem != portalWeapon)
-                player->SwitchWeapon(portalWeapon);
-            return true;
-        }
-
-        if (enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f)
+chain        if (enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f)
         {
             ResetPortalAssault(state);
             return false;
@@ -2338,7 +2351,11 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
                 TryRecoverThrownCrowbar(player, bot);
                 return true;
             }
-            buttons = IN_ATTACK;
+            // No recoverable crowbar remains. Leave this state machine and
+            // let normal weapon selection choose a usable combat weapon.
+            // IN_ATTACK here would otherwise fire the still-equipped portal gun.
+            ResetPortalAssault(state);
+            return false;
         }
         return true;
     }
@@ -2613,18 +2630,20 @@ void ThinkBot(BotState& state, float now) {
         else
             player->SwitchToBestWeapon();
     }
-    // Every bot periodically compares its inventory with reachable world pickups.
-    if (!state.gaussJumpStage && state.gaussChargeStart <= 0.0f &&
-        state.portalStage == 0)
-        SelectBotWeapon(player, state, now);
-
     if (!player->IsFullyAlive()) {
         // Let native player/game-rule respawn logic run. Do not teleport or
         // rewrite health/inventory from the bot controller.
         const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
-        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, 0, 0, 100);
+        // GoldSrc multiplayer respawn is normally triggered by an attack/use
+        // input. Sending no buttons can leave fake clients dead indefinitely.
+        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, IN_ATTACK, 0, 100);
         return;
     }
+    // Weapon selection reads the current enemy and inventory; do not run it
+    // for dead players while the engine is waiting for respawn.
+    if (!state.gaussJumpStage && state.gaussChargeStart <= 0.0f &&
+        state.portalStage == 0)
+        SelectBotWeapon(player, state, now);
 
     const bool superMode = state.superMode;
     Vector viewAngles = bot->v.v_angle;
@@ -2653,7 +2672,8 @@ void ThinkBot(BotState& state, float now) {
     // fast-moving physics barrel is more urgent than dealing damage.
     const bool hazardAction = !pursuingPickup && !pursuingElevator &&
         UpdateHazardResponse(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    const bool crowbarAction = !pursuingPickup && !pursuingElevator && !hazardAction &&
+    const bool crowbarAction = !state.portalStage && !pursuingPickup &&
+        !pursuingElevator && !hazardAction &&
         UpdateCrowbarCombat(state, player, now, forwardMove, sideMove, buttons, viewAngles);
 
     // Super bots prioritize direct combat. Portal planning is deliberately
@@ -2890,12 +2910,32 @@ void GunmodBot_Think() {
     if (g_lastGlobalTime >= 0.0f && now < g_lastGlobalTime) {
         for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
             if (g_bots[i].entity && !g_bots[i].entity->free) {
-                g_bots[i].enemy = nullptr;
-                g_bots[i].nextThink = now;
-                g_bots[i].nextEnemyScan = now;
-                g_bots[i].nextWander = now + 1.0f;
-                g_bots[i].lastProgressCheck = now;
-                g_bots[i].lastOrigin = g_bots[i].entity->v.origin;
+                BotState& state = g_bots[i];
+                state.enemy = nullptr;
+                state.pickupTarget = nullptr;
+                state.elevatorPlatform = nullptr;
+                state.portalTarget = nullptr;
+                state.portalStage = 0;
+                state.portalTeleportSerial = 0;
+                state.portalDeadline = 0.0f;
+                state.portalRetryAfter = now;
+                state.portalCrowbarNextThrow = 0.0f;
+                state.gaussChargeStart = 0.0f;
+                state.gaussNextCharge = now;
+                state.gaussJumpStage = 0;
+                state.gaussJumpCooldown = now;
+                state.weaponTacticGrenadeCooking = false;
+                state.weaponTacticReleaseAt = 0.0f;
+                state.weaponTacticSatchelPlaced = false;
+                state.weaponTacticNextFire = now;
+                state.nextWeaponEvaluation = now;
+                state.nextElevatorScan = now;
+                state.elevatorWaitUntil = 0.0f;
+                state.nextThink = now;
+                state.nextEnemyScan = now;
+                state.nextWander = now + 1.0f;
+                state.lastProgressCheck = now;
+                state.lastOrigin = state.entity->v.origin;
             }
         }
     }
