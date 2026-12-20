@@ -6,13 +6,13 @@ from pathlib import Path
 
 INCLUDE_ANCHOR = '#include "error_collector.h"'
 DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
-namespace GunmodBot { void GunmodBotChat_OnPlayerMessage(::edict_s* sender, const char* message, int teamOnly); }
+namespace GunmodBot { void GunmodBotChat_OnPlayerMessage(::edict_s* sender, const char* message, int teamOnly); void GunmodBotChat_Think(); }
 #endif
 """
 HOST_START = "void Host_Say( edict_t *pEntity, int teamonly )"
 HOST_END = "/*\n===========\nClientCommand"
 HOOK = """#ifdef GUNMOD_EXTENSION_BUILD
-\t// Only validated, successfully broadcast human chat can trigger one bot reply.
+\t// Only validated human chat can trigger bot replies.
 \tGunmodBot::GunmodBotChat_OnPlayerMessage(pEntity, p, teamonly);
 #endif
 """
@@ -36,7 +36,22 @@ def transform(source: str) -> str:
     if close < 0:
         raise SystemExit("Could not locate Host_Say closing brace")
     function = function[:close] + "\n\n" + HOOK.rstrip() + function[close:]
-    return source[:start] + function + source[end:]
+    source = source[:start] + function + source[end:]
+
+    start_frame = source.find("void StartFrame()")
+    if start_frame < 0:
+        raise SystemExit("Could not locate Featureful StartFrame")
+    frame_end = source.find("\\n}", start_frame)
+    if frame_end < 0:
+        raise SystemExit("Could not locate StartFrame closing brace")
+    frame_hook = """#ifdef GUNMOD_EXTENSION_BUILD
+    // Run the server-side social chatter scheduler once per server frame.
+    GunmodBot::GunmodBotChat_Think();
+#endif
+"""
+    if "GunmodBotChat_Think();" not in source[start_frame:frame_end]:
+        source = source[:frame_end] + "\\n" + frame_hook.rstrip() + source[frame_end:]
+    return source
 
 def main() -> int:
     parser = argparse.ArgumentParser()
