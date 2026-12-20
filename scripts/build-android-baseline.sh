@@ -61,6 +61,8 @@ HUD_UTIL_FILE="$FEATUREFUL/cl_dll/cl_util.h"
 HUD_RENDERER_FILE="$FEATUREFUL/cl_dll/hud_renderer.cpp"
 HUD_MSG_FILE="$FEATUREFUL/cl_dll/hud_msg.cpp"
 SCHEME_FILE="$FEATUREFUL/cl_dll/vgui_SchemeManager.cpp"
+POSIX_FONT_FILE="$FEATUREFUL/freevgui/platform/posix/font.cpp"
+POSIX_STB_HEADER="$FEATUREFUL/freevgui/platform/posix/stb_truetype.h"
 GAME_BACKUP="$(mktemp)"
 CLIENT_BACKUP="$(mktemp)"
 MULTIPLAY_BACKUP="$(mktemp)"
@@ -76,6 +78,9 @@ HUD_UTIL_BACKUP="$(mktemp)"
 HUD_RENDERER_BACKUP="$(mktemp)"
 HUD_MSG_BACKUP="$(mktemp)"
 SCHEME_BACKUP="$(mktemp)"
+POSIX_FONT_BACKUP="$(mktemp)"
+[[ ! -e "$POSIX_STB_HEADER" ]] || { echo "Unexpected existing FreeVGUI stb_truetype.h; refusing to overwrite it" >&2; exit 9; }
+cp "$POSIX_FONT_FILE" "$POSIX_FONT_BACKUP"
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
 cp "$GAME_FILE" "$GAME_BACKUP"
@@ -111,8 +116,12 @@ restore_featureful_gradle() {
   cp "$HUD_RENDERER_BACKUP" "$HUD_RENDERER_FILE"
   cp "$HUD_MSG_BACKUP" "$HUD_MSG_FILE"
   cp "$SCHEME_BACKUP" "$SCHEME_FILE"
+  cp "$POSIX_FONT_BACKUP" "$POSIX_FONT_FILE"
+  rm -f "$POSIX_STB_HEADER"
 }
 trap restore_featureful_gradle EXIT
+# Replace FreeVGUI's empty POSIX font stub with a real Android system-font rasterizer.
+python3 "$ROOT/scripts/apply-featureful-vgui-posix-font.py" "$FEATUREFUL"
 
 # Register Gunmod-only IDs in Featureful native weapon registry; impulse 101
 # uses Featureful's own weapon-info table, so its standard ammo collection is retained.
@@ -179,7 +188,7 @@ python3 "$ROOT/scripts/apply-featureful-coop-ai.py" "$TALKMONSTER_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-autosave.py" "$TRIGGERS_FILE"
 
 verify_featureful_sdk_clean() {
-  git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
+  git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public freevgui CMakeLists.txt cmake build.gradle app/build.gradle || {
     echo "Featureful SDK C++/CMake source was modified by the Gunmod build" >&2
     exit 7
   }
