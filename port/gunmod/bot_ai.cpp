@@ -607,6 +607,45 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
     }
 }
 
+bool CanVaultRail(edict_t* bot, float yaw) {
+    if (!bot || !(bot->v.flags & FL_ONGROUND))
+        return false;
+
+    const float radians = yaw * 0.01745329252f;
+    const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
+
+    // A railing blocks the waist/chest probe, while the space above it is
+    // open. Keep the height band narrow so full walls are not treated as rails.
+    const Vector railStart = bot->v.origin + Vector(0, 0, 20);
+    const Vector railEnd = bot->v.origin + forward * 64.0f + Vector(0, 0, 20);
+    TraceResult railTrace;
+    UTIL_TraceLine(railStart, railEnd, dont_ignore_monsters, bot, &railTrace);
+    if (railTrace.flFraction >= 0.97f)
+        return false;
+
+    const Vector upperStart = bot->v.origin + Vector(0, 0, 52);
+    const Vector upperEnd = upperStart + forward * 64.0f;
+    TraceResult upperTrace;
+    UTIL_TraceLine(upperStart, upperEnd, dont_ignore_monsters, bot, &upperTrace);
+    if (upperTrace.fStartSolid || upperTrace.flFraction < 0.97f)
+        return false;
+
+    // Require headroom for the jump and a walkable landing surface beyond it.
+    const Vector headStart = bot->v.origin + Vector(0, 0, 54);
+    const Vector headEnd = bot->v.origin + Vector(0, 0, 116);
+    TraceResult headTrace;
+    UTIL_TraceLine(headStart, headEnd, dont_ignore_monsters, bot, &headTrace);
+    if (headTrace.fStartSolid || headTrace.flFraction < 0.98f)
+        return false;
+
+    const Vector landingStart = bot->v.origin + forward * 104.0f + Vector(0, 0, 48);
+    const Vector landingEnd = landingStart - Vector(0, 0, 88);
+    TraceResult landingTrace;
+    UTIL_TraceLine(landingStart, landingEnd, dont_ignore_monsters, bot, &landingTrace);
+    return landingTrace.flFraction < 0.98f &&
+        landingTrace.vecPlaneNormal[2] > 0.65f;
+}
+
 bool CanKZJump(edict_t* bot, float yaw) {
     if (!bot || !(bot->v.flags & FL_ONGROUND))
         return false;
@@ -2382,8 +2421,15 @@ void ThinkBot(BotState& state, float now) {
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
         if (bot->v.flags & FL_ONGROUND) {
-            const bool obstacleHop = blocked && CanKZJump(bot, viewAngles.y);
-            if (obstacleHop || (!blocked && safeFloor && forwardMove > 60.0f)) {
+            const bool railVault = blocked && CanVaultRail(bot, viewAngles.y);
+            const bool obstacleHop = blocked && !railVault && CanKZJump(bot, viewAngles.y);
+            if (railVault) {
+                // Jump while ducking to clear waist-high railings without
+                // requiring the bot to route around them.
+                buttons |= IN_JUMP | IN_DUCK;
+                forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.72f);
+                sideMove = 0.0f;
+            } else if (obstacleHop || (!blocked && safeFloor && forwardMove > 60.0f)) {
                 // Release jump during flight; press again on landing for
                 // consistent bunny-hop chaining in GoldSrc movement.
                 buttons |= IN_JUMP;
@@ -2397,8 +2443,13 @@ void ThinkBot(BotState& state, float now) {
         bool blocked = false;
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
-        if (blocked && CanKZJump(bot, viewAngles.y))
+        if (blocked && CanVaultRail(bot, viewAngles.y)) {
+            buttons |= IN_JUMP | IN_DUCK;
+            forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.72f);
+            sideMove = 0.0f;
+        } else if (blocked && CanKZJump(bot, viewAngles.y)) {
             buttons |= IN_JUMP;
+        }
     }
 
     bot->v.v_angle = viewAngles;
