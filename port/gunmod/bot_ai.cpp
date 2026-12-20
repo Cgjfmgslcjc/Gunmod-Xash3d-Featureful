@@ -8,6 +8,10 @@
 #include <cstdio>
 #include <cstring>
 
+extern qboolean ClientConnect(edict_t* entity, const char* name, const char* address, char rejectReason[128]);
+extern void ClientPutInServer(edict_t* entity);
+extern void ClientDisconnect(edict_t* entity);
+
 namespace GunmodBot {
 namespace {
 const int MAX_GUNMOD_BOTS = 32;
@@ -41,10 +45,6 @@ cvar_t gm_bot_quota = {"gm_bot_quota", "0", FCVAR_SERVER};
 cvar_t gm_bot_skill = {"gm_bot_skill", "3", FCVAR_SERVER};
 cvar_t gm_bot_enabled = {"gm_bot_enabled", "1", FCVAR_SERVER};
 cvar_t gm_bot_debug = {"gm_bot_debug", "0", FCVAR_SERVER};
-
-extern qboolean ClientConnect(edict_t* entity, const char* name, const char* address, char rejectReason[128]);
-extern void ClientPutInServer(edict_t* entity);
-extern void ClientDisconnect(edict_t* entity);
 
 void Print(const char* message) {
     if (g_engfuncs.pfnServerPrint)
@@ -411,7 +411,10 @@ void ThinkBot(BotState& state, float now) {
 
 void BotAddCommand() {
     const char* name = g_engfuncs.pfnCmd_Argc() > 1 ? g_engfuncs.pfnCmd_Argv(1) : nullptr;
-    CreateBot(name);
+    if (CreateBot(name)) {
+        const int desired = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")), 0, MAX_GUNMOD_BOTS);
+        CVAR_SET_FLOAT("gm_bot_quota", static_cast<float>(desired > CountBots() ? desired : CountBots()));
+    }
 }
 
 void BotKickCommand() {
