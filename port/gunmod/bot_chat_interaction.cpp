@@ -412,7 +412,8 @@ void GunmodBotChat_QueueReply(edict_t* speaker, const char* line, float due, int
     item.speaker = speaker;
     item.due = due;
     item.teamOnly = teamOnly;
-    strncpy(item.line, line, sizeof(item.line) - 1);\n    item.line[sizeof(item.line) - 1] = 0;
+    strncpy(item.line, line, sizeof(item.line) - 1);
+    item.line[sizeof(item.line) - 1] = 0;
 }
 
 void GunmodBotChat_Think()
@@ -483,7 +484,11 @@ void GunmodBotChat_Think()
         "这局怎么全是高手？", "我刚才那枪帅不帅？", "哥打的不是枪，是寂寞。",
         "你看见刚才那个人怎么没的吗？", "这波属于是优势在我。", "我超，黑山基地！",
         "你搁这儿练枪呢？", "典中典，刚复活就没了。", "别急，我在加载实力。",
-        "有一说一，这地图真不小。", "这枪法，建议直接入典。", "我先润了，回头再说。"
+        "有一说一，这地图真不小。", "这枪法，建议直接入典。", "我先润了，回头再说。",
+        "我这波属于战略性撤退。", "我没输，我只是暂时退出战场。", "兄弟，你的鼠标是不是反着拿的？",
+        "我刚刚那波操作能上集锦。", "哥的枪法只发挥了百分之零点一。", "这波我在大气层。",
+        "对面肯定开挂，不然解释不通。", "我不是菜，我只是还没热身。", "这地图我熟，虽然第一次来。",
+        "别看我死得快，我复活也快。", "你看起来很像一个职业哥。", "这不是失误，这是战术性空枪。"
     };
     static const char* const zhReply[] = {
         "你先把人打中再说。", "绷不住了。", "急了急了。", "你也没好到哪去。",
@@ -493,7 +498,13 @@ void GunmodBotChat_Think()
     static const char* const enOpen[] = {
         "This lobby is full of pros.", "Was that shot clean or what?",
         "I play for the sheer loneliness.", "Did you see that guy disappear?",
-        "Skill issue? Not mine.", "Black Mesa moment.", "Just warming up."
+        "Skill issue? Not mine.", "Black Mesa moment.", "Just warming up.",
+        "That was a tactical retreat.", "I didn't lose, I logged out temporarily.",
+        "Is your mouse upside down?", "That play belongs in a montage.",
+        "My aim was at one percent power.", "I'm playing in another dimension.",
+        "They're definitely cheating. No other explanation.", "I'm not bad, just warming up.",
+        "I know this map. First time here.", "I die fast, but respawn faster.",
+        "You look like a pro gamer.", "That wasn't a miss, it was strategy."
     };
     static const char* const enReply[] = {
         "Try hitting something first.", "I'm dead serious.", "Cope harder.",
@@ -515,7 +526,8 @@ void GunmodBotChat_Think()
         zhReply[(random >> 12) % (sizeof(zhReply) / sizeof(zhReply[0]))];
     GunmodBotChat_QueueReply(bots[first], opening, now + 0.2f, 0);
     g_botChatReplySpeaker = bots[second];
-    strncpy(g_botChatReplyLine, answer, sizeof(g_botChatReplyLine) - 1);\n    g_botChatReplyLine[sizeof(g_botChatReplyLine) - 1] = 0;
+    strncpy(g_botChatReplyLine, answer, sizeof(g_botChatReplyLine) - 1);
+    g_botChatReplyLine[sizeof(g_botChatReplyLine) - 1] = 0;
     g_botChatReplyTime = now + 2.5f + static_cast<float>((random >> 20) % 2500u) / 1000.0f;
 }
 #endif
