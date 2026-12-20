@@ -562,7 +562,9 @@ float MaxSafeFallDrop(edict_t* bot, float verticalVelocity)
     return std::max(0.0f, remainingSpeedSq / (2.0f * gravity) - 4.0f);
 }
 
-void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor) {
+void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor, float* stairRiseOut = nullptr) {
+    if (stairRiseOut)
+        *stairRiseOut = 0.0f;
     const float radians = yaw * 0.01745329252f;
     const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
 
@@ -602,6 +604,8 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
                 stepRise >= -8.0f && stepRise <= 18.0f) {
                 blocked = false;
                 safeFloor = true;
+                if (stairRiseOut)
+                    *stairRiseOut = std::max(0.0f, stepRise);
             }
         }
     }
@@ -2457,12 +2461,19 @@ void ThinkBot(BotState& state, float now) {
         // they can clear a verified low obstacle instead of walking into it.
         bool blocked = false;
         bool safeFloor = false;
-        TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
+        float stairRise = 0.0f;
+        TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor, &stairRise);
         if (blocked && CanVaultRail(bot, viewAngles.y)) {
             buttons |= IN_JUMP | IN_DUCK;
             forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.72f);
             sideMove = 0.0f;
         } else if (blocked && CanKZJump(bot, viewAngles.y)) {
+            buttons |= IN_JUMP;
+        } else if (!blocked && safeFloor && stairRise > 5.0f && forwardMove > 40.0f) {
+            // The engine normally steps over small risers automatically, but
+            // FakeClient movement can lose stair momentum on taller steps.
+            // Use a normal forward jump only for a verified stair landing;
+            // do not duck, so this does not turn stairs into railing vaults.
             buttons |= IN_JUMP;
         }
     }
