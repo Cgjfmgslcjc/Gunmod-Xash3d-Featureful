@@ -61,6 +61,7 @@ struct BotState {
     edict_t* enemy;
     edict_t* pickupTarget;
     float nextThink;
+    float lastThinkTime;
     float nextEnemyScan;
     float nextWander;
     float nextStrafe;
@@ -112,6 +113,7 @@ struct BotState {
 BotState g_bots[MAX_GUNMOD_BOTS] = {};
 bool g_aiPaused = false;
 float g_lastGlobalTime = -1.0f;
+float g_nextBotQuotaRetry = 0.0f;
 unsigned int g_botSerial = 0;
 int g_generatedName = 1;
 
@@ -178,6 +180,7 @@ void ResetState(BotState& state, edict_t* entity) {
     state.entity = entity;
     state.nextThink = (gpGlobals ? gpGlobals->time : 0.0f) +
         g_engfuncs.pfnRandomFloat(0.0f, BOT_THINK_INTERVAL);
+    state.lastThinkTime = gpGlobals ? gpGlobals->time : 0.0f;
     state.nextEnemyScan = state.nextThink + 0.2f;
     state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
     state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
@@ -2624,6 +2627,12 @@ void ThinkBot(BotState& state, float now) {
     if (!player)
         return;
 
+    const float elapsed = state.lastThinkTime >= 0.0f
+        ? ClampFloat(now - state.lastThinkTime, 0.001f, 0.100f) : BOT_THINK_INTERVAL;
+    const unsigned char moveMsec = static_cast<unsigned char>(
+        ClampInt(static_cast<int>(elapsed * 1000.0f + 0.5f), 1, 100));
+    state.lastThinkTime = now;
+
     if (player->m_pActiveItem && player->m_pActiveItem->IsOutOfAmmo()) {
         if (player->m_pActiveItem->CanReload())
             player->m_pActiveItem->Reload();
@@ -2648,7 +2657,7 @@ void ThinkBot(BotState& state, float now) {
         const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
         // GoldSrc multiplayer respawn is normally triggered by an attack/use
         // input. Sending no buttons can leave fake clients dead indefinitely.
-        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, IN_ATTACK, 0, 100);
+        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, IN_ATTACK, 0, moveMsec);
         return;
     }
     // If the current target disappeared while a grenade was being cooked,
@@ -2766,7 +2775,6 @@ void ThinkBot(BotState& state, float now) {
     bot->v.angles.x = viewAngles.x;
     bot->v.angles.z = 0.0f;
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
-    const unsigned char moveMsec = superMode ? 20 : 100;
     g_engfuncs.pfnRunPlayerMove(bot, angles,
         ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
@@ -2953,6 +2961,7 @@ void GunmodBot_Think() {
                 state.nextElevatorScan = now;
                 state.elevatorWaitUntil = 0.0f;
                 state.nextThink = now;
+                state.lastThinkTime = now;
                 state.nextEnemyScan = now;
                 state.nextWander = now + 1.0f;
                 state.lastProgressCheck = now;
@@ -2966,9 +2975,15 @@ void GunmodBot_Think() {
         return;
 
     const int quota = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")), 0, MAX_GUNMOD_BOTS);
-    while (CountBots() < quota) {
-        if (!CreateBot(nullptr))
-            break;
+    if (now >= g_nextBotQuotaRetry) {
+        while (CountBots() < quota) {
+            if (!CreateBot(nullptr)) {
+                // Avoid printing an allocation/game-mode error every frame
+                // when the server has no free client slots or is not multiplayer.
+                g_nextBotQuotaRetry = now + 2.0f;
+                break;
+            }
+        }
     }
     while (CountBots() > quota) {
         for (int i = MAX_GUNMOD_BOTS - 1; i >= 0; --i) {
