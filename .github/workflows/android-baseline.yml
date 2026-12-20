@@ -8,6 +8,7 @@ on:
       - rewrite/gunmod-runtime-layer
       - integrate/jumpkit-into-main
       - fix/server-authoritative-hud-colorful
+      - 'fix/**'
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
