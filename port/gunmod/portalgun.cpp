@@ -703,6 +703,15 @@ CPortalGun* FindPortalGunForBot(CBasePlayer* player)
 }
 }
 
+void GunmodPortalGun_ClearBotPortals(CBasePlayer* player)
+{
+    CPortalGun* weapon = FindPortalGunForBot(player);
+    if (!weapon)
+        return;
+    weapon->RemovePortal(0);
+    weapon->RemovePortal(1);
+}
+
 unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color)
 {
     if (!player || color < 0 || color > 1)
