@@ -69,22 +69,31 @@ public:
 
         pev->effects |= EF_NODRAW;
         pev->solid = SOLID_NOT;
-        CBasePlayerWeapon* item = (CBasePlayerWeapon*)Create(
-            "weapon_crowbar", pev->origin, pev->angles, edict());
-        if (item)
+        // Human players retain the recoverable thrown-crowbar pickup. A bot's
+        // throw is consumed on impact; otherwise its AI can immediately pick
+        // the same crowbar back up and throw it forever.
+        CBaseEntity* thrower = m_hOwner;
+        const bool botOwned = thrower && thrower->pev &&
+            (thrower->pev->flags & FL_FAKECLIENT);
+        if (!botOwned)
         {
-            item->pev->nextthink = gpGlobals->time + 240.0f;
-            item->SetThink(&CBasePlayerWeapon::Kill);
-            item->pev->angles.x = 0;
-            item->pev->angles.z = 0;
-            item->pev->solid = SOLID_TRIGGER;
-            item->pev->spawnflags |= SF_NORESPAWN;
-            UTIL_SetSize(item->pev, g_vecZero, g_vecZero);
-            Vector direction = pev->velocity.Normalize();
-            TraceResult trace;
-            UTIL_TraceLine(pev->origin, pev->origin + direction * 100.0f,
-                           dont_ignore_monsters, ENT(pev), &trace);
-            item->pev->velocity = trace.vecPlaneNormal * 300.0f;
+            CBasePlayerWeapon* item = (CBasePlayerWeapon*)Create(
+                "weapon_crowbar", pev->origin, pev->angles, edict());
+            if (item)
+            {
+                item->pev->nextthink = gpGlobals->time + 240.0f;
+                item->SetThink(&CBasePlayerWeapon::Kill);
+                item->pev->angles.x = 0;
+                item->pev->angles.z = 0;
+                item->pev->solid = SOLID_TRIGGER;
+                item->pev->spawnflags |= SF_NORESPAWN;
+                UTIL_SetSize(item->pev, g_vecZero, g_vecZero);
+                Vector direction = pev->velocity.Normalize();
+                TraceResult trace;
+                UTIL_TraceLine(pev->origin, pev->origin + direction * 100.0f,
+                               dont_ignore_monsters, ENT(pev), &trace);
+                item->pev->velocity = trace.vecPlaneNormal * 300.0f;
+            }
         }
         UTIL_Remove(this);
     }
