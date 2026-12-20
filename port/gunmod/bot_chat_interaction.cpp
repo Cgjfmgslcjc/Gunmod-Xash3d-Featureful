@@ -4,6 +4,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
+#include "gamerules.h"
 #include "gunmod_rules.h"
 extern int gmsgSayText;
 #endif
