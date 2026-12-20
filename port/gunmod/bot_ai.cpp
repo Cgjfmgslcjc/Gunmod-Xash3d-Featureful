@@ -206,47 +206,46 @@ void ScanBotPlayerModels() {
         return;
     g_botPlayerModelsScanned = true;
 
-    if (g_gunmodGetFilesList) {
-        int fileCount = 0;
-        // The engine callback uses FS_Search(), so this includes loose files
-        // and files inside mounted PAK/PK3 archives.
-        char** files = g_gunmodGetFilesList("models/player/*/*.mdl", &fileCount, 0);
-        if (files && fileCount > 0) {
-            for (int i = 0; i < fileCount &&
+    if (g_gunmodGetFilesList && g_engfuncs.pfnLoadFileForMe &&
+        g_engfuncs.pfnFreeFile) {
+        int entryCount = 0;
+        // Search the player-model directory itself. Xash FS_Search expands
+        // directory entries for PAK archives and enumerates loose directories.
+        // A nested wildcard here would miss loose files because FS_Search_DIR
+        // resolves the literal parent directory before applying its wildcard.
+        char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
+        if (entries && entryCount > 0) {
+            for (int i = 0; i < entryCount &&
                  g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
-                if (!files[i])
+                if (!entries[i])
                     continue;
 
-                char path[1024] = {};
-                std::snprintf(path, sizeof(path), "%s", files[i]);
-                path[sizeof(path) - 1] = '\\0';
-                for (char* p = path; *p; ++p) {
-                    if (*p == '\\\\')
-                        *p = '/';
-                }
-
+                const char* path = entries[i];
                 static const char prefix[] = "models/player/";
                 if (!EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
                     continue;
 
-                const char* modelName = path + sizeof(prefix) - 1;
-                const char* modelDirEnd = std::strchr(modelName, '/');
-                if (!modelDirEnd || modelDirEnd == modelName)
-                    continue;
-                const char* fileName = modelDirEnd + 1;
-                const char* nestedSlash = std::strchr(fileName, '/');
-                if (nestedSlash)
+                const char* name = path + sizeof(prefix) - 1;
+                if (std::strchr(name, '/') || std::strchr(name, '\\\\'))
                     continue;
 
-                const size_t modelNameLength =
-                    static_cast<size_t>(modelDirEnd - modelName);
-                const size_t fileNameLength = std::strlen(fileName);
-                if (fileNameLength != modelNameLength + 4 ||
-                    !EqualModelTextNoCase(fileName + modelNameLength, ".mdl", 4) ||
-                    !EqualModelTextNoCase(modelName, fileName, modelNameLength))
+                size_t nameLength = std::strlen(name);
+                if (!IsValidBotModelName(name, nameLength))
                     continue;
 
-                AddBotPlayerModel(modelName, modelNameLength);
+                char modelPath[800] = {};
+                std::snprintf(modelPath, sizeof(modelPath),
+                    "models/player/%s/%s.mdl", name, name);
+                int modelLength = 0;
+                byte* modelData =
+                    g_engfuncs.pfnLoadFileForMe(modelPath, &modelLength);
+                if (!modelData || modelLength <= 0) {
+                    if (modelData)
+                        g_engfuncs.pfnFreeFile(modelData);
+                    continue;
+                }
+                g_engfuncs.pfnFreeFile(modelData);
+                AddBotPlayerModel(name, nameLength);
             }
         }
     }
