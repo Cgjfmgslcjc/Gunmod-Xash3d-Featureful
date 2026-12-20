@@ -1269,8 +1269,11 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
         0.0f, -18.0f, 18.0f, -36.0f, 36.0f, -58.0f, 58.0f,
         -82.0f, 82.0f, -112.0f, 112.0f, 150.0f, -150.0f
     };
+    // Include steep downward shots so destination portals can be placed
+    // on the floor beside the enemy instead of being fired into its hull.
     static const float pitchOffsets[] = {
-        0.0f, -18.0f, 18.0f, -36.0f, 36.0f, -54.0f, 54.0f
+        0.0f, -18.0f, 18.0f, -36.0f, 36.0f, -54.0f, 54.0f,
+        68.0f, 80.0f
     };
 
     float bestScore = 1.0e30f;
@@ -1285,7 +1288,11 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
             const Vector direction(cp * std::cos(yaw), cp * std::sin(yaw), -std::sin(pitch));
             const float rayLength = entryWall ? 720.0f : 3000.0f;
             TraceResult trace;
-            UTIL_TraceLine(start, start + direction * rayLength, ignore_monsters, bot, &trace);
+            // Portal projectiles collide with players and monsters. Trace
+            // them as blockers here too; otherwise the planner sees a wall
+            // behind the enemy and the actual projectile bounces off the
+            // enemy before reaching that wall.
+            UTIL_TraceLine(start, start + direction * rayLength, dont_ignore_monsters, bot, &trace);
             if (trace.fStartSolid || trace.flFraction >= 0.995f || !trace.pHit ||
                 trace.pHit->v.solid != SOLID_BSP)
                 continue;
@@ -1315,34 +1322,53 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
             {
                 const Vector fromTarget = trace.vecEndPos - enemy->v.origin;
                 const float enemyDistance = fromTarget.Length();
+                const float horizontalDistance = std::sqrt(
+                    fromTarget.x * fromTarget.x + fromTarget.y * fromTarget.y);
                 const float exitElevation = trace.vecEndPos.z - bot->v.origin.z;
-                // The destination portal should be on an elevated wall so
-                // the transformed exit can launch the bot into the approach.
-                if (enemyDistance < 90.0f || enemyDistance > 1200.0f ||
-                    exitElevation < 144.0f || exitElevation > 720.0f)
+                const bool floorSurface = trace.vecPlaneNormal.z > 0.65f;
+
+                if (enemyDistance < 72.0f || enemyDistance > 1200.0f)
                     continue;
 
-                // The exit's front face must point generally toward the
-                // intended destination. This naturally rejects floor/ceiling
-                // placements that would launch the bot away from its target.
-                Vector targetDirection = target - trace.vecEndPos;
-                const float targetLength = targetDirection.Length();
-                if (targetLength < 1.0f)
-                    continue;
-                targetDirection = targetDirection / targetLength;
-                const float facing = Dot(trace.vecPlaneNormal, targetDirection);
-                if (facing < 0.12f)
-                    continue;
+                if (floorSurface)
+                {
+                    // A floor portal beside the target is a valid destination.
+                    // Keep it close enough to the enemy to make the landing
+                    // useful, but never aim at the enemy's collision hull.
+                    const float floorHeightFromEnemy = trace.vecEndPos.z - enemy->v.origin.z;
+                    if (horizontalDistance > 520.0f ||
+                        floorHeightFromEnemy < -96.0f || floorHeightFromEnemy > 72.0f)
+                        continue;
+                    score = horizontalDistance * 1.25f +
+                        std::fabs(floorHeightFromEnemy) * 1.8f +
+                        std::fabs(yawOffsets[yi]) * 1.5f +
+                        std::fabs(pitchOffsets[pi]) * 0.65f;
+                }
+                else
+                {
+                    // Wall destinations remain useful when they are near the
+                    // target and elevated enough to create an attack approach.
+                    if (exitElevation < 144.0f || exitElevation > 720.0f)
+                        continue;
+                    Vector targetDirection = target - trace.vecEndPos;
+                    const float targetLength = targetDirection.Length();
+                    if (targetLength < 1.0f)
+                        continue;
+                    targetDirection = targetDirection / targetLength;
+                    const float facing = Dot(trace.vecPlaneNormal, targetDirection);
+                    if (facing < 0.12f)
+                        continue;
 
-                TraceResult targetSight;
-                const Vector exitSide = trace.vecEndPos + trace.vecPlaneNormal * 64.0f;
-                UTIL_TraceLine(exitSide, target, dont_ignore_monsters, bot, &targetSight);
-                if (targetSight.flFraction < 0.98f && targetSight.pHit != enemy)
-                    continue;
+                    TraceResult targetSight;
+                    const Vector exitSide = trace.vecEndPos + trace.vecPlaneNormal * 64.0f;
+                    UTIL_TraceLine(exitSide, target, dont_ignore_monsters, bot, &targetSight);
+                    if (targetSight.flFraction < 0.98f && targetSight.pHit != enemy)
+                        continue;
 
-                score = enemyDistance + std::fabs(yawOffsets[yi]) * 1.8f +
-                    std::fabs(pitchOffsets[pi]) * 0.8f - facing * 80.0f -
-                    ClampFloat(exitElevation, 144.0f, 720.0f) * 0.22f;
+                    score = enemyDistance + std::fabs(yawOffsets[yi]) * 1.8f +
+                        std::fabs(pitchOffsets[pi]) * 0.8f - facing * 80.0f -
+                        ClampFloat(exitElevation, 144.0f, 720.0f) * 0.22f;
+                }
             }
 
             if (!found || score < bestScore)
