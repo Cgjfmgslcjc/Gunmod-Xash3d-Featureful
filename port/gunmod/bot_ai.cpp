@@ -126,75 +126,97 @@ char g_botPlayerModels[MAX_BOT_PLAYER_MODELS][32] = {};
 int g_botPlayerModelCount = 0;
 bool g_botPlayerModelsScanned = false;
 
+void AddBotPlayerModel(const char* name) {
+    if (!name || !name[0] || g_botPlayerModelCount >= MAX_BOT_PLAYER_MODELS ||
+        !g_engfuncs.pfnLoadFileForMe || !g_engfuncs.pfnFreeFile)
+        return;
+
+    for (int i = 0; i < g_botPlayerModelCount; ++i) {
+        if (!std::strcmp(g_botPlayerModels[i], name))
+            return;
+    }
+
+    char modelPath[800] = {};
+    std::snprintf(modelPath, sizeof(modelPath),
+        "models/player/%s/%s.mdl", name, name);
+    int modelLength = 0;
+    byte* modelData = g_engfuncs.pfnLoadFileForMe(modelPath, &modelLength);
+    if (!modelData || modelLength <= 0) {
+        if (modelData)
+            g_engfuncs.pfnFreeFile(modelData);
+        return;
+    }
+    g_engfuncs.pfnFreeFile(modelData);
+
+    std::snprintf(g_botPlayerModels[g_botPlayerModelCount++],
+        sizeof(g_botPlayerModels[0]), "%s", name);
+}
+
 void ScanBotPlayerModels() {
     if (g_botPlayerModelsScanned)
         return;
     g_botPlayerModelsScanned = true;
 
-    if (!g_engfuncs.pfnGetGameDir || !g_engfuncs.pfnLoadFileForMe ||
-        !g_engfuncs.pfnFreeFile)
+    if (!g_engfuncs.pfnLoadFileForMe || !g_engfuncs.pfnFreeFile)
         return;
 
-    char gameDir[512] = {};
-    g_engfuncs.pfnGetGameDir(gameDir);
-    gameDir[sizeof(gameDir) - 1] = '\0';
-    if (!gameDir[0])
-        return;
+    // First try loose files. This is an optional optimization only: Android
+    // installations commonly keep player models inside PAK/VPK archives,
+    // which cannot be enumerated with opendir().
+    if (g_engfuncs.pfnGetGameDir) {
+        char gameDir[512] = {};
+        g_engfuncs.pfnGetGameDir(gameDir);
+        gameDir[sizeof(gameDir) - 1] = '\\0';
 
-    char playerDir[640] = {};
-    std::snprintf(playerDir, sizeof(playerDir), "%s/models/player", gameDir);
-    DIR* directory = opendir(playerDir);
-    // On some Android/Xash builds GetGameDir returns a game-directory name
-    // rather than an absolute path. Try the active working-directory path too.
-    if (!directory) {
-        std::snprintf(playerDir, sizeof(playerDir), "models/player");
-        directory = opendir(playerDir);
-    }
-    if (!directory)
-        return;
+        if (gameDir[0]) {
+            char playerDir[640] = {};
+            std::snprintf(playerDir, sizeof(playerDir),
+                "%s/models/player", gameDir);
+            DIR* directory = opendir(playerDir);
+            if (!directory) {
+                std::snprintf(playerDir, sizeof(playerDir), "models/player");
+                directory = opendir(playerDir);
+            }
 
-    struct dirent* entry = nullptr;
-    while ((entry = readdir(directory)) != nullptr &&
-           g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS) {
-        const char* name = entry->d_name;
-        if (!name[0] || name[0] == '.' || std::strlen(name) >= sizeof(g_botPlayerModels[0]))
-            continue;
+            if (directory) {
+                struct dirent* entry = nullptr;
+                while ((entry = readdir(directory)) != nullptr &&
+                       g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS) {
+                    const char* name = entry->d_name;
+                    if (!name[0] || name[0] == '.' ||
+                        std::strlen(name) >= sizeof(g_botPlayerModels[0]))
+                        continue;
 
-        char modelDir[768] = {};
-        std::snprintf(modelDir, sizeof(modelDir), "%s/%s", playerDir, name);
-        struct stat info;
-        if (stat(modelDir, &info) != 0 || !S_ISDIR(info.st_mode))
-            continue;
-
-        char modelPath[800] = {};
-        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl", name, name);
-        int modelLength = 0;
-        byte* modelData = g_engfuncs.pfnLoadFileForMe(modelPath, &modelLength);
-        if (!modelData || modelLength <= 0) {
-            if (modelData)
-                g_engfuncs.pfnFreeFile(modelData);
-            continue;
-        }
-        g_engfuncs.pfnFreeFile(modelData);
-
-        bool duplicate = false;
-        for (int i = 0; i < g_botPlayerModelCount; ++i) {
-            if (!std::strcmp(g_botPlayerModels[i], name)) {
-                duplicate = true;
-                break;
+                    char modelDir[768] = {};
+                    std::snprintf(modelDir, sizeof(modelDir),
+                        "%s/%s", playerDir, name);
+                    struct stat info;
+                    if (stat(modelDir, &info) == 0 && S_ISDIR(info.st_mode))
+                        AddBotPlayerModel(name);
+                }
+                closedir(directory);
             }
         }
-        if (!duplicate)
-            std::snprintf(g_botPlayerModels[g_botPlayerModelCount++],
-                sizeof(g_botPlayerModels[0]), "%s", name);
     }
-    closedir(directory);
 
-    // Keep the stock model as a deterministic fallback even when the game
-    // directory cannot be enumerated (for example, packed-only installations).
+    // Probe the standard Half-Life player model set through Xash's VFS.
+    // This works for loose files and models packed inside PAK archives.
+    static const char* standardModels[] = {
+        "gordon", "barney", "gina", "gman", "helmet",
+        "hgrunt", "recon", "robo", "scientist", "zombie",
+        // Common GoldSrc multiplayer and Counter-Strike player models.
+        "urban", "terror", "leet", "arctic", "guerilla",
+        "gign", "sas", "vip", "militia", "spetsnaz"
+    };
+    for (unsigned int i = 0;
+         i < sizeof(standardModels) / sizeof(standardModels[0]); ++i) {
+        AddBotPlayerModel(standardModels[i]);
+    }
+
+    // Keep a deterministic fallback for installations containing no
+    // recognized player model other than the stock Gordon model.
     if (g_botPlayerModelCount == 0) {
-        std::snprintf(g_botPlayerModels[g_botPlayerModelCount++],
-            sizeof(g_botPlayerModels[0]), "gordon");
+        AddBotPlayerModel("gordon");
     }
 }
 
