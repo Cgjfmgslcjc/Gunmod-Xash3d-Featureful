@@ -2188,7 +2188,7 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
         // Do not commit to a portal route if its predicted exit has no clear
         // sightline to the target; the bot would emerge facing a dead end.
         TraceResult exitSight;
-        UTIL_TraceLine(state.portalPredictedExit + Vector(0, 0, 30),
+        UTIL_TraceLine(predictedExit + Vector(0, 0, 30),
             enemy->v.origin + enemy->v.view_ofs * 0.55f,
             dont_ignore_monsters, bot, &exitSight);
         if (exitSight.flFraction < 0.98f && exitSight.pHit != enemy)
