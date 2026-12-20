@@ -371,8 +371,14 @@ bool CreateBot(const char* requestedName) {
         entity->v.netname = ALLOC_STRING(name);
 
     CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
-    if (player)
-        player->SwitchToBestWeapon();
+    if (!player) {
+        Print("[Gunmod Bot] Fake client initialization did not create a player entity.\\n");
+        if (entity->pvPrivateData)
+            ClientDisconnect(entity);
+        g_engfuncs.pfnRemoveEntity(entity);
+        return false;
+    }
+    player->SwitchToBestWeapon();
 
     ResetState(g_bots[slot], entity);
     AssignBotHobby(g_bots[slot], player);
