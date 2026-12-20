@@ -133,6 +133,9 @@ public:
 
     void SetPartner(CPortalSurface* partner) { m_hPartner = partner; }
     bool IsPlaced() const { return m_bPlaced; }
+    const Vector& GetNormal() const { return m_vecNormal; }
+    const Vector& GetRight() const { return m_vecRight; }
+    const Vector& GetUp() const { return m_vecUp; }
 
 private:
     bool TryTeleport(CBasePlayer* player, int clientIndex, const Vector& currentCenter, float currentDistance);
@@ -645,6 +648,104 @@ int CPortalGun::Restore(CRestore& restore)
     return 1;
 }
 } // namespace
+
+
+namespace
+{
+CPortalGun* FindPortalGunForBot(CBasePlayer* player)
+{
+    if (!player)
+        return nullptr;
+    for (int i = 0; i < MAX_WEAPONS; ++i)
+    {
+        CBasePlayerWeapon* item = player->m_rgpPlayerWeapons[i];
+        if (!item || !item->pev || !item->pev->classname ||
+            std::strcmp(STRING(item->pev->classname), "weapon_portalgun") != 0)
+            continue;
+        return static_cast<CPortalGun*>(item);
+    }
+    return nullptr;
+}
+}
+
+bool GunmodPortalGun_GetBotPortalState(CBasePlayer* player,
+    Vector& blueOrigin, Vector& blueNormal, bool& bluePlaced,
+    Vector& orangeOrigin, Vector& orangeNormal, bool& orangePlaced)
+{
+    bluePlaced = false;
+    orangePlaced = false;
+    CPortalGun* weapon = FindPortalGunForBot(player);
+    if (!weapon)
+        return false;
+
+    CPortalSurface* blue = weapon->GetPortal(0);
+    CPortalSurface* orange = weapon->GetPortal(1);
+    if (blue && blue->IsPlaced())
+    {
+        blueOrigin = blue->pev->origin;
+        blueNormal = blue->GetNormal();
+        bluePlaced = true;
+    }
+    if (orange && orange->IsPlaced())
+    {
+        orangeOrigin = orange->pev->origin;
+        orangeNormal = orange->GetNormal();
+        orangePlaced = true;
+    }
+    return true;
+}
+
+bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
+    const Vector& entryVelocity, const Vector& entryForward,
+    Vector& exitOrigin, Vector& exitVelocity, Vector& exitForward)
+{
+    CPortalGun* weapon = FindPortalGunForBot(player);
+    if (!weapon || !player || !player->pev)
+        return false;
+
+    CPortalSurface* entry = weapon->GetPortal(0);
+    CPortalSurface* exit = weapon->GetPortal(1);
+    if (!entry || !exit || !entry->IsPlaced() || !exit->IsPlaced())
+        return false;
+
+    const Vector hullCenterOffset = (player->pev->mins + player->pev->maxs) * 0.5f;
+    const Vector hullHalfSize = (player->pev->maxs - player->pev->mins) * 0.5f;
+    const auto supportRadius = [&hullHalfSize](const Vector& axis) -> float
+    {
+        return std::fabs(axis.x) * hullHalfSize.x +
+               std::fabs(axis.y) * hullHalfSize.y +
+               std::fabs(axis.z) * hullHalfSize.z;
+    };
+
+    const float exitRadius = supportRadius(exit->GetNormal());
+    const float minimumOffset = Q_max(PORTAL_EXIT_OFFSET, exitRadius + 8.0f);
+    bool foundClearExit = false;
+    for (float offset = minimumOffset; offset <= minimumOffset + 96.0f; offset += 8.0f)
+    {
+        const Vector candidateCenter = exit->pev->origin + exit->GetNormal() * offset;
+        const Vector candidateOrigin = candidateCenter - hullCenterOffset;
+        if (IsPortalExitHullClear(player, candidateOrigin))
+        {
+            exitOrigin = candidateOrigin;
+            foundClearExit = true;
+            break;
+        }
+    }
+    if (!foundClearExit)
+        return false;
+
+    const float vx = Dot(entryVelocity, entry->GetRight());
+    const float vy = Dot(entryVelocity, entry->GetUp());
+    const float vn = Dot(entryVelocity, entry->GetNormal());
+    exitVelocity = exit->GetRight() * vx + exit->GetUp() * vy -
+                   exit->GetNormal() * vn;
+
+    exitForward = Normalize(
+        exit->GetRight() * Dot(entryForward, entry->GetRight()) +
+        exit->GetUp() * Dot(entryForward, entry->GetUp()) -
+        exit->GetNormal() * Dot(entryForward, entry->GetNormal()));
+    return true;
+}
 
 void GunmodPortalGun_OnMapTransition()
 {
