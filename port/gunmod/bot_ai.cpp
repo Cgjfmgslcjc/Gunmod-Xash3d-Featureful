@@ -28,6 +28,7 @@ extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
 extern qboolean ClientConnect(edict_t* entity, const char* name, const char* address, char rejectReason[128]);
 extern void ClientPutInServer(edict_t* entity);
 extern void ClientDisconnect(edict_t* entity);
+extern void ClientUserInfoChanged(edict_t* entity, char* infobuffer);
 extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon);
 
 namespace GunmodBot {
@@ -79,6 +80,8 @@ struct BotState {
     const char* weaponTacticClass;
     bool weaponTacticGrenadeCooking;
     bool weaponTacticSatchelPlaced;
+    bool respawnPending;
+    float nextRespawnPulse;
     bool superMode;
     int hobbyWeapon;
     float hobbySkill;
@@ -141,6 +144,12 @@ void ScanBotPlayerModels() {
     char playerDir[640] = {};
     std::snprintf(playerDir, sizeof(playerDir), "%s/models/player", gameDir);
     DIR* directory = opendir(playerDir);
+    // On some Android/Xash builds GetGameDir returns a game-directory name
+    // rather than an absolute path. Try the active working-directory path too.
+    if (!directory) {
+        std::snprintf(playerDir, sizeof(playerDir), "models/player");
+        directory = opendir(playerDir);
+    }
     if (!directory)
         return;
 
@@ -486,6 +495,21 @@ bool CreateBot(const char* requestedName) {
 
     ClientPutInServer(entity);
     entity->v.flags |= FL_FAKECLIENT;
+
+    // Apply the selected model after the player entity has been spawned.
+    // Setting userinfo before ClientConnect alone is not sufficient on every
+    // GoldSrc/Xash game-DLL path: ClientPutInServer may restore the default.
+    info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
+    if (info) {
+        const char* botModel = g_engfuncs.pfnInfoKeyValue(info, "model");
+        if (!botModel || !botModel[0]) {
+            botModel = ChooseBotPlayerModel();
+            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
+                info, const_cast<char*>("model"), const_cast<char*>(botModel));
+        }
+        ClientUserInfoChanged(entity, info);
+    }
+
     if (!entity->v.netname)
         entity->v.netname = ALLOC_STRING(name);
 
@@ -1166,9 +1190,15 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         }
     }
 
-    const float aimError = std::fabs(pitchError) + std::fabs(yawError);
-    const float allowedError = 24.0f - skill * 3.6f +
-        (hobbyWeapon ? 2.5f * state.hobbySkill : 0.0f);
+    // Judge the angle remaining after this tick's turn, not the stale angle
+    // from before interpolation. Otherwise bots can begin firing while their
+    // view is still visibly offset from the target.
+    const float remainingPitchError = std::fabs(
+        NormalizeAngle(desiredAngles.x - viewAngles.x));
+    const float remainingYawError = std::fabs(
+        NormalizeAngle(desiredAngles.y - viewAngles.y));
+    const float aimError = remainingPitchError + remainingYawError;
+    const float allowedError = 8.0f - skill * 0.8f;
     bool usingGaussCharge = false;
     bool gaussReleaseShot = false;
     CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
@@ -2837,6 +2867,20 @@ void ThinkBot(BotState& state, float now) {
     state.lastThinkTime = now;
 
     if (!player->IsFullyAlive()) {
+        // GoldSrc multiplayer respawn is edge-triggered: holding IN_ATTACK
+        // continuously does not generate another button-pressed event after
+        // the bot dies while already firing. Release the input between short
+        // pulses, and wait past the normal multiplayer respawn delay.
+        if (!state.respawnPending) {
+            state.respawnPending = true;
+            state.nextRespawnPulse = now + 5.2f;
+        }
+        unsigned short respawnButtons = 0;
+        if (now >= state.nextRespawnPulse) {
+            respawnButtons = IN_ATTACK;
+            state.nextRespawnPulse = now + 0.65f;
+        }
+
         // Discard combat actions that cannot survive a death/respawn boundary.
         if (state.portalStage)
             ResetPortalAssault(state);
@@ -2852,11 +2896,13 @@ void ThinkBot(BotState& state, float now) {
         // Let native player/game-rule respawn logic run. Do not teleport or
         // rewrite health/inventory from the bot controller.
         const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
-        // GoldSrc multiplayer respawn is normally triggered by an attack/use
-        // input. Sending no buttons can leave fake clients dead indefinitely.
-        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f, IN_ATTACK, 0, moveMsec);
+        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
+            respawnButtons, 0, moveMsec);
         return;
     }
+    state.respawnPending = false;
+    state.nextRespawnPulse = 0.0f;
+
     if (player->m_pActiveItem && player->m_pActiveItem->IsOutOfAmmo()) {
         if (player->m_pActiveItem->CanReload())
             player->m_pActiveItem->Reload();
@@ -2970,18 +3016,18 @@ void ThinkBot(BotState& state, float now) {
         }
     }
 
-    bot->v.v_angle = viewAngles;
-    // Fake clients do not always receive the same render-angle synchronization
-    // as a networked human client. Keep the server model yaw aligned to its view.
-    bot->v.angles.y = viewAngles.y;
-    // Fake clients have no client-side prediction pass to mirror vertical aim.
-    bot->v.angles.x = viewAngles.x;
-    bot->v.angles.z = 0.0f;
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
     g_engfuncs.pfnRunPlayerMove(bot, angles,
         ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         0.0f, buttons, 0, moveMsec);
+
+    // Keep authoritative server view and body orientation synchronized after
+    // RunPlayerMove, which may update edict angles as part of movement.
+    bot->v.v_angle = viewAngles;
+    bot->v.angles.x = 0.0f;
+    bot->v.angles.y = viewAngles.y;
+    bot->v.angles.z = 0.0f;
 
     if (now - state.lastProgressCheck >= 1.2f) {
         const float moved = DistanceSquared(bot->v.origin, state.lastOrigin);
