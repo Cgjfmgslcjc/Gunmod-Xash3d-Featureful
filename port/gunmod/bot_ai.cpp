@@ -22,6 +22,40 @@ extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
+// Xash3D server PhysicsAPI prefix; only the VFS file-list callback is used.
+typedef char** (*GunmodGetFilesListFn)(const char*, int*, int);
+struct GunmodServerPhysicsApiPrefix {
+    void (*pfnLinkEdict)();
+    double (*pfnGetServerTime)();
+    double (*pfnGetFrameTime)();
+    void* (*pfnGetModel)(int);
+    void* (*pfnGetHeadnode)();
+    int (*pfnServerState)();
+    void (*pfnHost_Error)(const char*, ...);
+    void* pTriAPI;
+    int (*pfnDrawConsoleString)(int, int, char*);
+    void (*pfnDrawSetTextColor)(float, float, float);
+    void (*pfnDrawConsoleStringLen)(const char*, int*, int*);
+    void (*Con_NPrintf)(int, const char*, ...);
+    void (*Con_NXPrintf)(void*, const char*, ...);
+    const char* (*pfnGetLightStyle)(int);
+    void (*pfnUpdateFogSettings)(unsigned int);
+    GunmodGetFilesListFn pfnGetFilesList;
+};
+
+static GunmodGetFilesListFn g_gunmodGetFilesList = nullptr;
+
+extern \"C\" __attribute__((visibility(\"default\")))
+int Server_GetPhysicsInterface(int version, void* api, void* callbacks) {
+    (void)callbacks;
+    if (version != 6 || !api)
+        return 0;
+    const GunmodServerPhysicsApiPrefix* physicsApi =
+        static_cast<const GunmodServerPhysicsApiPrefix*>(api);
+    g_gunmodGetFilesList = physicsApi->pfnGetFilesList;
+    return g_gunmodGetFilesList ? 1 : 0;
+}
 #include <dirent.h>
 #include <sys/stat.h>
 
@@ -118,38 +152,53 @@ unsigned int g_botSerial = 0;
 
 int g_generatedName = 1;
 
-// Player models are selected from the active game's loose models/player
-// directory. The engine VFS is used to validate each candidate, so a model
-// must also be visible to Xash before it can be assigned to a fake client.
+// Player models are discovered through Xash3D's server PhysicsAPI file-list
+// callback. Unlike opendir(), this enumerates the active VFS, including PAKs.
 const int MAX_BOT_PLAYER_MODELS = 128;
 char g_botPlayerModels[MAX_BOT_PLAYER_MODELS][32] = {};
 int g_botPlayerModelCount = 0;
 bool g_botPlayerModelsScanned = false;
 
-void AddBotPlayerModel(const char* name) {
-    if (!name || !name[0] || g_botPlayerModelCount >= MAX_BOT_PLAYER_MODELS ||
-        !g_engfuncs.pfnLoadFileForMe || !g_engfuncs.pfnFreeFile)
+bool EqualModelTextNoCase(const char* a, const char* b, size_t length) {
+    if (!a || !b)
+        return false;
+    for (size_t i = 0; i < length; ++i) {
+        char ca = a[i];
+        char cb = b[i];
+        if (ca >= 'A' && ca <= 'Z') ca = static_cast<char>(ca - 'A' + 'a');
+        if (cb >= 'A' && cb <= 'Z') cb = static_cast<char>(cb - 'A' + 'a');
+        if (ca != cb)
+            return false;
+    }
+    return true;
+}
+
+bool IsValidBotModelName(const char* name, size_t length) {
+    if (!name || length == 0 || length >= sizeof(g_botPlayerModels[0]))
+        return false;
+    for (size_t i = 0; i < length; ++i) {
+        const char c = name[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '_' || c == '-'))
+            return false;
+    }
+    return true;
+}
+
+void AddBotPlayerModel(const char* name, size_t length) {
+    if (!IsValidBotModelName(name, length) ||
+        g_botPlayerModelCount >= MAX_BOT_PLAYER_MODELS)
         return;
 
     for (int i = 0; i < g_botPlayerModelCount; ++i) {
-        if (!std::strcmp(g_botPlayerModels[i], name))
+        if (EqualModelTextNoCase(g_botPlayerModels[i], name, length) &&
+            g_botPlayerModels[i][length] == '\\0')
             return;
     }
 
-    char modelPath[800] = {};
-    std::snprintf(modelPath, sizeof(modelPath),
-        "models/player/%s/%s.mdl", name, name);
-    int modelLength = 0;
-    byte* modelData = g_engfuncs.pfnLoadFileForMe(modelPath, &modelLength);
-    if (!modelData || modelLength <= 0) {
-        if (modelData)
-            g_engfuncs.pfnFreeFile(modelData);
-        return;
-    }
-    g_engfuncs.pfnFreeFile(modelData);
-
-    std::snprintf(g_botPlayerModels[g_botPlayerModelCount++],
-        sizeof(g_botPlayerModels[0]), "%s", name);
+    std::memcpy(g_botPlayerModels[g_botPlayerModelCount], name, length);
+    g_botPlayerModels[g_botPlayerModelCount][length] = '\\0';
+    ++g_botPlayerModelCount;
 }
 
 void ScanBotPlayerModels() {
@@ -157,67 +206,55 @@ void ScanBotPlayerModels() {
         return;
     g_botPlayerModelsScanned = true;
 
-    if (!g_engfuncs.pfnLoadFileForMe || !g_engfuncs.pfnFreeFile)
-        return;
+    if (g_gunmodGetFilesList) {
+        int fileCount = 0;
+        // The engine callback uses FS_Search(), so this includes loose files
+        // and files inside mounted PAK/PK3 archives.
+        char** files = g_gunmodGetFilesList("models/player/*/*.mdl", &fileCount, 0);
+        if (files && fileCount > 0) {
+            for (int i = 0; i < fileCount &&
+                 g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
+                if (!files[i])
+                    continue;
 
-    // First try loose files. This is an optional optimization only: Android
-    // installations commonly keep player models inside PAK/VPK archives,
-    // which cannot be enumerated with opendir().
-    if (g_engfuncs.pfnGetGameDir) {
-        char gameDir[512] = {};
-        g_engfuncs.pfnGetGameDir(gameDir);
-        gameDir[sizeof(gameDir) - 1] = '\0';
-
-        if (gameDir[0]) {
-            char playerDir[640] = {};
-            std::snprintf(playerDir, sizeof(playerDir),
-                "%s/models/player", gameDir);
-            DIR* directory = opendir(playerDir);
-            if (!directory) {
-                std::snprintf(playerDir, sizeof(playerDir), "models/player");
-                directory = opendir(playerDir);
-            }
-
-            if (directory) {
-                struct dirent* entry = nullptr;
-                while ((entry = readdir(directory)) != nullptr &&
-                       g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS) {
-                    const char* name = entry->d_name;
-                    if (!name[0] || name[0] == '.' ||
-                        std::strlen(name) >= sizeof(g_botPlayerModels[0]))
-                        continue;
-
-                    char modelDir[768] = {};
-                    std::snprintf(modelDir, sizeof(modelDir),
-                        "%s/%s", playerDir, name);
-                    struct stat info;
-                    if (stat(modelDir, &info) == 0 && S_ISDIR(info.st_mode))
-                        AddBotPlayerModel(name);
+                char path[1024] = {};
+                std::snprintf(path, sizeof(path), "%s", files[i]);
+                path[sizeof(path) - 1] = '\\0';
+                for (char* p = path; *p; ++p) {
+                    if (*p == '\\\\')
+                        *p = '/';
                 }
-                closedir(directory);
+
+                static const char prefix[] = "models/player/";
+                if (!EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
+                    continue;
+
+                const char* modelName = path + sizeof(prefix) - 1;
+                const char* modelDirEnd = std::strchr(modelName, '/');
+                if (!modelDirEnd || modelDirEnd == modelName)
+                    continue;
+                const char* fileName = modelDirEnd + 1;
+                const char* nestedSlash = std::strchr(fileName, '/');
+                if (nestedSlash)
+                    continue;
+
+                const size_t modelNameLength =
+                    static_cast<size_t>(modelDirEnd - modelName);
+                const size_t fileNameLength = std::strlen(fileName);
+                if (fileNameLength != modelNameLength + 4 ||
+                    !EqualModelTextNoCase(fileName + modelNameLength, ".mdl", 4) ||
+                    !EqualModelTextNoCase(modelName, fileName, modelNameLength))
+                    continue;
+
+                AddBotPlayerModel(modelName, modelNameLength);
             }
         }
     }
 
-    // Probe the standard Half-Life player model set through Xash's VFS.
-    // This works for loose files and models packed inside PAK archives.
-    static const char* standardModels[] = {
-        "gordon", "barney", "gina", "gman", "helmet",
-        "hgrunt", "recon", "robo", "scientist", "zombie",
-        // Common GoldSrc multiplayer and Counter-Strike player models.
-        "urban", "terror", "leet", "arctic", "guerilla",
-        "gign", "sas", "vip", "militia", "spetsnaz"
-    };
-    for (unsigned int i = 0;
-         i < sizeof(standardModels) / sizeof(standardModels[0]); ++i) {
-        AddBotPlayerModel(standardModels[i]);
-    }
-
-    // Keep a deterministic fallback for installations containing no
-    // recognized player model other than the stock Gordon model.
-    if (g_botPlayerModelCount == 0) {
-        AddBotPlayerModel("gordon");
-    }
+    // Keep a single stock fallback for engines/builds that do not expose the
+    // FWGS PhysicsAPI. Normal Xash3D runs use the complete VFS enumeration.
+    if (g_botPlayerModelCount == 0)
+        AddBotPlayerModel("gordon", 6);
 }
 
 const char* ChooseBotPlayerModel() {
