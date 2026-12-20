@@ -325,6 +325,10 @@ grep -q 'FontPlat_Posix::Create' "$POSIX_FONT_FILE" || {
   echo "Android POSIX font backend was not installed" >&2
   exit 11
 }
+grep -q 'int drawX = rgbaX;' "$POSIX_FONT_FILE" || {
+  echo "Android POSIX font backend has incorrect glyph atlas positioning" >&2
+  exit 12
+}
 
 # Register Gunmod-only IDs in Featureful native weapon registry; impulse 101
 # uses Featureful's own weapon-info table, so its standard ammo collection is retained.
