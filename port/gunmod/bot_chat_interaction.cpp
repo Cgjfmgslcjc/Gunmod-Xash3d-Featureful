@@ -108,17 +108,26 @@ bool ExplicitlyTargetsBot(const char* message, const char* botName)
 }
 
 static const char* const kGreetingZh[] = {
-    "你好！", "嗨！", "哈喽！", "在呢。", "你好啊。", "嘿！"
+    "你好！", "嗨！", "哈喽！", "在呢。", "你好啊。", "嘿！",
+    "来啦？欢迎欢迎。", "来了就别潜水了。", "哟，活人进服了。", "欢迎，祝你别秒躺。",
+    "兄弟来得正好。", "开整！", "欢迎来到黑山竞技场。", "来了来了，坐。"
 };
 static const char* const kGreetingEn[] = {
-    "Hi!", "Hello!", "Hey!", "Hi there!", "Hey, hey!", "Hello there!"
+    "Hi!", "Hello!", "Hey!", "Hi there!", "Hey, hey!", "Hello there!",
+    "Welcome aboard!", "A fresh face!", "Let's get this started!", "Good to see you!",
+    "Welcome to Black Mesa.", "Hey, have fun!", "What's up?", "Ready to frag?"
 };
 static const char* const kInsultZh[] = {
-    "说谁呢？", "你先照照镜子。", "嘴挺硬啊。", "急了？", "再说一遍？", "菜还嘴硬。"
+    "说谁呢？", "你先照照镜子。", "嘴挺硬啊。", "急了？", "再说一遍？", "菜还嘴硬。",
+    "绷不住了，开始了是吧？", "典，太典了。", "建议直接入典。", "6，真有你的。",
+    "你这枪法我不好评价。", "哥打的不是嘴仗，是寂寞。", "别急，先把枪拿稳。",
+    "这就破防了？"
 };
 static const char* const kInsultEn[] = {
     "You talking to me?", "Look who's talking.", "Stay mad.", "That's rich.",
-    "Say that again.", "Cry more."
+    "Say that again.", "Cry more.", "Classic.", "Cope harder.",
+    "Skill issue.", "Nice argument.", "You done?", "Stay salty.",
+    "That's a bold claim.", "Try aiming first."
 };
 
 }
@@ -331,6 +340,7 @@ static PendingBotChat g_pendingBotChat[32] = {};
 static unsigned int g_pendingBotChatCount = 0;
 static float g_nextBotChatFlush = 0.0f;
 static float g_nextBotToBotChat = 0.0f;
+static float g_lastBotChatTime = -1.0f;
 static edict_t* g_botChatReplySpeaker = nullptr;
 static float g_botChatReplyTime = 0.0f;
 static char g_botChatReplyLine[128] = {};
@@ -352,7 +362,7 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line)
         return;
 
     char text[192];
-    safe_snprintf(text, sizeof(text), "%c%s: %s\\n", 2,
+    safe_snprintf(text, sizeof(text), "%c%s: %s\n", 2,
         STRING(speaker->pev->netname), line);
     CBaseEntity* entity = nullptr;
     while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
@@ -383,6 +393,17 @@ void GunmodBotChat_Think()
     if (!gpGlobals)
         return;
     const float now = gpGlobals->time;
+    if (g_lastBotChatTime >= 0.0f && now < g_lastBotChatTime)
+    {
+        g_pendingBotChatCount = 0;
+        g_nextBotChatFlush = 0.0f;
+        g_nextBotToBotChat = now + 20.0f;
+        g_botChatReplySpeaker = nullptr;
+        g_botChatReplyLine[0] = 0;
+    }
+    g_lastBotChatTime = now;
+    if (g_nextBotToBotChat == 0.0f)
+        g_nextBotToBotChat = now + 25.0f;
 
     if (now >= g_nextBotChatFlush && g_pendingBotChatCount > 0)
     {
