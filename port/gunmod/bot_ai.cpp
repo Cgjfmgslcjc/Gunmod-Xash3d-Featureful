@@ -3242,7 +3242,7 @@ void ThinkBot(BotState& state, float now) {
             deathContext.enabled = true;
             deathContext.deathConfirmed = true;
             deathContext.language = CurrentBotLanguage();
-            deathContext.cooldownReady = now >= state.panicCooldownUntil;
+            deathContext.cooldownReady = true;
             const PanicFallPlan deathPlan = ChoosePanicFallAction(deathContext,
                 static_cast<unsigned int>(g_engfuncs.pfnRandomLong(1, 0x7fffffff)));
             if (diedDuringDrop)
@@ -3297,7 +3297,7 @@ void ThinkBot(BotState& state, float now) {
             landingContext.grounded = true;
             landingContext.landingConfirmed = true;
             landingContext.language = CurrentBotLanguage();
-            landingContext.cooldownReady = now >= state.panicCooldownUntil;
+            landingContext.cooldownReady = true;
             const PanicFallPlan landingPlan = ChoosePanicFallAction(landingContext,
                 static_cast<unsigned int>(g_engfuncs.pfnRandomLong(1, 0x7fffffff)));
             QueueBotPanicLine(bot, landingPlan.message, now);
@@ -3318,7 +3318,6 @@ void ThinkBot(BotState& state, float now) {
     if (bot->v.health <= botMaxHealth * 0.35f &&
         state.lastHealth > botMaxHealth * 0.35f)
         QueueBotChatLine(bot, BotChatCategory::LowHealth, now);
-    state.lastHealth = bot->v.health;
     if ((!state.enemy || state.enemy->free) && now >= state.nextIdleChat) {
         QueueBotChatLine(bot, BotChatCategory::Idle, now);
         state.nextIdleChat = now + g_engfuncs.pfnRandomFloat(55.0f, 95.0f);
@@ -3495,6 +3494,7 @@ void ThinkBot(BotState& state, float now) {
     if (groundedAfterMove)
         state.lastGroundedOrigin = bot->v.origin;
     state.wasGrounded = groundedAfterMove;
+    state.lastHealth = bot->v.health;
 
     if (now - state.lastProgressCheck >= 1.2f) {
         const float moved = DistanceSquared(bot->v.origin, state.lastOrigin);
