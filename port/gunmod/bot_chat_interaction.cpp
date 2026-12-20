@@ -267,7 +267,7 @@ BotChatInteraction BotChat_ClassifyPlayerMessage(const char* message, const char
 int BotChat_SelectInteractionResponder(const unsigned char* botSlots,
     unsigned int botCount, unsigned int eventRandom)
 {
-    if (!botSlots || botCount == 0)
+    if (!botSlots || botCount == 0 || botCount > MAX_BOT_CHAT_CLIENTS)
         return -1;
     const unsigned int selected = MixInteraction(eventRandom) % botCount;
     const unsigned int slot = botSlots[selected];
@@ -742,7 +742,8 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
 }
 void GunmodBotChat_QueueReply(edict_t* speaker, const char* line, float due, int teamOnly)
 {
-    if (!speaker || !line || !line[0] || g_pendingBotChatCount >= 32)
+    if (!speaker || speaker->free || !line || !line[0] ||
+        !(speaker->v.flags & FL_FAKECLIENT) || g_pendingBotChatCount >= 32)
         return;
     PendingBotChat& item = g_pendingBotChat[g_pendingBotChatCount++];
     item.speaker = speaker;
