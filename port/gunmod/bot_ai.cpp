@@ -434,7 +434,8 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
 
     for (int i = 1; i <= gpGlobals->maxClients; ++i) {
         edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
-        if (!candidate || candidate == bot || !IsValidPlayer(candidate))
+        if (!candidate || candidate == bot || !IsValidPlayer(candidate) ||
+            (candidate->v.flags & FL_NOTARGET))
             continue;
 
         CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
@@ -535,7 +536,8 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
     } else {
         for (int i = 1; i <= gpGlobals->maxClients; ++i) {
             edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
-            if (!candidate || candidate == bot || !IsValidPlayer(candidate))
+            if (!candidate || candidate == bot || !IsValidPlayer(candidate) ||
+                (candidate->v.flags & FL_NOTARGET))
                 continue;
             CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
             if (!candidatePlayer)
@@ -866,7 +868,9 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     edict_t* enemy = state.enemy;
     if (now >= state.nextEnemyScan) {
         state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
-        if (!enemy || enemy->free || !enemy->pvPrivateData || enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f ||
+        if (!enemy || enemy->free || !enemy->pvPrivateData ||
+            (enemy->v.flags & FL_NOTARGET) || enemy->v.deadflag != DEAD_NO ||
+            enemy->v.health <= 0.0f ||
             (!state.superMode && !HasLineOfSight(bot, enemy))) {
             state.enemy = state.superMode ? FindEnemy(bot, true) : FindEnemy(bot);
             enemy = state.enemy;
@@ -2510,7 +2514,8 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
             CBaseEntity* candidate = nullptr;
             while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 2048.0f)) != nullptr) {
                 if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
-                    !candidate->IsFullyAlive() || candidate->pev->origin.z < bot->v.origin.z + 96.0f ||
+                    !candidate->IsFullyAlive() || (candidate->pev->flags & FL_NOTARGET) ||
+                    candidate->pev->origin.z < bot->v.origin.z + 96.0f ||
                     botPlayer->IRelationship(candidate) < R_DL)
                     continue;
                 const float distance = DistanceSquared(bot->v.origin, candidate->pev->origin);
@@ -2523,6 +2528,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
             for (int i = 1; i <= gpGlobals->maxClients; ++i) {
                 edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
                 if (!candidate || candidate == bot || !IsValidPlayer(candidate) ||
+                    (candidate->v.flags & FL_NOTARGET) ||
                     candidate->v.origin.z < bot->v.origin.z + 96.0f)
                     continue;
                 CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
@@ -2536,7 +2542,9 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
             }
         }
     }
-    if (!destinationEnemy || destinationEnemy->free ||
+    if (!destinationEnemy || destinationEnemy->free || !destinationEnemy->pvPrivateData ||
+        (destinationEnemy->v.flags & FL_NOTARGET) ||
+        destinationEnemy->v.deadflag != DEAD_NO || destinationEnemy->v.health <= 0.0f ||
         destinationEnemy->v.origin.z < bot->v.origin.z + 96.0f ||
         now < state.nextElevatorScan)
         return false;
