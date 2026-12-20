@@ -30,6 +30,18 @@ char AsciiLower(char c)
     return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
 }
 
+bool EqualsAsciiInsensitive(const char* a, const char* b)
+{
+    if (!a || !b)
+        return false;
+    while (*a && *b && AsciiLower(*a) == AsciiLower(*b))
+    {
+        ++a;
+        ++b;
+    }
+    return *a == *b;
+}
+
 bool ContainsAsciiInsensitive(const char* text, const char* token)
 {
     if (!text || !token || !*token)
@@ -109,6 +121,21 @@ bool HasFarewell(const char* message)
             return true;
     return HasWord(message, "bye") || HasWord(message, "goodbye") ||
         HasWord(message, "cya") || HasWord(message, "later");
+}
+
+bool HasMeme(const char* message)
+{
+    static const char* const phrases[] = {
+        "绷不住", "蚌埠住", "典", "赢麻了", "寄了", "我超", "牢大",
+        "坏了", "急了", "乐", "蚌", "逆天", "节目效果", "小丑竟是",
+        "我不好说", "这合理吗", "尊嘟假嘟", "退钱", "你干嘛", "红温"
+    };
+    for (unsigned int i = 0; i < sizeof(phrases) / sizeof(phrases[0]); ++i)
+        if (strstr(message, phrases[i]))
+            return true;
+    return HasWord(message, "bruh") || HasWord(message, "sus") ||
+        HasWord(message, "based") || HasWord(message, "cope") ||
+        HasWord(message, "skill issue") || HasWord(message, "let him cook");
 }
 
 bool HasPraise(const char* message)
@@ -230,6 +257,8 @@ BotChatInteraction BotChat_ClassifyPlayerMessage(const char* message, const char
         return BotChatInteraction::Farewell;
     if (HasPraise(message))
         return BotChatInteraction::Praise;
+    if (HasMeme(message))
+        return BotChatInteraction::Meme;
     if (HasQuestion(message))
         return BotChatInteraction::Question;
     return BotChatInteraction::None;
@@ -364,6 +393,25 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
             ? en[r % (sizeof(en) / sizeof(en[0]))]
             : zh[r % (sizeof(zh) / sizeof(zh[0]))];
     }
+    if (interaction == BotChatInteraction::Meme)
+    {
+        static const char* const zh[] = {
+            "绷，原来你也懂这个。", "典中典，我先记下了。", "这波节目效果拉满。",
+            "你先别急，让梗再飞一会儿。", "我不好说，但我大受震撼。",
+            "这合理吗？这很合理。", "蚌埠住了，谁教你这么说的。",
+            "逆天发言，建议收入服务器名场面。", "坏了，气氛开始不对劲了。",
+            "你这梗有点东西，我接住了。", "乐，真的乐。", "这把属于是赢麻了。"
+        };
+        static const char* const en[] = {
+            "Bruh. That one got me.", "Certified classic.", "That's a whole mood.",
+            "I understood that reference.", "The lobby has officially lost it.",
+            "Okay, that was actually good.", "Not gonna lie, that's hilarious.",
+            "This belongs in the highlight reel."
+        };
+        return language == BotLanguage::English
+            ? en[r % (sizeof(en) / sizeof(en[0]))]
+            : zh[r % (sizeof(zh) / sizeof(zh[0]))];
+    }
     if (interaction == BotChatInteraction::Praise)
     {
         static const char* const zh[] = {
@@ -441,7 +489,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         return;
     const char* senderName = senderPlayer->pev && senderPlayer->pev->netname
         ? STRING(senderPlayer->pev->netname) : "";
-    const bool isCgjfmgslcjc = std::strcmp(senderName, "Cgjfmgslcjc") == 0;
+    const bool isCgjfmgslcjc = EqualsAsciiInsensitive(senderName, "Cgjfmgslcjc");
 
     if (g_interactionLastGameTime >= 0.0f &&
         gpGlobals->time < g_interactionLastGameTime)
@@ -496,9 +544,12 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
 
         // Cbot is the name of this Bot module, not an individual bot.
         // Every bot instance managed by the module can recognize the owner.
-        const BotChatInteraction interaction = isCgjfmgslcjc
-            ? BotChatInteraction::KnownPlayer
-            : BotChat_ClassifyPlayerMessage(message, botName);
+        const BotChatInteraction classified = BotChat_ClassifyPlayerMessage(message, botName);
+        // Preserve the creator recognition fallback, but let an actual meme,
+        // greeting, question or other recognizable message get a contextual reply.
+        const BotChatInteraction interaction = isCgjfmgslcjc &&
+            classified == BotChatInteraction::None
+                ? BotChatInteraction::KnownPlayer : classified;
         if (interaction == BotChatInteraction::None)
             continue;
 
@@ -593,7 +644,7 @@ void GunmodBotChat_OnPlayerJoin(edict_t* joined)
     const char* playerName = joinedPlayer->pev->netname
         ? STRING(joinedPlayer->pev->netname) : "";
     const BotChatInteraction interaction =
-        std::strcmp(playerName, "Cgjfmgslcjc") == 0
+        EqualsAsciiInsensitive(playerName, "Cgjfmgslcjc")
             ? BotChatInteraction::KnownPlayer
             : BotChatInteraction::Greeting;
     const BotLanguage language = GunmodBotLanguageMode() == 1
