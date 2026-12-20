@@ -41,11 +41,11 @@ std::size_t DropMemory::FindMatch(const DropObservation& c) const {
 
 void DropMemory::Record(const DropObservation& input) {
     if (!input.mapCrc) return;
-    if (m_mapCrc && m_mapCrc!=input.mapCrc) Clear();
-    m_mapCrc=input.mapCrc;
     DropObservation v=input;
     if (!std::isfinite(v.dropHeight) || !std::isfinite(v.predictedDamage) ||
         !std::isfinite(v.actualDamage) || !std::isfinite(v.confidence)) return;
+    if (m_mapCrc && m_mapCrc!=input.mapCrc) Clear();
+    m_mapCrc=input.mapCrc;
     v.confidence=std::max(0.0f,std::min(1.0f,v.confidence));
     const std::size_t match=FindMatch(v);
     if (match<m_observations.size()) {
@@ -77,7 +77,12 @@ DropDecision DropMemory::Query(const DropQuery& q) const {
     r.requiresFreshInspection=true;
     r.outcome=DropOutcome::Unknown;
     r.preferredTraversal=DropTraversal::WalkOff;
-    if (!q.mapCrc || q.mapCrc!=m_mapCrc) return r;
+    if (!q.mapCrc || q.mapCrc!=m_mapCrc ||
+        !std::isfinite(q.edgeX) || !std::isfinite(q.edgeY) || !std::isfinite(q.edgeZ) ||
+        !std::isfinite(q.dirX) || !std::isfinite(q.dirY) ||
+        !std::isfinite(q.landingX) || !std::isfinite(q.landingY) || !std::isfinite(q.landingZ) ||
+        !std::isfinite(q.maxEdgeError) || !std::isfinite(q.maxLandingError) ||
+        q.maxEdgeError < 0.0f || q.maxLandingError < 0.0f) return r;
     const float ql=std::sqrt(q.dirX*q.dirX+q.dirY*q.dirY);
     if (ql<0.001f) return r;
     for (std::size_t i=0;i<m_observations.size();++i) {
