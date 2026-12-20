@@ -219,7 +219,7 @@ void CPortalSurface::Spawn()
     pev->scale = m_bPlaced ? 0.65f : 0.12f;
     pev->framerate = 10.0f;
     pev->frame = 0.0f;
-    m_flExpireTime = gpGlobals->time + 8.0f;
+    m_flExpireTime = gpGlobals->time + 12.0f;
     pev->angles = UTIL_VecToAngles(m_vecNormal);
     pev->avelocity = Vector(0, 0, 0);
     UTIL_SetOrigin(pev, pev->origin);
@@ -464,7 +464,10 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
     Vector exitAngles = UTIL_VecToAngles(exitForward);
     exitAngles.z = 0.0f;
     player->pev->v_angle = exitAngles;
-    player->pev->angles = exitAngles;
+    // The view direction is transformed in 3D, but the player model must
+    // remain upright. Writing pitch into pev->angles makes fake clients
+    // visibly tilt or roll when they cross floor/wall portals.
+    player->pev->angles = Vector(0.0f, exitAngles.y, 0.0f);
     player->pev->fixangle = 1;
 
     // Block both ends until the player has physically cleared the exit
@@ -484,6 +487,18 @@ bool CPortalSurface::TryTeleport(CBasePlayer* player, int clientIndex, const Vec
 
 void CPortalSurface::PortalThink()
 {
+    // Bot-owned portals are temporary combat tools. Expire mounted portals
+    // too (the old code only checked the timer while the projectile was flying),
+    // otherwise every bot leaves permanent portal pairs around the map.
+    edict_t* owner = pev->owner;
+    if (owner && (owner->free ||
+        ((owner->v.flags & FL_FAKECLIENT) &&
+         (gpGlobals->time >= m_flExpireTime || owner->v.deadflag != DEAD_NO))))
+    {
+        UTIL_Remove(this);
+        return;
+    }
+
     if (!m_bPlaced)
     {
         if (gpGlobals->time >= m_flExpireTime)
