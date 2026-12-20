@@ -500,7 +500,7 @@ void RemoveBotAt(int slot) {
     if (userId >= 0 && g_engfuncs.pfnServerCommand &&
         g_engfuncs.pfnServerExecute) {
         char command[48];
-        std::snprintf(command, sizeof(command), "kick #%d\\n", userId);
+        std::snprintf(command, sizeof(command), "kick #%d\n", userId);
 
         // Clear our tracking before executing the command because the engine
         // will synchronously call ClientDisconnect() while processing kick.
@@ -513,7 +513,7 @@ void RemoveBotAt(int slot) {
     // A connected fake client must never be treated as an ordinary entity.
     // If the engine cannot provide the client-kick interface, leave it
     // tracked rather than creating an invisible, still-connected client.
-    Print("[Gunmod Bot] Engine cannot safely kick this fake client (missing userid/server command API).\\n");
+    Print("[Gunmod Bot] Engine cannot safely kick this fake client (missing userid/server command API).\n");
 }
 
 void RemoveAllBots() {
@@ -594,7 +594,7 @@ bool CreateBot(const char* requestedName) {
 
     CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
     if (!player) {
-        Print("[Gunmod Bot] Fake client initialization did not create a player entity.\\n");
+        Print("[Gunmod Bot] Fake client initialization did not create a player entity.\n");
         if (entity->pvPrivateData)
             ClientDisconnect(entity);
         g_engfuncs.pfnRemoveEntity(entity);
