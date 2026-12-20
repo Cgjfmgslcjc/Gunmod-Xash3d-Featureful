@@ -103,8 +103,7 @@ bool ExplicitlyTargetsBot(const char* message, const char* botName)
 {
     if (botName && botName[0] && ContainsAsciiInsensitive(message, botName))
         return true;
-    return HasWord(message, "bot") || strstr(message, "机器人") != 0 ||
-        strstr(message, "bot") != 0;
+    return HasWord(message, "bot") || strstr(message, "机器人") != 0;
 }
 
 static const char* const kGreetingZh[] = {
