@@ -25,6 +25,7 @@ constexpr float PORTAL_THINK_INTERVAL = 0.02f;
 constexpr int PORTAL_MAX_CLIENTS = 32;
 constexpr float PORTAL_BOT_LIFETIME = 25.0f;
 unsigned int g_botOrangeTeleportSerial[PORTAL_MAX_CLIENTS + 1] = {};
+unsigned int g_portalFireSerial[PORTAL_MAX_CLIENTS + 1][2] = {};
 
 float Dot(const Vector& a, const Vector& b)
 {
@@ -627,6 +628,12 @@ void CPortalGun::FirePortal(int color)
     projectile->pev->scale = 0.12f;
     projectile->SetTouch(&CPortalSurface::ProjectileTouch);
     ReplacePortal(color, projectile);
+    const int clientIndex = ENTINDEX(m_pPlayer->edict());
+    if (clientIndex >= 1 && clientIndex <= PORTAL_MAX_CLIENTS) {
+        ++g_portalFireSerial[clientIndex][color];
+        if (g_portalFireSerial[clientIndex][color] == 0)
+            ++g_portalFireSerial[clientIndex][color];
+    }
 
     EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, "weapons/xbow_fire1.wav", 0.8f, ATTN_NORM, 0, PITCH_NORM);
     m_pPlayer->SetAnimation(PLAYER_ATTACK1);
@@ -694,6 +701,16 @@ CPortalGun* FindPortalGunForBot(CBasePlayer* player)
     }
     return nullptr;
 }
+}
+
+unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color)
+{
+    if (!player || color < 0 || color > 1)
+        return 0;
+    const int clientIndex = ENTINDEX(player->edict());
+    if (clientIndex < 1 || clientIndex > PORTAL_MAX_CLIENTS)
+        return 0;
+    return g_portalFireSerial[clientIndex][color];
 }
 
 unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player)
