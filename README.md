@@ -124,3 +124,14 @@ Weapons already implemented by Featureful are reused directly: M249, Knife, Shoc
 - Cbot 是整个 Bot AI 模块的名称，不是单个 Bot 的游戏内昵称；每个 Bot 实例仍使用独立名称。
 - Bot 识别到玩家名 `Cgjfmgslcjc` 时，可触发 Cbot 专属互动台词。
 - Gate of Babylon 的 Bot 瞄准以实际传送门发射点为基准，避免直接使用玩家准心方向造成弹道偏移。
+
+
+## Featureful 积分表与 VGUI 字体修复（独立测试分支）
+
+- 分支：`fix/featureful-scoreboard-font-rendering`，不直接改动 `main`。
+- 已确认普通积分表的 `CHud::UtfText` 实际调用 Xash3D 的 `pfnDrawConsoleString`；VGUI 积分表和菜单则通过 Featureful 的 `CSchemeManager` 创建字体。
+- 当前测试补丁将 Featureful 的 `bitmapfonts` 默认值从 `1` 改为 `0`，优先使用可缩放字体，避免默认启用可能不兼容或错误的位图字体图集。仍可在控制台执行 `bitmapfonts 1` 手动启用位图字体。
+- 补丁只改变 Featureful 客户端的字体选择默认值，不加入 Gunmod 客户端玩法代码；构建脚本会备份并恢复 SDK 文件，保持上游子模块干净。
+- [ ] ARM64 客户端/服务端库构建验证。
+- [ ] 在 Xash3D FWGS 0.21 Android 实机检查积分表、VGUI 菜单和其他 HUD 文本。
+- [ ] 确认修复有效后再合并回 `main`；未经实机验证不视为完成。
