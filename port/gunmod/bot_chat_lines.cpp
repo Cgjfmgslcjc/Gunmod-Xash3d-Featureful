@@ -68,7 +68,7 @@ static const Set sets[] = {
 }
 unsigned int BotChat_LineCount(BotChatCategory category, BotLanguage language) {
  unsigned int i=static_cast<unsigned int>(category); if(i>=sizeof(sets)/sizeof(sets[0])) return 0;
- return language==BotLanguage::English ? sets[i].en : sets[i].zn+sets[i].enCount;
+ return language==BotLanguage::English ? sets[i].enCount : sets[i].zn+sets[i].enCount;
 }
 const char* BotChat_SelectLine(BotChatCategory category, BotLanguage language, unsigned int eventRandom) {
  unsigned int i=static_cast<unsigned int>(category); if(i>=sizeof(sets)/sizeof(sets[0])) return "";
