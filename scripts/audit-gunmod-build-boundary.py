@@ -471,7 +471,7 @@ def main() -> int:
         "BotChat_ClassifyPlayerMessage",
         "ExplicitlyTargetsBot(message, botName)",
         "state->lastEventToken[responderSlot] == eventToken",
-        "state->nextBotReplyTime[responderSlot] = now + 18.0f;",
+        "state->nextBotReplyTime[responderSlot] = now + 8.0f;",
         "if (sender->v.flags & FL_FAKECLIENT)",
         "BotChat_SelectInteractionResponder",
         "GunmodBotChat_QueueReply",
