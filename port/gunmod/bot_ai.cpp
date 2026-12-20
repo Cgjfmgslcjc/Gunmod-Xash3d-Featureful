@@ -421,6 +421,7 @@ void BotKickCommand() {
     const char* requested = g_engfuncs.pfnCmd_Argc() > 1 ? g_engfuncs.pfnCmd_Argv(1) : "";
     if (!requested[0] || !std::strcmp(requested, "all")) {
         RemoveAllBots();
+        CVAR_SET_FLOAT("gm_bot_quota", 0.0f);
         Print("[Gunmod Bot] Removed all bots.\n");
         return;
     }
@@ -429,6 +430,7 @@ void BotKickCommand() {
         if (entity && !entity->free && entity->v.netname &&
             !std::strcmp(STRING(entity->v.netname), requested)) {
             RemoveBotAt(i);
+            CVAR_SET_FLOAT("gm_bot_quota", static_cast<float>(CountBots()));
             Print("[Gunmod Bot] Removed requested bot.\n");
             return;
         }
