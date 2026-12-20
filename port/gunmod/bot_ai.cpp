@@ -29,6 +29,8 @@ struct BotState {
     float nextWander;
     float nextStrafe;
     float nextAimJitter;
+    float nextWeaponEvaluation;
+    bool superMode;
     float yaw;
     float aimJitter;
     float strafeSign;
@@ -48,7 +50,6 @@ cvar_t gm_bot_quota = {"gm_bot_quota", "0", FCVAR_SERVER};
 cvar_t gm_bot_skill = {"gm_bot_skill", "3", FCVAR_SERVER};
 cvar_t gm_bot_enabled = {"gm_bot_enabled", "1", FCVAR_SERVER};
 cvar_t gm_bot_debug = {"gm_bot_debug", "0", FCVAR_SERVER};
-cvar_t gm_bot_super = {"gm_bot_super", "0", FCVAR_SERVER};
 
 void Print(const char* message) {
     if (g_engfuncs.pfnServerPrint)
@@ -105,6 +106,8 @@ void ResetState(BotState& state, edict_t* entity) {
     state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
     state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
     state.nextAimJitter = state.nextThink;
+    state.nextWeaponEvaluation = state.nextThink;
+    state.superMode = false;
     state.yaw = entity ? entity->v.angles.y : 0.0f;
     state.strafeSign = (g_engfuncs.pfnRandomLong(0, 1) == 0) ? -1.0f : 1.0f;
     state.lastProgressCheck = state.nextThink;
@@ -217,7 +220,7 @@ bool HasLineOfSight(edict_t* observer, edict_t* target) {
     return trace.flFraction >= 0.995f || trace.pHit == target;
 }
 
-edict_t* FindEnemy(edict_t* bot) {
+edict_t* FindEnemy(edict_t* bot, bool superMode) {
     if (!bot || !g_pGameRules || !gpGlobals)
         return nullptr;
 
@@ -226,7 +229,6 @@ edict_t* FindEnemy(edict_t* bot) {
         return nullptr;
 
     edict_t* best = nullptr;
-    const bool superMode = CVAR_GET_FLOAT("gm_bot_super") != 0.0f;
     float bestDistance = superMode ? 1.0e30f : BOT_MAX_SIGHT * BOT_MAX_SIGHT;
 
     if (g_pGameRules->IsCoOp()) {
@@ -364,8 +366,8 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     if (now >= state.nextEnemyScan) {
         state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
         if (!enemy || enemy->free || !enemy->pvPrivateData || enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f ||
-            (CVAR_GET_FLOAT("gm_bot_super") == 0.0f && !HasLineOfSight(bot, enemy))) {
-            state.enemy = FindEnemy(bot);
+            (!state.superMode && !HasLineOfSight(bot, enemy))) {
+            state.enemy = FindEnemy(bot, state.superMode);
             enemy = state.enemy;
         }
     }
@@ -378,7 +380,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     const Vector eye = bot->v.origin + bot->v.view_ofs;
     // Super mode uses authoritative server-side player coordinates and aims
     // at the upper head region without visibility or distance gating.
-    const bool superMode = CVAR_GET_FLOAT("gm_bot_super") != 0.0f;
+    const bool superMode = state.superMode;
     const Vector target = enemy->v.origin + enemy->v.view_ofs * (superMode ? 0.96f : 0.72f);
     const Vector direction = target - eye;
     const float distanceSquared = DistanceSquared(eye, target);
@@ -474,7 +476,7 @@ void ThinkBot(BotState& state, float now) {
         return;
     }
 
-    const bool superMode = CVAR_GET_FLOAT("gm_bot_super") != 0.0f;
+    const bool superMode = state.superMode;
     Vector viewAngles = bot->v.v_angle;
     float forwardMove = 0.0f;
     float sideMove = 0.0f;
@@ -571,20 +573,41 @@ void BotResumeCommand() {
 }
 
 void BotSuperCommand() {
-    if (g_engfuncs.pfnCmd_Argc() > 1)
-        CVAR_SET_FLOAT("gm_bot_super", std::atoi(g_engfuncs.pfnCmd_Argv(1)) != 0 ? 1.0f : 0.0f);
-    Print(CVAR_GET_FLOAT("gm_bot_super") != 0.0f
-        ? "[Gunmod Bot] Super mode enabled.\n"
-        : "[Gunmod Bot] Super mode disabled.\n");
+    const int argc = g_engfuncs.pfnCmd_Argc();
+    if (argc < 2) {
+        Print("[Gunmod Bot] Usage: bot_super <bot_name> [0|1]\n");
+        return;
+    }
+    const char* requested = g_engfuncs.pfnCmd_Argv(1);
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        BotState& state = g_bots[i];
+        edict_t* entity = state.entity;
+        if (!entity || entity->free || !entity->v.netname ||
+            std::strcmp(STRING(entity->v.netname), requested) != 0)
+            continue;
+        const bool enabled = argc < 3 || std::atoi(g_engfuncs.pfnCmd_Argv(2)) != 0;
+        state.superMode = enabled;
+        state.nextThink = gpGlobals ? gpGlobals->time : 0.0f;
+        state.nextEnemyScan = state.nextThink;
+        state.nextWeaponEvaluation = state.nextThink;
+        Print(enabled
+            ? "[Gunmod Bot] Super mode enabled for selected bot.\n"
+            : "[Gunmod Bot] Super mode disabled for selected bot.\n");
+        return;
+    }
+    Print("[Gunmod Bot] Bot name not found. Super mode is per-bot only.\n");
 }
 
 void BotStatusCommand() {
     char message[160];
-    std::snprintf(message, sizeof(message), "[Gunmod Bot] active=%d quota=%d skill=%d super=%s paused=%s\n",
+    int superCount = 0;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
+        if (g_bots[i].entity && !g_bots[i].entity->free && g_bots[i].superMode)
+            ++superCount;
+    std::snprintf(message, sizeof(message), "[Gunmod Bot] active=%d quota=%d skill=%d super_bots=%d paused=%s\n",
         CountBots(), static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")),
         ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_skill")), 1, 5),
-        CVAR_GET_FLOAT("gm_bot_super") != 0.0f ? "yes" : "no",
-        g_aiPaused ? "yes" : "no");
+        superCount, g_aiPaused ? "yes" : "no");
     Print(message);
 }
 } // namespace
@@ -594,7 +617,6 @@ void GunmodBot_RegisterCommands() {
     CVAR_REGISTER(&gm_bot_skill);
     CVAR_REGISTER(&gm_bot_enabled);
     CVAR_REGISTER(&gm_bot_debug);
-    CVAR_REGISTER(&gm_bot_super);
 
     g_engfuncs.pfnAddServerCommand("bot_add", BotAddCommand);
     g_engfuncs.pfnAddServerCommand("bot_super", BotSuperCommand);
@@ -650,8 +672,7 @@ void GunmodBot_Think() {
             continue;
         if (now < state.nextThink)
             continue;
-        const bool superMode = CVAR_GET_FLOAT("gm_bot_super") != 0.0f;
-        state.nextThink = now + (superMode ? 0.02f : BOT_THINK_INTERVAL);
+        state.nextThink = now + (state.superMode ? 0.02f : BOT_THINK_INTERVAL);
         ThinkBot(state, now);
     }
 }
