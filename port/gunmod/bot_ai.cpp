@@ -1045,9 +1045,13 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
     context.requiredKzSpeed = 230.0f;
 
     const CliffPlan plan = ChooseCliffAction(context, memory);
+    const float relativeYaw = (moveYaw - viewAngles.y) * 0.01745329252f;
+    const float forwardFactor = std::cos(relativeYaw);
+    const float sideFactor = -std::sin(relativeYaw);
     switch (plan.action) {
     case CliffAction::Retreat:
-        forwardMove = -95.0f; sideMove = 0.0f;
+        forwardMove = -95.0f * forwardFactor;
+        sideMove = -95.0f * sideFactor;
         buttons &= ~(IN_JUMP | IN_DUCK); return true;
     case CliffAction::ApproachCrouched:
         forwardMove = 0.0f; sideMove = 0.0f;
@@ -1056,17 +1060,21 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
         forwardMove = 0.0f; sideMove = 0.0f;
         buttons |= IN_DUCK; viewAngles.x = 38.0f; return true;
     case CliffAction::WalkDown:
-        forwardMove = std::min(forwardMove, 58.0f);
-        sideMove = 0.0f; buttons &= ~IN_JUMP; return true;
+        forwardMove = 58.0f * forwardFactor;
+        sideMove = 58.0f * sideFactor;
+        buttons &= ~IN_JUMP; return true;
     case CliffAction::ControlledDrop:
-        forwardMove = std::min(forwardMove, 42.0f);
-        sideMove = 0.0f; buttons |= IN_DUCK; return true;
+        forwardMove = 42.0f * forwardFactor;
+        sideMove = 42.0f * sideFactor;
+        buttons |= IN_DUCK; return true;
     case CliffAction::JumpDown:
-        forwardMove = std::max(forwardMove, 120.0f);
-        sideMove = 0.0f; buttons |= IN_JUMP; return true;
+        forwardMove = 120.0f * forwardFactor;
+        sideMove = 120.0f * sideFactor;
+        buttons |= IN_JUMP; return true;
     case CliffAction::KzChainDown:
-        forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.88f);
-        sideMove = 0.0f; buttons |= IN_JUMP; return true;
+        forwardMove = BOT_MOVE_SPEED * 0.88f * forwardFactor;
+        sideMove = BOT_MOVE_SPEED * 0.88f * sideFactor;
+        buttons |= IN_JUMP; return true;
     default:
         (void)now; return false;
     }
