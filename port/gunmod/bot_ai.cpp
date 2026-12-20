@@ -566,26 +566,45 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
     const float radians = yaw * 0.01745329252f;
     const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
 
-    // Hull 1 is the standing player hull in GoldSrc/Xash3D. A point ray
-    // misses shoulder-width obstructions that a real player cannot pass.
     const Vector hullEnd = bot->v.origin + forward * 72.0f;
     TraceResult wall;
     UTIL_TraceHull(bot->v.origin, hullEnd, dont_ignore_monsters, 1, bot, &wall);
     blocked = wall.fStartSolid || wall.flFraction < 0.82f;
 
-    // Probe the candidate footfall, not just whether some floor exists far
-    // below. Large drops are rejected here and handled by the cliff planner.
     const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
     const Vector floorStart = bot->v.origin + forward * 64.0f + Vector(0, 0, 20);
     const Vector floorEnd = floorStart - Vector(0, 0, safeDrop + 32.0f);
     TraceResult floor;
     UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters, bot, &floor);
     const float floorDelta = bot->v.origin.z - floor.vecEndPos.z;
-    // Permit ordinary stair descent and short controlled drops. Larger drops
-    // remain rejected and are left to a dedicated landing/ledge route.
     safeFloor = floor.flFraction < 0.98f &&
         floor.vecPlaneNormal[2] > 0.55f &&
         floorDelta >= -18.0f && floorDelta <= safeDrop;
+
+    // A horizontal standing-hull sweep treats every stair riser as a wall.
+    // Test the GoldSrc-sized step-up envelope before declaring the route blocked.
+    // The short probe avoids skipping several steps at once.
+    if (blocked && (bot->v.flags & FL_ONGROUND)) {
+        const Vector stepOffset(0, 0, 18.0f);
+        const Vector stepStart = bot->v.origin + stepOffset;
+        const Vector stepEnd = stepStart + forward * 28.0f;
+        TraceResult stepSweep;
+        UTIL_TraceHull(stepStart, stepEnd, dont_ignore_monsters, 1, bot, &stepSweep);
+
+        if (!stepSweep.fStartSolid && stepSweep.flFraction >= 0.97f) {
+            const Vector stepFloorStart = bot->v.origin + forward * 28.0f + Vector(0, 0, 38);
+            const Vector stepFloorEnd = bot->v.origin + forward * 28.0f - Vector(0, 0, 8);
+            TraceResult stepFloor;
+            UTIL_TraceLine(stepFloorStart, stepFloorEnd, dont_ignore_monsters, bot, &stepFloor);
+            const float stepRise = stepFloor.vecEndPos.z - bot->v.origin.z;
+            if (stepFloor.flFraction < 0.98f &&
+                stepFloor.vecPlaneNormal[2] > 0.65f &&
+                stepRise >= -8.0f && stepRise <= 18.0f) {
+                blocked = false;
+                safeFloor = true;
+            }
+        }
+    }
 }
 
 bool CanKZJump(edict_t* bot, float yaw) {
@@ -1727,9 +1746,16 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
         }
     }
 
+    // Crowbar is a last-resort melee switch, not a general pursuit weapon.
+    // Use full 3D origin distance so vertical separation is treated the same
+    // as horizontal separation; beyond 100 units normal weapon tactics remain in control.
+    const float distance = std::sqrt(
+        DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
+    if (distance > 100.0f)
+        return false;
+
     const Vector target = state.enemy->v.origin + state.enemy->v.view_ofs * 0.72f;
     const Vector delta = target - (state.entity->v.origin + state.entity->v.view_ofs);
-    const float distance = delta.Length();
     Vector aim;
     g_engfuncs.pfnVecToAngles(&delta.x, &aim.x);
     aim.x = -aim.x;
