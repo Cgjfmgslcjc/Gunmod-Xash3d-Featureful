@@ -178,8 +178,8 @@ bool IsPreferredWeapon(const BotState& state, const CBasePlayerWeapon* weapon) {
 void AssignBotHobby(BotState& state, CBasePlayer* player) {
     if (!player || CVAR_GET_FLOAT("gm_bot_hobby_enabled") == 0.0f)
         return;
-    // Glock is deliberately absent: hobbies are only assigned to these three
-    // advanced weapons with distinct combat roles.
+    // Glock is deliberately absent: hobbies are assigned to advanced weapons
+    // with distinct combat and mobility roles.
     state.hobbyWeapon = g_engfuncs.pfnRandomLong(BOT_HOBBY_CROSSBOW, BOT_HOBBY_PORTALGUN);
     state.hobbySkill = g_engfuncs.pfnRandomFloat(1.25f, 1.65f);
 
@@ -1161,13 +1161,16 @@ bool FindPortalWall(edict_t* bot, edict_t* enemy, bool entryWall,
             {
                 // Prefer a raised, vertical surface. The higher entry point
                 // gives the bot a useful launch angle for the next portal hop.
+                const bool airborne = !(bot->v.flags & FL_ONGROUND);
                 if (distance < 105.0f || distance > 620.0f ||
-                    normalVertical > 0.42f || elevation < 64.0f)
+                    normalVertical > 0.42f ||
+                    (airborne ? elevation < 64.0f : (elevation < -48.0f || elevation > 112.0f)))
                     continue;
-                score = std::fabs(distance - 310.0f) +
+                score = std::fabs(distance - (airborne ? 310.0f : 245.0f)) +
                     std::fabs(yawOffsets[yi]) * 1.6f +
-                    std::fabs(pitchOffsets[pi] - 24.0f) * 1.4f -
-                    ClampFloat(elevation, 64.0f, 360.0f) * 0.18f;
+                    std::fabs(pitchOffsets[pi] - (airborne ? 24.0f : 0.0f)) * 1.4f +
+                    (airborne ? -ClampFloat(elevation, 64.0f, 360.0f) * 0.18f
+                              : std::fabs(elevation - 24.0f) * 0.65f);
             }
             else
             {
@@ -1309,6 +1312,7 @@ void ResetPortalAssault(BotState& state)
 {
     state.portalStage = 0;
     state.portalCrowbarThrows = 0;
+    state.portalChainCount = 0;
     state.portalDeadline = 0.0f;
     state.portalCrowbarNextThrow = 0.0f;
     state.portalTarget = nullptr;
