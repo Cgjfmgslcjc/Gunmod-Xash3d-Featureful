@@ -705,7 +705,56 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         state.strafeSign = -state.strafeSign;
         state.nextStrafe = now + g_engfuncs.pfnRandomFloat(0.7f, 1.8f);
     }
-    sideMove = state.strafeSign * (horizontalDistance < 180.0f ? 135.0f : 75.0f);
+
+    // Do not strafe blindly into a wall or off a ledge. Positive sideMove
+    // corresponds to the right-hand direction (view yaw - 90 degrees).
+    const float strafeDistance = horizontalDistance < 180.0f ? 135.0f : 95.0f;
+    bool preferredSideBlocked = false;
+    bool preferredSideSafe = false;
+    bool alternateSideBlocked = false;
+    bool alternateSideSafe = false;
+    const float preferredSideYaw = NormalizeAngle(
+        viewAngles.y + (state.strafeSign > 0.0f ? -90.0f : 90.0f));
+    const float alternateSideYaw = NormalizeAngle(
+        viewAngles.y + (state.strafeSign > 0.0f ? 90.0f : -90.0f));
+    TraceForwardAndFloor(bot, preferredSideYaw, preferredSideBlocked, preferredSideSafe);
+    TraceForwardAndFloor(bot, alternateSideYaw, alternateSideBlocked, alternateSideSafe);
+
+    if (!preferredSideBlocked && preferredSideSafe) {
+        sideMove = state.strafeSign * strafeDistance;
+    } else if (!alternateSideBlocked && alternateSideSafe) {
+        state.strafeSign = -state.strafeSign;
+        sideMove = state.strafeSign * strafeDistance;
+    } else {
+        // Both lateral routes are unsafe. Stop feeding movement into the
+        // obstruction and let the next think select a different approach.
+        sideMove = 0.0f;
+        forwardMove *= 0.35f;
+    }
+
+    // Low-health bots disengage instead of blindly trading damage at point
+    // blank range. The retreat direction is checked independently for floor
+    // and hull clearance while the bot keeps its aim on the enemy.
+    const float maxHealth = bot->v.max_health > 1.0f ? bot->v.max_health : 100.0f;
+    const bool criticallyWounded = bot->v.health <= maxHealth * 0.35f;
+    if (criticallyWounded && horizontalDistance < 460.0f) {
+        bool retreatBlocked = false;
+        bool retreatSafe = false;
+        TraceForwardAndFloor(bot, NormalizeAngle(viewAngles.y + 180.0f),
+            retreatBlocked, retreatSafe);
+        if (!retreatBlocked && retreatSafe) {
+            forwardMove = -BOT_MOVE_SPEED * 0.78f;
+        } else if (sideMove == 0.0f) {
+            // If backing away is impossible, take whichever lateral escape
+            // route remains safe rather than standing still under fire.
+            if (!preferredSideBlocked && preferredSideSafe)
+                sideMove = state.strafeSign * BOT_MOVE_SPEED * 0.72f;
+            else if (!alternateSideBlocked && alternateSideSafe) {
+                state.strafeSign = -state.strafeSign;
+                sideMove = state.strafeSign * BOT_MOVE_SPEED * 0.72f;
+            }
+        }
+    }
 
     const float aimError = std::fabs(pitchError) + std::fabs(yawError);
     const float allowedError = 24.0f - skill * 3.6f +
@@ -758,7 +807,16 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
     if (blocked) {
         forwardMove = 0.0f;
-        sideMove = state.strafeSign * BOT_MOVE_SPEED * 0.65f;
+        // The primary forward route is blocked. Keep the previously checked
+        // safe side route; never force a fixed strafe into unknown geometry.
+        if (sideMove == 0.0f) {
+            if (!preferredSideBlocked && preferredSideSafe)
+                sideMove = state.strafeSign * BOT_MOVE_SPEED * 0.55f;
+            else if (!alternateSideBlocked && alternateSideSafe) {
+                state.strafeSign = -state.strafeSign;
+                sideMove = state.strafeSign * BOT_MOVE_SPEED * 0.55f;
+            }
+        }
     } else if (!safeFloor) {
         // Super mode fails closed at an unverified edge: actively brake
         // instead of carrying momentum toward a possible drop.
@@ -1157,7 +1215,8 @@ void ThinkBot(BotState& state, float now) {
 
     if (now - state.lastProgressCheck >= 1.2f) {
         const float moved = DistanceSquared(bot->v.origin, state.lastOrigin);
-        if (forwardMove > 80.0f && moved < 18.0f * 18.0f) {
+        if ((std::fabs(forwardMove) > 80.0f || std::fabs(sideMove) > 80.0f) &&
+            moved < 18.0f * 18.0f) {
             ++state.stuckCount;
             state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(105.0f, 175.0f));
             state.nextWander = now + 0.5f;
