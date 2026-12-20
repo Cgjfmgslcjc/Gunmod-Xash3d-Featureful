@@ -14,7 +14,7 @@ EXPECTED = {
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
-        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp",
+        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai.cpp",
     },
     "client": {"gunmod_client_weapons.cpp", "jumpkit_shared.cpp"},
 }
@@ -492,6 +492,34 @@ def main() -> int:
         failures.append("Android build must apply and restore the temporary Featureful bot-chat adapter")
     if "bot_chat_interaction.cpp" not in lists["server"] or "bot_chat_interaction.cpp" in lists["client"]:
         failures.append("Bot chat interaction must be compiled into the server DLL only")
+
+    # The native bot runtime must remain server-only and use engine FakeClient
+    # creation plus RunPlayerMove without extending the client DLL.
+    bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
+    for token in (
+        "pfnCreateFakeClient",
+        "pfnRunPlayerMove",
+        "ClientConnect(entity, name",
+        "ClientPutInServer(entity)",
+        "FindEnemy(bot)",
+        "HasLineOfSight",
+        "gm_bot_quota",
+        "bot_add",
+        "bot_kick",
+        "bot_pause",
+        "bot_resume",
+    ):
+        if token not in bot_ai:
+            failures.append(f"Server-side Bot AI runtime is missing: {token}")
+    if "bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"]:
+        failures.append("Bot AI runtime must be compiled into the server DLL only")
+    bot_ai_patch = (ROOT / "scripts" / "apply-featureful-bot-ai.py").read_text(encoding="utf-8")
+    for token in ("GunmodBot::GunmodBot_Think();", "GunmodBot::GunmodBot_RegisterCommands();",
+                  "void StartFrame()", "void GameDLLInit()"):
+        if token not in bot_ai_patch:
+            failures.append(f"Featureful Bot AI lifecycle adapter is missing: {token}")
+    if "apply-featureful-bot-ai.py" not in build_script or "GAME_BACKUP" not in build_script or "CLIENT_BACKUP" not in build_script:
+        failures.append("Android build must apply and restore temporary Bot AI lifecycle hooks")
 
     if failures:
         for failure in failures:
