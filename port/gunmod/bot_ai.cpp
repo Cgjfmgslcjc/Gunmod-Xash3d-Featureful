@@ -802,9 +802,18 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
 
     // If the bot is pressing into a wall while tracking a target, briefly
     // favor a lateral escape rather than repeatedly pushing forward.
+    // Validate the actual movement vector, not just the direction the bot
+    // is looking. This matters when retreating while keeping the enemy aimed.
+    const float yawRadians = viewAngles.y * 0.01745329252f;
+    const float moveX = std::cos(yawRadians) * forwardMove +
+        std::sin(yawRadians) * sideMove;
+    const float moveY = std::sin(yawRadians) * forwardMove -
+        std::cos(yawRadians) * sideMove;
+    const float movementYaw = (std::fabs(moveX) + std::fabs(moveY) > 1.0f)
+        ? std::atan2(moveY, moveX) * 57.2957795f : viewAngles.y;
     bool blocked = false;
     bool safeFloor = false;
-    TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
+    TraceForwardAndFloor(bot, movementYaw, blocked, safeFloor);
     if (blocked) {
         forwardMove = 0.0f;
         // The primary forward route is blocked. Keep the previously checked
@@ -818,9 +827,9 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
             }
         }
     } else if (!safeFloor) {
-        // Super mode fails closed at an unverified edge: actively brake
-        // instead of carrying momentum toward a possible drop.
-        forwardMove = superMode ? -BOT_MOVE_SPEED * 0.40f : 0.0f;
+        // Fail closed at an unverified edge instead of carrying momentum
+        // toward a drop. A retreating bot is checked along its rearward path.
+        forwardMove = 0.0f;
         sideMove = 0.0f;
     }
 }
