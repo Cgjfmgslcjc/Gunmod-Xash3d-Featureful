@@ -1477,6 +1477,9 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
         // adds a preference bonus; it never blocks other weapon pickups.
         const float distance = std::sqrt(DistanceSquared(state.entity->v.origin, worldEntity->pev->origin));
         const char* worldClass = STRING(worldWeapon->pev->classname);
+        if (!std::strcmp(worldClass, "weapon_portalgun") &&
+            state.hobbyWeapon != BOT_HOBBY_PORTALGUN)
+            continue;
         const float hobbyFactor = (!state.superMode && IsPreferredWeapon(state, worldWeapon))
             ? (2.05f * state.hobbySkill) : 1.0f;
         const float score = EvaluateWeapon(worldWeapon, situation) *
@@ -2373,6 +2376,14 @@ bool UpdateGaussJump(BotState& state, CBasePlayer* player, float now,
         return false;
 
     if (state.gaussJumpStage == 1) {
+        CBasePlayerWeapon* chargingWeapon = player->m_pActiveItem;
+        if (!chargingWeapon || !chargingWeapon->pev || !chargingWeapon->pev->classname ||
+            std::strcmp(STRING(chargingWeapon->pev->classname), "weapon_gauss") != 0 ||
+            chargingWeapon->IsOutOfAmmo()) {
+            state.gaussJumpStage = 0;
+            state.gaussChargeStart = 0.0f;
+            return false;
+        }
         viewAngles.x = 76.0f;
         forwardMove = 0.0f;
         sideMove = 0.0f;
@@ -2937,6 +2948,7 @@ void GunmodBot_Think() {
 
     const float now = gpGlobals->time;
     if (g_lastGlobalTime >= 0.0f && now < g_lastGlobalTime) {
+        g_nextBotQuotaRetry = now;
         for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
             if (g_bots[i].entity && !g_bots[i].entity->free) {
                 BotState& state = g_bots[i];
