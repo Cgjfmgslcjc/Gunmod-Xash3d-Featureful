@@ -237,3 +237,11 @@ For a known safe drop, or a newly confirmed safe drop with a clear run-up:
 - otherwise use the cautious walk-off descent or retreat.
 
 A remembered safe result never overrides the live safety gate. Recheck current health, velocity, landing surface, hazards and geometry before committing. If any check fails or the fall differs from prediction, switch to the normal recovery/landing controller. Combat, the mimicry damage-abort rule and survival always take priority.
+
+## Bot chat language
+
+The server cvar `bot_language` selects the language policy for Bot chat:
+- `bot_language 0`: Chinese-first. Chinese phrases are selected 80% of the time; English phrases remain possible at 20%.
+- `bot_language 1`: English-only. Chinese phrases are never selected.
+
+The panic-fall reaction phrase pool includes separate survival and death reactions. Chat dispatch still belongs to the server Bot runtime; registering the cvar and phrase-selection policy does not by itself create Bot chat or FakeClient support.
