@@ -23,6 +23,13 @@ const float BOT_THINK_INTERVAL = 0.10f;
 const float BOT_MOVE_SPEED = 260.0f;
 const float BOT_MAX_SIGHT = 2048.0f;
 
+enum BotHobby {
+    BOT_HOBBY_NONE = 0,
+    BOT_HOBBY_CROSSBOW = 1,
+    BOT_HOBBY_RPG = 2,
+    BOT_HOBBY_GAUSS = 3
+};
+
 struct BotState {
     edict_t* entity;
     edict_t* enemy;
@@ -34,11 +41,16 @@ struct BotState {
     float nextAimJitter;
     float nextWeaponEvaluation;
     bool superMode;
+    int hobbyWeapon;
+    float hobbySkill;
     float yaw;
     float aimJitter;
     float strafeSign;
     float gaussChargeStart;
     float gaussNextCharge;
+    float gaussJumpStart;
+    float gaussJumpCooldown;
+    int gaussJumpStage;
     float lastProgressCheck;
     Vector lastOrigin;
     int stuckCount;
@@ -55,6 +67,8 @@ cvar_t gm_bot_quota = {"gm_bot_quota", "0", FCVAR_SERVER};
 cvar_t gm_bot_skill = {"gm_bot_skill", "3", FCVAR_SERVER};
 cvar_t gm_bot_enabled = {"gm_bot_enabled", "1", FCVAR_SERVER};
 cvar_t gm_bot_debug = {"gm_bot_debug", "0", FCVAR_SERVER};
+cvar_t gm_bot_hobby_enabled = {"gm_bot_hobby_enabled", "1", FCVAR_SERVER};
+cvar_t gm_bot_hobby_spawn_chance = {"gm_bot_hobby_spawn_chance", "20", FCVAR_SERVER};
 
 void Print(const char* message) {
     if (g_engfuncs.pfnServerPrint)
@@ -113,11 +127,47 @@ void ResetState(BotState& state, edict_t* entity) {
     state.nextAimJitter = state.nextThink;
     state.nextWeaponEvaluation = state.nextThink;
     state.superMode = false;
+    state.hobbyWeapon = BOT_HOBBY_NONE;
+    state.hobbySkill = 1.0f;
     state.yaw = entity ? entity->v.angles.y : 0.0f;
     state.strafeSign = (g_engfuncs.pfnRandomLong(0, 1) == 0) ? -1.0f : 1.0f;
     state.lastProgressCheck = state.nextThink;
     state.lastOrigin = entity ? entity->v.origin : Vector(0, 0, 0);
     state.serial = ++g_botSerial;
+}
+
+const char* HobbyWeaponClass(int hobby) {
+    switch (hobby) {
+    case BOT_HOBBY_CROSSBOW: return "weapon_crossbow";
+    case BOT_HOBBY_RPG: return "weapon_rpg";
+    case BOT_HOBBY_GAUSS: return "weapon_gauss";
+    default: return nullptr;
+    }
+}
+
+bool IsPreferredWeapon(const BotState& state, const CBasePlayerWeapon* weapon) {
+    if (!weapon || !weapon->pev || !weapon->pev->classname)
+        return false;
+    const char* preferred = HobbyWeaponClass(state.hobbyWeapon);
+    return preferred && !std::strcmp(STRING(weapon->pev->classname), preferred);
+}
+
+void AssignBotHobby(BotState& state, CBasePlayer* player) {
+    if (!player || CVAR_GET_FLOAT("gm_bot_hobby_enabled") == 0.0f)
+        return;
+    // Glock is deliberately absent: hobbies are only assigned to these three
+    // advanced weapons with distinct combat roles.
+    state.hobbyWeapon = g_engfuncs.pfnRandomLong(BOT_HOBBY_CROSSBOW, BOT_HOBBY_GAUSS);
+    state.hobbySkill = g_engfuncs.pfnRandomFloat(1.25f, 1.65f);
+
+    const int spawnChance = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_hobby_spawn_chance")), 0, 100);
+    if (g_engfuncs.pfnRandomLong(1, 100) <= spawnChance) {
+        const char* classname = HobbyWeaponClass(state.hobbyWeapon);
+        if (classname) {
+            player->GiveNamedItem(classname);
+            player->SwitchToBestWeapon();
+        }
+    }
 }
 
 bool IsTrackedBot(edict_t* entity) {
@@ -202,6 +252,7 @@ bool CreateBot(const char* requestedName) {
         player->SwitchToBestWeapon();
 
     ResetState(g_bots[slot], entity);
+    AssignBotHobby(g_bots[slot], player);
     char message[96];
     std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d).\n", name, slot + 1);
     Print(message);
@@ -460,7 +511,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
         if (!enemy || enemy->free || !enemy->pvPrivateData || enemy->v.deadflag != DEAD_NO || enemy->v.health <= 0.0f ||
             (!state.superMode && !HasLineOfSight(bot, enemy))) {
-            state.enemy = FindEnemy(bot, state.superMode);
+            state.enemy = state.superMode ? FindEnemy(bot, true) : FindEnemy(bot);
             enemy = state.enemy;
         }
     }
@@ -492,11 +543,16 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         viewAngles.y = desiredAngles.y;
         state.aimJitter = 0.0f;
     } else {
-        const float aimSpeed = 0.12f + 0.065f * skill;
+        CBasePlayer* aimingPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+        const bool hobbyWeapon = !superMode && aimingPlayer &&
+            IsPreferredWeapon(state, aimingPlayer->m_pActiveItem);
+        const float aimSpeed = 0.12f + 0.065f * skill +
+            (hobbyWeapon ? 0.045f * state.hobbySkill : 0.0f);
         viewAngles.x = NormalizeAngle(viewAngles.x + pitchError * aimSpeed);
         viewAngles.y = NormalizeAngle(viewAngles.y + yawError * aimSpeed);
         if (now >= state.nextAimJitter) {
-            const float spread = (6 - skill) * 1.35f;
+            const float spread = (6 - skill) * 1.35f *
+                (hobbyWeapon ? 0.62f / state.hobbySkill : 1.0f);
             state.aimJitter = g_engfuncs.pfnRandomFloat(-spread, spread);
             state.nextAimJitter = now + g_engfuncs.pfnRandomFloat(0.18f, 0.38f);
         }
@@ -505,7 +561,19 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     state.yaw = viewAngles.y;
 
     const float horizontalDistance = std::sqrt(distanceSquared);
-    if (horizontalDistance > 300.0f) {
+    CBasePlayer* combatPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+    const bool hobbyWeapon = !superMode && combatPlayer &&
+        IsPreferredWeapon(state, combatPlayer->m_pActiveItem);
+    if (hobbyWeapon) {
+        const float preferredRange = state.hobbyWeapon == BOT_HOBBY_CROSSBOW ? 760.0f :
+            (state.hobbyWeapon == BOT_HOBBY_RPG ? 650.0f : 850.0f);
+        if (horizontalDistance > preferredRange + 120.0f)
+            forwardMove = BOT_MOVE_SPEED * 0.72f;
+        else if (horizontalDistance < preferredRange - 120.0f)
+            forwardMove = -BOT_MOVE_SPEED * 0.55f;
+        else
+            forwardMove = 0.0f;
+    } else if (horizontalDistance > 300.0f) {
         forwardMove = BOT_MOVE_SPEED;
     } else if (horizontalDistance < 120.0f) {
         forwardMove = -BOT_MOVE_SPEED * 0.45f;
@@ -520,7 +588,8 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     sideMove = state.strafeSign * (horizontalDistance < 180.0f ? 135.0f : 75.0f);
 
     const float aimError = std::fabs(pitchError) + std::fabs(yawError);
-    const float allowedError = 24.0f - skill * 3.6f;
+    const float allowedError = 24.0f - skill * 3.6f +
+        (hobbyWeapon ? 2.5f * state.hobbySkill : 0.0f);
     bool usingGaussCharge = false;
     bool gaussReleaseShot = false;
     CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
@@ -695,7 +764,7 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
     return score * priorityFactor;
 }
 
-void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
+void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
     if (!player || now < state.nextWeaponEvaluation)
         return;
     state.nextWeaponEvaluation = now + 1.0f;
@@ -704,7 +773,10 @@ void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
     CBasePlayerWeapon* best = nullptr;
     float bestScore = -1.0f;
     float activeScore = player->m_pActiveItem
-        ? EvaluateWeapon(player->m_pActiveItem, situation) : -1.0f;
+        ? EvaluateWeapon(player->m_pActiveItem, situation) *
+            ((!state.superMode && IsPreferredWeapon(state, player->m_pActiveItem))
+                ? (1.45f * state.hobbySkill) : 1.0f)
+        : -1.0f;
 
     for (int i = 0; i < MAX_WEAPONS; ++i) {
         CBasePlayerWeapon* candidate = player->m_rgpPlayerWeapons[i];
@@ -712,7 +784,9 @@ void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
             continue;
         if (candidate->IsOutOfAmmo())
             continue;
-        const float score = EvaluateWeapon(candidate, situation);
+        const float score = EvaluateWeapon(candidate, situation) *
+            ((!state.superMode && IsPreferredWeapon(state, candidate))
+                ? (1.45f * state.hobbySkill) : 1.0f);
         if (score > bestScore) {
             bestScore = score;
             best = candidate;
@@ -732,10 +806,14 @@ void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
         if (!worldWeapon || worldWeapon->m_pPlayer || !worldWeapon->CanShowObjectHint() ||
             worldWeapon->IsLockedByMaster())
             continue;
+        if (!state.superMode && !IsPreferredWeapon(state, worldWeapon))
+            continue;
         const float distance = std::sqrt(DistanceSquared(state.entity->v.origin, worldEntity->pev->origin));
         const char* worldClass = STRING(worldWeapon->pev->classname);
+        const float hobbyFactor = (!state.superMode && IsPreferredWeapon(state, worldWeapon))
+            ? (2.05f * state.hobbySkill) : 1.0f;
         const float score = EvaluateWeapon(worldWeapon, situation) *
-            WeaponPickupTier(worldClass) / (1.0f + distance / 900.0f);
+            WeaponPickupTier(worldClass) * hobbyFactor / (1.0f + distance / 900.0f);
         if (score > bestPickupScore) {
             bestPickupScore = score;
             state.pickupTarget = worldEntity->edict();
@@ -744,8 +822,9 @@ void SelectSuperWeapon(CBasePlayer* player, BotState& state, float now) {
 
     // Require a meaningful advantage before switching to prevent weapon
     // oscillation when two JSON-configured weapons have similar scores.
+    const float switchMargin = state.superMode ? 1.12f : 1.08f;
     if (best && best != player->m_pActiveItem &&
-        bestScore > std::max(0.0f, activeScore) * 1.12f) {
+        bestScore > std::max(0.0f, activeScore) * switchMargin) {
         player->SwitchWeapon(best);
     }
 }
@@ -817,8 +896,9 @@ void ThinkBot(BotState& state, float now) {
         else
             player->SwitchToBestWeapon();
     }
-    if (state.superMode)
-        SelectSuperWeapon(player, state, now);
+    if ((state.superMode || state.hobbyWeapon != BOT_HOBBY_NONE) &&
+        !state.gaussJumpStage && state.gaussChargeStart <= 0.0f)
+        SelectBotWeapon(player, state, now);
 
     if (!player->IsFullyAlive()) {
         // Let native player/game-rule respawn logic run. Do not teleport or
@@ -984,6 +1064,8 @@ void GunmodBot_RegisterCommands() {
     g_engfuncs.pfnAddServerCommand("bot_pause", BotPauseCommand);
     g_engfuncs.pfnAddServerCommand("bot_resume", BotResumeCommand);
     g_engfuncs.pfnAddServerCommand("bot_status", BotStatusCommand);
+    CVAR_REGISTER(&gm_bot_hobby_enabled);
+    CVAR_REGISTER(&gm_bot_hobby_spawn_chance);
 }
 
 void GunmodBot_Think() {
