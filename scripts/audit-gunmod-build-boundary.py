@@ -397,9 +397,8 @@ def main() -> int:
     if "FrameDelta(move)" not in jumpkit_shared or "move->frametime" in jumpkit_shared:
         failures.append("Jump Kit pre-move physics must use the current cmd.msec, not stale frametime")
     for token in (
-        "ApplyWallAttachmentControl(move, wallDistance);",
-        "JUMPKIT_WALL_ATTACHMENT_GAIN",
-        "JUMPKIT_WALL_VIEW_TILT",
+        "const float gapError = wallDistance - JUMPKIT_WALL_TARGET_DISTANCE;",
+        "? -JUMPKIT_WALL_ADHESION_STIFFNESS * gapError",
         "ApplyWallRunViewTilt(move);",
     ):
         if token not in jumpkit_shared:
