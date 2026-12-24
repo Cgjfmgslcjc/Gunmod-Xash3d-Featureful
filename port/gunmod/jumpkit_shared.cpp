@@ -18,7 +18,7 @@ constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 24.0f;
 constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
 constexpr float JUMPKIT_WALL_TARGET_DISTANCE = 16.0f;
 constexpr float JUMPKIT_WALL_ADHESION_STIFFNESS = 500.0f;
-constexpr float JUMPKIT_WALL_ADHESION_DAMPING = 45.0f;
+constexpr float JUMPKIT_WALL_VERTICAL_DAMPING = 120.0f;
 constexpr float JUMPKIT_WALL_ADHESION_MAX_ACCEL = 1400.0f;
 constexpr float JUMPKIT_WALL_RUN_ACCEL = 1100.0f;
 constexpr float JUMPKIT_WALL_RUN_DRAG = 180.0f;
@@ -35,6 +35,7 @@ constexpr float JUMPKIT_WALL_REENTRY_DELAY = 0.20f;
 constexpr float JUMPKIT_WALL_JUMP_OUTWARD = 220.0f;
 constexpr float JUMPKIT_WALL_JUMP_UPWARD = 250.0f;
 
+constexpr int JUMPKIT_SOUND_CHANNEL_ITEM = 3; // GoldSrc CHAN_ITEM
 constexpr int JUMPKIT_SOUND_CHANNEL_BODY = 4; // GoldSrc CHAN_BODY
 
 bool IsGrounded(const playermove_s* move);
@@ -87,7 +88,7 @@ void AuditSoundGroup(playermove_s* move, const char* const* sounds,
 
 void AuditJumpKitSounds(playermove_s* move)
 {
-    if (g_jumpKitSoundAuditDone || !move)
+    if (g_jumpKitSoundAuditDone || !move || !move->COM_FileSize)
         return;
 
     g_jumpKitSoundAuditDone = true;
@@ -98,7 +99,7 @@ void AuditJumpKitSounds(playermove_s* move)
 }
 
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
-                            const bool* available, int count)
+                            const bool* available, int count, int channel)
 {
     if (!move || !move->runfuncs || !move->PM_PlaySound || count <= 0)
         return;
@@ -108,32 +109,32 @@ void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
         return;
 
     // PM_PlaySound expects a path relative to sound/, unlike COM_FileSize.
-    move->PM_PlaySound(JUMPKIT_SOUND_CHANNEL_BODY, sounds[index] + 6,
+    move->PM_PlaySound(channel, sounds[index] + 6,
                        1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
 }
 
 void PlayDoubleJumpSound(playermove_s* move)
 {
     PlayRandomJumpKitSound(move, g_doubleJumpSounds,
-                           g_doubleJumpSoundAvailable, 3);
+                           g_doubleJumpSoundAvailable, 3, JUMPKIT_SOUND_CHANNEL_BODY);
 }
 
 void PlayWallRunSound(playermove_s* move)
 {
     PlayRandomJumpKitSound(move, g_wallRunSounds,
-                           g_wallRunSoundAvailable, 3);
+                           g_wallRunSoundAvailable, 3, JUMPKIT_SOUND_CHANNEL_BODY);
 }
 
 void PlayRechargeSound(playermove_s* move)
 {
     PlayRandomJumpKitSound(move, g_rechargeSounds,
-                           g_rechargeSoundAvailable, 3);
+                           g_rechargeSoundAvailable, 3, JUMPKIT_SOUND_CHANNEL_ITEM);
 }
 
 void PlayWallLeaveSound(playermove_s* move)
 {
     PlayRandomJumpKitSound(move, g_wallLeaveSounds,
-                           g_wallLeaveSoundAvailable, 4);
+                           g_wallLeaveSoundAvailable, 4, JUMPKIT_SOUND_CHANNEL_BODY);
 }
 
 float FrameDelta(const playermove_s* move)
@@ -325,13 +326,10 @@ void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)
     // Never push the player outward merely because the trace is closer than
     // the nominal gap; the wall collision itself handles that constraint.
     const Vector normal = Normalize2D(move->vuser1);
-    const float normalSpeed = Dot2D(move->velocity, normal);
     const float gapError = wallDistance - JUMPKIT_WALL_TARGET_DISTANCE;
-    const float attraction = gapError > 0.0f
+    const float acceleration = gapError > 0.0f
         ? -JUMPKIT_WALL_ADHESION_STIFFNESS * gapError
         : 0.0f;
-    float acceleration = attraction -
-        JUMPKIT_WALL_ADHESION_DAMPING * normalSpeed;
 
     if (acceleration > JUMPKIT_WALL_ADHESION_MAX_ACCEL)
         acceleration = JUMPKIT_WALL_ADHESION_MAX_ACCEL;
@@ -345,10 +343,13 @@ void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)
 
 void ApplyWallSlideVerticalControl(playermove_s* move)
 {
-    // Wall-running is a height-stabilized state: cancel vertical momentum
-    // after the engine's gravity step so gravity cannot rebuild fall speed
-    // every frame. Leaving the wall restores normal airborne gravity.
-    move->velocity.z = 0.0f;
+    // Vertical damping is deliberately isolated to Z. The horizontal
+    // wall-normal component is controlled only by the inward adhesion force.
+    // Exponential damping resists both upward and downward velocity without
+    // abruptly snapping it to zero; it also counters gravity each frame.
+    const float frameTime = FrameDelta(move);
+    const float damping = std::exp(-JUMPKIT_WALL_VERTICAL_DAMPING * frameTime);
+    move->velocity.z *= damping;
 }
 
 void ApplyWallRunViewTilt(playermove_s* move)
