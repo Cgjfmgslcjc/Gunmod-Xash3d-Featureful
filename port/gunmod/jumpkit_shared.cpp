@@ -81,7 +81,7 @@ void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
     // searches DEFAULT_SOUNDPATH ("sound/") itself, then the legacy fallback.
     // Do not gate playback on the server-side COM_FileSize lookup: the actual
     // client sound filesystem is authoritative for whether this file exists.
-    move->PM_PlaySound(channel, sounds[index] + 7,
+    move->PM_PlaySound(channel, sounds[index] + 6,
                        1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
 }
 
