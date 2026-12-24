@@ -23,9 +23,6 @@ constexpr float JUMPKIT_WALL_ADHESION_MAX_ACCEL = 1400.0f;
 constexpr float JUMPKIT_WALL_RUN_ACCEL = 1100.0f;
 constexpr float JUMPKIT_WALL_RUN_DRAG = 180.0f;
 constexpr float JUMPKIT_WALL_RUN_SPEED_SCALE = 1.15f;
-constexpr float JUMPKIT_WALL_ATTACHMENT_GAIN = 8.0f;
-constexpr float JUMPKIT_WALL_ATTACHMENT_DAMPING = 0.85f;
-constexpr float JUMPKIT_WALL_ATTACHMENT_MAX_SPEED = 120.0f;
 constexpr float JUMPKIT_WALL_VIEW_TILT = 12.0f;
 constexpr float JUMPKIT_WALL_VIEW_TILT_RESPONSE = 12.0f;
 constexpr float JUMPKIT_WALL_RUN_DURATION = 1.75f;
@@ -352,27 +349,6 @@ void ApplyWallSlideVerticalControl(playermove_s* move)
     // after the engine's gravity step so gravity cannot rebuild fall speed
     // every frame. Leaving the wall restores normal airborne gravity.
     move->velocity.z = 0.0f;
-}
-
-void ApplyWallAttachmentControl(playermove_s* move, float wallDistance)
-{
-    // Keep the player at the wall-hull contact distance even with no movement
-    // input. The trace normal points away from the wall, so a distance error
-    // produces a small inward/outward correction along that normal.
-    const Vector normal = Normalize2D(move->vuser1);
-    const float normalSpeed = Dot2D(move->velocity, normal);
-    float targetNormalSpeed =
-        (JUMPKIT_WALL_TARGET_DISTANCE - wallDistance) * JUMPKIT_WALL_ATTACHMENT_GAIN -
-        normalSpeed * JUMPKIT_WALL_ATTACHMENT_DAMPING;
-
-    if (targetNormalSpeed > JUMPKIT_WALL_ATTACHMENT_MAX_SPEED)
-        targetNormalSpeed = JUMPKIT_WALL_ATTACHMENT_MAX_SPEED;
-    else if (targetNormalSpeed < -JUMPKIT_WALL_ATTACHMENT_MAX_SPEED)
-        targetNormalSpeed = -JUMPKIT_WALL_ATTACHMENT_MAX_SPEED;
-
-    const float correction = targetNormalSpeed - normalSpeed;
-    move->velocity.x += normal.x * correction;
-    move->velocity.y += normal.y * correction;
 }
 
 void ApplyWallRunViewTilt(playermove_s* move)
