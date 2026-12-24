@@ -323,11 +323,17 @@ void StartWallRun(playermove_s* move, const Vector& wallNormal)
 
 void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)
 {
+    // The trace plane normal points from the wall toward the player.
+    // Attraction is one-way: pull inward only when outside the target gap.
+    // Never push the player outward merely because the trace is closer than
+    // the nominal gap; the wall collision itself handles that constraint.
     const Vector normal = Normalize2D(move->vuser1);
     const float normalSpeed = Dot2D(move->velocity, normal);
-    float acceleration =
-        JUMPKIT_WALL_ADHESION_STIFFNESS *
-            (JUMPKIT_WALL_TARGET_DISTANCE - wallDistance) -
+    const float gapError = wallDistance - JUMPKIT_WALL_TARGET_DISTANCE;
+    const float attraction = gapError > 0.0f
+        ? -JUMPKIT_WALL_ADHESION_STIFFNESS * gapError
+        : 0.0f;
+    float acceleration = attraction -
         JUMPKIT_WALL_ADHESION_DAMPING * normalSpeed;
 
     if (acceleration > JUMPKIT_WALL_ADHESION_MAX_ACCEL)
@@ -679,7 +685,6 @@ void GunmodJumpKit_PostMove(playermove_s* move)
             move->vuser1 = normal;
             move->vuser3.x = CurrentTimeSeconds(move);
             ApplyWallSlideVerticalControl(move);
-            ApplyWallAttachmentControl(move, wallDistance);
             ApplyWallRunTangentControl(move);
         }
         else if (CurrentTimeSeconds(move) - move->vuser3.x > JUMPKIT_WALL_CONTACT_GRACE)
