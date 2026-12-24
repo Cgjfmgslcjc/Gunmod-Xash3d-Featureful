@@ -331,17 +331,18 @@ def main() -> int:
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
 
-    # Validate the restored contact-aware wallrun controller: spring-damper
-    # adhesion, vertical height stabilization, tangent steering, and brief
+    # Validate the restored contact-aware wallrun controller: one-way horizontal
+    # attraction, vertical-only damping, tangent steering, and brief
     # trace-miss tolerance must all remain present.
     for token in (
         "void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)",
         "JUMPKIT_WALL_TARGET_DISTANCE",
         "JUMPKIT_WALL_ADHESION_STIFFNESS",
-        "JUMPKIT_WALL_ADHESION_DAMPING",
+        "JUMPKIT_WALL_VERTICAL_DAMPING",
         "JUMPKIT_WALL_ADHESION_MAX_ACCEL",
         "void ApplyWallSlideVerticalControl(playermove_s* move)",
-        "move->velocity.z = 0.0f;",
+        "const float damping = std::exp(-JUMPKIT_WALL_VERTICAL_DAMPING * frameTime);",
+        "move->velocity.z *= damping;",
         "void ApplyWallRunTangentControl(playermove_s* move)",
         "move->maxspeed * JUMPKIT_WALL_RUN_SPEED_SCALE",
         "ApplyWallRunAdhesion(move, wallDistance);",
@@ -388,6 +389,8 @@ def main() -> int:
         '"sound/tf2/jumpjet_chuff_1.wav"',
         "move->COM_FileSize(const_cast<char*>(sounds[i]))",
         "sounds[index] + 6",
+        "JUMPKIT_SOUND_CHANNEL_ITEM",
+        "g_rechargeSoundAvailable, 3, JUMPKIT_SOUND_CHANNEL_ITEM",
         "PlayWallRunSound(move);",
         "PlayWallLeaveSound(move);",
         "PlayRechargeSound(move);",
@@ -398,6 +401,7 @@ def main() -> int:
         failures.append("Jump Kit pre-move physics must use the current cmd.msec, not stale frametime")
     for token in (
         "const float gapError = wallDistance - JUMPKIT_WALL_TARGET_DISTANCE;",
+        "const float acceleration = gapError > 0.0f",
         "? -JUMPKIT_WALL_ADHESION_STIFFNESS * gapError",
         "ApplyWallRunViewTilt(move);",
     ):
