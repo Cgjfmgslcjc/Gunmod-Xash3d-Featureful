@@ -67,35 +67,22 @@ static const char* const g_wallLeaveSounds[] =
     "sound/tf2/jumpjet_chuff_4.wav"
 };
 
-static bool g_jumpKitSoundAuditDone = false;
-static bool g_doubleJumpSoundAvailable[3] = { false, false, false };
-static bool g_wallRunSoundAvailable[3] = { false, false, false };
-static bool g_rechargeSoundAvailable[3] = { false, false, false };
-static bool g_wallLeaveSoundAvailable[4] = { false, false, false, false };
-
-void AuditSoundGroup(playermove_s* move, const char* const* sounds,
-                     bool* available, int count)
+void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
+                            int count, int channel)
 {
-    for (int i = 0; i < count; ++i)
-    {
-        // These are game-directory paths: valve/sound/tf2/*.wav.
-        available[i] = move->COM_FileSize &&
-            move->COM_FileSize(const_cast<char*>(sounds[i])) > 0;
-        if (!available[i] && move->Con_Printf)
-            move->Con_Printf("Gunmod Jump Kit: missing sound: %s\n", sounds[i]);
-    }
-}
-
-void AuditJumpKitSounds(playermove_s* move)
-{
-    if (g_jumpKitSoundAuditDone || !move || !move->COM_FileSize)
+    if (!move || !move->runfuncs || !move->PM_PlaySound || count <= 0)
         return;
 
-    g_jumpKitSoundAuditDone = true;
-    AuditSoundGroup(move, g_doubleJumpSounds, g_doubleJumpSoundAvailable, 3);
-    AuditSoundGroup(move, g_wallRunSounds, g_wallRunSoundAvailable, 3);
-    AuditSoundGroup(move, g_rechargeSounds, g_rechargeSoundAvailable, 3);
-    AuditSoundGroup(move, g_wallLeaveSounds, g_wallLeaveSoundAvailable, 4);
+    const int index = move->RandomLong ? move->RandomLong(0, count - 1) : 0;
+    if (index < 0 || index >= count)
+        return;
+
+    // PM_PlaySound forwards a sound-relative name to Xash3D. Its sound loader
+    // searches DEFAULT_SOUNDPATH ("sound/") itself, then the legacy fallback.
+    // Do not gate playback on the server-side COM_FileSize lookup: the actual
+    // client sound filesystem is authoritative for whether this file exists.
+    move->PM_PlaySound(channel, sounds[index] + 7,
+                       1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
 }
 
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
@@ -115,26 +102,22 @@ void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
 
 void PlayDoubleJumpSound(playermove_s* move)
 {
-    PlayRandomJumpKitSound(move, g_doubleJumpSounds,
-                           g_doubleJumpSoundAvailable, 3, JUMPKIT_SOUND_CHANNEL_BODY);
+    PlayRandomJumpKitSound(move, g_doubleJumpSounds, 3, JUMPKIT_SOUND_CHANNEL_BODY);
 }
 
 void PlayWallRunSound(playermove_s* move)
 {
-    PlayRandomJumpKitSound(move, g_wallRunSounds,
-                           g_wallRunSoundAvailable, 3, JUMPKIT_SOUND_CHANNEL_BODY);
+    PlayRandomJumpKitSound(move, g_wallRunSounds, 3, JUMPKIT_SOUND_CHANNEL_BODY);
 }
 
 void PlayRechargeSound(playermove_s* move)
 {
-    PlayRandomJumpKitSound(move, g_rechargeSounds,
-                           g_rechargeSoundAvailable, 3, JUMPKIT_SOUND_CHANNEL_ITEM);
+    PlayRandomJumpKitSound(move, g_rechargeSounds, 3, JUMPKIT_SOUND_CHANNEL_ITEM);
 }
 
 void PlayWallLeaveSound(playermove_s* move)
 {
-    PlayRandomJumpKitSound(move, g_wallLeaveSounds,
-                           g_wallLeaveSoundAvailable, 4, JUMPKIT_SOUND_CHANNEL_BODY);
+    PlayRandomJumpKitSound(move, g_wallLeaveSounds, 4, JUMPKIT_SOUND_CHANNEL_BODY);
 }
 
 float FrameDelta(const playermove_s* move)
