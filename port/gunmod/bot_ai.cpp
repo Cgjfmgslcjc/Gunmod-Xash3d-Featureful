@@ -3847,8 +3847,10 @@ void ThinkBot(BotState& state, float now) {
     }
     if (state.chatCommandMode & 16)
         buttons |= IN_DUCK;
-    if ((state.chatCommandMode & 32) && (bot->v.flags & FL_ONGROUND))
+    if ((state.chatCommandMode & 32) && (bot->v.flags & FL_ONGROUND)) {
         buttons |= IN_JUMP;
+        state.chatCommandMode &= ~32; // one jump pulse, not a multi-second held jump
+    }
 
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
     g_engfuncs.pfnRunPlayerMove(bot, angles,
@@ -4209,14 +4211,12 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
         if (!selected)
             continue;
 
-        // Independent actions intentionally accumulate: "all stop firing and
-        // follow me" sets both cease-fire and follow on every selected bot.
-        if (hold) state.chatCommandMode |= 1;
-        if (advance) state.chatCommandMode |= 2;
-        if (follow) state.chatCommandMode |= 4;
-        if (retreat) state.chatCommandMode |= 8;
-        if (crouch) state.chatCommandMode |= 16;
-        if (jump) state.chatCommandMode |= 32;
+        // Build a fresh combined order from every matching keyword in this
+        // message. A later message replaces old movement orders instead of
+        // accidentally inheriting a previous follow/hold state.
+        state.chatCommandMode = (hold ? 1 : 0) | (advance ? 2 : 0) |
+            (follow ? 4 : 0) | (retreat ? 8 : 0) |
+            (crouch ? 16 : 0) | (jump ? 32 : 0);
         if (follow)
             state.chatCommandTarget = sender;
         if (advance || retreat)
@@ -4231,7 +4231,8 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
             state.weaponTacticReleaseAt = 0.0f;
             state.weaponTacticNextFire = now + 1.0f;
             state.gaussChargeStart = 0.0f;
-            state.portalStage = 0;
+            if (state.portalStage)
+                ResetPortalAssault(state);
             state.portalTarget = nullptr;
         }
         ++affected;
