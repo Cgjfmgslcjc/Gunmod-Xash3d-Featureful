@@ -537,7 +537,9 @@ void GunmodJumpKit_PreMove(playermove_s* move)
     if (!move || !(move->iuser4 & GUNMOD_JUMPKIT_OWNED))
         return;
 
-    AuditJumpKitSounds(move);
+    // Sound playback is resolved by the client sound loader when each event
+    // occurs. There is no separate preflight audit: COM_FileSize checks the
+    // server filesystem and can incorrectly reject valid client-side assets.
 
     if (move->dead)
     {
