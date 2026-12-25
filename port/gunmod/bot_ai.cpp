@@ -3797,7 +3797,12 @@ void ThinkBot(BotState& state, float now) {
         viewAngles.x = 0.0f;
         viewAngles.y = state.chatCommandYaw;
         viewAngles.z = 0.0f;
-        forwardMove = BOT_MOVE_SPEED * 0.78f;
+        bool commandBlocked = false;
+        bool commandSafeFloor = false;
+        TraceForwardAndFloor(bot, state.chatCommandYaw,
+            commandBlocked, commandSafeFloor);
+        forwardMove = (!commandBlocked && commandSafeFloor)
+            ? BOT_MOVE_SPEED * 0.78f : 0.0f;
         sideMove = 0.0f;
         buttons &= static_cast<unsigned short>(~(IN_JUMP | IN_BACK |
             IN_MOVELEFT | IN_MOVERIGHT));
