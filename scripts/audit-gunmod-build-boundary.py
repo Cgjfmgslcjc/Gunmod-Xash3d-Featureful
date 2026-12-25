@@ -381,14 +381,16 @@ def main() -> int:
         if token not in jumpkit_shared:
             failures.append(f"Double-jump release/press or recharge behavior is missing: {token}")
 
-    # Keep the user's confirmed sound mapping covered by source verification.
+    # Movement samples are sound-directory-relative and match the server
+    # precache list. The server must not gate playback on runfuncs or perform
+    # COM_FileSize preflight checks against a potentially different filesystem.
     for token in (
-        '"sound/tf2/jumpjet_dj_1.wav"',
-        '"sound/tf2/jumpjet_jumpstart_1.wav"',
-        '"sound/tf2/jumpjet_wallrunbody_1.wav"',
-        '"sound/tf2/jumpjet_chuff_1.wav"',
-        "sounds[index] + 6",
-        "Do not gate playback on the server-side COM_FileSize lookup",
+        '"tf2/jumpjet_dj_1.wav"',
+        '"tf2/jumpjet_jumpstart_1.wav"',
+        '"tf2/jumpjet_wallrunbody_1.wav"',
+        '"tf2/jumpjet_chuff_1.wav"',
+        'move->PM_PlaySound(channel, sounds[index],',
+        "if (!move || !move->PM_PlaySound || count <= 0)",
         "JUMPKIT_SOUND_CHANNEL_ITEM",
         "g_rechargeSounds, 3, JUMPKIT_SOUND_CHANNEL_ITEM",
         "PlayWallRunSound(move);",
@@ -397,6 +399,9 @@ def main() -> int:
     ):
         if token not in jumpkit_shared:
             failures.append(f"Jump Kit sound mapping or playback is missing: {token}")
+    for forbidden in ("AuditJumpKitSounds", "move->COM_FileSize", "missing sound:", "move->runfuncs"):
+        if forbidden in jumpkit_shared:
+            failures.append(f"Obsolete Jump Kit sound gate/audit remains: {forbidden}")
     if "FrameDelta(move)" not in jumpkit_shared or "move->frametime" in jumpkit_shared:
         failures.append("Jump Kit pre-move physics must use the current cmd.msec, not stale frametime")
     for token in (
