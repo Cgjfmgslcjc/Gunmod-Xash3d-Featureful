@@ -906,9 +906,11 @@ float MaxSafeFallDrop(edict_t* bot, float verticalVelocity)
     return std::max(0.0f, remainingSpeedSq / (2.0f * gravity) - 4.0f);
 }
 
-void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor, float* stairRiseOut = nullptr) {
+void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloor, float* stairRiseOut = nullptr, float* floorDeltaOut = nullptr) {
     if (stairRiseOut)
         *stairRiseOut = 0.0f;
+    if (floorDeltaOut)
+        *floorDeltaOut = 0.0f;
     const float radians = yaw * 0.01745329252f;
     const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
 
@@ -925,9 +927,11 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
     TraceResult floor;
     UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters, bot, &floor);
     const float floorDelta = bot->v.origin.z - floor.vecEndPos.z;
+    if (floorDeltaOut)
+        *floorDeltaOut = floorDelta;
     safeFloor = floor.flFraction < 0.98f &&
         floor.vecPlaneNormal[2] > 0.55f &&
-        floorDelta >= -64.0f && floorDelta <= safeDrop;
+        floorDelta >= -80.0f && floorDelta <= safeDrop;
 
     // A horizontal standing-hull sweep treats every stair riser as a wall.
     // Test the GoldSrc-sized step-up envelope before declaring the route blocked.
@@ -936,7 +940,7 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
         // A walkable ramp may intersect the horizontal hull sweep even though
         // GoldSrc movement can climb it. Accept a verified upward floor plane.
         if (floor.flFraction < 0.98f && floor.vecPlaneNormal[2] > 0.70f &&
-            floorDelta < -18.0f && floorDelta >= -64.0f) {
+            floorDelta < -18.0f && floorDelta >= -80.0f) {
             blocked = false;
             safeFloor = true;
         }
@@ -1498,7 +1502,7 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         Vector ladderRoute = ladderApproach - bot->v.origin;
         ladderRoute.z = 0.0f;
         const float ladderDistance = ladderRoute.Length();
-        if (ladderDistance > 82.0f) {
+        if (ladderDistance > 24.0f) {
             const float approachYaw = std::atan2(ladderRoute.y, ladderRoute.x) *
                 57.29577951f;
             state.yaw = NormalizeAngle(state.yaw +
@@ -1513,27 +1517,36 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
             sideMove = 0.0f;
         } else {
             viewAngles = leader->v.v_angle;
-            viewAngles.x = ClampFloat(viewAngles.x, -60.0f, 60.0f);
+            viewAngles.x = ClampFloat(viewAngles.x, -89.0f, 89.0f);
             viewAngles.z = 0.0f;
             state.yaw = viewAngles.y;
-            forwardMove = BOT_MOVE_SPEED * 0.72f;
+            // Forward movement climbs; negative forward movement descends.
+            // Do not combine positive forwardMove with IN_BACK: that cancels
+            // or conflicts with the ladder input on GoldSrc movement code.
+            forwardMove = leader->v.velocity.z < -35.0f
+                ? -BOT_MOVE_SPEED * 0.72f : BOT_MOVE_SPEED * 0.72f;
             sideMove = 0.0f;
-            if (leader->v.velocity.z < -35.0f)
-                buttons |= IN_BACK;
         }
         return;
     }
 
     // Follow behind the leader's actual travel direction, not merely where
     // their camera points. This prevents the bot from cutting across the path.
+    const bool leaderMoving = leaderSpeed > 55.0f;
     const float leaderRadians = leaderHeading * 0.01745329252f;
-    const Vector followPoint = leader->v.origin -
-        Vector(std::cos(leaderRadians), std::sin(leaderRadians), 0.0f) * 104.0f;
+    // When the leader is standing still, approach the leader directly. Using
+    // the camera yaw as a moving follow point makes the bot orbit whenever the
+    // player looks around. While the leader moves, stay a short distance behind.
+    const Vector followPoint = leaderMoving
+        ? leader->v.origin - Vector(std::cos(leaderRadians), std::sin(leaderRadians), 0.0f) * 104.0f
+        : leader->v.origin;
     Vector route = followPoint - bot->v.origin;
     route.z = 0.0f;
     const float routeLength = route.Length();
 
-    if (distance < 175.0f && routeLength < 115.0f) {
+    // A distance-only dead zone is intentional: route-point error used to
+    // keep bots walking around a nearby stationary player in a tight circle.
+    if ((!leaderMoving && distance <= 190.0f) || (leaderMoving && distance <= 145.0f)) {
         forwardMove = 0.0f;
         sideMove = 0.0f;
         state.yaw = NormalizeAngle(state.yaw +
@@ -1617,7 +1630,9 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
     if (bot->v.flags & FL_ONGROUND) {
         bool blocked = false;
         bool safeFloor = false;
-        TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
+        float stairRise = 0.0f;
+        float floorDelta = 0.0f;
+        TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor, &stairRise, &floorDelta);
         const bool rail = CanVaultRail(bot, viewAngles.y);
         const bool jumpable = CanKZJump(bot, viewAngles.y);
         if (safeFloor && ((leaderRising || leaderAbove) && (rail || jumpable))) {
@@ -1631,6 +1646,12 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         } else if (blocked && jumpable) {
             buttons |= IN_JUMP;
             forwardMove = BOT_MOVE_SPEED * 0.68f;
+        } else if (leaderAbove && safeFloor && (stairRise > 8.0f || floorDelta < -24.0f)) {
+            // Give the movement solver an extra push over repeated stair risers
+            // and steep upward ramp probes while following a player above us.
+            if (stairRise > 8.0f)
+                buttons |= IN_JUMP;
+            forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.78f);
         } else if (leaderCrouching && !blocked) {
             // Preserve crouch passages even when the bot's standing hull
             // barely clears the current trace.
