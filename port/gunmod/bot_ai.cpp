@@ -167,9 +167,11 @@ struct BotState {
     Vector dropEdgeOrigin;
     Vector dropDirection;
     edict_t* chatTrackedEnemy;
-    int chatCommandMode; // 0=normal, 1=hold position, 2=advance along player's facing
+    int chatCommandMode; // bit flags: hold, advance, follow, retreat, crouch, jump
     float chatCommandUntil;
     float chatCommandYaw;
+    edict_t* chatCommandTarget;
+    float chatCeaseFireUntil;
 };
 
 void ResetPortalAssault(BotState& state);
@@ -1670,7 +1672,11 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
                   unsigned short& buttons, Vector& viewAngles) {
     edict_t* bot = state.entity;
     edict_t* enemy = state.enemy;
-    if (now >= state.nextEnemyScan) {
+    const bool chatCeaseFire = now < state.chatCeaseFireUntil;
+    if (chatCeaseFire) {
+        state.enemy = nullptr;
+        enemy = nullptr;
+    } else if (now >= state.nextEnemyScan) {
         state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
         if (!enemy || enemy->free || !enemy->pvPrivateData ||
             (enemy->v.flags & FL_NOTARGET) || enemy->v.deadflag != DEAD_NO ||
@@ -3782,32 +3788,67 @@ void ThinkBot(BotState& state, float now) {
         }
     }
 
-    // Explicit player chat orders take precedence over autonomous movement.
-    // Hold orders still allow the bot's combat/weapon logic to operate.
+    // Explicit chat orders are applied after autonomous planning so their
+    // movement intent wins, while independent actions (cease-fire/crouch) stack.
     if (state.chatCommandMode != 0 && now >= state.chatCommandUntil) {
         state.chatCommandMode = 0;
         state.chatCommandUntil = 0.0f;
+        state.chatCommandTarget = nullptr;
     }
-    if (state.chatCommandMode == 1) {
+    const int movementOrder = (state.chatCommandMode & 4) ? 4 :
+        ((state.chatCommandMode & 8) ? 8 :
+         ((state.chatCommandMode & 2) ? 2 : ((state.chatCommandMode & 1) ? 1 : 0)));
+    if (movementOrder == 4 && state.chatCommandTarget &&
+        !state.chatCommandTarget->free && IsValidPlayer(state.chatCommandTarget)) {
+        Vector route = state.chatCommandTarget->v.origin - bot->v.origin;
+        route.z = 0.0f;
+        const float distance = route.Length();
+        if (distance > 125.0f) {
+            const float desiredYaw = std::atan2(route.y, route.x) * 57.29577951f;
+            state.yaw = NormalizeAngle(state.yaw +
+                ClampFloat(NormalizeAngle(desiredYaw - state.yaw), -24.0f, 24.0f));
+            bool blocked = false;
+            bool safeFloor = false;
+            TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
+            forwardMove = (!blocked && safeFloor)
+                ? (distance > 600.0f ? BOT_MOVE_SPEED * 0.90f : BOT_MOVE_SPEED * 0.68f)
+                : 0.0f;
+        } else {
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+        }
+        viewAngles.x = 0.0f;
+        viewAngles.y = state.yaw;
+        viewAngles.z = 0.0f;
+        sideMove = 0.0f;
+        buttons &= static_cast<unsigned short>(~(IN_JUMP | IN_BACK |
+            IN_MOVELEFT | IN_MOVERIGHT));
+    } else if (movementOrder == 2 || movementOrder == 8) {
+        const float commandYaw = movementOrder == 8
+            ? NormalizeAngle(state.chatCommandYaw + 180.0f)
+            : state.chatCommandYaw;
+        viewAngles.x = 0.0f;
+        viewAngles.y = commandYaw;
+        viewAngles.z = 0.0f;
+        bool commandBlocked = false;
+        bool commandSafeFloor = false;
+        TraceForwardAndFloor(bot, commandYaw, commandBlocked, commandSafeFloor);
+        forwardMove = (!commandBlocked && commandSafeFloor)
+            ? BOT_MOVE_SPEED * (movementOrder == 8 ? 0.62f : 0.78f) : 0.0f;
+        sideMove = 0.0f;
+        buttons &= static_cast<unsigned short>(~(IN_JUMP | IN_BACK |
+            IN_MOVELEFT | IN_MOVERIGHT));
+        state.yaw = commandYaw;
+    } else if (movementOrder == 1) {
         forwardMove = 0.0f;
         sideMove = 0.0f;
         buttons &= static_cast<unsigned short>(~(IN_JUMP | IN_FORWARD | IN_BACK |
             IN_MOVELEFT | IN_MOVERIGHT));
-    } else if (state.chatCommandMode == 2) {
-        viewAngles.x = 0.0f;
-        viewAngles.y = state.chatCommandYaw;
-        viewAngles.z = 0.0f;
-        bool commandBlocked = false;
-        bool commandSafeFloor = false;
-        TraceForwardAndFloor(bot, state.chatCommandYaw,
-            commandBlocked, commandSafeFloor);
-        forwardMove = (!commandBlocked && commandSafeFloor)
-            ? BOT_MOVE_SPEED * 0.78f : 0.0f;
-        sideMove = 0.0f;
-        buttons &= static_cast<unsigned short>(~(IN_JUMP | IN_BACK |
-            IN_MOVELEFT | IN_MOVERIGHT));
-        state.yaw = state.chatCommandYaw;
     }
+    if (state.chatCommandMode & 16)
+        buttons |= IN_DUCK;
+    if ((state.chatCommandMode & 32) && (bot->v.flags & FL_ONGROUND))
+        buttons |= IN_JUMP;
 
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
     g_engfuncs.pfnRunPlayerMove(bot, angles,
@@ -4063,53 +4104,85 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
     if (!senderPlayer || !senderPlayer->pev)
         return false;
 
-    // Commands require an explicit recipient: either "all" wording or a
-    // numeric prefix such as "01, ..." matching the bot name's trailing ID.
     const char* cursor = message;
     while (*cursor == ' ' || *cursor == '\t')
         ++cursor;
     char requestedId[12] = {};
     unsigned int idLength = 0;
-    while (cursor[idLength] >= '0' && cursor[idLength] <= '9' &&
-           idLength < sizeof(requestedId) - 1)
+    while (idLength < sizeof(requestedId) - 1 &&
+           cursor[idLength] >= '0' && cursor[idLength] <= '9')
         ++idLength;
     if (idLength > 0) {
         std::memcpy(requestedId, cursor, idLength);
         requestedId[idLength] = '\0';
     }
+
     const bool allBots = std::strstr(message, "全部") ||
-        std::strstr(message, "所有机器人") || std::strstr(message, "所有bot") ||
-        std::strstr(message, "所有 Bot") || std::strstr(message, "大家");
-    if (!allBots && idLength == 0)
+        std::strstr(message, "所有") || std::strstr(message, "大家") ||
+        std::strstr(message, "全体") || std::strstr(message, "都") ||
+        std::strstr(message, "bots") || std::strstr(message, "everyone");
+    const bool hold = std::strstr(message, "别动") ||
+        std::strstr(message, "不要动") || std::strstr(message, "站这") ||
+        std::strstr(message, "待在这") || std::strstr(message, "等我") ||
+        std::strstr(message, "原地") || std::strstr(message, "停下") ||
+        std::strstr(message, "停在这") || std::strstr(message, "防守") ||
+        std::strstr(message, "守住") || std::strstr(message, "stay") ||
+        std::strstr(message, "hold position") || std::strstr(message, "wait");
+    const bool ceaseFire = std::strstr(message, "别打了") ||
+        std::strstr(message, "不要打了") || std::strstr(message, "别攻击") ||
+        std::strstr(message, "停止攻击") || std::strstr(message, "停火") ||
+        std::strstr(message, "不要开火") || std::strstr(message, "别开枪") ||
+        std::strstr(message, "别互殴") || std::strstr(message, "停止射击") ||
+        std::strstr(message, "hold fire") || std::strstr(message, "ceasefire");
+    const bool follow = std::strstr(message, "跟着我") ||
+        std::strstr(message, "跟随我") || std::strstr(message, "跟我走") ||
+        std::strstr(message, "跟我来") || std::strstr(message, "跟上") ||
+        std::strstr(message, "跟随") || std::strstr(message, "集合") ||
+        std::strstr(message, "回来") || std::strstr(message, "保护我") ||
+        std::strstr(message, "掩护我") || std::strstr(message, "follow me") ||
+        std::strstr(message, "regroup");
+    const bool retreat = std::strstr(message, "撤退") ||
+        std::strstr(message, "撤回来") || std::strstr(message, "后退") ||
+        std::strstr(message, "撤离") || std::strstr(message, "fall back") ||
+        std::strstr(message, "retreat");
+    const bool advance = std::strstr(message, "进攻") ||
+        std::strstr(message, "攻击") || std::strstr(message, "往前走") ||
+        std::strstr(message, "前进") || std::strstr(message, "去那里") ||
+        std::strstr(message, "去那边") || std::strstr(message, "那里") ||
+        std::strstr(message, "向前") || std::strstr(message, "冲") ||
+        std::strstr(message, "推进") || std::strstr(message, "占领") ||
+        std::strstr(message, "advance") || std::strstr(message, "attack") ||
+        std::strstr(message, "move forward");
+    const bool crouch = std::strstr(message, "蹲下") ||
+        std::strstr(message, "蹲着") || std::strstr(message, "低姿态") ||
+        std::strstr(message, "crouch");
+    const bool jump = std::strstr(message, "跳一下") ||
+        std::strstr(message, "跳起来") || std::strstr(message, "jump");
+    const bool hasBehavior = hold || ceaseFire || follow || retreat ||
+        advance || crouch || jump;
+    if (!hasBehavior || (!allBots && idLength == 0))
         return false;
 
-    int command = 0;
-    // Resume/follow commands are checked first so "别停，跟上" does not
-    // accidentally leave a bot in the hold state.
-    if (std::strstr(message, "跟上") || std::strstr(message, "跟随") ||
-        std::strstr(message, "跟着我") || std::strstr(message, "恢复行动") ||
-        std::strstr(message, "自由行动") || std::strstr(message, "解除命令") ||
-        std::strstr(message, "回来") || std::strstr(message, "resume") ||
-        std::strstr(message, "follow me")) {
-        command = 3;
-    } else if (std::strstr(message, "别动") || std::strstr(message, "不要动") ||
-        std::strstr(message, "站这") || std::strstr(message, "待在这") ||
-        std::strstr(message, "等我") || std::strstr(message, "原地") ||
-        std::strstr(message, "停下") || std::strstr(message, "停在这") ||
-        std::strstr(message, "stay") || std::strstr(message, "hold position") ||
-        std::strstr(message, "wait")) {
-        command = 1;
-    } else if (std::strstr(message, "进攻") || std::strstr(message, "攻击") ||
-        std::strstr(message, "往前走") || std::strstr(message, "前进") ||
-        std::strstr(message, "去那里") || std::strstr(message, "去那边") ||
-        std::strstr(message, "那里") || std::strstr(message, "向前") ||
-        std::strstr(message, "冲") ||
-        std::strstr(message, "advance") || std::strstr(message, "attack") ||
-        std::strstr(message, "move forward")) {
-        command = 2;
-    }
-    if (command == 0)
+    const bool coopMode = g_pGameRules && g_pGameRules->IsCoOp();
+    const char* senderName = senderPlayer->pev->netname
+        ? STRING(senderPlayer->pev->netname) : "";
+    const bool authorized = std::strcmp(senderName, "Cgjfmgslcjc") == 0;
+    if (!coopMode && !authorized) {
+        if (std::strstr(message, "扎啤吧")) {
+            edict_t* responder = nullptr;
+            for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+                if (g_bots[i].entity && !g_bots[i].entity->free) {
+                    responder = g_bots[i].entity;
+                    break;
+                }
+            }
+            if (responder)
+                GunmodBotChat_QueueReply(responder,
+                    "扎啤吧？你先问问我们听不听你的。", gpGlobals->time + 0.25f, 0);
+            return true;
+        }
         return false;
+    }
 
     const int requestedNumber = idLength > 0 ? std::atoi(requestedId) : -1;
     const float now = gpGlobals->time;
@@ -4130,21 +4203,36 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
             while (suffixStart > 0 && name[suffixStart - 1] >= '0' &&
                    name[suffixStart - 1] <= '9')
                 --suffixStart;
-            if (suffixStart < length) {
-                const int botNumber = std::atoi(name + suffixStart);
-                selected = botNumber == requestedNumber;
-            }
+            if (suffixStart < length)
+                selected = std::atoi(name + suffixStart) == requestedNumber;
         }
         if (!selected)
             continue;
 
-        if (command == 3) {
-            state.chatCommandMode = 0;
-            state.chatCommandUntil = 0.0f;
-        } else {
-            state.chatCommandMode = command;
-            state.chatCommandUntil = now + (command == 1 ? 20.0f : 4.0f);
+        // Independent actions intentionally accumulate: "all stop firing and
+        // follow me" sets both cease-fire and follow on every selected bot.
+        if (hold) state.chatCommandMode |= 1;
+        if (advance) state.chatCommandMode |= 2;
+        if (follow) state.chatCommandMode |= 4;
+        if (retreat) state.chatCommandMode |= 8;
+        if (crouch) state.chatCommandMode |= 16;
+        if (jump) state.chatCommandMode |= 32;
+        if (follow)
+            state.chatCommandTarget = sender;
+        if (advance || retreat)
             state.chatCommandYaw = playerYaw;
+        if (hold || advance || follow || retreat || crouch || jump)
+            state.chatCommandUntil = now + (follow ? 20.0f : (hold ? 20.0f : 6.0f));
+        if (ceaseFire) {
+            state.chatCeaseFireUntil = now + 15.0f;
+            state.enemy = nullptr;
+            state.chatTrackedEnemy = nullptr;
+            state.weaponTacticGrenadeCooking = false;
+            state.weaponTacticReleaseAt = 0.0f;
+            state.weaponTacticNextFire = now + 1.0f;
+            state.gaussChargeStart = 0.0f;
+            state.portalStage = 0;
+            state.portalTarget = nullptr;
         }
         ++affected;
     }
@@ -4230,6 +4318,8 @@ void GunmodBot_Think() {
                 state.chatCommandMode = 0;
                 state.chatCommandUntil = 0.0f;
                 state.chatCommandYaw = state.entity->v.v_angle.y;
+                state.chatCommandTarget = nullptr;
+                state.chatCeaseFireUntil = 0.0f;
                 state.nextThink = now;
                 state.lastThinkTime = now;
                 state.nextEnemyScan = now;
