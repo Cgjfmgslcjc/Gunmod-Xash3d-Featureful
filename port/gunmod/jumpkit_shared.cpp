@@ -310,7 +310,7 @@ void ApplyWallRunAdhesion(playermove_s* move, float wallDistance)
     // the nominal gap; the wall collision itself handles that constraint.
     const Vector normal = Normalize2D(move->vuser1);
     const float gapError = wallDistance - JUMPKIT_WALL_TARGET_DISTANCE;
-    const float acceleration = gapError > 0.0f
+    float acceleration = gapError > 0.0f
         ? -JUMPKIT_WALL_ADHESION_STIFFNESS * gapError
         : 0.0f;
 
@@ -632,8 +632,16 @@ void GunmodJumpKit_PostMove(playermove_s* move)
             return;
     }
 
+    // Keep the slide flag across frames. End it only after movement has
+    // actually left the ground, the duck input was released, or momentum
+    // has fallen below the slide's minimum sustainable speed.
     if (move->iuser4 & GUNMOD_JUMPKIT_SLIDING)
-        move->iuser4 &= ~GUNMOD_JUMPKIT_SLIDING;
+    {
+        const bool duckHeld = (move->cmd.buttons & IN_DUCK) != 0;
+        const float slideSpeed = Length2D(move->velocity);
+        if (!IsGrounded(move) || !duckHeld || slideSpeed < 80.0f)
+            move->iuser4 &= ~GUNMOD_JUMPKIT_SLIDING;
+    }
 
     if (move->iuser4 & GUNMOD_JUMPKIT_WALLRUN)
     {
