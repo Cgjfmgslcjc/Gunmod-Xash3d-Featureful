@@ -43,60 +43,60 @@ constexpr float JUMPKIT_SOUND_ATTENUATION = 0.8f;
 
 static const char* const g_doubleJumpSounds[] =
 {
-    "sound/tf2/jumpjet_dj_1.wav",
-    "sound/tf2/jumpjet_dj_2.wav",
-    "sound/tf2/jumpjet_dj_3.wav"
+    "tf2/jumpjet_dj_1.wav",
+    "tf2/jumpjet_dj_2.wav",
+    "tf2/jumpjet_dj_3.wav"
 };
 static const char* const g_wallRunSounds[] =
 {
-    "sound/tf2/jumpjet_jumpstart_1.wav",
-    "sound/tf2/jumpjet_jumpstart_2.wav",
-    "sound/tf2/jumpjet_jumpstart_3.wav"
+    "tf2/jumpjet_jumpstart_1.wav",
+    "tf2/jumpjet_jumpstart_2.wav",
+    "tf2/jumpjet_jumpstart_3.wav"
 };
 static const char* const g_rechargeSounds[] =
 {
-    "sound/tf2/jumpjet_wallrunbody_1.wav",
-    "sound/tf2/jumpjet_wallrunbody_2.wav",
-    "sound/tf2/jumpjet_wallrunbody_3.wav"
+    "tf2/jumpjet_wallrunbody_1.wav",
+    "tf2/jumpjet_wallrunbody_2.wav",
+    "tf2/jumpjet_wallrunbody_3.wav"
 };
 static const char* const g_wallLeaveSounds[] =
 {
-    "sound/tf2/jumpjet_chuff_1.wav",
-    "sound/tf2/jumpjet_chuff_2.wav",
-    "sound/tf2/jumpjet_chuff_3.wav",
-    "sound/tf2/jumpjet_chuff_4.wav"
+    "tf2/jumpjet_chuff_1.wav",
+    "tf2/jumpjet_chuff_2.wav",
+    "tf2/jumpjet_chuff_3.wav",
+    "tf2/jumpjet_chuff_4.wav"
 };
 
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
                             int count, int channel)
 {
-    if (!move || !move->runfuncs || !move->PM_PlaySound || count <= 0)
+    if (!move || !move->PM_PlaySound || count <= 0)
         return;
 
     const int index = move->RandomLong ? move->RandomLong(0, count - 1) : 0;
     if (index < 0 || index >= count)
         return;
 
-    // PM_PlaySound forwards a sound-relative name to Xash3D. Its sound loader
-    // searches DEFAULT_SOUNDPATH ("sound/") itself, then the legacy fallback.
-    // Do not gate playback on the server-side COM_FileSize lookup: the actual
-    // client sound filesystem is authoritative for whether this file exists.
-    move->PM_PlaySound(channel, sounds[index] + 6,
+    // This translation unit is server-only (the PM_Move hook is excluded
+    // from CLIENT_DLL), so runfuncs must not suppress a real server movement
+    // event for human players. PM_PlaySound expects a path relative to sound/.
+    // The names match PRECACHE_SOUND("tf2/...") in jumpkit.cpp.
+    move->PM_PlaySound(channel, sounds[index],
                        1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
 }
 
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
                             const bool* available, int count, int channel)
 {
-    if (!move || !move->runfuncs || !move->PM_PlaySound || count <= 0)
+    if (!move || !move->PM_PlaySound || count <= 0)
         return;
 
     int index = move->RandomLong ? move->RandomLong(0, count - 1) : 0;
     if (index < 0 || index >= count || !available[index])
         return;
 
-    // PM_PlaySound expects a path relative to sound/, unlike COM_FileSize.
-    move->PM_PlaySound(channel, sounds[index] + 6,
+    // PM_PlaySound expects a path relative to sound/.
+    move->PM_PlaySound(channel, sounds[index],
                        1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
 }
 
