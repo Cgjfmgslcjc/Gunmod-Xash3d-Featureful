@@ -3293,8 +3293,16 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
         float nearestHigher = 2048.0f * 2048.0f;
         CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
         if (g_pGameRules && g_pGameRules->IsCoOp() && botPlayer) {
+            // In Co-op, vertical traversal should serve the human-follow goal
+            // first. Treat the followed player as the destination so the
+            // existing lift/button resolver can carry the bot to that player.
+            edict_t* leader = FindCoopLeader(state, now);
+            if (leader && leader->v.origin.z >= bot->v.origin.z + 96.0f)
+                destinationEnemy = leader;
+
             CBaseEntity* candidate = nullptr;
-            while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 2048.0f)) != nullptr) {
+            while (!destinationEnemy &&
+                   (candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 2048.0f)) != nullptr) {
                 if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
                     !candidate->IsFullyAlive() || (candidate->pev->flags & FL_NOTARGET) ||
                     candidate->pev->origin.z < bot->v.origin.z + 96.0f ||
