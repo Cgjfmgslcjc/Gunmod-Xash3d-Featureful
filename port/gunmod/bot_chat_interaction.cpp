@@ -502,6 +502,7 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
 
 namespace GunmodBot {
 #ifndef CLIENT_DLL
+extern bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message);
 namespace {
 static BotChatInteractionState g_interactionState = {};
 static unsigned int g_interactionEventSerial = 0;
@@ -516,6 +517,8 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
 
     CBasePlayer* senderPlayer = (CBasePlayer*)CBasePlayer::Instance(&sender->v);
     if (!senderPlayer)
+        return;
+    if (GunmodBot_ApplyChatCommand(sender, message))
         return;
     const char* senderName = senderPlayer->pev && senderPlayer->pev->netname
         ? STRING(senderPlayer->pev->netname) : "";
