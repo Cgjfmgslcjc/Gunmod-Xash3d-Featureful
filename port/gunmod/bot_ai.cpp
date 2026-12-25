@@ -720,7 +720,8 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
         float bestCoopScore = 1.0e30f;
         while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, BOT_MAX_SIGHT)) != nullptr) {
             if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
-                !candidate->IsFullyAlive() || (candidate->pev->flags & FL_NOTARGET))
+                !candidate->IsMonster() || !candidate->IsFullyAlive() ||
+                (candidate->pev->flags & FL_NOTARGET))
                 continue;
 
             const int relation = botPlayer->IRelationship(candidate);
@@ -3329,8 +3330,14 @@ bool IsElevatorMover(CBaseEntity* entity, const edict_t* bot, const edict_t* ene
     const bool risingDoor = (!std::strcmp(classname, "func_door") ||
         !std::strcmp(classname, "func_door_rotating")) &&
         entity->pev->movedir.z > 0.35f;
-    if (platform)
-        return entity->pev->origin.z > bot->v.origin.z + 32.0f;
+    if (platform) {
+        // A lift may already be waiting at the bot's floor. It is still a
+        // valid route to an elevated Co-op leader even when its origin is not
+        // currently above the bot.
+        const float platformZ = entity->pev->origin.z;
+        return platformZ >= bot->v.origin.z - 64.0f &&
+            platformZ <= enemy->v.origin.z + 64.0f;
+    }
     if (risingDoor)
         return enemy->v.origin.z > bot->v.origin.z + 96.0f;
     if (!std::strcmp(classname, "func_train") && !FStringNull(entity->pev->target)) {
@@ -3385,7 +3392,8 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
             while (!destinationEnemy &&
                    (candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 2048.0f)) != nullptr) {
                 if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
-                    !candidate->IsFullyAlive() || (candidate->pev->flags & FL_NOTARGET) ||
+                    !candidate->IsMonster() || !candidate->IsFullyAlive() ||
+                    (candidate->pev->flags & FL_NOTARGET) ||
                     candidate->pev->origin.z < bot->v.origin.z + 96.0f ||
                     botPlayer->IRelationship(candidate) < R_DL)
                     continue;
