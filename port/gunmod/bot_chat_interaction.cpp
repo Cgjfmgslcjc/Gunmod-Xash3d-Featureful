@@ -438,6 +438,36 @@ const char* BotChat_SelectInteractionLine(BotChatInteraction interaction,
             ? en[r % (sizeof(en) / sizeof(en[0]))]
             : zh[r % (sizeof(zh) / sizeof(zh[0]))];
     }
+    if (interaction == BotChatInteraction::Conversation)
+    {
+        static const char* const zh[] = {
+            "嗯，我听着呢。你接着说。",
+            "然后呢？我想听听后面怎么回事。",
+            "这个我倒是有点兴趣，展开讲讲。",
+            "我明白你的意思了，还有别的细节吗？",
+            "确实，你这么一说还挺有道理。",
+            "哈哈，继续，我没跟丢话题。",
+            "所以你是想说这个？",
+            "我在听，别突然停啊。",
+            "这事儿还得看后面怎么发展。",
+            "你这个说法有点意思。"
+        };
+        static const char* const en[] = {
+            "I'm listening. Go on.",
+            "What happened next?",
+            "That's interesting. Tell me a little more.",
+            "I get what you mean. Anything else?",
+            "Fair point. I hadn't thought of it that way.",
+            "Go on, I'm following.",
+            "So that's what you're getting at?",
+            "I'm listening. Don't leave me hanging.",
+            "Let's see where this goes.",
+            "That's an interesting way to put it."
+        };
+        return language == BotLanguage::English
+            ? en[r % (sizeof(en) / sizeof(en[0]))]
+            : zh[r % (sizeof(zh) / sizeof(zh[0]))];
+    }
     if (interaction == BotChatInteraction::KnownPlayer)
     {
         static const char* const zh[] = {
@@ -545,11 +575,12 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         // Cbot is the name of this Bot module, not an individual bot.
         // Every bot instance managed by the module can recognize the owner.
         const BotChatInteraction classified = BotChat_ClassifyPlayerMessage(message, botName);
-        // Preserve the creator recognition fallback, but let an actual meme,
-        // greeting, question or other recognizable message get a contextual reply.
+        // Classify the message first. Recognizing the creator must never
+        // replace the message's actual intent with a name-detection greeting.
+        // Unclassified creator messages get a conversational follow-up instead.
         const BotChatInteraction interaction = isCgjfmgslcjc &&
             classified == BotChatInteraction::None
-                ? BotChatInteraction::KnownPlayer : classified;
+                ? BotChatInteraction::Conversation : classified;
         if (interaction == BotChatInteraction::None)
             continue;
 
