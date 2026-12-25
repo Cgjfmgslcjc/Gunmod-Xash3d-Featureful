@@ -401,7 +401,7 @@ def main() -> int:
         failures.append("Jump Kit pre-move physics must use the current cmd.msec, not stale frametime")
     for token in (
         "const float gapError = wallDistance - JUMPKIT_WALL_TARGET_DISTANCE;",
-        "const float acceleration = gapError > 0.0f",
+        "float acceleration = gapError > 0.0f",
         "? -JUMPKIT_WALL_ADHESION_STIFFNESS * gapError",
         "ApplyWallRunViewTilt(move);",
     ):
