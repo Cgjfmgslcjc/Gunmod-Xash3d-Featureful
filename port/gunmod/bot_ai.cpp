@@ -1186,16 +1186,16 @@ bool ApplyPanicFall(BotState& state, CBasePlayer* player, float now,
     context.cooldownReady = now >= state.panicCooldownUntil;
     const PanicFallPlan plan = ChoosePanicFallAction(context,
         static_cast<unsigned int>(g_engfuncs.pfnRandomLong(1, 0x7fffffff)));
+    if (plan.stopPanicInput) {
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        buttons &= ~(IN_JUMP | IN_DUCK);
+        return true;
+    }
     if (plan.action != PanicFallAction::PanicSpinAndAirSteer)
         return false;
     state.panicReacted = true;
     state.panicCooldownUntil = now + 12.0f;
-    if (plan.stopPanicInput) {
-        forwardMove = 0.0f;
-        sideMove = 0.0f;
-        buttons &= ~IN_JUMP;
-        return true;
-    }
     if (plan.rotateView) {
         viewAngles.y = NormalizeAngle(viewAngles.y +
             g_engfuncs.pfnRandomFloat(85.0f, 175.0f) *
