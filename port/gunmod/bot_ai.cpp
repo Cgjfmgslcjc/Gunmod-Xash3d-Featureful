@@ -1044,8 +1044,10 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
     float gravity = CVAR_GET_FLOAT("sv_gravity");
     if (gravity < 1.0f) gravity = 800.0f;
     gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
+    const float rememberedHeight = memory.found && memory.confidence >= 0.70f
+        ? std::max(dropHeight, memory.rememberedDropHeight) : dropHeight;
     const float impactSpeed = lowerGroundVisible
-        ? std::sqrt(std::max(0.0f, 2.0f * gravity * dropHeight)) : 1000.0f;
+        ? std::sqrt(std::max(0.0f, 2.0f * gravity * rememberedHeight)) : 1000.0f;
     float predictedDamage = std::max(0.0f, (impactSpeed - 580.0f) * 0.01f);
     if (memory.found && memory.outcome != DropOutcome::Unsafe &&
         memory.confidence >= 0.70f)
