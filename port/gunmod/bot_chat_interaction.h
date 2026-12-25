@@ -10,6 +10,7 @@ enum class BotChatInteraction : unsigned char {
     Greeting,
     Insult,
     KnownPlayer,
+    Conversation,
     Thanks,
     Question,
     Farewell,
