@@ -34,9 +34,19 @@ CliffPlan ChooseCliffAction(const CliffContext& c,const DropDecision& memory) {
 
     // A previously completed safe route, or a newly visible and fully
     // validated landing, can bypass the crouch/look-down inspection.
+    if (memory.found && memory.outcome==DropOutcome::Cautious &&
+        memory.preferredTraversal==DropTraversal::ControlledDrop &&
+        visibleSafe && safePrediction) {
+        p.action=CliffAction::ControlledDrop;
+        return p;
+    }
+
     if (memorySafe || visibleSafe) {
-        if (memory.mayUseKzChain && c.enoughRunup &&
-            c.hasAirControlSkill && c.horizontalSpeed>=c.requiredKzSpeed) {
+        // A validated live landing is enough to let a skilled bot try KZ once.
+        // Successful traversal is then recorded and can be reused from memory.
+        if (c.enoughRunup && c.hasAirControlSkill &&
+            c.horizontalSpeed>=c.requiredKzSpeed &&
+            (memory.mayUseKzChain || visibleSafe)) {
             p.action=CliffAction::KzChainDown;
         } else if (memory.mayUseDirectJump || (visibleSafe && c.enoughRunup)) {
             p.action=CliffAction::JumpDown;
@@ -45,7 +55,8 @@ CliffPlan ChooseCliffAction(const CliffContext& c,const DropDecision& memory) {
         }
         // The adapter releases duck as soon as authoritative movement says
         // the bot has left the ground, not merely when this plan is selected.
-        p.releaseCrouch=!c.grounded;
+        p.releaseCrouch=(p.action==CliffAction::JumpDown ||
+                         p.action==CliffAction::KzChainDown);
         return p;
     }
 
