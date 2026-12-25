@@ -3287,6 +3287,11 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
     // Find a hostile on a higher level even when walls or the lift shaft hide
     // it from ordinary combat visibility checks.
     edict_t* destinationEnemy = state.enemy;
+    if (g_pGameRules && g_pGameRules->IsCoOp()) {
+        edict_t* leader = FindCoopLeader(state, now);
+        if (leader && leader->v.origin.z >= bot->v.origin.z + 96.0f)
+            destinationEnemy = leader;
+    }
     if (!destinationEnemy || destinationEnemy->free ||
         destinationEnemy->v.origin.z < bot->v.origin.z + 96.0f) {
         destinationEnemy = nullptr;
@@ -3296,10 +3301,6 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
             // In Co-op, vertical traversal should serve the human-follow goal
             // first. Treat the followed player as the destination so the
             // existing lift/button resolver can carry the bot to that player.
-            edict_t* leader = FindCoopLeader(state, now);
-            if (leader && leader->v.origin.z >= bot->v.origin.z + 96.0f)
-                destinationEnemy = leader;
-
             CBaseEntity* candidate = nullptr;
             while (!destinationEnemy &&
                    (candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 2048.0f)) != nullptr) {
