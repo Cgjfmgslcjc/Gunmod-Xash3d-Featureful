@@ -1402,10 +1402,13 @@ edict_t* FindCoopLeader(BotState& state, float now) {
     if (!gpGlobals || !state.entity)
         return nullptr;
 
-    if (now < state.nextCoopLeaderScan && state.coopLeader &&
-        !state.coopLeader->free && IsValidPlayer(state.coopLeader) &&
-        !(state.coopLeader->v.flags & FL_FAKECLIENT))
-        return state.coopLeader;
+    if (now < state.nextCoopLeaderScan) {
+        if (state.coopLeader && !state.coopLeader->free &&
+            IsValidPlayer(state.coopLeader) &&
+            !(state.coopLeader->v.flags & FL_FAKECLIENT))
+            return state.coopLeader;
+        return nullptr;
+    }
 
     state.nextCoopLeaderScan = now + 0.75f;
     edict_t* best = nullptr;
@@ -1462,6 +1465,9 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         sideMove = 0.0f;
         state.yaw = NormalizeAngle(state.yaw +
             ClampFloat(NormalizeAngle(leaderHeading - state.yaw), -7.0f, 7.0f));
+        viewAngles.x = 0.0f;
+        viewAngles.y = state.yaw;
+        viewAngles.z = 0.0f;
     } else {
         if (routeLength < 1.0f)
             route = delta;
