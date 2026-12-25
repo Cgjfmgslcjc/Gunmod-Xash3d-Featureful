@@ -331,3 +331,5 @@ for abi in $ABI_FILTERS; do
 done
 finish_featureful_build
 echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; all Gunmod gameplay extensions are server-only."
+
+# Keep this build entrypoint covered by ARM64 native and APK workflow path filters.
