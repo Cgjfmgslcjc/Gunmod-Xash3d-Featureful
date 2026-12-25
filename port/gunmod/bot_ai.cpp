@@ -153,6 +153,8 @@ struct BotState {
     bool wasGrounded;
     bool dropTracking;
     bool dropMisjudged;
+    bool releaseDropCrouch;
+    DropTraversal pendingDropTraversal;
     bool panicReacted;
     bool deathChatSent;
     float dropStartTime;
@@ -1068,6 +1070,20 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
     context.requiredKzSpeed = 230.0f;
 
     const CliffPlan plan = ChooseCliffAction(context, memory);
+    if (plan.raiseView)
+        viewAngles.x = 0.0f;
+    if (plan.releaseCrouch) {
+        buttons &= ~IN_DUCK;
+        state.releaseDropCrouch = true;
+    }
+    if (plan.abort) {
+        // A threat at the edge takes priority over any multi-stage traversal.
+        state.pickupTarget = nullptr;
+        state.gaussChargeStart = 0.0f;
+        state.gaussJumpStage = 0;
+        if (state.portalStage)
+            ResetPortalAssault(state);
+    }
     const float relativeYaw = (moveYaw - viewAngles.y) * 0.01745329252f;
     const float forwardFactor = std::cos(relativeYaw);
     const float sideFactor = -std::sin(relativeYaw);
@@ -1083,18 +1099,24 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
         forwardMove = 0.0f; sideMove = 0.0f;
         buttons |= IN_DUCK; viewAngles.x = 38.0f; return true;
     case CliffAction::WalkDown:
+        state.pendingDropTraversal = DropTraversal::WalkOff;
         forwardMove = 58.0f * forwardFactor;
         sideMove = 58.0f * sideFactor;
         buttons &= ~IN_JUMP; return true;
     case CliffAction::ControlledDrop:
+        state.pendingDropTraversal = DropTraversal::ControlledDrop;
         forwardMove = 42.0f * forwardFactor;
         sideMove = 42.0f * sideFactor;
         buttons |= IN_DUCK; return true;
     case CliffAction::JumpDown:
+        state.pendingDropTraversal = DropTraversal::Jump;
+        state.releaseDropCrouch = true;
         forwardMove = 120.0f * forwardFactor;
         sideMove = 120.0f * sideFactor;
         buttons |= IN_JUMP; return true;
     case CliffAction::KzChainDown:
+        state.pendingDropTraversal = DropTraversal::KzChain;
+        state.releaseDropCrouch = true;
         forwardMove = BOT_MOVE_SPEED * 0.88f * forwardFactor;
         sideMove = BOT_MOVE_SPEED * 0.88f * sideFactor;
         buttons |= IN_JUMP; return true;
@@ -1124,7 +1146,9 @@ void RecordBotDrop(BotState& state, CBasePlayer* player, bool survived) {
     observation.confidence = survived ? 0.95f : 0.90f;
     observation.outcome = !survived ? DropOutcome::Unsafe :
         (observation.actualDamage > 30.0f ? DropOutcome::Cautious : DropOutcome::Safe);
-    observation.traversal = DropTraversal::WalkOff;
+    observation.traversal = state.pendingDropTraversal;
+    state.pendingDropTraversal = DropTraversal::WalkOff;
+    state.releaseDropCrouch = false;
     observation.successfullyTraversed = survived;
     observation.validationStamp = static_cast<std::uint32_t>(gpGlobals->time * 1000.0f);
     g_botDropMemory.Record(observation);
@@ -1162,13 +1186,23 @@ bool ApplyPanicFall(BotState& state, CBasePlayer* player, float now,
         return false;
     state.panicReacted = true;
     state.panicCooldownUntil = now + 12.0f;
-    viewAngles.y = NormalizeAngle(viewAngles.y +
-        g_engfuncs.pfnRandomFloat(85.0f, 175.0f) *
-        (g_engfuncs.pfnRandomLong(0, 1) ? 1.0f : -1.0f));
-    viewAngles.x = ClampFloat(viewAngles.x +
-        g_engfuncs.pfnRandomFloat(-20.0f, 20.0f), -60.0f, 60.0f);
-    sideMove = (g_engfuncs.pfnRandomLong(0, 1) ? 1.0f : -1.0f) * 145.0f;
-    forwardMove = std::max(forwardMove, 35.0f);
+    if (plan.stopPanicInput) {
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        buttons &= ~IN_JUMP;
+        return true;
+    }
+    if (plan.rotateView) {
+        viewAngles.y = NormalizeAngle(viewAngles.y +
+            g_engfuncs.pfnRandomFloat(85.0f, 175.0f) *
+            (g_engfuncs.pfnRandomLong(0, 1) ? 1.0f : -1.0f));
+        viewAngles.x = ClampFloat(viewAngles.x +
+            g_engfuncs.pfnRandomFloat(-20.0f, 20.0f), -60.0f, 60.0f);
+    }
+    if (plan.applyAirSteer) {
+        sideMove = (g_engfuncs.pfnRandomLong(0, 1) ? 1.0f : -1.0f) * 145.0f;
+        forwardMove = std::max(forwardMove, 35.0f);
+    }
     if (plan.attemptJumpInput) buttons |= IN_JUMP;
     return true;
 }
@@ -3727,8 +3761,11 @@ void ThinkBot(BotState& state, float now) {
     bot->v.angles.z = 0.0f;
 
     const bool groundedAfterMove = (bot->v.flags & FL_ONGROUND) != 0;
+    const bool plannedDropJump =
+        state.pendingDropTraversal == DropTraversal::Jump ||
+        state.pendingDropTraversal == DropTraversal::KzChain;
     if (state.wasGrounded && !groundedAfterMove &&
-        !(buttons & IN_JUMP) && bot->v.velocity.z <= 1.0f &&
+        (!(buttons & IN_JUMP) || plannedDropJump) && bot->v.velocity.z <= 1.0f &&
         (std::fabs(forwardMove) > 15.0f || std::fabs(sideMove) > 15.0f)) {
         state.dropTracking = true;
         state.dropStartTime = now;
@@ -3758,8 +3795,15 @@ void ThinkBot(BotState& state, float now) {
             ? std::sqrt(std::max(0.0f, 2.0f * gravity * dropHeight)) : 1000.0f;
         state.dropPredictedDamage = std::max(0.0f, (impactSpeed - 580.0f) * 0.01f);
     }
-    if (groundedAfterMove)
+    if (state.releaseDropCrouch && !groundedAfterMove)
+        buttons &= ~IN_DUCK;
+    if (groundedAfterMove) {
         state.lastGroundedOrigin = bot->v.origin;
+        if (!state.dropTracking) {
+            state.pendingDropTraversal = DropTraversal::WalkOff;
+            state.releaseDropCrouch = false;
+        }
+    }
     state.wasGrounded = groundedAfterMove;
     state.lastHealth = bot->v.health;
 
