@@ -1472,7 +1472,7 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
             bool blocked = false;
             bool safeFloor = false;
             TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
-            forwardMove = blocked ? 0.0f : BOT_MOVE_SPEED * 0.78f;
+            forwardMove = (blocked || !safeFloor) ? 0.0f : BOT_MOVE_SPEED * 0.78f;
             sideMove = 0.0f;
         } else {
             viewAngles = leader->v.v_angle;
@@ -1531,7 +1531,14 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
                 const float radians = candidateYaw * 0.01745329252f;
                 const float progress = std::cos(radians) * route.x +
                     std::sin(radians) * route.y;
-                const float score = progress - std::fabs(offsets[i]) * 0.62f;
+                // When ordinary steering has repeatedly failed, widen the
+                // detour preference instead of recalculating the same blocked
+                // shortest route every frame.
+                const float recoveryBias = state.stuckCount >= 2
+                    ? offsets[i] * state.strafeSign * 0.85f : 0.0f;
+                const float turnPenalty = state.stuckCount >= 2 ? 0.28f : 0.62f;
+                const float score = progress -
+                    std::fabs(offsets[i]) * turnPenalty + recoveryBias;
                 if (!found || score > bestScore) {
                     found = true;
                     bestScore = score;
