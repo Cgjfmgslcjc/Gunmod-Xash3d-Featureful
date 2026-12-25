@@ -1451,6 +1451,42 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         leaderHeading = std::atan2(leader->v.velocity.y, leader->v.velocity.x) *
             57.29577951f;
 
+    // GoldSrc ladders put the player in MOVETYPE_FLY. First approach the
+    // ladder at the leader's horizontal position; once close, copy the
+    // leader's ladder-facing angles and forward/back input direction.
+    if (leader->v.movetype == MOVETYPE_FLY) {
+        const float ladderRadians = leader->v.v_angle.y * 0.01745329252f;
+        const Vector ladderApproach = leader->v.origin -
+            Vector(std::cos(ladderRadians), std::sin(ladderRadians), 0.0f) * 58.0f;
+        Vector ladderRoute = ladderApproach - bot->v.origin;
+        ladderRoute.z = 0.0f;
+        const float ladderDistance = ladderRoute.Length();
+        if (ladderDistance > 82.0f) {
+            const float approachYaw = std::atan2(ladderRoute.y, ladderRoute.x) *
+                57.29577951f;
+            state.yaw = NormalizeAngle(state.yaw +
+                ClampFloat(NormalizeAngle(approachYaw - state.yaw), -22.0f, 22.0f));
+            viewAngles.x = 0.0f;
+            viewAngles.y = state.yaw;
+            viewAngles.z = 0.0f;
+            bool blocked = false;
+            bool safeFloor = false;
+            TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
+            forwardMove = blocked ? 0.0f : BOT_MOVE_SPEED * 0.78f;
+            sideMove = 0.0f;
+        } else {
+            viewAngles = leader->v.v_angle;
+            viewAngles.x = ClampFloat(viewAngles.x, -60.0f, 60.0f);
+            viewAngles.z = 0.0f;
+            state.yaw = viewAngles.y;
+            forwardMove = BOT_MOVE_SPEED * 0.72f;
+            sideMove = 0.0f;
+            if (leader->v.velocity.z < -35.0f)
+                buttons |= IN_BACK;
+        }
+        return;
+    }
+
     // Follow behind the leader's actual travel direction, not merely where
     // their camera points. This prevents the bot from cutting across the path.
     const float leaderRadians = leaderHeading * 0.01745329252f;
@@ -3561,7 +3597,23 @@ void ThinkBot(BotState& state, float now) {
         DistanceSquared(bot->v.origin, state.pickupTarget->v.origin) < 420.0f * 420.0f;
     const bool enemyIsDistant = !state.enemy || state.enemy->free ||
         DistanceSquared(bot->v.origin, state.enemy->v.origin) > 650.0f * 650.0f;
-    const bool pursuingPickup =
+    bool coopPickupAllowed = true;
+    if (g_pGameRules && g_pGameRules->IsCoOp()) {
+        edict_t* leader = FindCoopLeader(state, now);
+        coopPickupAllowed = false;
+        if (leader && state.pickupTarget && !state.pickupTarget->free) {
+            const float leaderDistance = DistanceSquared(bot->v.origin, leader->v.origin);
+            const float pickupDistance = DistanceSquared(bot->v.origin, state.pickupTarget->v.origin);
+            const float pickupToLeader = DistanceSquared(
+                leader->v.origin, state.pickupTarget->v.origin);
+            // Pick up useful items only when they are on the nearby route.
+            // Catching up with the human takes priority over distant scavenging.
+            coopPickupAllowed = leaderDistance < 520.0f * 520.0f &&
+                pickupDistance < 300.0f * 300.0f &&
+                pickupToLeader < 380.0f * 380.0f;
+        }
+    }
+    const bool pursuingPickup = coopPickupAllowed &&
         (!state.enemy || (pickupIsNearby && enemyIsDistant)) &&
         UpdatePickupMovement(state, player, now, forwardMove, sideMove, buttons, viewAngles);
     const bool pursuingElevator = !pursuingPickup &&
