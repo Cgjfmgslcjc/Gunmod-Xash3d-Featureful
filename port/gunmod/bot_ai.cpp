@@ -4097,7 +4097,8 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
     } else if (std::strstr(message, "进攻") || std::strstr(message, "攻击") ||
         std::strstr(message, "往前走") || std::strstr(message, "前进") ||
         std::strstr(message, "去那里") || std::strstr(message, "去那边") ||
-        std::strstr(message, "向前") || std::strstr(message, "冲") ||
+        std::strstr(message, "那里") || std::strstr(message, "向前") ||
+        std::strstr(message, "冲") ||
         std::strstr(message, "advance") || std::strstr(message, "attack") ||
         std::strstr(message, "move forward")) {
         command = 2;
