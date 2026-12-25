@@ -153,7 +153,6 @@ struct BotState {
     bool wasGrounded;
     bool dropTracking;
     bool dropMisjudged;
-    bool releaseDropCrouch;
     DropTraversal pendingDropTraversal;
     bool panicReacted;
     bool deathChatSent;
@@ -168,6 +167,8 @@ struct BotState {
     Vector dropDirection;
     edict_t* chatTrackedEnemy;
 };
+
+void ResetPortalAssault(BotState& state);
 
 BotState g_bots[MAX_GUNMOD_BOTS] = {};
 DropMemory g_botDropMemory(256);
@@ -1045,7 +1046,10 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
     gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
     const float impactSpeed = lowerGroundVisible
         ? std::sqrt(std::max(0.0f, 2.0f * gravity * dropHeight)) : 1000.0f;
-    const float predictedDamage = std::max(0.0f, (impactSpeed - 580.0f) * 0.01f);
+    float predictedDamage = std::max(0.0f, (impactSpeed - 580.0f) * 0.01f);
+    if (memory.found && memory.outcome != DropOutcome::Unsafe &&
+        memory.confidence >= 0.70f)
+        predictedDamage = std::max(predictedDamage, memory.rememberedDamage);
 
     CliffContext context = {};
     context.cliffDetected = true;
@@ -1110,13 +1114,11 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
         buttons |= IN_DUCK; return true;
     case CliffAction::JumpDown:
         state.pendingDropTraversal = DropTraversal::Jump;
-        state.releaseDropCrouch = true;
         forwardMove = 120.0f * forwardFactor;
         sideMove = 120.0f * sideFactor;
         buttons |= IN_JUMP; return true;
     case CliffAction::KzChainDown:
         state.pendingDropTraversal = DropTraversal::KzChain;
-        state.releaseDropCrouch = true;
         forwardMove = BOT_MOVE_SPEED * 0.88f * forwardFactor;
         sideMove = BOT_MOVE_SPEED * 0.88f * sideFactor;
         buttons |= IN_JUMP; return true;
@@ -1148,7 +1150,6 @@ void RecordBotDrop(BotState& state, CBasePlayer* player, bool survived) {
         (observation.actualDamage > 30.0f ? DropOutcome::Cautious : DropOutcome::Safe);
     observation.traversal = state.pendingDropTraversal;
     state.pendingDropTraversal = DropTraversal::WalkOff;
-    state.releaseDropCrouch = false;
     observation.successfullyTraversed = survived;
     observation.validationStamp = static_cast<std::uint32_t>(gpGlobals->time * 1000.0f);
     g_botDropMemory.Record(observation);
@@ -3765,7 +3766,8 @@ void ThinkBot(BotState& state, float now) {
         state.pendingDropTraversal == DropTraversal::Jump ||
         state.pendingDropTraversal == DropTraversal::KzChain;
     if (state.wasGrounded && !groundedAfterMove &&
-        (!(buttons & IN_JUMP) || plannedDropJump) && bot->v.velocity.z <= 1.0f &&
+        (!(buttons & IN_JUMP) || plannedDropJump) &&
+        (plannedDropJump || bot->v.velocity.z <= 1.0f) &&
         (std::fabs(forwardMove) > 15.0f || std::fabs(sideMove) > 15.0f)) {
         state.dropTracking = true;
         state.dropStartTime = now;
@@ -3795,14 +3797,10 @@ void ThinkBot(BotState& state, float now) {
             ? std::sqrt(std::max(0.0f, 2.0f * gravity * dropHeight)) : 1000.0f;
         state.dropPredictedDamage = std::max(0.0f, (impactSpeed - 580.0f) * 0.01f);
     }
-    if (state.releaseDropCrouch && !groundedAfterMove)
-        buttons &= ~IN_DUCK;
     if (groundedAfterMove) {
         state.lastGroundedOrigin = bot->v.origin;
-        if (!state.dropTracking) {
+        if (!state.dropTracking)
             state.pendingDropTraversal = DropTraversal::WalkOff;
-            state.releaseDropCrouch = false;
-        }
     }
     state.wasGrounded = groundedAfterMove;
     state.lastHealth = bot->v.health;
