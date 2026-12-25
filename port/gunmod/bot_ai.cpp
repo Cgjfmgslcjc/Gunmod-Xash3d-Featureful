@@ -27,6 +27,7 @@ extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 
 // Xash3D PhysicsAPI v6 prefix through pfnGetFilesList.
 // The API pointer passed by Server_GetPhysicsInterface points directly to
@@ -166,6 +167,9 @@ struct BotState {
     Vector dropEdgeOrigin;
     Vector dropDirection;
     edict_t* chatTrackedEnemy;
+    int chatCommandMode; // 0=normal, 1=hold position, 2=advance along player's facing
+    float chatCommandUntil;
+    float chatCommandYaw;
 };
 
 void ResetPortalAssault(BotState& state);
@@ -3778,6 +3782,28 @@ void ThinkBot(BotState& state, float now) {
         }
     }
 
+    // Explicit player chat orders take precedence over autonomous movement.
+    // Hold orders still allow the bot's combat/weapon logic to operate.
+    if (state.chatCommandMode != 0 && now >= state.chatCommandUntil) {
+        state.chatCommandMode = 0;
+        state.chatCommandUntil = 0.0f;
+    }
+    if (state.chatCommandMode == 1) {
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        buttons &= static_cast<unsigned short>(~(IN_JUMP | IN_FORWARD | IN_BACK |
+            IN_MOVELEFT | IN_MOVERIGHT));
+    } else if (state.chatCommandMode == 2) {
+        viewAngles.x = 0.0f;
+        viewAngles.y = state.chatCommandYaw;
+        viewAngles.z = 0.0f;
+        forwardMove = BOT_MOVE_SPEED * 0.78f;
+        sideMove = 0.0f;
+        buttons &= static_cast<unsigned short>(~(IN_JUMP | IN_BACK |
+            IN_MOVELEFT | IN_MOVERIGHT));
+        state.yaw = state.chatCommandYaw;
+    }
+
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
     g_engfuncs.pfnRunPlayerMove(bot, angles,
         ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
@@ -4024,6 +4050,100 @@ void BotStatusCommand() {
     Print(message);
 }
 } // namespace
+
+bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
+    if (!sender || sender->free || !message || !message[0] || !gpGlobals)
+        return false;
+    CBasePlayer* senderPlayer = (CBasePlayer*)CBasePlayer::Instance(&sender->v);
+    if (!senderPlayer || !senderPlayer->pev)
+        return false;
+
+    // Commands require an explicit recipient: either "all" wording or a
+    // numeric prefix such as "01, ..." matching the bot name's trailing ID.
+    const char* cursor = message;
+    while (*cursor == ' ' || *cursor == '\t')
+        ++cursor;
+    char requestedId[12] = {};
+    unsigned int idLength = 0;
+    while (cursor[idLength] >= '0' && cursor[idLength] <= '9' &&
+           idLength < sizeof(requestedId) - 1)
+        ++idLength;
+    if (idLength > 0) {
+        std::memcpy(requestedId, cursor, idLength);
+        requestedId[idLength] = '\0';
+    }
+    const bool allBots = std::strstr(message, "全部") ||
+        std::strstr(message, "所有机器人") || std::strstr(message, "所有bot") ||
+        std::strstr(message, "所有 Bot") || std::strstr(message, "大家");
+    if (!allBots && idLength == 0)
+        return false;
+
+    int command = 0;
+    // Resume/follow commands are checked first so "别停，跟上" does not
+    // accidentally leave a bot in the hold state.
+    if (std::strstr(message, "跟上") || std::strstr(message, "跟随") ||
+        std::strstr(message, "跟着我") || std::strstr(message, "恢复行动") ||
+        std::strstr(message, "自由行动") || std::strstr(message, "解除命令") ||
+        std::strstr(message, "回来") || std::strstr(message, "resume") ||
+        std::strstr(message, "follow me")) {
+        command = 3;
+    } else if (std::strstr(message, "别动") || std::strstr(message, "不要动") ||
+        std::strstr(message, "站这") || std::strstr(message, "待在这") ||
+        std::strstr(message, "等我") || std::strstr(message, "原地") ||
+        std::strstr(message, "停下") || std::strstr(message, "停在这") ||
+        std::strstr(message, "stay") || std::strstr(message, "hold position") ||
+        std::strstr(message, "wait")) {
+        command = 1;
+    } else if (std::strstr(message, "进攻") || std::strstr(message, "攻击") ||
+        std::strstr(message, "往前走") || std::strstr(message, "前进") ||
+        std::strstr(message, "去那里") || std::strstr(message, "去那边") ||
+        std::strstr(message, "向前") || std::strstr(message, "冲") ||
+        std::strstr(message, "advance") || std::strstr(message, "attack") ||
+        std::strstr(message, "move forward")) {
+        command = 2;
+    }
+    if (command == 0)
+        return false;
+
+    const int requestedNumber = idLength > 0 ? std::atoi(requestedId) : -1;
+    const float now = gpGlobals->time;
+    const float playerYaw = senderPlayer->pev->v_angle.y;
+    int affected = 0;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        BotState& state = g_bots[i];
+        edict_t* bot = state.entity;
+        if (!bot || bot->free || !bot->pvPrivateData ||
+            !(bot->v.flags & FL_FAKECLIENT))
+            continue;
+
+        bool selected = allBots;
+        if (!selected && requestedNumber >= 0) {
+            const char* name = bot->v.netname ? STRING(bot->v.netname) : "";
+            const size_t length = std::strlen(name);
+            size_t suffixStart = length;
+            while (suffixStart > 0 && name[suffixStart - 1] >= '0' &&
+                   name[suffixStart - 1] <= '9')
+                --suffixStart;
+            if (suffixStart < length) {
+                const int botNumber = std::atoi(name + suffixStart);
+                selected = botNumber == requestedNumber;
+            }
+        }
+        if (!selected)
+            continue;
+
+        if (command == 3) {
+            state.chatCommandMode = 0;
+            state.chatCommandUntil = 0.0f;
+        } else {
+            state.chatCommandMode = command;
+            state.chatCommandUntil = now + (command == 1 ? 20.0f : 4.0f);
+            state.chatCommandYaw = playerYaw;
+        }
+        ++affected;
+    }
+    return affected > 0;
+}
 
 void GunmodBot_RegisterCommands() {
     CVAR_REGISTER(&gm_bot_quota);
