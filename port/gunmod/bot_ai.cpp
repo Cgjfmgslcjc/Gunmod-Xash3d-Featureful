@@ -4222,6 +4222,9 @@ void GunmodBot_Think() {
                 state.nextAimJitter = now;
                 state.nextKZStrafe = now;
                 state.elevatorWaitUntil = 0.0f;
+                state.chatCommandMode = 0;
+                state.chatCommandUntil = 0.0f;
+                state.chatCommandYaw = state.entity->v.v_angle.y;
                 state.nextThink = now;
                 state.lastThinkTime = now;
                 state.nextEnemyScan = now;
