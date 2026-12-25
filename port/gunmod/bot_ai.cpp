@@ -720,7 +720,7 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
         float bestCoopScore = 1.0e30f;
         while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, BOT_MAX_SIGHT)) != nullptr) {
             if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
-                !candidate->IsMonster() || !candidate->IsFullyAlive() ||
+                candidate->Classify() == CLASS_NONE || !candidate->IsFullyAlive() ||
                 (candidate->pev->flags & FL_NOTARGET))
                 continue;
 
@@ -999,7 +999,7 @@ bool BuildDropLanding(edict_t* bot, float yaw, Vector& landing,
     while ((nearby = UTIL_FindEntityInSphere(nearby, landing, 64.0f)) != nullptr) {
         if (nearby->edict() == bot || !nearby->pev)
             continue;
-        if ((nearby->IsPlayer() || nearby->IsMonster()) && nearby->IsFullyAlive()) {
+        if ((nearby->IsPlayer() || nearby->Classify() != CLASS_NONE) && nearby->IsFullyAlive()) {
             hazardFree = false;
             break;
         }
@@ -1081,7 +1081,6 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
         viewAngles.x = 0.0f;
     if (plan.releaseCrouch) {
         buttons &= ~IN_DUCK;
-        state.releaseDropCrouch = true;
     }
     if (plan.abort) {
         // A threat at the edge takes priority over any multi-stage traversal.
@@ -3392,7 +3391,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
             while (!destinationEnemy &&
                    (candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 2048.0f)) != nullptr) {
                 if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
-                    !candidate->IsMonster() || !candidate->IsFullyAlive() ||
+                    candidate->Classify() == CLASS_NONE || !candidate->IsFullyAlive() ||
                     (candidate->pev->flags & FL_NOTARGET) ||
                     candidate->pev->origin.z < bot->v.origin.z + 96.0f ||
                     botPlayer->IRelationship(candidate) < R_DL)
