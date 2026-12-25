@@ -13,6 +13,7 @@ CliffPlan ChooseCliffAction(const CliffContext& c,const DropDecision& memory) {
 
     const bool liveLandingSafe=c.landingHullValidated && c.landingHazardFree;
     const bool memorySafe=memory.found &&
+        !memory.requiresFreshInspection &&
         memory.outcome==DropOutcome::Safe &&
         memory.confidence>=0.70f &&
         c.geometryMatchesMemory;
