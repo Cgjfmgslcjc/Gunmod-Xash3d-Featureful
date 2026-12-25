@@ -714,6 +714,7 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
         // In Co-op, target hostile server-side monsters rather than players.
         // The SDK relationship table keeps allied scientists and guards safe.
         CBaseEntity* candidate = nullptr;
+        float bestCoopScore = 1.0e30f;
         while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, BOT_MAX_SIGHT)) != nullptr) {
             if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
                 !candidate->IsFullyAlive() || (candidate->pev->flags & FL_NOTARGET))
@@ -724,8 +725,6 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
                 continue;
 
             const float distance = DistanceSquared(bot->v.origin, candidate->pev->origin);
-            if (distance >= bestDistance)
-                continue;
 
             // In Co-op, help the human who is actually under pressure instead
             // of selecting only the monster nearest to the bot itself.
@@ -745,9 +744,9 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
             const float humanDistance = std::sqrt(humanThreatDistance);
             const float score = botDistance +
                 (humanDistance < 900.0f ? humanDistance * 0.42f : 380.0f);
-            const float currentScore = std::sqrt(bestDistance);
-            if (best && score >= currentScore)
+            if (score >= bestCoopScore)
                 continue;
+            bestCoopScore = score;
             best = candidate->edict();
             bestDistance = distance;
         }
