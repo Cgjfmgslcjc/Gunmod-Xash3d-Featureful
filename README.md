@@ -29,10 +29,10 @@ These are exact, reproducible commits, not floating branch names:
 | Component | Repository | Branch | Pinned commit |
 |---|---|---|---|
 | Engine runtime reference | https://github.com/FWGS/xash3d-fwgs | `master` | `3372becffbaa5ed0cf004c153a3b8f3eca9f3f42` |
-| Featureful SDK | https://github.com/FreeSlave/halflife-featureful | `featureful` | `bd4ef3abccb37023c775439ba73fdcf44c5c1e66` |
+| Featureful SDK | https://github.com/FreeSlave/halflife-featureful | `featureful` | `5809b709d8d5588a19d13d84e6e67a5d0c8063ca` |
 | Gunmod | https://github.com/nillerusr/gunmod | `gravgun` | `efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1` |
 
-The pinned Xash3D commit is from 2026-12-05. Its Android Gradle configuration sets `versionName = "0.21-" + getGitHash()`, confirming that this is the 0.21 engine line. The pinned Featureful commit is also from 2026-12-05. The two upstreams are deliberately pinned separately so their source history and compatibility can be reviewed. Do not replace these pins with unreviewed floating branch heads.
+The pinned Xash3D commit is from 2026-12-05. Its Android Gradle configuration sets `versionName = "0.21-" + getGitHash()`, confirming that this is the 0.21 engine line. The pinned Featureful commit is from 2026-12-21. The two upstreams are deliberately pinned separately so their source history and compatibility can be reviewed. Do not replace these pins with unreviewed floating branch heads.
 
 ## Engine interface audit
 
