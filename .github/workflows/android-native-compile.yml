@@ -1,6 +1,7 @@
 name: Gunmod Android ARM64 native libraries
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "port/gunmod/**"
