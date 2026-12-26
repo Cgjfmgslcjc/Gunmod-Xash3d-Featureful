@@ -897,8 +897,7 @@ float MaxSafeFallDrop(edict_t* bot, float verticalVelocity)
     if (!bot)
         return 0.0f;
     float gravity = CVAR_GET_FLOAT("sv_gravity");
-    if (gravity < 1.0f)
-        gravity = 800.0f;
+    if (gravity < 1.0f)        gravity = 800.0f;
     gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
 
     // GoldSrc starts applying fall damage above 580 units/sec. Keep a small
@@ -1798,7 +1797,6 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     } else {
         forwardMove = BOT_MOVE_SPEED * 0.12f;
     }
-
     if (now >= state.nextStrafe) {
         state.strafeSign = -state.strafeSign;
         state.nextStrafe = now + g_engfuncs.pfnRandomFloat(0.7f, 1.8f);
@@ -2697,8 +2695,7 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
                 buttons = 0;
                 return true;
             }
-            // If the crowbar is the only weapon, close the gap without swinging.
-            forwardMove = BOT_MOVE_SPEED * 0.88f;
+            // If the crowbar is the only weapon, close the gap without swinging.            forwardMove = BOT_MOVE_SPEED * 0.88f;
             buttons = 0;
             return true;
         }
@@ -3597,8 +3594,7 @@ void ThinkBot(BotState& state, float now) {
         state.pickupTarget = nullptr;
         state.elevatorPlatform = nullptr;
         state.elevatorWaitUntil = 0.0f;
-        state.gaussChargeStart = 0.0f;
-        state.gaussJumpStage = 0;
+        state.gaussChargeStart = 0.0f;        state.gaussJumpStage = 0;
         state.weaponTacticGrenadeCooking = false;
         state.weaponTacticReleaseAt = 0.0f;
         state.weaponTacticSatchelPlaced = false;
@@ -3800,19 +3796,103 @@ void ThinkBot(BotState& state, float now) {
          ((state.chatCommandMode & 2) ? 2 : ((state.chatCommandMode & 1) ? 1 : 0)));
     if (movementOrder == 4 && state.chatCommandTarget &&
         !state.chatCommandTarget->free && IsValidPlayer(state.chatCommandTarget)) {
-        Vector route = state.chatCommandTarget->v.origin - bot->v.origin;
-        route.z = 0.0f;
-        const float distance = route.Length();
+        edict_t* followTarget = state.chatCommandTarget;
+        Vector route = followTarget->v.origin - bot->v.origin;
+        const float horizontalDistance = std::sqrt(route.x * route.x + route.y * route.y);
+        const float verticalGap = route.z;
+        const float distance = std::sqrt(horizontalDistance * horizontalDistance +
+            verticalGap * verticalGap);
+
+        // Do not stop merely because the bot is horizontally close to a player
+        // standing on a higher stair/ramp. Vertical separation is part of the
+        // follow distance, otherwise bots wait forever at the foot of a slope.
         if (distance > 125.0f) {
-            const float desiredYaw = std::atan2(route.y, route.x) * 57.29577951f;
+            float desiredYaw = state.yaw;
+            if (horizontalDistance > 1.0f) {
+                desiredYaw = std::atan2(route.y, route.x) * 57.29577951f;
+            } else {
+                desiredYaw = followTarget->v.v_angle.y;
+            }
             state.yaw = NormalizeAngle(state.yaw +
                 ClampFloat(NormalizeAngle(desiredYaw - state.yaw), -24.0f, 24.0f));
+
             bool blocked = false;
             bool safeFloor = false;
-            TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
-            forwardMove = (!blocked && safeFloor)
-                ? (distance > 600.0f ? BOT_MOVE_SPEED * 0.90f : BOT_MOVE_SPEED * 0.68f)
-                : 0.0f;
+            float stairRise = 0.0f;
+            float floorDelta = 0.0f;
+            TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor,
+                &stairRise, &floorDelta);
+
+            // Use the same local detour strategy as ordinary Co-op following.
+            // This lets a chat-issued follow order route around corners instead
+            // of stopping at the first wall or stair-side obstruction.
+            if (blocked || !safeFloor) {
+                static const float offsets[] = {
+                    20.0f, -20.0f, 40.0f, -40.0f, 65.0f, -65.0f,
+                    95.0f, -95.0f, 130.0f, -130.0f, 165.0f, -165.0f, 180.0f
+                };
+                float bestScore = -1.0e30f;
+                bool found = false;
+                for (unsigned int oi = 0; oi < sizeof(offsets) / sizeof(offsets[0]); ++oi) {
+                    const float candidateYaw = NormalizeAngle(desiredYaw + offsets[oi]);
+                    bool candidateBlocked = false;
+                    bool candidateFloor = false;
+                    TraceForwardAndFloor(bot, candidateYaw, candidateBlocked, candidateFloor);
+                    if (candidateBlocked || !candidateFloor)
+                        continue;
+                    const float radians = candidateYaw * 0.01745329252f;
+                    const float progress = std::cos(radians) * route.x +
+                        std::sin(radians) * route.y;
+                    const float score = progress - std::fabs(offsets[oi]) * 0.62f;
+                    if (!found || score > bestScore) {
+                        found = true;
+                        bestScore = score;
+                        state.yaw = candidateYaw;
+                    }
+                }
+                if (found) {
+                    blocked = false;
+                    safeFloor = true;
+                    TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor,
+                        &stairRise, &floorDelta);
+                }
+            }
+
+            const bool targetAbove = horizontalDistance < 620.0f &&
+                verticalGap > 30.0f && verticalGap < 320.0f;
+            const bool targetRising = !(followTarget->v.flags & FL_ONGROUND) &&
+                followTarget->v.velocity.z > 70.0f;
+            if (bot->v.flags & FL_ONGROUND) {
+                const bool rail = CanVaultRail(bot, state.yaw);
+                const bool jumpable = CanKZJump(bot, state.yaw);
+                if (safeFloor && (targetRising || targetAbove) && (rail || jumpable)) {
+                    buttons |= IN_JUMP;
+                    if (rail)
+                        buttons |= IN_DUCK;
+                    forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.72f);
+                } else if (blocked && rail) {
+                    buttons |= IN_JUMP | IN_DUCK;
+                    forwardMove = BOT_MOVE_SPEED * 0.72f;
+                    blocked = false;
+                } else if (blocked && jumpable) {
+                    buttons |= IN_JUMP;
+                    forwardMove = BOT_MOVE_SPEED * 0.68f;
+                    blocked = false;
+                } else if (targetAbove && safeFloor &&
+                    (stairRise > 8.0f || floorDelta < -24.0f)) {
+                    // Jump only on discrete stair risers. Continuous ramps are
+                    // traversed by maintaining forward movement without hopping.
+                    if (stairRise > 8.0f)
+                        buttons |= IN_JUMP;
+                    forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.78f);
+                }
+            }
+
+            if (blocked || !safeFloor)
+                forwardMove = 0.0f;
+            else if (forwardMove <= 0.0f)
+                forwardMove = distance > 600.0f
+                    ? BOT_MOVE_SPEED * 0.90f : BOT_MOVE_SPEED * 0.68f;
         } else {
             forwardMove = 0.0f;
             sideMove = 0.0f;
@@ -3821,7 +3901,9 @@ void ThinkBot(BotState& state, float now) {
         viewAngles.y = state.yaw;
         viewAngles.z = 0.0f;
         sideMove = 0.0f;
-        buttons &= static_cast<unsigned short>(~(IN_JUMP | IN_BACK |
+        // Preserve IN_JUMP when the follow traversal probe has verified a
+        // stair/rail jump; only clear conflicting horizontal movement buttons.
+        buttons &= static_cast<unsigned short>(~(IN_BACK |
             IN_MOVELEFT | IN_MOVERIGHT));
     } else if (movementOrder == 2 || movementOrder == 8) {
         const float commandYaw = movementOrder == 8
