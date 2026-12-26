@@ -6,6 +6,7 @@
 #include "basemonster.h"
 #include "weapons.h"
 #include "gunmod_lua_runtime.h"
+#include "gunmod_entity_registry.h"
 
 extern "C" {
 #include "lua.h"
@@ -535,6 +536,96 @@ int EntityFindAllByClass(lua_State* L)
     }
     return 1;
 }
+
+void ReadDefinitionString(lua_State* L, int tableIndex, const char* key, std::string& output)
+{
+    lua_getfield(L, tableIndex, key);
+    if (lua_isstring(L, -1)) output = lua_tostring(L, -1);
+    lua_pop(L, 1);
+}
+
+void ReadDefinitionNumber(lua_State* L, int tableIndex, const char* key,
+                          float& output, bool& hasValue)
+{
+    lua_getfield(L, tableIndex, key);
+    if (lua_isnumber(L, -1))
+    {
+        output = static_cast<float>(lua_tonumber(L, -1));
+        hasValue = true;
+    }
+    lua_pop(L, 1);
+}
+
+int RegisterDefinition(lua_State* L, const char* forcedType)
+{
+    luaL_checktype(L, 1, LUA_TTABLE);
+    const int table = lua_absindex(L, 1);
+    GunmodEntityDefinition definition;
+    ReadDefinitionString(L, table, "classname", definition.classname);
+    ReadDefinitionString(L, table, "type", definition.type);
+    ReadDefinitionString(L, table, "base", definition.base);
+    ReadDefinitionString(L, table, "model", definition.model);
+    ReadDefinitionString(L, table, "script", definition.script);
+    ReadDefinitionString(L, table, "item_effect", definition.itemEffect);
+    ReadDefinitionString(L, table, "ammo_type", definition.ammoType);
+    ReadDefinitionString(L, table, "weapon_base", definition.weaponBase);
+
+    if (forcedType)
+    {
+        if (!definition.type.empty() && definition.type != forcedType)
+            return luaL_error(L, "definition type does not match registration module");
+        definition.type = forcedType;
+    }
+
+    lua_getfield(L, table, "id");
+    if (lua_isnumber(L, -1)) definition.id = static_cast<int>(lua_tointeger(L, -1));
+    lua_pop(L, 1);
+
+    ReadDefinitionNumber(L, table, "health", definition.health, definition.hasHealth);
+    ReadDefinitionNumber(L, table, "pickup_health", definition.pickupHealth, definition.hasPickupHealth);
+    ReadDefinitionNumber(L, table, "pickup_armor", definition.pickupArmor, definition.hasPickupArmor);
+
+    lua_getfield(L, table, "ammo_amount");
+    if (lua_isnumber(L, -1))
+    {
+        definition.pickupAmmoAmount = static_cast<int>(lua_tointeger(L, -1));
+        definition.hasPickupAmmoAmount = true;
+    }
+    lua_pop(L, 1);
+
+    lua_getfield(L, table, "mins");
+    if (luaL_testudata(L, -1, VECTOR_META))
+    {
+        LuaVector* mins = CheckVector(L, -1);
+        definition.mins[0] = mins->x; definition.mins[1] = mins->y; definition.mins[2] = mins->z;
+        definition.hasMins = true;
+    }
+    lua_pop(L, 1);
+    lua_getfield(L, table, "maxs");
+    if (luaL_testudata(L, -1, VECTOR_META))
+    {
+        LuaVector* maxs = CheckVector(L, -1);
+        definition.maxs[0] = maxs->x; definition.maxs[1] = maxs->y; definition.maxs[2] = maxs->z;
+        definition.hasMaxs = true;
+    }
+    lua_pop(L, 1);
+
+    std::string error;
+    if (!GunmodEntityRegistry::Register(definition, &error))
+    {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, error.c_str());
+        return 2;
+    }
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+int EntityRegisterDefinition(lua_State* L) { return RegisterDefinition(L, nullptr); }
+int ItemRegister(lua_State* L) { return RegisterDefinition(L, "item"); }
+int PropRegister(lua_State* L) { return RegisterDefinition(L, "prop"); }
+int NPCRegister(lua_State* L) { return RegisterDefinition(L, "npc"); }
+int WeaponRegister(lua_State* L) { return RegisterDefinition(L, "weapon"); }
 
 int RegisterBehavior(lua_State* L)
 {
@@ -1124,6 +1215,7 @@ void RegisterAPI(lua_State* L)
         {"Create", EntityCreate}, {"GetByIndex", EntityGetByIndex},
         {"FindByClass", EntityFindByClass}, {"FindAllByClass", EntityFindAllByClass},
         {"FindByTargetname", EntityFindByTargetname}, {"RegisterBehavior", RegisterBehavior},
+        {"RegisterDefinition", EntityRegisterDefinition},
         {nullptr, nullptr}
     };
     SetModule(L, "Entity", entityApi);
@@ -1144,15 +1236,20 @@ void RegisterAPI(lua_State* L)
     };
     SetModule(L, "Player", playerApi);
 
+    static const luaL_Reg itemApi[] = { {"Register", ItemRegister}, {nullptr, nullptr} };
+    SetModule(L, "Item", itemApi);
+    static const luaL_Reg propApi[] = { {"Register", PropRegister}, {nullptr, nullptr} };
+    SetModule(L, "Prop", propApi);
+
     static const luaL_Reg npcApi[] = {
         {"GetEnemy", NPCGetEnemy}, {"SetEnemy", NPCSetEnemy},
-        {"GetState", NPCGetState}, {"SetState", NPCSetState},
+        {"GetState", NPCGetState}, {"SetState", NPCSetState}, {"Register", NPCRegister},
         {"SetActivity", NPCSetActivity}, {nullptr, nullptr}
     };
     SetModule(L, "NPC", npcApi);
 
     static const luaL_Reg weaponApi[] = {
-        {"GetId", WeaponGetId}, {"GetClassname", WeaponGetClassname},
+        {"Register", WeaponRegister}, {"GetId", WeaponGetId}, {"GetClassname", WeaponGetClassname},
         {"GetClip", WeaponGetClip}, {"SetClip", WeaponSetClip},
         {"GetNextPrimaryAttack", WeaponGetNextPrimaryAttack},
         {"SetNextPrimaryAttack", WeaponSetNextPrimaryAttack},
@@ -1212,7 +1309,7 @@ void RegisterAPI(lua_State* L)
     SetModule(L, "Physics", physicsApi);
 
     lua_newtable(L);
-    const char* modules[] = {"Entity", "Player", "NPC", "Weapon", "Trace",
+    const char* modules[] = {"Entity", "Player", "Item", "Prop", "NPC", "Weapon", "Trace",
                              "Hook", "Event", "Timer", "Config", "Resource",
                              "Game", "Command", "Physics", "Vector", nullptr};
     for (int i = 0; modules[i]; ++i)
