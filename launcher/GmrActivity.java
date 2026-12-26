@@ -39,12 +39,14 @@ public final class GmrActivity extends Activity {
     private String mapName = "";
 
     private static final class Frame {
-        final long index;
+        final long index, byteOffset;
+        final int entityCount;
         final float serverTime, frameTime;
         final double time;
         final String map;
-        Frame(long i, float s, float f, double t, String m) {
+        Frame(long i, float s, float f, double t, String m, long offset, int count) {
             index=i; serverTime=s; frameTime=f; time=t; map=m;
+            byteOffset=offset; entityCount=count;
         }
     }
 
@@ -205,10 +207,21 @@ public final class GmrActivity extends Activity {
     }
 
     private void updateClock() {
+        int lo=0, hi=frames.size()-1, selected=-1;
+        while (lo<=hi) {
+            int mid=(lo+hi) >>> 1;
+            if (frames.get(mid).time<=playhead) { selected=mid; lo=mid+1; }
+            else hi=mid-1;
+        }
         double sample=0; long frame=0; String map=mapName;
-        for (Frame f:frames) { if (f.time>playhead) break; sample=f.time; frame=f.index; map=f.map; }
+        if (selected>=0) {
+            Frame f=frames.get(selected); sample=f.time; frame=f.index; map=f.map;
+        }
         clock.setText(String.format(Locale.US, "%s / %s", formatTime(playhead), formatTime(duration)));
-        if (!frames.isEmpty()) status.setText("帧 " + frame + " · 地图 " + map + " · 时间 " + formatTime(sample));
+        if (!frames.isEmpty()) {
+            Frame f=selected>=0 ? frames.get(selected) : frames.get(0);
+            status.setText("帧 " + frame + " · 地图 " + map + " · 实体 " + f.entityCount + " · 时间 " + formatTime(sample));
+        }
     }
 
     private String formatTime(double seconds) {
@@ -226,7 +239,8 @@ public final class GmrActivity extends Activity {
     private static final class GmrParser {
         private static final int[] ENTITY_FIXED_BYTES={35*4,23*12,37*4,4,2,10*8};
         static GmrSummary scan(InputStream source) throws IOException {
-            DataInputStream in=new DataInputStream(new BufferedInputStream(source,64*1024));
+            CountingInputStream counted=new CountingInputStream(new BufferedInputStream(source,64*1024));
+            DataInputStream in=new DataInputStream(counted);
             byte[] magic=readExact(in,4);
             if(magic[0]!='G'||magic[1]!='M'||magic[2]!='R'||magic[3]!=0) throw new IOException("不是 GMR 文件（文件头不匹配）");
             int version=u16(in); u16(in); long endian=u32(in); u32(in);
@@ -240,11 +254,12 @@ public final class GmrActivity extends Activity {
                 String chunk=new String(tag,StandardCharsets.US_ASCII);
                 try {
                 if("FRAM".equals(chunk)) {
+                    long chunkOffset=counted.count-4;
                     long index=u64(in); float serverTime=f32(in); float frameTime=f32(in); long count=u32(in);
                     if(count>1_000_000L) throw new IOException("实体数量异常："+count);
                     for(long n=0;n<count;n++) skipEntity(in);
                     if(haveFrame) elapsed+=Math.max(0.0,frameTime);
-                    haveFrame=true; out.frames.add(new Frame(index,serverTime,frameTime,elapsed,currentMap));
+                    haveFrame=true; out.frames.add(new Frame(index,serverTime,frameTime,elapsed,currentMap,chunkOffset,(int)count));
                 } else if("MAP ".equals(chunk)) {
                     currentMap=readString(in); out.mapChanges++;
                 } else if("END!".equals(chunk)) {
@@ -256,6 +271,19 @@ public final class GmrActivity extends Activity {
                 }
             }
             return out;
+        }
+        private static final class CountingInputStream extends java.io.FilterInputStream {
+            long count;
+            CountingInputStream(InputStream in) { super(in); }
+            @Override public int read() throws IOException {
+                int value=super.read(); if(value>=0) count++; return value;
+            }
+            @Override public int read(byte[] b,int off,int len) throws IOException {
+                int n=super.read(b,off,len); if(n>0) count+=n; return n;
+            }
+            @Override public long skip(long n) throws IOException {
+                long skipped=super.skip(n); count+=skipped; return skipped;
+            }
         }
         private static void skipEntity(DataInputStream in) throws IOException {
             u32(in); u32(in);
