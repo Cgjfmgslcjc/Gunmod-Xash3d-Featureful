@@ -1898,9 +1898,10 @@ edict_t* FindCoopTransitionTarget(BotState& state) {
             continue;
 
         const Vector humanOrigin = humanEdict->v.origin;
-        edict_t* trigger = nullptr;
-        while ((trigger = FIND_ENTITY_BY_CLASSNAME(trigger, "trigger_changelevel")) != nullptr) {
-            if (trigger->free || !trigger->pvPrivateData ||
+        CBaseEntity* triggerEntity = nullptr;
+        while ((triggerEntity = UTIL_FindEntityByClassname(triggerEntity, "trigger_changelevel")) != nullptr) {
+            edict_t* trigger = triggerEntity->edict();
+            if (!trigger || trigger->free || !trigger->pvPrivateData ||
                 trigger->v.solid != SOLID_TRIGGER)
                 continue;
 
