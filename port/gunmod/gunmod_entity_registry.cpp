@@ -455,6 +455,7 @@ void SkipJSONSpace(const char*& p)
 
 bool ParseJSONObject(const char*& p, GunmodEntityDefinition& d, std::string* error)
 {
+    std::map<std::string, bool> seenKeys;
     SkipJSONSpace(p);
     if (*p != '{') { SetError(error, "expected JSON object"); return false; }
     ++p;
@@ -464,6 +465,11 @@ bool ParseJSONObject(const char*& p, GunmodEntityDefinition& d, std::string* err
     for (;;) {
         std::string key, value;
         if (!ParseJSONString(p, key)) { SetError(error, "expected JSON property name"); return false; }
+        if (seenKeys.find(key) != seenKeys.end()) {
+            SetError(error, "duplicate JSON entity property");
+            return false;
+        }
+        seenKeys[key] = true;
         SkipJSONSpace(p);
         if (*p != ':') { SetError(error, "expected ':' after JSON property"); return false; }
         ++p;
@@ -510,9 +516,19 @@ bool ParseCFGDefinitions(const char* text, std::vector<GunmodEntityDefinition>& 
         if (!reader.ReadToken(d.classname)) { SetError(error, "missing entity classname"); return false; }
         if (!reader.ReadToken(token) || token != "{") { SetError(error, "expected '{' after classname"); return false; }
         bool closed = false;
+        std::map<std::string, bool> seenKeys;
         while (reader.ReadToken(token)) {
             if (token == "}") { closed = true; break; }
             const std::string key = token;
+            if (seenKeys.find(key) != seenKeys.end()) {
+                SetError(error, "duplicate CFG entity property");
+                return false;
+            }
+            seenKeys[key] = true;
+            if (key == "classname") {
+                SetError(error, "CFG classname is declared after 'entity' and cannot be overridden in its block");
+                return false;
+            }
             std::string value;
             if (!reader.ReadToken(value)) { SetError(error, "missing value in entity block"); return false; }
             if (value == "=") {
