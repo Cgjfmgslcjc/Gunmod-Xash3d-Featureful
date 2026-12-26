@@ -262,19 +262,26 @@ def transform(src: str) -> str:
 #ifdef GUNMOD_EXTENSION_BUILD
 \tif( g_pGameRules && g_pGameRules->IsCoOp() )
 \t{
+\t\t// FakeClient Cbots may touch/use map transition entities, but must
+\t\t// never initiate a level transition. A human must activate the exit.
+\t\tif( pActivator && pActivator->IsPlayer() &&
+\t\t\t!GunmodCoop_IsHumanClient( static_cast<CBasePlayer*>(pActivator) ) )
+\t\t\treturn;
 \t\tCBaseEntity *pBarrierActivator = pActivator;
 \t\tif( !pBarrierActivator || !pBarrierActivator->IsPlayer() || !pBarrierActivator->IsAlive() )
 \t\t{
 \t\t\tpBarrierActivator = NULL;
 \t\t\tfor( int i = 1; i <= gpGlobals->maxClients && !pBarrierActivator; ++i )
 \t\t\t{
-\t\t\t\tCBaseEntity *pCandidate = UTIL_PlayerByIndex( i );
-\t\t\t\tif( pCandidate && pCandidate->IsAlive() )
+\t\t\t\tCBasePlayer *pCandidate = static_cast<CBasePlayer*>( UTIL_PlayerByIndex( i ) );
+\t\t\t\tif( pCandidate && pCandidate->IsAlive() &&
+\t\t\t\t\tGunmodCoop_IsHumanClient( pCandidate ) )
 \t\t\t\t\tpBarrierActivator = pCandidate;
 \t\t\t}
 \t\t}
 \t\tif( pBarrierActivator && BeginCoopBarrier( pBarrierActivator ) )
 \t\t\treturn;
+\t\treturn;
 \t}
 #endif
 \tChangeLevelNow( pActivator );
@@ -293,8 +300,15 @@ def transform(src: str) -> str:
 \tif( !pOther->IsPlayer() )
 \t\treturn;
 #ifdef GUNMOD_EXTENSION_BUILD
-\tif( BeginCoopBarrier( pOther ) )
-\t\treturn;
+\tif( g_pGameRules && g_pGameRules->IsCoOp() )
+\t{
+\t\t// Cbots are FakeClients. Ignore their trigger touches completely;
+\t\t// only a real client reaching the checkpoint may start the barrier.
+\t\tif( !GunmodCoop_IsHumanClient( static_cast<CBasePlayer*>(pOther) ) )
+\t\t\treturn;
+\t\tif( BeginCoopBarrier( pOther ) )
+\t\t\treturn;
+\t}
 #endif
 \tChangeLevelNow( pOther );
 }"""
