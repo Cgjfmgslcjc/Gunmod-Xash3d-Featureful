@@ -219,12 +219,14 @@ def main() -> int:
             failures.append(f"GiveNamedItem dynamic classname policy is missing: {token}")
     if "GunmodEntityRegistry_AllowGive" not in dynamic_registry:
         failures.append("Dynamic entity registry GiveNamedItem policy bridge is missing")
-    for token in ('key == "item_effect"', 'key == "pickup_health"', "dynamic item currently requires item_effect health", "definition->itemEffect == \"health\""):
+    for token in ('key == "item_effect"', 'key == "pickup_health"', 'key == "pickup_armor"', 'key == "ammo_type"', 'key == "ammo_amount"', 'definition->itemEffect == "health"', 'definition->itemEffect == "armor"', 'definition->itemEffect == "ammo"'):
         if token not in dynamic_registry:
             failures.append(f"Dynamic health pickup definition validation is missing: {token}")
-    for token in ("class CGunmodDynamicHealthItem", "class CGunmodDynamicHealthItem : public CItem",
+    for token in ("class CGunmodDynamicItem : public CItem",
                   "player->TakeHealth(this, definition->pickupHealth, DMG_GENERIC)",
-                  "GetClassPtr((CGunmodDynamicHealthItem*)&ent->v)"):
+                  "player->TakeArmor(this, definition->pickupArmor, 0)",
+                  "player->GiveAmmo(definition->pickupAmmoAmount, definition->ammoType.c_str())",
+                  "GetClassPtr((CGunmodDynamicItem*)&ent->v)"):
         if token not in dynamic_factory:
             failures.append(f"Dynamic Featureful CItem adapter is missing: {token}")
     if "definition->type == \"item\"" not in dynamic_factory:
