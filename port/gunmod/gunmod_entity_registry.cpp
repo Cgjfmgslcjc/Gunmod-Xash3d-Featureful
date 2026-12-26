@@ -172,16 +172,6 @@ bool ValidIdentityAndValues(const GunmodEntityDefinition& d, std::string* error)
         SetError(error, "pickup_health must be finite and greater than zero");
         return false;
     }
-    if (d.type == "item") {
-        if (d.itemEffect != "health") {
-            SetError(error, "dynamic item currently requires item_effect health");
-            return false;
-        }
-        if (!d.hasPickupHealth || d.model.empty()) {
-            SetError(error, "health item requires pickup_health and model");
-            return false;
-        }
-    }
     if (d.hasMins != d.hasMaxs) {
         SetError(error, "entity bounds require both mins and maxs");
         return false;
@@ -272,6 +262,18 @@ bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
 {
     if (!ValidIdentityAndValues(d, error)) return false;
     if (d.type.empty()) { SetError(error, "entity type is required"); return false; }
+    // Type-specific checks run after inheritance resolution so item defaults
+    // may be supplied by a base definition.
+    if (d.type == "item") {
+        if (d.itemEffect != "health") {
+            SetError(error, "dynamic item currently requires item_effect health");
+            return false;
+        }
+        if (!d.hasPickupHealth || d.model.empty()) {
+            SetError(error, "health item requires pickup_health and model");
+            return false;
+        }
+    }
     return true;
 }
 
