@@ -2,6 +2,7 @@
 """Validate Gunmod client/server translation-unit ownership."""
 from __future__ import annotations
 import sys
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -198,6 +199,19 @@ def main() -> int:
     for relative in ("assets/cfg/gunmod/entities.cfg", "assets/cfg/gunmod/entities.json"):
         if not (GUNMOD / relative).is_file():
             failures.append(f"Packaged dynamic entity sample definition is missing: {relative}")
+    cfg_examples = (GUNMOD / "assets/cfg/gunmod/entities.cfg").read_text(encoding="utf-8")
+    for classname in ("gm_healthkit", "gm_armor_pickup", "gm_9mm_ammo", "gm_mp5_alias", "gm_generic_scientist"):
+        if f"entity {classname}" not in cfg_examples:
+            failures.append(f"CFG dynamic entity example is missing: {classname}")
+    try:
+        json_examples = json.loads((GUNMOD / "assets/cfg/gunmod/entities.json").read_text(encoding="utf-8"))
+        json_by_name = {item.get("classname"): item for item in json_examples}
+        for classname in ("gm_healthkit_json", "gm_armor_pickup_json", "gm_9mm_ammo_json",
+                          "gm_mp5_alias_json", "gm_generic_scientist_json"):
+            if classname not in json_by_name:
+                failures.append(f"JSON dynamic entity example is missing: {classname}")
+    except (ValueError, TypeError):
+        failures.append("Packaged dynamic entity JSON examples are not valid JSON")
     packager = (ROOT / "scripts" / "package-gunmod-assets.py").read_text(encoding="utf-8")
     if "INTEGRATION_ASSETS.rglob" not in packager:
         failures.append("Android asset packager does not include integration-owned dynamic entity configs")
