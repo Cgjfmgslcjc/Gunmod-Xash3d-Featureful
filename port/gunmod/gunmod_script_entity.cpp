@@ -278,22 +278,6 @@ public:
         return m_weaponId;
     }
 
-    const char* DefaultModel() override
-    {
-        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
-        if (definition && !definition->model.empty())
-            return definition->model.c_str();
-        return CConfigurableWeapon::DefaultModel();
-    }
-
-    void Precache() override
-    {
-        CConfigurableWeapon::Precache();
-        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
-        if (definition && !definition->model.empty())
-            PRECACHE_MODEL((char*)definition->model.c_str());
-    }
-
     bool GetItemInfo(ItemInfo* info) override
     {
         if (!info || m_weaponId <= 0)
