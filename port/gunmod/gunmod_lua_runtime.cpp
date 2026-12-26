@@ -1128,7 +1128,7 @@ int WeaponRegister(lua_State* L) { return RegisterDefinition(L, "weapon"); }
 bool IsBehaviorCallbackName(const char* name)
 {
     static const char* callbacks[] = {
-        "spawn", "think", "touch", "use", "killed", "pickup", "remove",
+        "spawn", "think", "touch", "use", "take_damage", "killed", "pickup", "remove",
         "primary_attack", "secondary_attack", "reload", nullptr
     };
     if (!name) return false;
