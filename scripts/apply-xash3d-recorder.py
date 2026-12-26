@@ -200,7 +200,7 @@ void R_CaptureFrame( void )
         "Android ABI restriction",
     )
 
-    destination = root / "engine/platform/android/recorder_android.c"
+    destination = root / "engine/client/recorder_android.c"
     if not destination.exists():
         shutil.copyfile(recorder_source, destination)
 
