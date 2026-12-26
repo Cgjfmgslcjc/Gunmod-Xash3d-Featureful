@@ -90,6 +90,7 @@ Static functions:
 - `Entity.FindAllByClass(classname)`
 - `Entity.FindByTargetname(targetname)`
 - `Entity.RegisterBehavior(classname, behaviorTable)`
+- `Entity.RegisterDefinition(definitionTable)` registers a validated runtime classname. It returns `true` or `false, errorMessage`.
 
 Entity userdata methods:
 
@@ -117,8 +118,17 @@ Entity userdata methods:
 
 Player values are also available through the shared Entity userdata methods.
 
+### Item, Prop and NPC registration
+
+- `Item.Register(definitionTable)` registers a dynamic item definition.
+- `Prop.Register(definitionTable)` registers a dynamic prop definition.
+- `NPC.Register(definitionTable)` registers a generic Featureful `CBaseMonster` definition.
+
+Registration tables accept the corresponding CFG fields: `classname`, `type` (optional for typed modules), `base`, `model`, `script`, `health`, `mins`, `maxs`, item-effect fields and weapon-base references. Bounds are supplied as `Vector` values.
+
 ### NPC
 
+- `NPC.Register(definitionTable)`
 - `NPC.GetEnemy(npc)`, `NPC.SetEnemy(npc, entityOrNil)`
 - `NPC.GetState(npc)`, `NPC.SetState(npc, stateNumber)`
 - `NPC.SetActivity(npc, activityNumber)`
@@ -127,6 +137,7 @@ State and activity values are the numeric Featureful/GoldSrc enum values. Not ev
 
 ### Weapon
 
+- `Weapon.Register(definitionTable)` registers a dynamic alias backed by an existing Featureful configurable weapon through `weapon_base`.
 - `Weapon.GetId(classname)`
 - `Weapon.GetClassname(id)`
 - `Weapon.GetClip(weapon)`, `Weapon.SetClip(weapon, amount)`
@@ -134,7 +145,7 @@ State and activity values are the numeric Featureful/GoldSrc enum values. Not ev
 - `Weapon.SetNextPrimaryAttack(weapon, gameTime)`
 - `Weapon.FireBullets(shooter, count, source, direction, spread, distance, damage)`
 
-Lua behavior is attached to a CFG/JSON dynamic weapon alias. Independent weapon registration and new weapon IDs are not implemented.
+Lua behavior is attached to a CFG/JSON dynamic weapon alias. Independent weapon implementations and new client weapon IDs are not implemented; `Weapon.Register` creates only a validated alias to an existing parameter-driven Featureful weapon.
 
 ### Trace
 
