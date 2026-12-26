@@ -209,6 +209,7 @@ const int MAX_BOT_PLAYER_MODELS = 128;
 char g_botPlayerModels[MAX_BOT_PLAYER_MODELS][32] = {};
 int g_botPlayerModelCount = 0;
 bool g_botPlayerModelsScanned = false;
+float g_botPlayerModelsNextScanTime = 0.0f;
 
 bool EqualModelTextNoCase(const char* a, const char* b, size_t length) {
     if (!a || !b)
@@ -274,74 +275,96 @@ void AddBotPlayerModel(const char* name, size_t length) {
 }
 
 void ScanBotPlayerModels() {
-    if (g_botPlayerModelsScanned)
+    if (g_botPlayerModelsScanned || !gpGlobals)
+        return;
+
+    const float now = gpGlobals->time;
+    if (now < g_botPlayerModelsNextScanTime)
         return;
 
     // The PhysicsAPI callback is installed by Featureful's
-    // Server_GetPhysicsInterface hook. Do not cache a failed early lookup:
-    // the server may call this on its first frame before the hook is ready.
+    // Server_GetPhysicsInterface hook. Retry until the VFS is ready instead
+    // of permanently caching an empty first-frame result.
     if (!g_gunmodGetFilesList || !g_engfuncs.pfnLoadFileForMe ||
-        !g_engfuncs.pfnFreeFile)
+        !g_engfuncs.pfnFreeFile) {
+        g_botPlayerModelsNextScanTime = now + 0.5f;
         return;
+    }
 
     int entryCount = 0;
     char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
-    g_botPlayerModelsScanned = true;
-
-    if (entries && entryCount > 0) {
-        static const char prefix[] = "models/player/";
-        for (int i = 0; i < entryCount &&
-             g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
-            const char* path = entries[i];
-            if (!path || !EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
-                continue;
-
-            const char* relative = path + sizeof(prefix) - 1;
-            const char* slash = std::strchr(relative, '/');
-            const char* name = relative;
-            size_t nameLength = 0;
-
-            if (slash) {
-                // Some VFS builds return a canonical model file rather than
-                // the immediate directory entry. Accept only <name>/<name>.mdl.
-                if (slash == relative || std::strchr(slash + 1, '/') ||
-                    std::strchr(slash + 1, '\\'))
-                    continue;
-                nameLength = static_cast<size_t>(slash - relative);
-                const char* filename = slash + 1;
-                const size_t filenameLength = std::strlen(filename);
-                if (filenameLength != nameLength + 4 ||
-                    !EqualModelTextNoCase(filename, relative, nameLength) ||
-                    filename[nameLength] != '.' ||
-                    (filename[nameLength + 1] != 'm' && filename[nameLength + 1] != 'M') ||
-                    (filename[nameLength + 2] != 'd' && filename[nameLength + 2] != 'D') ||
-                    (filename[nameLength + 3] != 'l' && filename[nameLength + 3] != 'L'))
-                    continue;
-            } else {
-                // FS_Search("models/player/*") normally returns immediate
-                // child directories. Reject root-level player.mdl by name
-                // validation, then verify the matching model file below.
-                nameLength = std::strlen(name);
-                if (std::strchr(name, '\\'))
-                    continue;
-            }
-
-            if (!IsValidBotModelName(name, nameLength))
-                continue;
-            AddBotPlayerModel(name, nameLength);
-        }
+    if (!entries || entryCount <= 0) {
+        g_botPlayerModelsNextScanTime = now + 1.0f;
+        return;
     }
 
-    // Only use the stock fallback if its canonical player subdirectory model
-    // really exists. Never treat models/player/player.mdl as a candidate.
+    static const char prefix[] = "models/player/";
+    for (int i = 0; i < entryCount &&
+         g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
+        const char* path = entries[i];
+        if (!path || !EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
+            continue;
+
+        const char* relative = path + sizeof(prefix) - 1;
+        const char* slash = std::strchr(relative, '/');
+        const char* name = relative;
+        size_t nameLength = 0;
+
+        if (slash) {
+            // Some VFS builds return a canonical model file rather than
+            // the immediate directory entry. Accept only <name>/<name>.mdl.
+            if (slash == relative || std::strchr(slash + 1, '/') ||
+                std::strchr(slash + 1, '\\'))
+                continue;
+            nameLength = static_cast<size_t>(slash - relative);
+            const char* filename = slash + 1;
+            const size_t filenameLength = std::strlen(filename);
+            if (filenameLength != nameLength + 4 ||
+                !EqualModelTextNoCase(filename, relative, nameLength) ||
+                filename[nameLength] != '.' ||
+                (filename[nameLength + 1] != 'm' && filename[nameLength + 1] != 'M') ||
+                (filename[nameLength + 2] != 'd' && filename[nameLength + 2] != 'D') ||
+                (filename[nameLength + 3] != 'l' && filename[nameLength + 3] != 'L'))
+                continue;
+        } else {
+            // FS_Search("models/player/*") normally returns immediate
+            // child directories. A root-level player.mdl is rejected by
+            // the name validator; only its canonical subdirectory file
+            // can be added by BotPlayerModelFileExists().
+            nameLength = std::strlen(name);
+            if (std::strchr(name, '\\'))
+                continue;
+        }
+
+        if (!IsValidBotModelName(name, nameLength))
+            continue;
+        AddBotPlayerModel(name, nameLength);
+    }
+
+    // Gordon is only a fallback when its canonical model file exists.
     if (g_botPlayerModelCount == 0)
         AddBotPlayerModel("gordon", 6);
+
+    if (g_botPlayerModelCount > 0) {
+        g_botPlayerModelsScanned = true;
+        if (CVAR_GET_FLOAT("gm_bot_debug") != 0.0f) {
+            char message[128];
+            std::snprintf(message, sizeof(message),
+                "[Gunmod Bot] Found %d canonical player model(s).\\n",
+                g_botPlayerModelCount);
+            Print(message);
+        }
+    } else {
+        // Do not fall back to a model name that was never verified on disk.
+        // Retry periodically in case a PAK/search path is mounted later.
+        g_botPlayerModelsNextScanTime = now + 1.0f;
+    }
 }
 
 const char* ChooseBotPlayerModel() {
     ScanBotPlayerModels();
     if (g_botPlayerModelCount <= 0)
-        return "gordon";
+        return nullptr;
 
     bool available[MAX_BOT_PLAYER_MODELS] = {};
     int availableCount = 0;
@@ -378,7 +401,7 @@ const char* ChooseBotPlayerModel() {
         if (pick-- == 0)
             return g_botPlayerModels[i];
     }
-    return "gordon";
+    return nullptr;
 }
 
 cvar_t gm_bot_quota = {"gm_bot_quota", "0", FCVAR_SERVER};
@@ -763,11 +786,14 @@ bool CreateBot(const char* requestedName) {
     // Keep the selected model independently of userinfo: ClientPutInServer
     // may replace the model key with the game's default player model.
     char selectedModel[32] = {};
-    std::snprintf(selectedModel, sizeof(selectedModel), "%s", ChooseBotPlayerModel());
+    const char* chosenModel = ChooseBotPlayerModel();
+    if (chosenModel && chosenModel[0])
+        std::snprintf(selectedModel, sizeof(selectedModel), "%s", chosenModel);
     char* info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
     if (info) {
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("name"), name);
-        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), selectedModel);
+        if (selectedModel[0])
+            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), selectedModel);
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("topcolor"), const_cast<char*>("0"));
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("bottomcolor"), const_cast<char*>("0"));
     }
@@ -788,8 +814,9 @@ bool CreateBot(const char* requestedName) {
     // model selected before connection, regardless of the current userinfo.
     info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
     if (info) {
-        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
-            info, const_cast<char*>("model"), selectedModel);
+        if (selectedModel[0])
+            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
+                info, const_cast<char*>("model"), selectedModel);
         ClientUserInfoChanged(entity, info);
     }
 
@@ -4620,6 +4647,17 @@ void ThinkBot(BotState& state, float now) {
         ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         0.0f, buttons, 0, moveMsec);
 
+    // Use the same native CBasePlayer animation selector as human players.
+    // Jump, weapon attack and death events are still driven by the normal
+    // player/weapon code; this synchronizes the standing/walking gait from
+    // the Bot's authoritative post-move state.
+    if (player && player->IsFullyAlive()) {
+        if (!bot->v.velocity.x && !bot->v.velocity.y)
+            player->SetAnimation(PLAYER_IDLE);
+        else if ((bot->v.flags & FL_ONGROUND) || bot->v.waterlevel > WL_Feet)
+            player->SetAnimation(PLAYER_WALK);
+    }
+
     // Keep authoritative server view and body orientation synchronized after
     // RunPlayerMove, which may update edict angles as part of movement.
     bot->v.v_angle = viewAngles;
@@ -5043,10 +5081,6 @@ void GunmodBot_Think() {
     if (!gpGlobals || !g_engfuncs.pfnRunPlayerMove)
         return;
 
-    // One lightweight VFS filename scan per server/map initialization.
-    ScanBotPlayerModels();
-
-
     const float now = gpGlobals->time;
     // Keep entity cleanup active even when Cbot AI itself is disabled.
     GunmodRules_RunMaintenance();
@@ -5054,7 +5088,16 @@ void GunmodBot_Think() {
     if (currentMapCrc != g_botDropMapCrc) {
         g_botDropMapCrc = currentMapCrc;
         g_botDropMemory.ResetForMap(currentMapCrc);
+        g_botPlayerModelCount = 0;
+        std::memset(g_botPlayerModels, 0, sizeof(g_botPlayerModels));
+        g_botPlayerModelsScanned = false;
+        g_botPlayerModelsNextScanTime = now;
     }
+
+    // Scan after the current map's VFS state is established. Empty or early
+    // search results remain retryable and cannot lock every Bot to a fallback.
+    ScanBotPlayerModels();
+
     if (g_lastGlobalTime >= 0.0f && now < g_lastGlobalTime) {
         g_nextBotQuotaRetry = now;
         for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
