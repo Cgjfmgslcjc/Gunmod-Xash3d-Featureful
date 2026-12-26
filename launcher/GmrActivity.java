@@ -157,7 +157,7 @@ public final class GmrActivity extends Activity {
                 summary = GmrParser.scan(in);
                 if (summary.frames.isEmpty()) throw new IOException("文件中没有完整的 FRAM 帧");
             } catch (Exception e) { failure = e; }
-            final GmrSummary result = summary;
+            final GmrSummary parsed = summary;
             final Exception error = failure;
             runOnUiThread(() -> {
                 if (error != null) {
@@ -167,11 +167,11 @@ public final class GmrActivity extends Activity {
                         .setPositiveButton("确定", null).show();
                     return;
                 }
-                frames.clear(); frames.addAll(result.frames);
-                mapName = result.initialMap; duration = frames.get(frames.size()-1).time; playhead=0;
+                frames.clear(); frames.addAll(parsed.frames);
+                mapName = parsed.initialMap; duration = frames.get(frames.size()-1).time; playhead=0;
                 timeline.setEnabled(true); playButton.setEnabled(true);
-                status.setText("已载入：" + frames.size() + " 帧 · " + (result.cleanEnd ? "正常结束" : "未正常结束/可恢复"));
-                details.setText("地图：" + mapName + "   |   GMR v1   |   " + result.mapChanges + " 次地图切换");
+                status.setText("已载入：" + frames.size() + " 帧 · " + (parsed.cleanEnd ? "正常结束" : "未正常结束/可恢复"));
+                details.setText("地图：" + mapName + "   |   GMR v1   |   " + parsed.mapChanges + " 次地图切换");
                 updateClock();
             });
         }, "gmr-index").start();
