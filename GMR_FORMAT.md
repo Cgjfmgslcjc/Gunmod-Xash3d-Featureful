@@ -98,8 +98,11 @@ scan complete FRAM chunks up to the last complete chunk.
 
 `tools/gmr_playback.py` provides the first seekable playback layer used to
 validate the Launcher-side renderer contract. It loads the compact frame index,
-reads only the two snapshots surrounding a requested server time, and returns
-a render-ready entity list.
+reads only the two snapshots surrounding a requested elapsed time, and returns
+a render-ready entity list. Its seek clock is accumulated frame time from the
+start of the recording, not gpGlobals->time: GoldSrc server time can reset when
+a new map is loaded. The original per-frame server_time is still retained as
+metadata for debugging and map-local timing.
 
 - Entity identity is the pair (edict index, edict serial).
 - Position, velocity, view angles, animation frame/rate, and selected render
@@ -137,7 +140,7 @@ end marker without loading the complete recording into memory. Run it with:
 ```sh
 python3 tools/gmr_reader.py path/to/recording.gmr
 python3 tools/gmr_reader.py path/to/recording.gmr --json
-python3 -m unittest discover -s tools -p 'test_gmr_reader.py'
+python3 -m unittest discover -s tools -p 'test_gmr_*.py'
 ```
 
 A recording interrupted before `END!` is reported as incomplete while all
