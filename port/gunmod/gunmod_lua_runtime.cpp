@@ -749,7 +749,8 @@ int EntityTakeDamage(lua_State* L)
     {
         luaL_checktype(L, 6, LUA_TTABLE);
         const int options = lua_absindex(L, 6);
-        if (!ReadDamageBoolOption(L, options, "nonLethal", damageInfo.healthFloor > 0.0f) ||
+        bool nonLethal = false;
+        if (!ReadDamageBoolOption(L, options, "nonLethal", nonLethal) ||
             !ReadDamageBoolOption(L, options, "timedNonLethal", damageInfo.timedNonLethal) ||
             !ReadDamageBoolOption(L, options, "ignoreArmor", damageInfo.ignoreArmor) ||
             !ReadDamageBoolOption(L, options, "timedIgnoreArmor", damageInfo.timedIgnoreArmor) ||
@@ -771,7 +772,7 @@ int EntityTakeDamage(lua_State* L)
             return luaL_error(L, "invalid damage healthFloor or gibPolicy option");
         damageInfo.healthFloor = healthFloor;
         damageInfo.gibPolicy = gibPolicy;
-        if (damageInfo.healthFloor > 0.0f)
+        if (nonLethal)
             damageInfo.SetNonLethal(true);
     }
 
