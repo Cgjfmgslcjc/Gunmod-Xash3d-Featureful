@@ -23,6 +23,7 @@ extern bool GunmodPortalGun_GetBotPortalState(CBasePlayer* player,
 extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
     const Vector& entryVelocity, const Vector& entryForward,
     Vector& exitOrigin, Vector& exitVelocity, Vector& exitForward);
+extern int GunmodGateOfBabylon_GetBotSpawnerCount(CBasePlayer* player);
 
 #include <algorithm>
 #include <cmath>
@@ -575,7 +576,7 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
             {BOT_HOBBY_HORNETGUN, 4}, {BOT_HOBBY_DISPLACER, 3},
             {BOT_HOBBY_HANDGRENADE, 3}, {BOT_HOBBY_SATCHEL, 2},
             {BOT_HOBBY_SNARK, 2}, {BOT_HOBBY_GRAVGUN, 2},
-            {BOT_HOBBY_GATEOFBABYLON, 1}, {BOT_HOBBY_PORTALGUN, 6},
+            {BOT_HOBBY_GATEOFBABYLON, 4}, {BOT_HOBBY_PORTALGUN, 6},
             {BOT_HOBBY_BIG_COCK, 2}
         };
         int totalWeight = 0;
@@ -597,9 +598,11 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
     // Hobbies influence preference, not free inventory grants. Only grant
     // the preferred weapon occasionally, preserving normal map pickup flow.
     const int spawnChance = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_hobby_spawn_chance")), 0, 100);
-    const bool guaranteedPortalKit = state.hobbyWeapon == BOT_HOBBY_PORTALGUN;
+    const bool guaranteedSpecialtyKit =
+        state.hobbyWeapon == BOT_HOBBY_PORTALGUN ||
+        state.hobbyWeapon == BOT_HOBBY_GATEOFBABYLON;
     if (state.hobbyWeapon != BOT_HOBBY_NONE &&
-        (guaranteedPortalKit || g_engfuncs.pfnRandomLong(1, 100) <= spawnChance)) {
+        (guaranteedSpecialtyKit || g_engfuncs.pfnRandomLong(1, 100) <= spawnChance)) {
         const char* classname = HobbyWeaponClass(state.hobbyWeapon);
         if (classname) {
             player->GiveNamedItem(classname);
@@ -1055,6 +1058,51 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
                 *floorDeltaOut = -stepRise;
             break;
         }
+
+        // A horizontal hull sweep also collides with descending stair risers.
+        // Sample the floor along the route to distinguish continuous ramps and
+        // ordinary stairs from a real ledge.
+        if (blocked || !safeFloor) {
+            static const float sampleDistances[] = {24.0f, 48.0f, 72.0f, 96.0f};
+            float previousDelta = 0.0f;
+            float lastDelta = 0.0f;
+            float maxDiscreteRise = 0.0f;
+            bool samplesValid = true;
+            for (unsigned int i = 0;
+                 i < sizeof(sampleDistances) / sizeof(sampleDistances[0]); ++i) {
+                const Vector sample = bot->v.origin + forward * sampleDistances[i];
+                TraceResult sampleFloor;
+                UTIL_TraceLine(sample + Vector(0, 0, 52.0f),
+                    sample - Vector(0, 0, 180.0f),
+                    dont_ignore_monsters, bot, &sampleFloor);
+                if (sampleFloor.fStartSolid || sampleFloor.flFraction >= 0.98f ||
+                    sampleFloor.vecPlaneNormal[2] < 0.65f) {
+                    samplesValid = false;
+                    break;
+                }
+                const float delta = bot->v.origin.z - sampleFloor.vecEndPos.z;
+                if (delta < -112.0f || delta > safeDrop ||
+                    (i > 0 && std::fabs(delta - previousDelta) > 34.0f)) {
+                    samplesValid = false;
+                    break;
+                }
+                if (i > 0 && sampleFloor.vecPlaneNormal[2] > 0.95f &&
+                    previousDelta - delta > 5.0f &&
+                    previousDelta - delta <= 22.0f) {
+                    maxDiscreteRise = std::max(maxDiscreteRise, previousDelta - delta);
+                }
+                previousDelta = delta;
+                lastDelta = delta;
+            }
+            if (samplesValid) {
+                blocked = false;
+                safeFloor = true;
+                if (stairRiseOut)
+                    *stairRiseOut = std::max(*stairRiseOut, maxDiscreteRise);
+                if (floorDeltaOut)
+                    *floorDeltaOut = lastDelta;
+            }
+        }
     }
 }
 
@@ -1115,7 +1163,7 @@ bool ApplyCliffPolicy(BotState& state, float now, float& forwardMove,
     const float moveYaw = std::atan2(moveY, moveX) * 57.29577951f;
     bool blocked = false, safeFloor = false;
     TraceForwardAndFloor(bot, moveYaw, blocked, safeFloor);
-    if (blocked || safeFloor)
+    if (safeFloor)
         return false;
 
     Vector landing = g_vecZero;
@@ -2338,7 +2386,17 @@ bool UpdateWeaponTactics(BotState& state, CBasePlayer* player, float now,
         buttons &= ~(IN_ATTACK | IN_ATTACK2);
         return true; // portal assault planner is the only firing controller
     } else if (!std::strcmp(classname, "weapon_gateofbabylon")) {
-        idealRange = 620.0f; fireInterval = 0.32f;
+        idealRange = 620.0f;
+        // Gate of Babylon requires secondary fire to deploy launch portals.
+        // Once three portals are ready, primary fire launches bolts from them.
+        const int portalCount = GunmodGateOfBabylon_GetBotSpawnerCount(player);
+        buttons &= static_cast<unsigned short>(~(IN_ATTACK | IN_ATTACK2));
+        if (now >= state.weaponTacticNextFire) {
+            buttons |= portalCount < 3 ? IN_ATTACK2 : IN_ATTACK;
+            state.weaponTacticNextFire = now +
+                (portalCount < 3 ? 1.05f : 0.72f);
+        }
+        primary = false;
     } else if (!std::strcmp(classname, "weapon_big_cock")) {
         idealRange = 570.0f; fireInterval = 0.42f;
     } else {
@@ -4366,8 +4424,13 @@ void ThinkBot(BotState& state, float now) {
     const bool plannedDropJump =
         state.pendingDropTraversal == DropTraversal::Jump ||
         state.pendingDropTraversal == DropTraversal::KzChain;
+    const bool plannedControlledDrop =
+        state.pendingDropTraversal == DropTraversal::ControlledDrop;
+    const bool meaningfulFall = bot->v.velocity.z < -120.0f ||
+        state.lastGroundedOrigin.z - bot->v.origin.z > 32.0f;
     if (state.wasGrounded && !groundedAfterMove &&
         (!(buttons & IN_JUMP) || plannedDropJump) &&
+        (plannedDropJump || plannedControlledDrop || meaningfulFall) &&
         (plannedDropJump || bot->v.velocity.z <= 1.0f) &&
         (std::fabs(forwardMove) > 15.0f || std::fabs(sideMove) > 15.0f)) {
         state.dropTracking = true;
