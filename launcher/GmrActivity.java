@@ -146,21 +146,35 @@ public final class GmrActivity extends Activity {
         Uri uri = data.getData();
         try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
         catch (SecurityException ignored) {}
-        try (InputStream in = getContentResolver().openInputStream(uri)) {
-            if (in == null) throw new IOException("无法读取所选文件");
-            GmrSummary summary = GmrParser.scan(in);
-            frames.clear(); frames.addAll(summary.frames);
-            if (frames.isEmpty()) throw new IOException("文件中没有完整的 FRAM 帧");
-            mapName = summary.initialMap; duration = frames.get(frames.size()-1).time; playhead=0;
-            timeline.setEnabled(true); playButton.setEnabled(true);
-            status.setText("已载入：" + frames.size() + " 帧 · " + (summary.cleanEnd ? "正常结束" : "未正常结束/可恢复"));
-            details.setText("地图：" + mapName + "   |   GMR v1   |   " + summary.mapChanges + " 次地图切换");
-            updateClock();
-        } catch (Exception e) {
-            new AlertDialog.Builder(this).setTitle("GMR 读取失败")
-                .setMessage(e.getMessage() == null ? e.toString() : e.getMessage())
-                .setPositiveButton("确定", null).show();
-        }
+        pause();
+        status.setText("正在扫描 GMR 文件…");
+        timeline.setEnabled(false); playButton.setEnabled(false);
+        new Thread(() -> {
+            GmrSummary summary = null;
+            Exception failure = null;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new IOException("无法读取所选文件");
+                summary = GmrParser.scan(in);
+                if (summary.frames.isEmpty()) throw new IOException("文件中没有完整的 FRAM 帧");
+            } catch (Exception e) { failure = e; }
+            final GmrSummary result = summary;
+            final Exception error = failure;
+            runOnUiThread(() -> {
+                if (error != null) {
+                    status.setText("GMR 读取失败");
+                    new AlertDialog.Builder(this).setTitle("GMR 读取失败")
+                        .setMessage(error.getMessage() == null ? error.toString() : error.getMessage())
+                        .setPositiveButton("确定", null).show();
+                    return;
+                }
+                frames.clear(); frames.addAll(result.frames);
+                mapName = result.initialMap; duration = frames.get(frames.size()-1).time; playhead=0;
+                timeline.setEnabled(true); playButton.setEnabled(true);
+                status.setText("已载入：" + frames.size() + " 帧 · " + (result.cleanEnd ? "正常结束" : "未正常结束/可恢复"));
+                details.setText("地图：" + mapName + "   |   GMR v1   |   " + result.mapChanges + " 次地图切换");
+                updateClock();
+            });
+        }, "gmr-index").start();
     }
 
     private void seekBy(double delta) {
