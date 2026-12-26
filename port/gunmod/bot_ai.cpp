@@ -1124,7 +1124,8 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
 }
 
 bool BuildDropLanding(edict_t* bot, float yaw, Vector& landing,
-                      float& dropHeight, bool& hullValid, bool& hazardFree) {
+                      float& dropHeight, bool& hullValid, bool& hazardFree,
+                      float minimumDrop = 24.0f) {
     hullValid = false;
     hazardFree = false;
     if (!bot)
@@ -1142,7 +1143,7 @@ bool BuildDropLanding(edict_t* bot, float yaw, Vector& landing,
     landing = floor.vecEndPos;
     landing.z -= bot->v.mins.z;
     dropHeight = bot->v.origin.z - landing.z;
-    if (dropHeight < 24.0f)
+    if (dropHeight < minimumDrop)
         return false;
 
     TraceResult landingHull;
@@ -4486,7 +4487,7 @@ void ThinkBot(BotState& state, float now) {
         const float dropYaw = std::atan2(state.dropDirection.y,
             state.dropDirection.x) * 57.29577951f;
         const bool landingVisible = BuildDropLanding(bot, dropYaw, landing,
-            dropHeight, hullValid, hazardFree);
+            dropHeight, hullValid, hazardFree, 0.0f);
         const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
         state.dropMisjudged = !landingVisible || !hullValid || !hazardFree ||
             dropHeight > safeDrop;
