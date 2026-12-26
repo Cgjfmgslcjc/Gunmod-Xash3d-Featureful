@@ -12,6 +12,7 @@ struct GunmodEntityDefinition
     std::string script;
     std::string itemEffect;
     std::string ammoType;
+    std::string weaponBase;
     int id;
     float health;
     bool hasHealth;
