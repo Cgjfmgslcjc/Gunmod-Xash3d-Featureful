@@ -174,6 +174,11 @@ State and activity values are the numeric Featureful/GoldSrc enum values. Not ev
 
 Lua behavior is attached to a CFG/JSON dynamic weapon alias. Independent weapon implementations and new client weapon IDs are not implemented; `Weapon.Register` creates only a validated alias to an existing parameter-driven Featureful weapon. The packaged `weapon_gm_lua_pulse` example uses `weapon_9mmAR` as its base and implements its primary attack in Lua.
 
+### Damage and UseType
+
+- `Damage.Generic`, `Damage.Bullet`, `Damage.Slash`, `Damage.Blast`, `Damage.Burn`, `Damage.Shock` and the other named GoldSrc damage/healing flags expose Featureful's numeric constants.
+- `UseType.Off`, `UseType.On`, `UseType.Set`, `UseType.Toggle` expose the engine use modes passed to NPC/entity callbacks.
+
 ### Trace
 
 - `Trace.Line(start, end, ignoreEntity?)`
