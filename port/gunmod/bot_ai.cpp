@@ -77,7 +77,7 @@ extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon*
 namespace GunmodBot {
 namespace {
 const int MAX_GUNMOD_BOTS = 32;
-const float BOT_THINK_INTERVAL = 0.10f;
+const float BOT_THINK_INTERVAL = 0.05f;
 const float BOT_MOVE_SPEED = 260.0f;
 const float BOT_MAX_SIGHT = 2048.0f;
 
@@ -4297,10 +4297,14 @@ void ThinkBot(BotState& state, float now) {
         return;
     }
 
+    // Fake clients advance their native player animation state through
+    // RunPlayerMove. A 10 Hz command cadence makes locomotion and action
+    // sequences visibly stutter, so drive movement at 20 Hz with matching
+    // command time steps.
     const float elapsed = state.lastThinkTime >= 0.0f
-        ? ClampFloat(now - state.lastThinkTime, 0.001f, 0.100f) : BOT_THINK_INTERVAL;
+        ? ClampFloat(now - state.lastThinkTime, 0.001f, 0.050f) : BOT_THINK_INTERVAL;
     const unsigned char moveMsec = static_cast<unsigned char>(
-        ClampInt(static_cast<int>(elapsed * 1000.0f + 0.5f), 1, 100));
+        ClampInt(static_cast<int>(elapsed * 1000.0f + 0.5f), 1, 50));
     state.lastThinkTime = now;
 
     if (!player->IsFullyAlive()) {
