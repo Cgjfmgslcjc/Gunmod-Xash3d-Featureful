@@ -97,6 +97,11 @@ def main() -> int:
     # physics interface callback. It must never enter the client target.
     dynamic_factory = (GUNMOD / "gunmod_physics_interface.cpp").read_text(encoding="utf-8")
     dynamic_entity = (GUNMOD / "gunmod_script_entity.cpp").read_text(encoding="utf-8")
+    dynamic_registry = (GUNMOD / "gunmod_entity_registry.cpp").read_text(encoding="utf-8")
+    if '#include "enginecallback.h"' not in dynamic_registry:
+        failures.append("Dynamic entity registry must include engine callbacks for ALERT/FREE_FILE")
+    if "pkvd->fHandled = 1;" not in dynamic_entity:
+        failures.append("Dynamic entity KeyValue handler must use a portable handled flag")
     for token in (
         "Server_GetPhysicsInterface",
         "SV_PHYSICS_INTERFACE_VERSION",
