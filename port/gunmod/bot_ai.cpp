@@ -897,8 +897,7 @@ float MaxSafeFallDrop(edict_t* bot, float verticalVelocity)
     if (!bot)
         return 0.0f;
     float gravity = CVAR_GET_FLOAT("sv_gravity");
-    if (gravity < 1.0f)        gravity = 800.0f;
-    gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
+    if (gravity < 1.0f)        gravity = 800.0f;    gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
 
     // GoldSrc starts applying fall damage above 580 units/sec. Keep a small
     // margin so movement and hull-trace quantization cannot cross that limit.
@@ -938,37 +937,53 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
         floor.vecPlaneNormal[2] > 0.55f &&
         floorDelta >= -80.0f && floorDelta <= safeDrop;
 
-    // A horizontal standing-hull sweep treats every stair riser as a wall.
-    // Test the GoldSrc-sized step-up envelope before declaring the route blocked.
-    // The short probe avoids skipping several steps at once.
-    if (blocked && (bot->v.flags & FL_ONGROUND)) {
-        // A walkable ramp may intersect the horizontal hull sweep even though
-        // GoldSrc movement can climb it. Accept a verified upward floor plane.
+    // A horizontal standing-hull sweep treats stair risers as walls. A
+    // forward floor ray can also land on the vertical riser or miss the next
+    // tread, so validate the step-up envelope whenever the ordinary floor
+    // probe failed, not only when the horizontal sweep reported a wall.
+    if ((blocked || !safeFloor) && (bot->v.flags & FL_ONGROUND)) {
+        // A walkable ramp can intersect the horizontal hull sweep while still
+        // being traversable by GoldSrc movement. Accept a verified upward
+        // plane before trying discrete stair steps.
         if (floor.flFraction < 0.98f && floor.vecPlaneNormal[2] > 0.70f &&
-            floorDelta < -18.0f && floorDelta >= -80.0f) {
+            floorDelta < -18.0f && floorDelta >= -112.0f) {
             blocked = false;
             safeFloor = true;
         }
-        const Vector stepOffset(0, 0, 18.0f);
-        const Vector stepStart = bot->v.origin + stepOffset;
-        const Vector stepEnd = stepStart + forward * 28.0f;
-        TraceResult stepSweep;
-        UTIL_TraceHull(stepStart, stepEnd, dont_ignore_monsters, 1, bot, &stepSweep);
 
-        if (!stepSweep.fStartSolid && stepSweep.flFraction >= 0.97f) {
-            const Vector stepFloorStart = bot->v.origin + forward * 28.0f + Vector(0, 0, 38);
-            const Vector stepFloorEnd = bot->v.origin + forward * 28.0f - Vector(0, 0, 8);
+        // Probe the normal GoldSrc 18-unit step height. Try two short forward
+        // distances so the ray is less likely to hit a riser's vertical face.
+        static const float stepDistances[] = {20.0f, 30.0f, 40.0f};
+        for (unsigned int si = 0; si < sizeof(stepDistances) / sizeof(stepDistances[0]); ++si) {
+            const float stepDistance = stepDistances[si];
+            const Vector stepStart = bot->v.origin + Vector(0, 0, 18.0f);
+            const Vector stepEnd = stepStart + forward * stepDistance;
+            TraceResult stepSweep;
+            UTIL_TraceHull(stepStart, stepEnd, dont_ignore_monsters, 1, bot, &stepSweep);
+            if (stepSweep.fStartSolid || stepSweep.flFraction < 0.97f)
+                continue;
+
+            const Vector stepFloorStart = bot->v.origin + forward * stepDistance +
+                Vector(0, 0, 38.0f);
+            const Vector stepFloorEnd = bot->v.origin + forward * stepDistance -
+                Vector(0, 0, 8.0f);
             TraceResult stepFloor;
             UTIL_TraceLine(stepFloorStart, stepFloorEnd, dont_ignore_monsters, bot, &stepFloor);
+            if (stepFloor.fStartSolid || stepFloor.flFraction >= 0.98f ||
+                stepFloor.vecPlaneNormal[2] <= 0.65f)
+                continue;
+
             const float stepRise = stepFloor.vecEndPos.z - bot->v.origin.z;
-            if (stepFloor.flFraction < 0.98f &&
-                stepFloor.vecPlaneNormal[2] > 0.65f &&
-                stepRise >= -8.0f && stepRise <= 18.0f) {
-                blocked = false;
-                safeFloor = true;
-                if (stairRiseOut)
-                    *stairRiseOut = std::max(0.0f, stepRise);
-            }
+            if (stepRise < -8.0f || stepRise > 18.0f)
+                continue;
+
+            blocked = false;
+            safeFloor = true;
+            if (stairRiseOut)
+                *stairRiseOut = std::max(0.0f, stepRise);
+            if (floorDeltaOut)
+                *floorDeltaOut = -stepRise;
+            break;
         }
     }
 }
@@ -1797,8 +1812,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     } else {
         forwardMove = BOT_MOVE_SPEED * 0.12f;
     }
-    if (now >= state.nextStrafe) {
-        state.strafeSign = -state.strafeSign;
+    if (now >= state.nextStrafe) {        state.strafeSign = -state.strafeSign;
         state.nextStrafe = now + g_engfuncs.pfnRandomFloat(0.7f, 1.8f);
     }
 
@@ -2697,8 +2711,7 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
             }
             // If the crowbar is the only weapon, close the gap without swinging.            forwardMove = BOT_MOVE_SPEED * 0.88f;
             buttons = 0;
-            return true;
-        }
+            return true;        }
         return false;
     }
 
@@ -3597,8 +3610,7 @@ void ThinkBot(BotState& state, float now) {
         state.gaussChargeStart = 0.0f;        state.gaussJumpStage = 0;
         state.weaponTacticGrenadeCooking = false;
         state.weaponTacticReleaseAt = 0.0f;
-        state.weaponTacticSatchelPlaced = false;
-        state.weaponTacticClass = nullptr;
+        state.weaponTacticSatchelPlaced = false;        state.weaponTacticClass = nullptr;
         // Let native player/game-rule respawn logic run. Do not teleport or
         // rewrite health/inventory from the bot controller.
         const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
