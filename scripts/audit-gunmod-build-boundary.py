@@ -264,6 +264,13 @@ def main() -> int:
         failures.append("Dynamic configurable weapon base validation is missing")
     if "definition->type == \"weapon\"" not in dynamic_factory:
         failures.append("Dynamic classname factory does not dispatch supported weapon definitions")
+    for token in ("IMPLEMENT_SAVERESTORE(CGunmodScriptEntity, CBaseEntity)",
+                  "IMPLEMENT_SAVERESTORE(CGunmodDynamicItem, CItem)",
+                  "IMPLEMENT_SAVERESTORE(CGunmodDynamicNPC, CBaseMonster)",
+                  "IMPLEMENT_SAVERESTORE(CGunmodDynamicWeapon, CConfigurableWeapon)",
+                  "DEFINE_FIELD(CGunmodDynamicWeapon, m_weaponId, FIELD_INTEGER)"):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic entity save/restore identity support is missing: {token}")
     if "apply-featureful-dynamic-give.py" not in build_script:
         failures.append("Android build must apply the temporary GiveNamedItem dynamic-type guard")
     for token in ("ParseVector3", 'key == "mins"', 'key == "maxs"', "entity bounds require both mins and maxs"):
