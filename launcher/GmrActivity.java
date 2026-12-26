@@ -263,7 +263,9 @@ public final class GmrActivity extends Activity {
                 } else if("MAP ".equals(chunk)) {
                     currentMap=readString(in); out.mapChanges++;
                 } else if("END!".equals(chunk)) {
-                    long declared=u64(in); out.cleanEnd=declared==out.frames.size(); break;
+                    long declared=u64(in);
+                    out.cleanEnd=declared==out.frames.size() && in.read()==-1;
+                    break;
                 } else throw new IOException("未知 GMR 数据块："+chunk);
                 } catch (EOFException truncatedChunk) {
                     // Keep all previously completed frames if the final chunk was interrupted.
