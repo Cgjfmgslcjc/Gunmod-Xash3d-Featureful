@@ -134,7 +134,9 @@ If the existing ABI cannot route unknown classnames, the safe fallback is a regi
 The first server-only runtime slice is now present:
 
 - `GunmodEntityRegistry` stores string classnames and dynamic IDs independently of edict indices and Featureful weapon IDs.
-- CFG and flat JSON object/array parsers are implemented.
+- CFG and flat JSON object/array parsers are implemented with strict syntax/value checks and transactional registration.
+- Registry storage now uses stable list nodes, so adding definitions does not invalidate previously returned definition pointers.
+- `base` inheritance is resolved at registration time, supports parents declared later in the same load, copies inherited type/model/script/health defaults, and rejects missing parents or cycles.
 - The server VFS loader reads `cfg/gunmod/entities.cfg` and `cfg/gunmod/entities.json` during the world-precache path.
 - `gunmod_script_entity` is the registered generic map entity factory. Maps specify the dynamic definition with the `gm_classname` key.
 - The factory currently applies a model, physical BBOX/TOSS behavior and optional health. Its dynamic ID is stored in the instance's `pev->iuser4`.
@@ -175,7 +177,8 @@ Important current limitations:
 
 - CFG/JSON parsing currently recognizes `classname`, `type`, `base`, `model`/`model_world`, `script`, `id` and `health`. Unsupported properties fail instead of being silently ignored.
 - The first factory only implements generic physical entities. The `type` field is metadata at this stage; weapon, item and NPC adapters are not implemented yet.
-- Lua runtime, callbacks, inheritance resolution, hot reload, and automated parser/runtime tests are not implemented yet.
+- Lua runtime, callbacks, hot reload, and automated parser/runtime tests are not implemented yet.
+- JSON currently supports flat scalar objects only; nested objects/arrays and `\\uXXXX` string escapes are intentionally rejected.
 - Arbitrary map classnames are not supported. Use `gunmod_script_entity` plus `gm_classname` until a server-DLL-only dispatch mechanism is proven.
 - This is source integration, not a verified Android build or in-game test.
 
