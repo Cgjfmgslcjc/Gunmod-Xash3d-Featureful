@@ -135,6 +135,7 @@ bool AssignField(GunmodEntityDefinition& d, const std::string& key, const std::s
     else if (key == "script") d.script = value;
     else if (key == "item_effect") d.itemEffect = value;
     else if (key == "ammo_type") d.ammoType = value;
+    else if (key == "weapon_base") d.weaponBase = value;
     else if (key == "pickup_armor") {
         if (!ParseFloat(value, d.pickupArmor)) return false;
         d.hasPickupArmor = true;
@@ -236,6 +237,7 @@ bool ResolveOne(const std::string& classname,
         if (child.script.empty()) child.script = parent.script;
         if (child.itemEffect.empty()) child.itemEffect = parent.itemEffect;
         if (child.ammoType.empty()) child.ammoType = parent.ammoType;
+        if (child.weaponBase.empty()) child.weaponBase = parent.weaponBase;
         if (!child.hasPickupArmor && parent.hasPickupArmor) {
             child.pickupArmor = parent.pickupArmor;
             child.hasPickupArmor = true;
@@ -285,6 +287,26 @@ bool ResolveInheritance(std::list<GunmodEntityDefinition>& definitions, std::str
     return true;
 }
 
+bool IsSupportedDynamicWeapon(const GunmodEntityDefinition& d)
+{
+    if (d.type != "weapon" || d.weaponBase.empty())
+        return false;
+
+    const int weaponId = GetWeaponIdByName(d.weaponBase.c_str());
+    if (weaponId <= 0 || weaponId >= MAX_WEAPONS)
+        return false;
+
+    const WeaponInfo& info = AccessWeaponInfo(weaponId);
+    if (!info.pWeapon || !info.pWeapon->MyConfigurableWeaponPointer())
+        return false;
+
+    const WeaponParameters& params = GetWeaponParameters(weaponId);
+    // A dynamic wrapper can reuse Featureful's parameter-driven fire paths,
+    // but cannot reproduce a concrete weapon's custom NativeAttack override.
+    return params.fire.fireType.Get(false) != WeaponParameters::Fire::NATIVE &&
+           params.fire.fireType.Get(true) != WeaponParameters::Fire::NATIVE;
+}
+
 bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
 {
     if (!ValidIdentityAndValues(d, error)) return false;
@@ -322,8 +344,13 @@ bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
             SetError(error, "dynamic npc health must be greater than zero");
             return false;
         }
+    } else if (d.type == "weapon") {
+        if (!IsSupportedDynamicWeapon(d)) {
+            SetError(error, "weapon_base must name a registered parameter-driven configurable weapon");
+            return false;
+        }
     } else if (d.type != "prop" && d.type != "entity") {
-        SetError(error, "unsupported dynamic entity type (prop, entity, item, npc)");
+        SetError(error, "unsupported dynamic entity type (prop, entity, item, weapon, npc)");
         return false;
     }
     return true;
@@ -648,6 +675,8 @@ extern "C" int GunmodEntityRegistry_AllowGive(const char* classname)
     const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(classname);
     if (!definition)
         return 1;
+    if (definition->type == "weapon")
+        return IsSupportedDynamicWeapon(*definition);
     if (definition->type != "item" || definition->model.empty())
         return 0;
     if (definition->itemEffect == "health")
