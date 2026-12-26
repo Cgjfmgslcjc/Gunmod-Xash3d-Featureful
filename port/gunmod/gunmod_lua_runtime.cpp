@@ -465,6 +465,53 @@ int EntitySetHealth(lua_State* L)
     return 0;
 }
 
+int EntityGetMaxHealth(lua_State* L)
+{
+    lua_pushnumber(L, CheckEntity(L, 1)->pev->max_health);
+    return 1;
+}
+
+int EntitySetMaxHealth(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->max_health = static_cast<float>(luaL_checknumber(L, 2));
+    return 0;
+}
+
+int EntityGetFlags(lua_State* L)
+{
+    lua_pushinteger(L, CheckEntity(L, 1)->pev->flags);
+    return 1;
+}
+
+int EntitySetFlags(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->flags = static_cast<int>(luaL_checkinteger(L, 2));
+    return 0;
+}
+
+int EntityGetWaterLevel(lua_State* L)
+{
+    lua_pushinteger(L, CheckEntity(L, 1)->pev->waterlevel);
+    return 1;
+}
+
+int EntityGetGroundEntity(lua_State* L)
+{
+    PushEntity(L, CheckEntity(L, 1)->pev->groundentity);
+    return 1;
+}
+
+int EntityEmitSound(lua_State* L)
+{
+    CBaseEntity* entity = CheckEntity(L, 1);
+    const char* sample = luaL_checkstring(L, 2);
+    const int channel = static_cast<int>(luaL_optinteger(L, 3, CHAN_AUTO));
+    const float volume = static_cast<float>(luaL_optnumber(L, 4, 1.0f));
+    const float attenuation = static_cast<float>(luaL_optnumber(L, 5, ATTN_NORM));
+    entity->EmitSound(channel, sample, volume, attenuation);
+    return 0;
+}
+
 int EntityGetTargetname(lua_State* L)
 {
     CBaseEntity* entity = CheckEntity(L, 1);
@@ -785,6 +832,37 @@ int PlayerGetName(lua_State* L)
 {
     CBasePlayer* player = CheckPlayer(L, 1);
     lua_pushstring(L, STRING(player->pev->netname));
+    return 1;
+}
+
+int PlayerGetHealth(lua_State* L)
+{
+    lua_pushnumber(L, CheckPlayer(L, 1)->pev->health);
+    return 1;
+}
+
+int PlayerSetHealth(lua_State* L)
+{
+    CheckPlayer(L, 1)->pev->health = static_cast<float>(luaL_checknumber(L, 2));
+    return 0;
+}
+
+int PlayerGetFrags(lua_State* L)
+{
+    lua_pushnumber(L, CheckPlayer(L, 1)->pev->frags);
+    return 1;
+}
+
+int PlayerGetDeaths(lua_State* L)
+{
+    lua_pushinteger(L, CheckPlayer(L, 1)->m_iDeaths);
+    return 1;
+}
+
+int PlayerGetTeam(lua_State* L)
+{
+    CBasePlayer* player = CheckPlayer(L, 1);
+    lua_pushinteger(L, player->pev->team);
     return 1;
 }
 
@@ -1479,6 +1557,10 @@ void RegisterMetatables(lua_State* L)
             {"SetAngles", EntitySetAngles}, {"GetVelocity", EntityGetVelocity},
             {"SetVelocity", EntitySetVelocity}, {"AddVelocity", EntityAddVelocity},
             {"GetHealth", EntityGetHealth}, {"SetHealth", EntitySetHealth},
+            {"GetMaxHealth", EntityGetMaxHealth}, {"SetMaxHealth", EntitySetMaxHealth},
+            {"GetFlags", EntityGetFlags}, {"SetFlags", EntitySetFlags},
+            {"GetWaterLevel", EntityGetWaterLevel}, {"GetGroundEntity", EntityGetGroundEntity},
+            {"EmitSound", EntityEmitSound},
             {"GetTargetname", EntityGetTargetname}, {"SetTargetname", EntitySetTargetname},
             {"GetOwner", EntityGetOwner}, {"SetOwner", EntitySetOwner},
             {"GetMoveType", EntityGetMoveType}, {"SetMoveType", EntitySetMoveType},
@@ -1536,7 +1618,10 @@ void RegisterAPI(lua_State* L)
 
     static const luaL_Reg playerApi[] = {
         {"GetByIndex", PlayerGetByIndex}, {"GetAll", PlayerGetAll},
-        {"GetName", PlayerGetName}, {"GetArmor", PlayerGetArmor},
+        {"GetName", PlayerGetName}, {"GetHealth", PlayerGetHealth},
+        {"SetHealth", PlayerSetHealth}, {"GetFrags", PlayerGetFrags},
+        {"GetDeaths", PlayerGetDeaths}, {"GetTeam", PlayerGetTeam},
+        {"GetArmor", PlayerGetArmor},
         {"GetEyePosition", PlayerGetEyePosition}, {"GetViewAngles", PlayerGetViewAngles},
         {"GetAimVector", PlayerGetAimVector},
         {"GetActiveWeapon", PlayerGetActiveWeapon}, {"GetAmmo", PlayerGetAmmo},
@@ -1802,7 +1887,18 @@ extern "C" int GunmodLuaRuntime_Initialize(void)
         return 0;
     }
 
-    luaL_openlibs(g_lua);
+    // Open only deterministic gameplay libraries; no file, OS, package,
+    // debug or coroutine facilities are made available to scripts.
+    luaL_requiref(g_lua, LUA_GNAME, luaopen_base, 1);
+    lua_pop(g_lua, 1);
+    luaL_requiref(g_lua, LUA_TABLIBNAME, luaopen_table, 1);
+    lua_pop(g_lua, 1);
+    luaL_requiref(g_lua, LUA_STRLIBNAME, luaopen_string, 1);
+    lua_pop(g_lua, 1);
+    luaL_requiref(g_lua, LUA_MATHLIBNAME, luaopen_math, 1);
+    lua_pop(g_lua, 1);
+    luaL_requiref(g_lua, LUA_UTF8LIBNAME, luaopen_utf8, 1);
+    lua_pop(g_lua, 1);
     RegisterAPI(g_lua);
     EnsureThinker();
 
@@ -1842,13 +1938,20 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
     std::string path(relativePath);
     if (path.find("..") != std::string::npos ||
         path.find(':') != std::string::npos ||
-        path[0] == '/' || path[0] == '\\')
+        path.find('\\') != std::string::npos ||
+        path.find("//") != std::string::npos ||
+        path[0] == '/')
     {
-        ALERT(at_console, "[Gunmod Lua] rejected unsafe script path '%s'\n", relativePath);
+        ALERT(at_console, "[Gunmod Lua] rejected unsafe script path '%s'\\n", relativePath);
         return 0;
     }
     if (path.compare(0, 15, "scripts/gunmod/") != 0)
         path = std::string("scripts/gunmod/") + path;
+    if (path.size() <= 19 || path.compare(path.size() - 4, 4, ".lua") != 0)
+    {
+        ALERT(at_console, "[Gunmod Lua] only .lua scripts may be loaded: '%s'\\n", path.c_str());
+        return 0;
+    }
 
     if (g_loadedScripts.find(path) != g_loadedScripts.end())
         return 1;
@@ -1866,6 +1969,14 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
         if (raw) FREE_FILE(raw);
         g_loadingScripts.erase(path);
         ALERT(at_console, "[Gunmod Lua] script not found: %s\n", path.c_str());
+        return 0;
+    }
+
+    if (length > 1024 * 1024)
+    {
+        FREE_FILE(raw);
+        g_loadingScripts.erase(path);
+        ALERT(at_console, "[Gunmod Lua] script exceeds the 1 MiB source limit: %s\\n", path.c_str());
         return 0;
     }
 
