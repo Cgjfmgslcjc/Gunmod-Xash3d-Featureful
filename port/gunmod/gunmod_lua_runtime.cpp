@@ -18,6 +18,7 @@ extern "C" {
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <set>
 #include <string>
@@ -992,6 +993,8 @@ int HookRemove(lua_State* L)
 int HookRun(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TSTRING);
+    if (!lua_checkstack(L, lua_gettop(L) + 4))
+        return luaL_error(L, "not enough Lua stack space to run hooks");
     const std::string name = lua_tostring(L, 1);
     std::map<std::string, std::vector<LuaHook> >::iterator found = g_hooks.find(name);
     if (found == g_hooks.end())
@@ -1061,6 +1064,8 @@ int EventRemoveListener(lua_State* L)
 int EventEmit(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TSTRING);
+    if (!lua_checkstack(L, 4))
+        return luaL_error(L, "not enough Lua stack space to emit event");
     const std::string name = std::string("event:") + lua_tostring(L, 1);
     std::map<std::string, std::vector<LuaHook> >::iterator found = g_hooks.find(name);
     if (found == g_hooks.end()) return 0;
@@ -1531,6 +1536,7 @@ void ClearTimers()
 void TickTimers()
 {
     if (!g_lua || !gpGlobals || g_timers.empty()) return;
+    if (!lua_checkstack(g_lua, 4)) return;
     std::vector<std::string> names;
     for (std::map<std::string, LuaTimer>::const_iterator it = g_timers.begin(); it != g_timers.end(); ++it)
         names.push_back(it->first);
@@ -1727,6 +1733,7 @@ extern "C" void GunmodLuaRuntime_EmitHook(const char* name, edict_t* self,
     std::map<std::string, std::vector<LuaHook> >::const_iterator found = g_hooks.find(name);
     if (found == g_hooks.end()) return;
 
+    if (!lua_checkstack(g_lua, 4)) return;
     std::vector<int> callbacks;
     for (std::vector<LuaHook>::const_iterator it = found->second.begin(); it != found->second.end(); ++it)
         callbacks.push_back(it->callback);
