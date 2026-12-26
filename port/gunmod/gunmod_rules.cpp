@@ -145,21 +145,36 @@ static void GM_LightStyle()
 
 enum
 {
-    GM_GC_COMMON = 1 << 0
+    GM_GC_COMMON = 1 << 0,
+    GM_GC_TRACKED_EDICTS = 4096
 };
 
-// A conservative subset of Gunmod's common cleanup. Enttools-owned entities
-// and owner/pattern-based deletion remain deferred until their metadata and
-// permission checks have been ported.
-static void GM_RunGarbageCollector(int flags)
+static edict_t* g_gcTrackedEntity[GM_GC_TRACKED_EDICTS] = {};
+static int g_gcTrackedSerial[GM_GC_TRACKED_EDICTS] = {};
+static float g_gcFirstSeen[GM_GC_TRACKED_EDICTS] = {};
+static float g_gcNextMaintenance = 0.0f;
+static float g_gcNextFullSweep = 0.0f;
+
+// Keep map-placed pickups intact. Player death drops are weaponbox entities,
+// so they can be aged and capped independently of normal map weapons/ammo.
+static void GM_RunGarbageCollector(int flags, bool automatic = false)
 {
     int total = 0;
     int removed = 0;
+    int occupied = 0;
+    int droppedCount = 0;
+    int droppedIndices[GM_GC_TRACKED_EDICTS] = {};
+    float droppedTimes[GM_GC_TRACKED_EDICTS] = {};
+    const float now = gpGlobals ? gpGlobals->time : 0.0f;
 
-    for (int index = gpGlobals->maxClients + 5; index < gpGlobals->maxEntities; ++index)
+    for (int index = gpGlobals->maxClients + 1; index < gpGlobals->maxEntities; ++index)
     {
         edict_t* ent = g_engfuncs.pfnPEntityOfEntIndex(index);
-        if (!ent || ent->free || !ent->v.classname)
+        if (!ent || ent->free)
+            continue;
+
+        ++occupied;
+        if (index < gpGlobals->maxClients + 5 || !ent->v.classname)
             continue;
 
         const char* classname = STRING(ent->v.classname);
@@ -167,6 +182,27 @@ static void GM_RunGarbageCollector(int flags)
             continue;
 
         ++total;
+        if (strcmp(classname, "weaponbox") == 0 &&
+            index < GM_GC_TRACKED_EDICTS && droppedCount < GM_GC_TRACKED_EDICTS)
+        {
+            if (g_gcTrackedEntity[index] != ent ||
+                g_gcTrackedSerial[index] != ent->serialnumber)
+            {
+                g_gcTrackedEntity[index] = ent;
+                g_gcTrackedSerial[index] = ent->serialnumber;
+                g_gcFirstSeen[index] = now;
+            }
+            droppedIndices[droppedCount] = index;
+            droppedTimes[droppedCount] = g_gcFirstSeen[index];
+            ++droppedCount;
+        }
+        else if (index < GM_GC_TRACKED_EDICTS)
+        {
+            g_gcTrackedEntity[index] = nullptr;
+            g_gcTrackedSerial[index] = 0;
+            g_gcFirstSeen[index] = 0.0f;
+        }
+
         if (ent->v.flags & FL_KILLME)
             continue;
 
@@ -185,12 +221,8 @@ static void GM_RunGarbageCollector(int flags)
             if (strcmp(classname, "gib") == 0 ||
                 ent->v.deadflag != DEAD_NO ||
                 (strncmp(classname, "monster_", 8) == 0 && ent->v.health <= 0.0f))
-            {
                 shouldRemove = true;
-            }
 
-            // Match Gunmod's common collector: remove entities that have
-            // escaped the playable world and invalid edict/class instances.
             CBaseEntity* entity = CBaseEntity::Instance(ent);
             if (!entity || !entity->IsInWorld())
                 shouldRemove = true;
@@ -203,7 +235,86 @@ static void GM_RunGarbageCollector(int flags)
         }
     }
 
-    ALERT(at_notice, "Gunmod GC: total %d entities, %d marked for removal\n", total, removed);
+    const bool entityPressure = occupied >= gpGlobals->maxEntities - 120 ||
+        occupied >= (gpGlobals->maxEntities * 85) / 100;
+    const int maxDropped = entityPressure
+        ? (gpGlobals->maxClients / 2 > 8 ? gpGlobals->maxClients / 2 : 8)
+        : (gpGlobals->maxClients > 16 ? gpGlobals->maxClients : 16);
+    const float maxDropAge = entityPressure ? 12.0f : 90.0f;
+
+    int remainingDrops = 0;
+    for (int i = 0; i < droppedCount; ++i)
+    {
+        edict_t* ent = g_engfuncs.pfnPEntityOfEntIndex(droppedIndices[i]);
+        if (!ent || ent->free || (ent->v.flags & FL_KILLME))
+            continue;
+        if (now - droppedTimes[i] >= maxDropAge)
+        {
+            ent->v.flags |= FL_KILLME;
+            ++removed;
+        }
+        else
+        {
+            ++remainingDrops;
+        }
+    }
+
+    while (remainingDrops > maxDropped)
+    {
+        int oldest = -1;
+        float oldestTime = now + 1.0f;
+        for (int i = 0; i < droppedCount; ++i)
+        {
+            if (droppedTimes[i] >= oldestTime)
+                continue;
+            edict_t* ent = g_engfuncs.pfnPEntityOfEntIndex(droppedIndices[i]);
+            if (ent && !ent->free && !(ent->v.flags & FL_KILLME))
+            {
+                oldest = i;
+                oldestTime = droppedTimes[i];
+            }
+        }
+        if (oldest < 0)
+            break;
+        edict_t* ent = g_engfuncs.pfnPEntityOfEntIndex(droppedIndices[oldest]);
+        if (ent && !ent->free && !(ent->v.flags & FL_KILLME))
+        {
+            ent->v.flags |= FL_KILLME;
+            ++removed;
+        }
+        droppedTimes[oldest] = now + 2.0f;
+        --remainingDrops;
+    }
+
+    if (!automatic || removed > 0)
+        ALERT(at_notice, "Gunmod GC: entities %d/%d, death drops %d, marked %d for removal\n",
+            occupied, gpGlobals->maxEntities, droppedCount, removed);
+}
+
+void GunmodRules_RunMaintenance()
+{
+    if (!gpGlobals || !g_engfuncs.pfnPEntityOfEntIndex ||
+        gpGlobals->time < g_gcNextMaintenance)
+        return;
+
+    g_gcNextMaintenance = gpGlobals->time + 5.0f;
+    int occupied = 0;
+    for (int index = gpGlobals->maxClients + 1; index < gpGlobals->maxEntities; ++index)
+    {
+        edict_t* ent = g_engfuncs.pfnPEntityOfEntIndex(index);
+        if (ent && !ent->free)
+            ++occupied;
+    }
+
+    const bool entityPressure = occupied >= gpGlobals->maxEntities - 120 ||
+        occupied >= (gpGlobals->maxEntities * 85) / 100;
+    if (entityPressure || gpGlobals->time >= g_gcNextFullSweep)
+    {
+        GM_RunGarbageCollector(GM_GC_COMMON, true);
+        g_gcNextFullSweep = gpGlobals->time + (entityPressure ? 5.0f : 30.0f);
+        if (entityPressure)
+            g_gcNextMaintenance = gpGlobals->time + 2.0f;
+    }
 }
 
 static void GM_RunGarbageCollector_f()
