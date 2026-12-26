@@ -82,7 +82,7 @@ unsigned int g_nextHookGeneration = 0;
 unsigned int g_nextTimerGeneration = 0;
 enum DefinitionFieldKey
 {
-    DEF_CLASSNAME, DEF_TYPE, DEF_BASE, DEF_MODEL, DEF_SCRIPT, DEF_ITEM_EFFECT,
+    DEF_CLASSNAME, DEF_TYPE, DEF_BASE, DEF_MODEL, DEF_MODEL_WORLD, DEF_SCRIPT, DEF_ITEM_EFFECT,
     DEF_AMMO_TYPE, DEF_WEAPON_BASE, DEF_ID, DEF_HEALTH, DEF_PICKUP_HEALTH,
     DEF_PICKUP_ARMOR, DEF_AMMO_AMOUNT, DEF_MINS, DEF_MAXS, DEF_FIELD_COUNT
 };
@@ -848,10 +848,12 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
     }
 
     GunmodEntityDefinition definition;
+    std::string modelWorld;
     if (!ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_CLASSNAME], definition.classname) ||
         !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_TYPE], definition.type) ||
         !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_BASE], definition.base) ||
         !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_MODEL], definition.model) ||
+        !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_MODEL_WORLD], modelWorld) ||
         !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_SCRIPT], definition.script) ||
         !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_ITEM_EFFECT], definition.itemEffect) ||
         !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_AMMO_TYPE], definition.ammoType) ||
@@ -860,6 +862,9 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
         std::snprintf(errorText, errorTextSize, "%s", "definition string fields must be strings");
         return false;
     }
+
+    if (definition.model.empty())
+        definition.model = modelWorld;
 
     if (forcedType)
     {
@@ -1930,7 +1935,7 @@ void SetModule(lua_State* L, const char* name, const luaL_Reg* functions)
 void RegisterAPI(lua_State* L)
 {
     static const char* definitionFields[DEF_FIELD_COUNT] = {
-        "classname", "type", "base", "model", "script", "item_effect",
+        "classname", "type", "base", "model", "model_world", "script", "item_effect",
         "ammo_type", "weapon_base", "id", "health", "pickup_health",
         "pickup_armor", "ammo_amount", "mins", "maxs"
     };
