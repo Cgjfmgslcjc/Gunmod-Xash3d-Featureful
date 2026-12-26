@@ -136,6 +136,7 @@ void CChangeLevel::CoopBarrierThink( void )
 			for( int i = 1; i <= gpGlobals->maxClients && !pActivator; ++i )
 				pActivator = UTIL_PlayerByIndex( i );
 		}
+		GunmodCoop_CaptureTransitionPositions( m_szLandmarkName );
 		ChangeLevelNow( pActivator );
 		return;
 	}
@@ -224,7 +225,6 @@ def transform(src: str) -> str:
 \t\t\treturn;
 \t}
 #endif
-\tGunmodCoop_CaptureTransitionPositions( m_szLandmarkName );
 		ChangeLevelNow( pActivator );
 }"""
     src = once(src, use, use_new, "CChangeLevel::UseChangeLevel")
