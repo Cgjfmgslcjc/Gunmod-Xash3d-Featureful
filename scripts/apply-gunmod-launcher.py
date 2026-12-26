@@ -14,10 +14,8 @@ FILES = {
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -29,8 +27,6 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     private static final String PREF_NAME = "gunmod_launcher";
     private static final String KEY_ARGV = "launch_args";
-    private static final String ENGINE_PACKAGE = "su.xash.engine";
-    private static final String TEST_ENGINE_PACKAGE = "su.xash.engine.test";
     private static final String DEFAULT_ARGS = "-console -log +deathmatch 1 +mp_friendlyfire 0";
     private SharedPreferences prefs;
     private TextView engineStatus;
@@ -75,27 +71,10 @@ public class MainActivity extends Activity {
         if (engineStatus != null) updateEngineStatus();
     }
 
-    private boolean isEngineInstalled() {
-        try {
-            getPackageManager().getPackageInfo(TEST_ENGINE_PACKAGE, 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException ignored) {
-            try {
-                getPackageManager().getPackageInfo(ENGINE_PACKAGE, 0);
-                return true;
-            } catch (PackageManager.NameNotFoundException ignoredAgain) {
-                return false;
-            }
-        }
-    }
-
     private void updateEngineStatus() {
         if (engineStatus == null) return;
-        boolean installed = isEngineInstalled();
-        engineStatus.setText(installed
-            ? getString(R.string.engine_status_ready)
-            : getString(R.string.engine_status_missing));
-        engineStatus.setTextColor(installed ? Color.rgb(116, 220, 157) : Color.rgb(189, 189, 189));
+        engineStatus.setText("● Xash3D FWGS 0.21 已集成在启动器内");
+        engineStatus.setTextColor(Color.rgb(116, 220, 157));
     }
 
     // Do not force Co-op from the launcher: it changes game rules and
@@ -152,33 +131,12 @@ public class MainActivity extends Activity {
     }
 
     private void startGame(String argv) {
-        String pkg = TEST_ENGINE_PACKAGE;
-        try {
-            getPackageManager().getPackageInfo(pkg, 0);
-        } catch (PackageManager.NameNotFoundException e) {
-            pkg = ENGINE_PACKAGE;
-            try {
-                getPackageManager().getPackageInfo(pkg, 0);
-            } catch (PackageManager.NameNotFoundException ex) {
-                new AlertDialog.Builder(this)
-                    .setTitle(R.string.engine_not_found_title)
-                    .setMessage(R.string.engine_not_found_msg)
-                    .setPositiveButton(R.string.download, (dialog, which) ->
-                        startActivity(new Intent(Intent.ACTION_VIEW,
-                            Uri.parse("https://github.com/FWGS/xash3d-fwgs/releases/tag/continuous"))))
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
-                return;
-            }
-        }
-
         Intent intent = new Intent();
-        intent.setComponent(new ComponentName(pkg, "su.xash.engine.XashActivity"));
+        intent.setClassName(this, "su.xash.engine.XashActivity");
         intent.putExtra("gamedir", "valve");
         intent.putExtra("gamelibdir", getApplicationInfo().nativeLibraryDir);
         intent.putExtra("argv", argv);
         intent.putExtra("package", getPackageName());
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent);
     }
 
@@ -190,6 +148,10 @@ public class MainActivity extends Activity {
 
 FILES[BASE / "java/su/xash/featureful/GmrActivity.java"] = (ROOT / "launcher/GmrActivity.java").read_text(encoding="utf-8")
 FILES[BASE / "java/su/xash/featureful/GmrPlayback.java"] = (ROOT / "launcher/GmrPlayback.java").read_text(encoding="utf-8")
+FILES[BASE / "java/su/xash/engine/XashActivity.java"] = (ROOT / "launcher/XashActivity.java").read_text(encoding="utf-8")
+FILES[BASE / "java/su/xash/engine/util/SoftKeyboardPan.java"] = (ROOT / "launcher/SoftKeyboardPan.java").read_text(encoding="utf-8")
+FILES[BASE / "java/su/xash/engine/util/TGAReader.java"] = (ROOT / "launcher/TGAReader.java").read_text(encoding="utf-8")
+FILES[BASE / "java/su/xash/engine/util/CrashReports.java"] = (ROOT / "launcher/CrashReports.java").read_text(encoding="utf-8")
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -216,6 +178,9 @@ def main() -> int:
         else:
             errors.append("AndroidManifest.xml")
     replay_activity = '        <activity android:name=".GmrActivity" android:exported="false" />'
+    xash_activity = ('        <activity android:name="su.xash.engine.XashActivity" '
+        'android:exported="false" android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|touchscreen" '
+        'android:launchMode="singleTask" android:windowSoftInputMode="adjustPan" />')
     if 'android:name=".GmrActivity"' not in manifest_text:
         if '</application>' not in manifest_text:
             errors.append("AndroidManifest.xml: missing application closing tag")
@@ -224,6 +189,14 @@ def main() -> int:
             manifest.write_text(manifest_text, encoding="utf-8")
         else:
             errors.append("AndroidManifest.xml: GmrActivity")
+    if 'android:name="su.xash.engine.XashActivity"' not in manifest_text:
+        if '</application>' not in manifest_text:
+            errors.append("AndroidManifest.xml: missing application closing tag for XashActivity")
+        elif not args.check:
+            manifest_text = manifest_text.replace('</application>', xash_activity + '\\n' + '</application>', 1)
+            manifest.write_text(manifest_text, encoding="utf-8")
+        else:
+            errors.append("AndroidManifest.xml: XashActivity")
     if errors:
         raise SystemExit("Launcher patch mismatch: " + ", ".join(errors))
     print("OK: " + ("validated" if args.check else "installed") + " Chinese Gunmod launcher UI")
