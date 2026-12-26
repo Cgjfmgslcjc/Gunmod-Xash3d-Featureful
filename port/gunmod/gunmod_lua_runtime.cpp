@@ -289,6 +289,34 @@ int VectorCreate(lua_State* L)
     return 1;
 }
 
+int VectorIndex(lua_State* L)
+{
+    LuaVector* value = CheckVector(L, 1);
+    const char* key = luaL_checkstring(L, 2);
+    if (std::strcmp(key, "x") == 0) lua_pushnumber(L, value->x);
+    else if (std::strcmp(key, "y") == 0) lua_pushnumber(L, value->y);
+    else if (std::strcmp(key, "z") == 0) lua_pushnumber(L, value->z);
+    else
+    {
+        luaL_getmetatable(L, VECTOR_META);
+        lua_getfield(L, -1, key);
+        lua_remove(L, -2);
+    }
+    return 1;
+}
+
+int VectorNewIndex(lua_State* L)
+{
+    LuaVector* value = CheckVector(L, 1);
+    const char* key = luaL_checkstring(L, 2);
+    const float component = CheckFiniteNumber(L, 3);
+    if (std::strcmp(key, "x") == 0) value->x = component;
+    else if (std::strcmp(key, "y") == 0) value->y = component;
+    else if (std::strcmp(key, "z") == 0) value->z = component;
+    else return luaL_error(L, "Vector only exposes writable x, y and z components");
+    return 0;
+}
+
 int VectorLength(lua_State* L)
 {
     LuaVector* v = CheckVector(L, 1);
@@ -2178,8 +2206,9 @@ void RegisterMetatables(lua_State* L)
             {"Dot", VectorDot}, {"Cross", VectorCross}, {nullptr, nullptr}
         };
         luaL_setfuncs(L, methods, 0);
-        lua_pushvalue(L, -1);
-        lua_setfield(L, -2, "__index");
+        lua_pushcfunction(L, VectorIndex); lua_setfield(L, -2, "__index");
+        lua_pushcfunction(L, VectorNewIndex); lua_setfield(L, -2, "__newindex");
+        lua_pushstring(L, "protected"); lua_setfield(L, -2, "__metatable");
         lua_pushcfunction(L, VectorToString); lua_setfield(L, -2, "__tostring");
         lua_pushcfunction(L, VectorAdd); lua_setfield(L, -2, "__add");
         lua_pushcfunction(L, VectorSub); lua_setfield(L, -2, "__sub");
