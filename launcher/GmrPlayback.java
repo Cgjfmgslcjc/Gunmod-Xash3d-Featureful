@@ -51,6 +51,7 @@ final class GmrPlayback {
         "pain_finished", "radsuit_finished", "maxspeed", "fov", "flFallVelocity",
         "fuser1", "fuser2", "fuser3", "fuser4"
     };
+    private static final int[] INTERPOLATED_VECTORS = {0, 1, 2, 3, 6, 7, 8, 9, 17, 18};
     private static final int[] ANGLE_VECTORS = {6, 7, 8, 9};
     private static final int[] INTERPOLATED_FLOATS = {10, 11, 12, 13, 14};
 
@@ -75,7 +76,7 @@ final class GmrPlayback {
         Entity interpolatedWith(Entity next, float alpha) {
             Entity out = new Entity(index, serial, strings.clone(), integers.clone(),
                 copyVectors(vectors), floats.clone());
-            for (int i=0;i<vectors.length;i++) {
+            for (int i:INTERPOLATED_VECTORS) {
                 boolean angle = contains(ANGLE_VECTORS, i);
                 for (int axis=0;axis<3;axis++) {
                     float a=vectors[i][axis], b=next.vectors[i][axis];
@@ -171,8 +172,9 @@ final class GmrPlayback {
         GmrActivity.Frame meta=frames.get(position);
         ParcelFileDescriptor pfd=resolver.openFileDescriptor(uri,"r");
         if(pfd==null) throw new IOException("无法重新打开 GMR 文件");
-        try (FileInputStream file=new FileInputStream(pfd.getFileDescriptor());
-             FileChannel channel=file.getChannel()) {
+        try (ParcelFileDescriptor.AutoCloseInputStream file =
+                 new ParcelFileDescriptor.AutoCloseInputStream(pfd)) {
+            FileChannel channel=file.getChannel();
             channel.position(meta.byteOffset);
             DataInputStream in=new DataInputStream(new BufferedInputStream(
                 java.nio.channels.Channels.newInputStream(channel),64*1024));
@@ -190,8 +192,6 @@ final class GmrPlayback {
                 cache.remove(eldest);
             }
             return snapshot;
-        } finally {
-            pfd.close();
         }
     }
 
