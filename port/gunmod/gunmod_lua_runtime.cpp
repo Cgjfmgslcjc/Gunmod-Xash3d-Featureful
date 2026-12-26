@@ -77,6 +77,7 @@ std::map<std::string, LuaTimer> g_timers;
 std::map<std::string, int> g_commands;
 std::set<std::string> g_loadedScripts;
 std::string g_currentMapName;
+bool g_dispatchingMapEnd = false;
 
 const char* ENTITY_META = "Gunmod.Entity";
 const char* VECTOR_META = "Gunmod.Vector";
@@ -1098,7 +1099,10 @@ int ResourcePrecacheSound(lua_State* L)
 
 int GameGetMapName(lua_State* L)
 {
-    lua_pushstring(L, gpGlobals ? STRING(gpGlobals->mapname) : "");
+    if (g_dispatchingMapEnd)
+        lua_pushstring(L, g_currentMapName.c_str());
+    else
+        lua_pushstring(L, gpGlobals ? STRING(gpGlobals->mapname) : "");
     return 1;
 }
 
@@ -1518,6 +1522,7 @@ extern "C" void GunmodLuaRuntime_Shutdown(void)
     g_commands.clear();
     g_loadedScripts.clear();
     g_currentMapName.clear();
+    g_dispatchingMapEnd = false;
     g_hookBudgetStack.clear();
     g_instructionBudget = 0;
     g_thinkerIndex = 0;
@@ -1656,7 +1661,11 @@ extern "C" void GunmodLuaRuntime_Tick(void)
         if (!mapName.empty() && mapName != g_currentMapName)
         {
             if (!g_currentMapName.empty())
+            {
+                g_dispatchingMapEnd = true;
                 GunmodLuaRuntime_EmitHook("OnMapEnd", nullptr, nullptr, 0.0f);
+                g_dispatchingMapEnd = false;
+            }
             ClearTimers();
             g_currentMapName = mapName;
             GunmodLuaRuntime_EmitHook("OnMapStart", nullptr, nullptr, 0.0f);
