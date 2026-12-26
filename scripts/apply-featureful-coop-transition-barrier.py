@@ -131,6 +131,9 @@ void CChangeLevel::CoopBarrierThink( void )
 
 	if( totalPlayers > 0 && readyPlayers >= totalPlayers )
 	{
+		// Refresh the snapshots at the actual transition boundary so late
+		// pickups and ammunition changes made while teammates gather are kept.
+		GunmodBot::GunmodBot_CaptureCoopLoadouts();
 		m_bGunmodCoopBarrierCommitted = true;
 		SetThink( NULL );
 		CBaseEntity *pActivator = m_hActivator;
