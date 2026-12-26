@@ -833,7 +833,7 @@ int HookRun(lua_State* L)
         lua_rawgeti(L, LUA_REGISTRYINDEX, *it);
         for (int arg = 0; arg < argumentCount; ++arg)
             lua_pushvalue(L, arg + 2);
-        if (lua_pcall(L, argumentCount, 1, 0) != LUA_OK)
+        if (ProtectedCall(L, argumentCount, 1, 0) != LUA_OK)
         {
             ALERT(at_console, "[Gunmod Lua] hook '%s': %s\n", name.c_str(), lua_tostring(L, -1));
             lua_pop(L, 1);
@@ -888,7 +888,7 @@ int EventEmit(lua_State* L)
     {
         lua_rawgeti(L, LUA_REGISTRYINDEX, *it);
         if (lua_isnoneornil(L, 2)) lua_pushnil(L); else lua_pushvalue(L, 2);
-        if (lua_pcall(L, 1, 0, 0) != LUA_OK)
+        if (ProtectedCall(L, 1, 0, 0) != LUA_OK)
         {
             ALERT(at_console, "[Gunmod Lua] event '%s': %s\n", name.c_str(), lua_tostring(L, -1));
             lua_pop(L, 1);
@@ -1028,7 +1028,7 @@ void GunmodLua_CommandDispatch(void)
         lua_rawseti(g_lua, -2, i);
     }
     lua_pushstring(g_lua, CMD_ARGS());
-    if (lua_pcall(g_lua, 2, 0, 0) != LUA_OK)
+    if (ProtectedCall(g_lua, 2, 0, 0) != LUA_OK)
     {
         ALERT(at_console, "[Gunmod Lua] command '%s': %s\n",
               commandName ? commandName : "", lua_tostring(g_lua, -1));
@@ -1242,7 +1242,7 @@ bool CallLuaFunction(int callbackRef, const char* label,
     PushEntity(g_lua, other);
     lua_pushnumber(g_lua, value);
     lua_pushinteger(g_lua, mode);
-    if (lua_pcall(g_lua, 4, 0, 0) != LUA_OK)
+    if (ProtectedCall(g_lua, 4, 0, 0) != LUA_OK)
     {
         ALERT(at_console, "[Gunmod Lua] %s: %s\n",
               label ? label : "callback", lua_tostring(g_lua, -1));
@@ -1316,7 +1316,7 @@ void TickTimers()
         const std::string timerName = it->second.name;
         lua_rawgeti(g_lua, LUA_REGISTRYINDEX, callback);
         lua_pushstring(g_lua, timerName.c_str());
-        if (lua_pcall(g_lua, 1, 0, 0) != LUA_OK)
+        if (ProtectedCall(g_lua, 1, 0, 0) != LUA_OK)
         {
             ALERT(at_console, "[Gunmod Lua] timer '%s': %s\n",
                   timerName.c_str(), lua_tostring(g_lua, -1));
@@ -1430,7 +1430,7 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
         lua_pop(g_lua, 1);
         return 0;
     }
-    if (lua_pcall(g_lua, 0, 0, 0) != LUA_OK)
+    if (ProtectedCall(g_lua, 0, 0, 0) != LUA_OK)
     {
         ALERT(at_console, "[Gunmod Lua] runtime error in %s: %s\n",
               path.c_str(), lua_tostring(g_lua, -1));
@@ -1477,7 +1477,7 @@ extern "C" int GunmodLuaRuntime_CallEntity(const char* classname, const char* ca
     PushEntity(g_lua, other);
     lua_pushnumber(g_lua, value);
     lua_pushinteger(g_lua, mode);
-    if (lua_pcall(g_lua, 4, 0, 0) != LUA_OK)
+    if (ProtectedCall(g_lua, 4, 0, 0) != LUA_OK)
     {
         ALERT(at_console, "[Gunmod Lua] %s.%s: %s\n",
               classname, callback, lua_tostring(g_lua, -1));
@@ -1503,7 +1503,7 @@ extern "C" void GunmodLuaRuntime_EmitHook(const char* name, edict_t* self,
         PushEntity(g_lua, self);
         PushEntity(g_lua, other);
         lua_pushnumber(g_lua, value);
-        if (lua_pcall(g_lua, 3, 0, 0) != LUA_OK)
+        if (ProtectedCall(g_lua, 3, 0, 0) != LUA_OK)
         {
             ALERT(at_console, "[Gunmod Lua] hook %s: %s\n", name, lua_tostring(g_lua, -1));
             lua_pop(g_lua, 1);
