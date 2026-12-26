@@ -100,6 +100,7 @@ public:
         const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
         if (!definition || definition->type != "item" ||
             definition->model.empty() ||
+            (definition->itemEffect == "ammo" && !CBasePlayerWeapon::GetAmmoType(definition->ammoType.c_str())) ||
             (definition->itemEffect == "health" && (!definition->hasPickupHealth || definition->pickupHealth <= 0.0f)) ||
             (definition->itemEffect == "armor" && (!definition->hasPickupArmor || definition->pickupArmor <= 0.0f)) ||
             (definition->itemEffect == "ammo" && (definition->ammoType.empty() || !definition->hasPickupAmmoAmount || definition->pickupAmmoAmount <= 0)) ||
