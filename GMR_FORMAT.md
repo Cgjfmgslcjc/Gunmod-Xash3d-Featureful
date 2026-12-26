@@ -93,6 +93,32 @@ new entity lifetime. The pair prevents edict-slot reuse from confusing replay.
 A file without END! is an interrupted recording. A future reader can still
 scan complete FRAM chunks up to the last complete chunk.
 
+
+## Reference timeline reconstruction
+
+`tools/gmr_playback.py` provides the first seekable playback layer used to
+validate the Launcher-side renderer contract. It loads the compact frame index,
+reads only the two snapshots surrounding a requested server time, and returns
+a render-ready entity list.
+
+- Entity identity is the pair (edict index, edict serial).
+- Position, velocity, view angles, animation frame/rate, and selected render
+  values are interpolated between adjacent snapshots.
+- Angle interpolation follows the shortest path across the 0/360-degree seam.
+- Discrete properties such as model, sequence, skin, effects, and entity
+  references remain from the preceding snapshot until the next sample.
+- Newly created entities appear at their first recorded sample. Entities
+  absent from the next sample remain until that sample boundary.
+- Interpolation is disabled across map transitions.
+- Only two decoded frames are cached, so seeking a long recording does not
+  accumulate every decoded entity snapshot in memory.
+
+This is a reference reconstruction layer, not yet the Android Launcher UI or
+the final offline renderer. The renderer still needs to resolve model and map
+resources, draw GoldSrc BSP/studio/sprite content, and export frames to a video
+encoder. It must consume the reconstructed scene without invoking live Bot AI
+or physics.
+
 ## Fidelity boundary
 
 Version 1 records server edict state and the animation/render fields exposed
