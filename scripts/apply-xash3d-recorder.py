@@ -56,7 +56,12 @@ static void Android_RecorderSubmitTexture(unsigned int texture, int width, int h
 #endif
 
 """
-    append_once(ref_common, anchor, "\n" + declaration, "Android_RecorderIsActive", "ref_common declarations")
+    replace_once(
+        ref_common,
+        anchor,
+        declaration + anchor,
+        "ref_common declarations",
+    )
     append_once(
         ref_common,
         "\tR_GetWindowHandle,\n\tR_GetSpriteFrame,",

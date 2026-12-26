@@ -34,6 +34,7 @@ typedef EGLBoolean (EGLAPIENTRYP PFN_XASH_EGL_PRESENTATION_TIME)(EGLDisplay, EGL
 
 static qboolean s_requested;
 static qboolean s_active;
+static char s_requestedName[128];
 static AMediaCodec *s_videoCodec;
 static AMediaMuxer *s_muxer;
 static ANativeWindow *s_inputWindow;
@@ -398,6 +399,9 @@ static void Recorder_Start_f(void)
         Con_Printf("Recorder: recording is already active or pending.\n");
         return;
     }
+    s_requestedName[0] = '\0';
+    if (Cmd_Argc() > 1 && Cmd_Argv(1))
+        snprintf(s_requestedName, sizeof(s_requestedName), "%s", Cmd_Argv(1));
     s_requested = true;
     Con_Printf("Recorder: waiting for the next rendered frame to initialize H.264 encoding.\n");
 }
@@ -447,8 +451,7 @@ void Android_RecorderSubmitTexture(unsigned int texture, int width, int height)
 
     if (!s_active)
     {
-        const char *name = (Cmd_Argc() > 1) ? Cmd_Argv(1) : NULL;
-        if (!Recorder_CreateEncoder(width, height, name))
+        if (!Recorder_CreateEncoder(width, height, s_requestedName[0] ? s_requestedName : NULL))
         {
             Recorder_DestroyEncoder();
             Con_Printf("Recorder: failed to initialize video encoder.\n");
