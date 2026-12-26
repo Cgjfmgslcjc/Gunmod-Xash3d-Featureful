@@ -435,6 +435,85 @@ int EntitySetAngles(lua_State* L)
     return 0;
 }
 
+int EntityGetMins(lua_State* L)
+{
+    PushVector(L, CheckEntity(L, 1)->pev->mins);
+    return 1;
+}
+
+int EntityGetMaxs(lua_State* L)
+{
+    PushVector(L, CheckEntity(L, 1)->pev->maxs);
+    return 1;
+}
+
+int EntitySetSize(lua_State* L)
+{
+    CBaseEntity* entity = CheckEntity(L, 1);
+    UTIL_SetSize(entity->pev, ReadVector(L, 2), ReadVector(L, 3));
+    return 0;
+}
+
+int EntityGetGravity(lua_State* L)
+{
+    lua_pushnumber(L, CheckEntity(L, 1)->pev->gravity);
+    return 1;
+}
+
+int EntitySetGravity(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->gravity = static_cast<float>(luaL_checknumber(L, 2));
+    return 0;
+}
+
+int EntityGetFriction(lua_State* L)
+{
+    lua_pushnumber(L, CheckEntity(L, 1)->pev->friction);
+    return 1;
+}
+
+int EntitySetFriction(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->friction = static_cast<float>(luaL_checknumber(L, 2));
+    return 0;
+}
+
+int EntityGetRenderMode(lua_State* L)
+{
+    lua_pushinteger(L, CheckEntity(L, 1)->pev->rendermode);
+    return 1;
+}
+
+int EntitySetRenderMode(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->rendermode = static_cast<int>(luaL_checkinteger(L, 2));
+    return 0;
+}
+
+int EntityGetRenderAmount(lua_State* L)
+{
+    lua_pushnumber(L, CheckEntity(L, 1)->pev->renderamt);
+    return 1;
+}
+
+int EntitySetRenderAmount(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->renderamt = static_cast<float>(luaL_checknumber(L, 2));
+    return 0;
+}
+
+int EntityGetRenderColor(lua_State* L)
+{
+    PushVector(L, CheckEntity(L, 1)->pev->rendercolor);
+    return 1;
+}
+
+int EntitySetRenderColor(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->rendercolor = ReadVector(L, 2);
+    return 0;
+}
+
 int EntityGetVelocity(lua_State* L)
 {
     PushVector(L, CheckEntity(L, 1)->pev->velocity);
@@ -1554,8 +1633,15 @@ void RegisterMetatables(lua_State* L)
             {"GetClassname", EntityGetClassname}, {"GetModel", EntityGetModel},
             {"SetModel", EntitySetModel}, {"GetOrigin", EntityGetOrigin},
             {"SetOrigin", EntitySetOrigin}, {"GetAngles", EntityGetAngles},
-            {"SetAngles", EntitySetAngles}, {"GetVelocity", EntityGetVelocity},
+            {"SetAngles", EntitySetAngles},
+            {"GetMins", EntityGetMins}, {"GetMaxs", EntityGetMaxs}, {"SetSize", EntitySetSize},
+            {"GetVelocity", EntityGetVelocity},
             {"SetVelocity", EntitySetVelocity}, {"AddVelocity", EntityAddVelocity},
+            {"GetGravity", EntityGetGravity}, {"SetGravity", EntitySetGravity},
+            {"GetFriction", EntityGetFriction}, {"SetFriction", EntitySetFriction},
+            {"GetRenderMode", EntityGetRenderMode}, {"SetRenderMode", EntitySetRenderMode},
+            {"GetRenderAmount", EntityGetRenderAmount}, {"SetRenderAmount", EntitySetRenderAmount},
+            {"GetRenderColor", EntityGetRenderColor}, {"SetRenderColor", EntitySetRenderColor},
             {"GetHealth", EntityGetHealth}, {"SetHealth", EntitySetHealth},
             {"GetMaxHealth", EntityGetMaxHealth}, {"SetMaxHealth", EntitySetMaxHealth},
             {"GetFlags", EntityGetFlags}, {"SetFlags", EntitySetFlags},
