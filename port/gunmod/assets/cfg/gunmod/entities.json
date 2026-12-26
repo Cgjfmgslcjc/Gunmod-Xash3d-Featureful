@@ -28,5 +28,10 @@
     "model": "models/w_9mmclip.mdl",
     "ammo_type": "9mm",
     "ammo_amount": 17
+  },
+  {
+    "classname": "gm_mp5_alias_json",
+    "type": "weapon",
+    "weapon_base": "weapon_9mmAR"
   }
 ]
