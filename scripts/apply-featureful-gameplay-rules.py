@@ -67,8 +67,8 @@ void Gunmod_RestoreTransitionRules()
         return;
 
     gpGlobals->coop = g_bGunmodTransitionCoop ? 1 : 0;
-    CVAR_SET("coop", g_bGunmodTransitionCoop ? "1" : "0");
-    CVAR_SET("mp_allowmonsters", g_bGunmodTransitionAllowMonsters ? "1" : "0");
+    CVAR_SET_STRING("coop", g_bGunmodTransitionCoop ? "1" : "0");
+    CVAR_SET_STRING("mp_allowmonsters", g_bGunmodTransitionAllowMonsters ? "1" : "0");
     g_bGunmodTransitionRulesPending = false;
 }
 #endif
