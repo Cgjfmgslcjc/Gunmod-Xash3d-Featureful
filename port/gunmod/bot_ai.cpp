@@ -461,6 +461,138 @@ cvar_t gm_bot_hobby_spawn_chance = {"gm_bot_hobby_spawn_chance", "20", FCVAR_SER
 cvar_t gm_bot_panic_fall = {"gm_bot_panic_fall", "1", FCVAR_SERVER};
 cvar_t gm_bot_panic_chance = {"gm_bot_panic_chance", "0.18", FCVAR_SERVER};
 cvar_t gm_bot_chat_language = {"gm_bot_chat_language", "0", FCVAR_SERVER};
+cvar_t gm_bot_separation = {"gm_bot_separation", "1", FCVAR_SERVER};
+cvar_t gm_bot_separation_distance = {"gm_bot_separation_distance", "104", FCVAR_SERVER};
+
+struct BotLoadoutWeaponSnapshot {
+    char classname[64];
+    int clip;
+};
+
+struct BotLoadoutSnapshot {
+    bool valid;
+    int weaponCount;
+    BotLoadoutWeaponSnapshot weapons[MAX_WEAPONS];
+    int ammo[MAX_AMMO_TYPES];
+    char activeWeapon[64];
+    bool longJump;
+};
+
+BotLoadoutSnapshot g_botLoadouts[MAX_GUNMOD_BOTS] = {};
+
+void CaptureBotLoadout(int slot, CBasePlayer* player) {
+    if (slot < 0 || slot >= MAX_GUNMOD_BOTS || !player)
+        return;
+
+    BotLoadoutSnapshot& snapshot = g_botLoadouts[slot];
+    snapshot = {};
+    for (int i = 0; i < MAX_WEAPONS; ++i) {
+        CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[i];
+        if (!weapon || !weapon->pev || !weapon->pev->classname ||
+            snapshot.weaponCount >= MAX_WEAPONS)
+            continue;
+        const char* classname = STRING(weapon->pev->classname);
+        if (!classname || !classname[0])
+            continue;
+        BotLoadoutWeaponSnapshot& saved = snapshot.weapons[snapshot.weaponCount++];
+        std::snprintf(saved.classname, sizeof(saved.classname), "%s", classname);
+        saved.clip = weapon->m_iClip;
+        if (weapon == player->m_pActiveItem)
+            std::snprintf(snapshot.activeWeapon, sizeof(snapshot.activeWeapon), "%s", classname);
+    }
+    std::memcpy(snapshot.ammo, player->m_rgAmmo, sizeof(snapshot.ammo));
+    snapshot.longJump = player->m_fLongJump;
+    snapshot.valid = true;
+}
+
+bool RestoreBotLoadout(int slot, CBasePlayer* player) {
+    if (slot < 0 || slot >= MAX_GUNMOD_BOTS || !player ||
+        !g_botLoadouts[slot].valid)
+        return false;
+
+    BotLoadoutSnapshot& snapshot = g_botLoadouts[slot];
+    player->RemoveAllWeapons();
+    player->RemoveAllAmmo();
+    for (int i = 0; i < snapshot.weaponCount; ++i) {
+        const BotLoadoutWeaponSnapshot& saved = snapshot.weapons[i];
+        if (!saved.classname[0])
+            continue;
+        player->GiveNamedItem(saved.classname);
+        CBasePlayerWeapon* restored = player->GetWeaponByName(saved.classname);
+        if (restored) {
+            restored->m_iClip = saved.clip;
+            restored->m_iClientClip = -1;
+        }
+    }
+    std::memcpy(player->m_rgAmmo, snapshot.ammo, sizeof(snapshot.ammo));
+    player->m_fLongJump = snapshot.longJump;
+    if (snapshot.activeWeapon[0] &&
+        player->HasNamedPlayerItem(snapshot.activeWeapon))
+        player->SelectItem(snapshot.activeWeapon);
+    else
+        player->SwitchToBestWeapon();
+
+    snapshot.valid = false;
+    return true;
+}
+
+void ApplyBotSeparation(BotState& state, float& forwardMove,
+                        float& sideMove, const Vector& viewAngles) {
+    if (!g_pGameRules || !g_pGameRules->IsCoOp() ||
+        CVAR_GET_FLOAT("gm_bot_separation") == 0.0f ||
+        !state.entity || state.entity->free)
+        return;
+
+    const float radius = ClampFloat(
+        CVAR_GET_FLOAT("gm_bot_separation_distance"), 48.0f, 192.0f);
+    Vector separation = g_vecZero;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        const edict_t* other = g_bots[i].entity;
+        if (!other || other == state.entity || other->free ||
+            !other->pvPrivateData || !(other->v.flags & FL_FAKECLIENT) ||
+            other->v.deadflag != DEAD_NO || other->v.health <= 0.0f ||
+            std::fabs(other->v.origin.z - state.entity->v.origin.z) > 64.0f)
+            continue;
+
+        Vector away = state.entity->v.origin - other->v.origin;
+        away.z = 0.0f;
+        const float distance = std::sqrt(away.x * away.x + away.y * away.y);
+        if (distance >= radius)
+            continue;
+
+        if (distance < 0.5f) {
+            const int selfIndex = g_engfuncs.pfnIndexOfEdict
+                ? g_engfuncs.pfnIndexOfEdict(state.entity) : 1;
+            const int otherIndex = g_engfuncs.pfnIndexOfEdict
+                ? g_engfuncs.pfnIndexOfEdict(const_cast<edict_t*>(other)) : 2;
+            const float sign = selfIndex < otherIndex ? 1.0f : -1.0f;
+            away = Vector(sign, (selfIndex & 1) ? 0.35f : -0.35f, 0.0f);
+        } else {
+            away = away * (1.0f / distance);
+        }
+
+        const float weight = (radius - distance) / radius;
+        separation = separation + away * weight;
+    }
+
+    const float magnitude = std::sqrt(
+        separation.x * separation.x + separation.y * separation.y);
+    if (magnitude < 0.01f)
+        return;
+
+    separation = separation * (1.0f / magnitude);
+    const float force = ClampFloat(magnitude, 0.0f, 1.0f) * 150.0f;
+    const float yaw = viewAngles.y * 0.01745329252f;
+    const float forwardSeparation =
+        std::cos(yaw) * separation.x + std::sin(yaw) * separation.y;
+    const float sideSeparation =
+        std::sin(yaw) * separation.x - std::cos(yaw) * separation.y;
+
+    forwardMove = ClampFloat(forwardMove + forwardSeparation * force,
+        -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
+    sideMove = ClampFloat(sideMove + sideSeparation * force,
+        -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
+}
 
 void Print(const char* message) {
     if (g_engfuncs.pfnServerPrint)
@@ -883,6 +1015,9 @@ bool CreateBot(const char* requestedName) {
 
     ResetState(g_bots[slot], entity);
     AssignBotHobby(g_bots[slot], player);
+    // If this FakeClient was recreated after a Co-op level transition,
+    // restore its previous inventory instead of keeping a newly assigned hobby loadout.
+    RestoreBotLoadout(slot, player);
     char message[96];
     std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d).\n", name, slot + 1);
     Print(message);
@@ -4693,6 +4828,11 @@ void ThinkBot(BotState& state, float now) {
         state.chatCommandMode &= ~32; // one jump pulse, not a multi-second held jump
     }
 
+    // Keep Co-op bots from collapsing into the same position while following
+    // the same human route. Explicit hold orders still take precedence.
+    if (movementOrder != 1)
+        ApplyBotSeparation(state, forwardMove, sideMove, viewAngles);
+
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
     g_engfuncs.pfnRunPlayerMove(bot, angles,
         ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
@@ -5120,6 +5260,20 @@ void GunmodBot_RegisterCommands() {
     CVAR_REGISTER(&gm_bot_panic_fall);
     CVAR_REGISTER(&gm_bot_panic_chance);
     CVAR_REGISTER(&gm_bot_chat_language);
+    CVAR_REGISTER(&gm_bot_separation);
+    CVAR_REGISTER(&gm_bot_separation_distance);
+}
+
+void GunmodBot_CaptureCoopLoadouts() {
+    if (!g_pGameRules || !g_pGameRules->IsCoOp())
+        return;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        edict_t* bot = g_bots[i].entity;
+        if (!IsLiveFakeClient(bot))
+            continue;
+        CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+        CaptureBotLoadout(i, player);
+    }
 }
 
 void GunmodBot_Think() {
@@ -5137,6 +5291,15 @@ void GunmodBot_Think() {
         std::memset(g_botPlayerModels, 0, sizeof(g_botPlayerModels));
         g_botPlayerModelsScanned = false;
         g_botPlayerModelsNextScanTime = now;
+        // Some Xash3D transitions retain FakeClients; others recreate them.
+        // Restore retained bots here, while CreateBot handles recreated slots.
+        for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+            edict_t* bot = g_bots[i].entity;
+            if (IsLiveFakeClient(bot)) {
+                CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+                RestoreBotLoadout(i, player);
+            }
+        }
     }
 
     // Scan after the current map's VFS state is established. Empty or early
