@@ -56,6 +56,7 @@ Supported behavior callback names:
 | `touch` | `self, other, 0, 0` | Dynamic prop/entity and generic NPC |
 | `use` | `self, activator, value, useType` | Dynamic prop/entity and generic NPC |
 | `remove` | `self, nil, 0, 0` | All dynamic adapters: prop/entity, item, NPC and weapon |
+| `take_damage` | `self, attacker, damage, damageType` | Dynamic prop/entity and NPC; notification before native damage is applied |
 | `killed` | `self, attacker, 0, gibMode` | Dynamic prop/entity and NPC |
 | `pickup` | `self, player, 0, 0` | Dynamic item, after a successful pickup |
 | `primary_attack` | `self, owner, 0, 0` | Dynamic configurable-weapon alias |
@@ -203,12 +204,12 @@ For hooks emitted by C++, callbacks receive `self, other, value` (unused argumen
 C++-emitted hooks currently include:
 
 - `OnMapPrecache`, `OnMapStart`, `OnMapEnd`
-- `OnEntitySpawn`, `OnEntityThink`, `OnEntityTouch`, `OnEntityUse`, `OnEntityRemoved`, `OnEntityKilled`
+- `OnEntitySpawn`, `OnEntityThink`, `OnEntityTouch`, `OnEntityUse`, `OnEntityTakeDamage`, `OnEntityRemoved`, `OnEntityKilled`
 - `OnPlayerSpawn`, `OnPlayerDeath`
 - `OnPlayerPickup` for dynamic items, `OnItemPickup`, `OnWeaponPickup`, `OnAmmoPickup`
 - `OnWeaponFire` for dynamic weapon aliases; `value` is `0` for primary and `1` for secondary attack dispatch.
 
-Some player and pickup events are emitted through Gunmod's existing Co-op/server extension callbacks; this is not yet a universal hook into every native Featureful entity. There is not yet a universal `OnEntityTakeDamage`, `OnPlayerJoin` or `OnPlayerLeave` hook; `OnEntityKilled` currently covers dynamic props/entities and dynamic NPCs.
+Some player and pickup events are emitted through Gunmod's existing Co-op/server extension callbacks; this is not yet a universal hook into every native Featureful entity. `OnEntityTakeDamage` currently covers dynamic props/entities and dynamic NPCs, not every native Featureful entity. There is not yet a universal `OnPlayerJoin` or `OnPlayerLeave` hook; `OnEntityKilled` currently covers dynamic props/entities and dynamic NPCs.
 
 ### Timer
 
