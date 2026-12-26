@@ -215,3 +215,43 @@ workflow runs the reader tests before building the ARM64 GameDLL.
 
 These playback and export modules are Launcher-side work. They must not add
 GMR-specific code to Xash3D or alter its upstream source/submodule pin.
+
+
+## Xash3D renderer bridge investigation (pinned FWGS 0.21)
+
+The launcher currently starts the separately installed engine through an explicit
+component intent targeting `su.xash.engine.XashActivity`. The pinned Android
+activity extends SDLActivity and loads the native `SDL2` and `xash`
+libraries. Its launch contract is startup-oriented (game directory, game
+library directory, argv, package name, environment); it does not expose a
+runtime scene submission or off-screen render API to the calling launcher.
+
+The pinned engine renderer interface is an internal engine/ref-dll boundary:
+`ref_api.h` defines `REFAPI` / `GetRefAPI`, and the render callback table
+receives engine-built view-pass data. This is not a public Java/JNI API for
+submitting arbitrary entity snapshots. The Android backend obtains its JNI
+activity from SDL's current activity. Merely adding a SurfaceView to the
+launcher, or loading the renderer library by name, therefore does not provide
+a valid way to initialize the engine, load a map/resources, populate its
+client entity state, or invoke a render frame.
+
+Consequently, the current separate-process launcher architecture cannot
+directly pass `GmrPlayback.Scene` objects into the existing Xash3D renderer.
+A valid bridge must first establish an engine-owned rendering session in the
+same process as the caller (including SDL lifecycle, native engine state,
+filesystem/game resource setup, and render-thread ownership), or use a
+supported playback input that the existing engine already understands. The
+pinned source currently inspected does not supply a public standalone scene
+renderer entry point. No speculative JNI calls or fake renderer surface are
+introduced here.
+
+Constraints retained:
+- Do not modify the pinned Xash3D source/submodule or Featureful client library.
+- Do not claim that GmrPlayback currently produces pixels; it reconstructs
+  data-level scenes only.
+- Do not treat the external XashActivity as an embedded renderer.
+- Before implementation, the next investigation is whether a GMR-to-native-demo
+  adapter can faithfully synthesize the existing demo/network input from the
+  captured server edict fields. This must be validated against the pinned
+  protocol and GMR schema; missing clientdata, resources, transient events,
+  and presentation state may make a faithful conversion impossible.
