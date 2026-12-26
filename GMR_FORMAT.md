@@ -118,11 +118,12 @@ scan complete FRAM chunks up to the last complete chunk.
 GMR indexing, time seeking, entity identity, and interpolation rules. It is
 not the production renderer and is not intended to be embedded as a second
 renderer in the Launcher. The production GMR parser and playback controller
-belong in the Xash3D client engine. It should load the compact frame index,
-read only the snapshots surrounding the requested elapsed time, and supply
-entity states to the existing Xash3D client scene pipeline. Its seek clock is accumulated frame time from the
-start of the recording, not gpGlobals->time: GoldSrc server time can reset when
-a new map is loaded. The original per-frame server_time is still retained as metadata for debugging
+belong in the Launcher. It should load a compact frame index, read only the
+snapshots surrounding the requested elapsed time, and convert them into scene
+state for the Launcher's existing Xash3D-source rendering surface. Its seek
+clock is accumulated frame time from the start of the recording, not
+gpGlobals->time: GoldSrc server time can reset when a new map is loaded. The
+original per-frame server_time is still retained as metadata for debugging
 and map-local timing.
 
 - Entity identity is the pair (edict index, edict serial).
@@ -138,10 +139,11 @@ and map-local timing.
   accumulate every decoded entity snapshot in memory.
 
 This reference layer does not draw anything. The production implementation
-will be an engine-side GMR playback adapter in the pinned Xash3D source. It
-will construct the client frame and entity states, then pass them through
-Xash3D's existing client frame processing and scene assembly. It must not
-invoke live server physics, Bot AI, or entity think functions.
+will be a Launcher-side GMR playback adapter. It reconstructs recorded entity
+state at a requested elapsed timestamp and provides the resulting scene to
+the Launcher's existing Xash3D-source rendering surface. It must not invoke
+live server physics, Bot AI, or entity think functions, and it must not add
+recording-specific hooks or code to the Xash3D engine.
 
 ## Fidelity boundary
 
