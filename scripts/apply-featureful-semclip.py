@@ -42,11 +42,14 @@ def transform(source: str) -> str:
         anchor = '#include "extdll.h"'
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate CBaseEntity header declaration anchor")
-        declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n#endif"
+        declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n#endif"
         if DECL not in source:
             source = source.replace(anchor, anchor + declarations, 1)
-        elif COOP_DECL not in source:
-            source = source.replace(DECL, DECL + "\n" + COOP_DECL, 1)
+        else:
+            if COOP_DECL not in source:
+                source = source.replace(DECL, DECL + "\n" + COOP_DECL, 1)
+            if COOP_PLAYER_DECL not in source:
+                source = source.replace(DECL, DECL + "\n" + COOP_PLAYER_DECL, 1)
     return source
 
 def main() -> int:
