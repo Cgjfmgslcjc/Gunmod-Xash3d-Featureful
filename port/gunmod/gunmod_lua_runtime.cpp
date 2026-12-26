@@ -683,6 +683,8 @@ int EntityRemove(lua_State* L)
 int EntityCreate(lua_State* L)
 {
     const char* classname = luaL_checkstring(L, 1);
+    if (!classname[0] || std::strlen(classname) > 63)
+        return luaL_error(L, "entity classname must contain 1 to 63 characters");
     const Vector origin = ReadVector(L, 2);
     const Vector angles = ReadVector(L, 3);
     edict_t* owner = lua_isnoneornil(L, 4) ? nullptr : CheckEntity(L, 4)->edict();
@@ -728,6 +730,42 @@ int EntityFindAllByClass(lua_State* L)
         PushEntity(L, ent);
         lua_rawseti(L, -2, index++);
         ent = FIND_ENTITY_BY_CLASSNAME(ent, classname);
+    }
+    return 1;
+}
+
+int EntityFindAllByTargetname(lua_State* L)
+{
+    const char* targetname = luaL_checkstring(L, 1);
+    lua_newtable(L);
+    int index = 1;
+    CBaseEntity* entity = UTIL_FindEntityByString(nullptr, "targetname", targetname);
+    while (entity)
+    {
+        PushEntity(L, entity);
+        lua_rawseti(L, -2, index++);
+        entity = UTIL_FindEntityByString(entity, "targetname", targetname);
+    }
+    return 1;
+}
+
+int EntityFindInSphere(lua_State* L)
+{
+    const Vector center = ReadVector(L, 1);
+    const float radius = CheckFiniteNumber(L, 2);
+    if (radius <= 0.0f || radius > 8192.0f)
+        return luaL_error(L, "sphere radius must be greater than zero and no more than 8192 units");
+    const char* classname = luaL_optstring(L, 3, nullptr);
+    lua_newtable(L);
+    int index = 1;
+    CBaseEntity* entity = nullptr;
+    while ((entity = UTIL_FindEntityInSphere(entity, center, radius)) != nullptr)
+    {
+        if (!classname || FStrEq(STRING(entity->pev->classname), classname))
+        {
+            PushEntity(L, entity);
+            lua_rawseti(L, -2, index++);
+        }
     }
     return 1;
 }
@@ -1819,7 +1857,8 @@ void RegisterAPI(lua_State* L)
     static const luaL_Reg entityApi[] = {
         {"Create", EntityCreate}, {"GetByIndex", EntityGetByIndex},
         {"FindByClass", EntityFindByClass}, {"FindAllByClass", EntityFindAllByClass},
-        {"FindByTargetname", EntityFindByTargetname}, {"RegisterBehavior", RegisterBehavior},
+        {"FindByTargetname", EntityFindByTargetname}, {"FindAllByTargetname", EntityFindAllByTargetname},
+        {"FindInSphere", EntityFindInSphere}, {"RegisterBehavior", RegisterBehavior},
         {"RegisterDefinition", EntityRegisterDefinition},
         {nullptr, nullptr}
     };
