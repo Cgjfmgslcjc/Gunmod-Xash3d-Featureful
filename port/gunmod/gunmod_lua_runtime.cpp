@@ -1113,6 +1113,22 @@ int RegisterBehavior(lua_State* L)
     return 1;
 }
 
+int RemoveBehavior(lua_State* L)
+{
+    const char* classname = luaL_checkstring(L, 1);
+    std::map<std::string, int>::iterator found = g_behaviors.find(classname);
+    if (found == g_behaviors.end())
+    {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    luaL_unref(L, LUA_REGISTRYINDEX, found->second);
+    g_behaviors.erase(found);
+    g_behaviorHasThink.erase(classname);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
 int PlayerGetByIndex(lua_State* L)
 {
     const int index = static_cast<int>(luaL_checkinteger(L, 1));
@@ -1947,6 +1963,21 @@ int CommandRegister(lua_State* L)
     return 1;
 }
 
+int CommandRemove(lua_State* L)
+{
+    const char* name = luaL_checkstring(L, 1);
+    std::map<std::string, int>::iterator found = g_commands.find(name);
+    if (found == g_commands.end())
+    {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    luaL_unref(L, LUA_REGISTRYINDEX, found->second);
+    g_commands.erase(found);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
 int PhysicsIsAvailable(lua_State* L)
 {
     lua_pushboolean(L, 0);
@@ -2040,6 +2071,7 @@ void RegisterAPI(lua_State* L)
         {"FindByClass", EntityFindByClass}, {"FindAllByClass", EntityFindAllByClass},
         {"FindByTargetname", EntityFindByTargetname}, {"FindAllByTargetname", EntityFindAllByTargetname},
         {"FindInSphere", EntityFindInSphere}, {"RegisterBehavior", RegisterBehavior},
+        {"RemoveBehavior", RemoveBehavior},
         {"RegisterDefinition", EntityRegisterDefinition},
         {nullptr, nullptr}
     };
@@ -2144,7 +2176,7 @@ void RegisterAPI(lua_State* L)
     SetModule(L, "Game", gameApi);
 
     static const luaL_Reg commandApi[] = {
-        {"Register", CommandRegister}, {nullptr, nullptr}
+        {"Register", CommandRegister}, {"Remove", CommandRemove}, {nullptr, nullptr}
     };
     SetModule(L, "Command", commandApi);
 
