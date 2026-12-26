@@ -224,6 +224,8 @@ Vector ReadVector(lua_State* L, int index, const Vector& fallback = Vector(0, 0,
     if (lua_isnoneornil(L, index))
         return fallback;
     LuaVector* value = CheckVector(L, index);
+    if (!std::isfinite(value->x) || !std::isfinite(value->y) || !std::isfinite(value->z))
+        luaL_error(L, "vector components must be finite numbers");
     return Vector(value->x, value->y, value->z);
 }
 
@@ -267,6 +269,8 @@ int VectorCreate(lua_State* L)
     const float x = static_cast<float>(luaL_optnumber(L, 1, 0));
     const float y = static_cast<float>(luaL_optnumber(L, 2, 0));
     const float z = static_cast<float>(luaL_optnumber(L, 3, 0));
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+        return luaL_error(L, "vector components must be finite numbers");
     PushVector(L, Vector(x, y, z));
     return 1;
 }
@@ -1161,13 +1165,19 @@ int WeaponSetNextSecondaryAttack(lua_State* L)
 int WeaponFireBullets(lua_State* L)
 {
     CBaseEntity* shooter = CheckEntity(L, 1);
-    const unsigned int count = static_cast<unsigned int>(luaL_checkinteger(L, 2));
+    const lua_Integer requestedCount = luaL_checkinteger(L, 2);
+    if (requestedCount < 1 || requestedCount > 32)
+        return luaL_error(L, "bullet count must be between 1 and 32");
     const Vector source = ReadVector(L, 3);
     const Vector direction = ReadVector(L, 4);
     const Vector spread = ReadVector(L, 5);
     const float distance = static_cast<float>(luaL_checknumber(L, 6));
     const float damage = static_cast<float>(luaL_checknumber(L, 7));
-    shooter->FireBullets(count, source, direction, spread, distance, damage, 4, shooter->pev);
+    if (!std::isfinite(distance) || distance <= 0.0f ||
+        !std::isfinite(damage) || damage < 0.0f)
+        return luaL_error(L, "bullet distance and damage must be finite and non-negative");
+    shooter->FireBullets(static_cast<unsigned int>(requestedCount), source, direction, spread,
+                         distance, damage, 4, shooter->pev);
     return 0;
 }
 
@@ -1206,6 +1216,8 @@ int TraceHull(lua_State* L)
     const Vector start = ReadVector(L, 1);
     const Vector end = ReadVector(L, 2);
     const int hull = static_cast<int>(luaL_checkinteger(L, 3));
+    if (hull < 0 || hull > 3)
+        return luaL_error(L, "hull number must be between 0 and 3");
     edict_t* ignore = lua_isnoneornil(L, 4) ? nullptr : CheckEntity(L, 4)->edict();
     TraceResult trace;
     TRACE_HULL(start, end, 0, hull, ignore, &trace);
