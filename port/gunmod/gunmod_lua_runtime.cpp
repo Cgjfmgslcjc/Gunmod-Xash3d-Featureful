@@ -244,7 +244,7 @@ int LuaPrint(lua_State* L)
     const int count = lua_gettop(L);
     for (int i = 1; i <= count && used + 2 < sizeof(line); ++i)
     {
-        if (i > 1) line[used++] = '\\t';
+        if (i > 1) line[used++] = '\t';
         size_t length = 0;
         const char* text = lua_tolstring(L, i, &length);
         if (!text)
@@ -257,8 +257,8 @@ int LuaPrint(lua_State* L)
         std::memcpy(line + used, text, copyLength);
         used += copyLength;
     }
-    line[used] = '\\0';
-    ALERT(at_console, "[Gunmod Lua] %s\\n", line);
+    line[used] = '\0';
+    ALERT(at_console, "[Gunmod Lua] %s\n", line);
     return 0;
 }
 
@@ -1071,7 +1071,7 @@ void AddHook(const std::string& name, const std::string& id, int callback)
     if (list.size() >= 256)
     {
         luaL_unref(g_lua, LUA_REGISTRYINDEX, callback);
-        ALERT(at_console, "[Gunmod Lua] hook '%s' reached the 256-listener limit\\n", name.c_str());
+        ALERT(at_console, "[Gunmod Lua] hook '%s' reached the 256-listener limit\n", name.c_str());
         return;
     }
     LuaHook hook;
