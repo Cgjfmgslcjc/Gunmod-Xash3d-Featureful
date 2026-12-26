@@ -958,6 +958,18 @@ int WeaponSetNextPrimaryAttack(lua_State* L)
     return 0;
 }
 
+int WeaponGetNextSecondaryAttack(lua_State* L)
+{
+    lua_pushnumber(L, CheckWeapon(L, 1)->m_flNextSecondaryAttack);
+    return 1;
+}
+
+int WeaponSetNextSecondaryAttack(lua_State* L)
+{
+    CheckWeapon(L, 1)->m_flNextSecondaryAttack = static_cast<float>(luaL_checknumber(L, 2));
+    return 0;
+}
+
 int WeaponFireBullets(lua_State* L)
 {
     CBaseEntity* shooter = CheckEntity(L, 1);
@@ -1479,6 +1491,8 @@ void RegisterAPI(lua_State* L)
         {"GetClip", WeaponGetClip}, {"SetClip", WeaponSetClip},
         {"GetNextPrimaryAttack", WeaponGetNextPrimaryAttack},
         {"SetNextPrimaryAttack", WeaponSetNextPrimaryAttack},
+        {"GetNextSecondaryAttack", WeaponGetNextSecondaryAttack},
+        {"SetNextSecondaryAttack", WeaponSetNextSecondaryAttack},
         {"FireBullets", WeaponFireBullets}, {nullptr, nullptr}
     };
     SetModule(L, "Weapon", weaponApi);
