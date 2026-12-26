@@ -885,15 +885,15 @@ int TimerSimple(lua_State* L)
     const float delay = std::max(0.01f, static_cast<float>(luaL_checknumber(L, 1)));
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const std::string name = std::string("__simple_") + std::to_string(++g_simpleTimerId);
-    lua_pushstring(L, name.c_str());
-    lua_pushnumber(L, delay);
-    lua_pushinteger(L, 1);
     lua_pushvalue(L, 2);
-    lua_replace(L, 1);
-    lua_replace(L, 2);
-    lua_replace(L, 3);
-    lua_replace(L, 4);
-    return TimerCreate(L);
+    LuaTimer timer;
+    timer.name = name;
+    timer.callback = luaL_ref(L, LUA_REGISTRYINDEX);
+    timer.interval = delay;
+    timer.nextTime = gpGlobals ? gpGlobals->time + delay : delay;
+    timer.remaining = 1;
+    g_timers[name] = timer;
+    return 0;
 }
 
 int ConfigGet(lua_State* L)
@@ -1265,7 +1265,6 @@ void TickTimers()
             ALERT(at_console, "[Gunmod Lua] timer '%s': %s\n",
                   timerName.c_str(), lua_tostring(g_lua, -1));
             lua_pop(g_lua, 1);
-            TimerRemove(nullptr);
             it = g_timers.find(*name);
             if (it != g_timers.end())
             {
@@ -1349,7 +1348,7 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
         ALERT(at_console, "[Gunmod Lua] rejected unsafe script path '%s'\n", relativePath);
         return 0;
     }
-    if (path.compare(0, 14, "scripts/gunmod/") != 0)
+    if (path.compare(0, 15, "scripts/gunmod/") != 0)
         path = std::string("scripts/gunmod/") + path;
 
     if (g_loadedScripts.find(path) != g_loadedScripts.end())
