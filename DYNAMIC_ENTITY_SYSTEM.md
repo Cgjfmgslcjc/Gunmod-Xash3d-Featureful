@@ -129,6 +129,46 @@ The implementation must first prove a server-DLL-only route for intercepting and
 
 If the existing ABI cannot route unknown classnames, the safe fallback is a registered generic classname (for example `gunmod_script_entity`) with the desired dynamic classname carried as a KeyValue. This fallback still supports dynamic definitions and behavior, but maps must use the generic factory classname unless an existing server-side dispatch hook is found. Do not claim arbitrary map classname support until tested.
 
+## Current implementation snapshot
+
+The first server-only runtime slice is now present:
+
+- `GunmodEntityRegistry` stores string classnames and dynamic IDs independently of edict indices and Featureful weapon IDs.
+- CFG and flat JSON object/array parsers are implemented.
+- The server VFS loader reads `cfg/gunmod/entities.cfg` and `cfg/gunmod/entities.json` during the world-precache path.
+- `gunmod_script_entity` is the registered generic map entity factory. Maps specify the dynamic definition with the `gm_classname` key.
+- The factory currently applies a model, physical BBOX/TOSS behavior and optional health. Its dynamic ID is stored in the instance's `pev->iuser4`.
+- The example definition is packaged from `port/gunmod/assets/cfg/gunmod/entities.cfg`.
+
+Example map entity:
+
+```
+{
+    "classname" "gunmod_script_entity"
+    "gm_classname" "gm_example_crate"
+    "origin" "0 0 64"
+}
+```
+
+Example config:
+
+```cfg
+entity gm_example_crate
+{
+    type prop
+    model models/xash/barrel_brown.mdl
+    health 0
+}
+```
+
+Important current limitations:
+
+- CFG/JSON parsing currently recognizes `classname`, `type`, `base`, `model`/`model_world`, `script`, `id` and `health`. Unsupported properties fail instead of being silently ignored.
+- The first factory only implements generic physical entities. The `type` field is metadata at this stage; weapon, item and NPC adapters are not implemented yet.
+- Lua runtime, callbacks, inheritance resolution, hot reload, and automated parser/runtime tests are not implemented yet.
+- Arbitrary map classnames are not supported. Use `gunmod_script_entity` plus `gm_classname` until a server-DLL-only dispatch mechanism is proven.
+- This is source integration, not a verified Android build or in-game test.
+
 ## Delivery phases
 
 1. Audit the existing server DLL lifecycle, entity dispatch and Featureful weapon factory APIs. Document the exact supported interception point.
