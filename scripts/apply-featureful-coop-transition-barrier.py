@@ -9,6 +9,14 @@ void GunmodCoop_BeginTransitionObserver(CBasePlayer* player);
 bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
 void GunmodCoop_KeepTransitionObserverOrigins();
 void GunmodCoop_CaptureTransitionPositions(const char* landmarkName);
+bool GunmodCoop_IsHumanClient(CBasePlayer* player);
+void GunmodCoop_StartTransitionVote(const char* mapName);
+bool GunmodCoop_TransitionVoteActive();
+bool GunmodCoop_TransitionVotePassed();
+bool GunmodCoop_TransitionVoteExpired();
+void GunmodCoop_CancelTransitionVote();
+void GunmodCoop_CompleteTransitionVote();
+bool GunmodCoop_GetForcedNextMap(char* output, int outputSize);
 namespace GunmodBot { void GunmodBot_CaptureCoopLoadouts(); }
 #endif
 """
@@ -97,10 +105,14 @@ void CChangeLevel::CoopBarrierThink( void )
 	for( int i = 1; i <= gpGlobals->maxClients; ++i )
 	{
 		CBasePlayer *pPlayer = static_cast<CBasePlayer*>( UTIL_PlayerByIndex( i ) );
-		if( !pPlayer || !pPlayer->pev || pPlayer->pev->deadflag != DEAD_NO || !pPlayer->IsAlive() )
+		if( !pPlayer || !GunmodCoop_IsHumanClient( pPlayer ) )
 			continue;
-
 		++totalPlayers;
+		if( pPlayer->pev->deadflag != DEAD_NO || !pPlayer->IsAlive() )
+		{
+			++readyPlayers;
+			continue;
+		}
 		if( GunmodCoop_IsTransitionObserver( pPlayer ) )
 		{
 			++readyPlayers;
@@ -132,9 +144,36 @@ void CChangeLevel::CoopBarrierThink( void )
 
 	if( totalPlayers > 0 && readyPlayers >= totalPlayers )
 	{
-		// Refresh the snapshots at the actual transition boundary so late
-		// pickups and ammunition changes made while teammates gather are kept.
+		char forcedMap[32] = {};
+		const bool forcedByAdmin = GunmodCoop_GetForcedNextMap( forcedMap, sizeof(forcedMap) );
+		if( forcedByAdmin )
+			strncpy( m_szMapName, forcedMap, sizeof(m_szMapName) - 1 );
+		else
+		{
+			if( !GunmodCoop_TransitionVoteActive() )
+				GunmodCoop_StartTransitionVote( m_szMapName );
+			if( GunmodCoop_TransitionVoteExpired() )
+			{
+				GunmodCoop_CancelTransitionVote();
+				g_pGunmodCoopPendingChangeLevel = NULL;
+				g_iGunmodCoopPendingChangeLevelSerial = 0;
+				SetThink( NULL );
+				for( int i=1; i<=gpGlobals->maxClients; ++i )
+				{
+					CBasePlayer *p = static_cast<CBasePlayer*>( UTIL_PlayerByIndex(i) );
+					if( p && GunmodCoop_IsHumanClient(p) )
+						ClientPrint( p->pev, HUD_PRINTTALK, "下一关投票未通过，已取消切图。\n" );
+				}
+				return;
+			}
+			if( !GunmodCoop_TransitionVotePassed() )
+			{
+				pev->nextthink = gpGlobals->time + 0.1f;
+				return;
+			}
+		}
 		GunmodBot::GunmodBot_CaptureCoopLoadouts();
+		GunmodCoop_CompleteTransitionVote();
 		m_bGunmodCoopBarrierCommitted = true;
 		SetThink( NULL );
 		CBaseEntity *pActivator = m_hActivator;

@@ -89,6 +89,21 @@ void GunmodCoopDistributeToLivingTeammates(CBasePlayer* source, GivePickup giveP
     }
     g_bGunmodCoopDistributingPickup = false;
 }
+struct GunmodCoopDynamicSpawnPoint { edict_t* playerEdict; int serialNumber; bool valid; Vector origin; };
+struct GunmodCoopJoinedPlayer { edict_t* playerEdict; int serialNumber; bool firstSpawnProcessed; };
+struct GunmodCoopQueuedSpawn { bool active; Vector origin; };
+struct GunmodCoopOverlapState { bool active; edict_t* playerEdict; int serialNumber; int originalSolid; };
+struct GunmodCoopTransitionVoteState { bool active; float deadline; char mapName[32]; int votes[33]; };
+GunmodCoopDynamicSpawnPoint g_GunmodCoopSpawnPoints[33] = {};
+GunmodCoopJoinedPlayer g_GunmodCoopJoinedPlayers[33] = {};
+GunmodCoopQueuedSpawn g_GunmodCoopQueuedSpawns[33] = {};
+GunmodCoopOverlapState g_GunmodCoopOverlap[33] = {};
+GunmodCoopTransitionVoteState g_GunmodCoopTransitionVote = {};
+char g_szGunmodCoopSessionMap[32] = {};
+float g_flGunmodCoopMapStartTime = -1.0f;
+float g_flGunmodCoopNextSpawnUpdate = 0.0f;
+char g_szGunmodCoopForcedNextMap[32] = {};
+
 struct GunmodCoopTransitionObserverState
 {
     bool active;
@@ -129,6 +144,11 @@ bool GunmodCoopTransitionStateMatches(CBasePlayer* player, const GunmodCoopTrans
 
 void GunmodCoopEnsureCheckpointMap();
 bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index);
+void GunmodCoopEnsureSessionClock();
+bool GunmodCoopFindSafeSpawn(CBasePlayer* target, Vector& outOrigin);
+void GunmodCoopUpdateSpawnPoints();
+void GunmodCoopUpdateOverlapCollision();
+bool GunmodCoopIsHuman(CBasePlayer* player);
 extern int g_iGunmodCoopPendingCheckpoint[33];
 } 
 
@@ -172,7 +192,7 @@ void GunmodCoop_BeginTransitionObserver(CBasePlayer* player)
     player->pev->solid = SOLID_NOT;
     player->pev->takedamage = DAMAGE_NO;
     player->pev->movetype = MOVETYPE_NONE;
-    player->pev->effects |= EF_NODRAW;
+    player->pev->effects &= ~EF_NODRAW;
     player->m_flNextObserverInput = 0.0f;
     player->Observer_SetMode(OBS_IN_EYE);
     UTIL_SetOrigin(player->pev, state.origin);
@@ -247,6 +267,10 @@ void GunmodCoop_EndTransitionObserver(CBasePlayer* player)
     player->m_iObserverWeapon = state.observerWeapon;
     player->m_flNextObserverInput = state.nextObserverInput;
     player->m_hObserverTarget = 0;
+    const int oi=GunmodCoopPlayerIndex(player);
+    if(oi>0&&oi<(int)ARRAYSIZE(g_GunmodCoopOverlap)){
+        GunmodCoopOverlapState&ov=g_GunmodCoopOverlap[oi];ov.active=true;ov.playerEdict=player->edict();ov.serialNumber=player->edict()->serialnumber;ov.originalSolid=state.solid;
+    }
     state.active = false;
 }
 
@@ -272,7 +296,7 @@ void GunmodCoop_CaptureTransitionPositions(const char* landmarkName)
     for (int i = 1; i <= gpGlobals->maxClients && i < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions); ++i)
     {
         CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-        if (!player || !player->pev || player->pev->deadflag != DEAD_NO || !player->IsAlive())
+        if (!player || !player->pev || ((player->pev->deadflag != DEAD_NO || !player->IsAlive()) && !GunmodCoop_IsTransitionObserver(player)))
             continue;
         GunmodCoopTransitionPosition& state = g_GunmodCoopTransitionPositions[i];
         state.active = true;
@@ -338,14 +362,32 @@ void GunmodCoop_ApplyTransitionPosition(CBasePlayer* player)
     }
 }
 
+void GunmodCoop_Think()
+{
+    if(!gpGlobals||!GunmodCoopCanShare())return;
+    GunmodCoopEnsureSessionClock();GunmodCoopUpdateSpawnPoints();GunmodCoopUpdateOverlapCollision();GunmodCoop_KeepTransitionObserverOrigins();
+}
+
 // Regrant the shared weapon set after a teammate respawns or joins.
 void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
 {
     if (!player)
         return;
 
+    GunmodCoopEnsureSessionClock();
     GunmodCoop_EndTransitionObserver(player);
     GunmodCoop_ApplyTransitionPosition(player);
+    const int spawnIndex=GunmodCoopPlayerIndex(player);
+    if(spawnIndex>0&&spawnIndex<(int)ARRAYSIZE(g_GunmodCoopJoinedPlayers)){
+        GunmodCoopJoinedPlayer&joined=g_GunmodCoopJoinedPlayers[spawnIndex];
+        if(joined.playerEdict!=player->edict()||joined.serialNumber!=player->edict()->serialnumber){joined.playerEdict=player->edict();joined.serialNumber=player->edict()->serialnumber;joined.firstSpawnProcessed=false;}
+        if(!joined.firstSpawnProcessed){joined.firstSpawnProcessed=true;if(gpGlobals->time-g_flGunmodCoopMapStartTime>3.0f){
+            player->StartObserver(player->pev->origin,player->pev->angles);
+            ClientPrint(player->pev,HUD_PRINTCENTER,"Late join: use coop_players, then coop_spawn <player slot> to join the team.\n");return;}}
+        GunmodCoopQueuedSpawn&queued=g_GunmodCoopQueuedSpawns[spawnIndex];
+        if(queued.active){UTIL_SetOrigin(player->pev,queued.origin);player->pev->velocity=g_vecZero;player->pev->fixangle=1;queued.active=false;
+            GunmodCoopOverlapState&ov=g_GunmodCoopOverlap[spawnIndex];ov.active=true;ov.playerEdict=player->edict();ov.serialNumber=player->edict()->serialnumber;ov.originalSolid=SOLID_SLIDEBOX;}
+    }
     if (!GunmodCoopCanShare())
         return;
 
@@ -493,6 +535,61 @@ void GunmodCoopEnsureCheckpointMap()
     strncpy(g_szGunmodCoopCheckpointMap, mapName, sizeof(g_szGunmodCoopCheckpointMap) - 1);
 }
 
+void GunmodCoopEnsureSessionClock()
+{
+    if (!gpGlobals) return;
+    const char* mapName=STRING(gpGlobals->mapname); if(!mapName)mapName="";
+    if(strcmp(g_szGunmodCoopSessionMap,mapName)!=0||g_flGunmodCoopMapStartTime<0.0f||gpGlobals->time<g_flGunmodCoopMapStartTime){
+        strncpy(g_szGunmodCoopSessionMap,mapName,sizeof(g_szGunmodCoopSessionMap)-1);
+        g_flGunmodCoopMapStartTime=gpGlobals->time;g_flGunmodCoopNextSpawnUpdate=0.0f;
+        memset(g_GunmodCoopJoinedPlayers,0,sizeof(g_GunmodCoopJoinedPlayers));
+        memset(g_GunmodCoopSpawnPoints,0,sizeof(g_GunmodCoopSpawnPoints));
+        memset(g_GunmodCoopQueuedSpawns,0,sizeof(g_GunmodCoopQueuedSpawns));
+        memset(g_GunmodCoopOverlap,0,sizeof(g_GunmodCoopOverlap));
+    }
+}
+bool GunmodCoopIsHuman(CBasePlayer*p){return p&&p->pev&&!(p->pev->flags&FL_FAKECLIENT);}
+bool GunmodCoopFindSafeSpawn(CBasePlayer*target,Vector&out)
+{
+    if(!target||!target->pev||!target->IsAlive()||target->IsObserver())return false;
+    static const float d[8][2]={{1,0},{.7071f,.7071f},{0,1},{-.7071f,.7071f},{-1,0},{-.7071f,-.7071f},{0,-1},{.7071f,-.7071f}};
+    TraceResult ground,hull;
+    for(int ring=0;ring<2;++ring)for(int i=0;i<8;++i){
+        float radius=ring?112.0f:64.0f;
+        Vector candidate=target->pev->origin+Vector(d[i][0]*radius,d[i][1]*radius,0);
+        UTIL_TraceLine(candidate+Vector(0,0,64),candidate-Vector(0,0,128),ignore_monsters,dont_ignore_glass,target->edict(),&ground);
+        if(ground.flFraction>=1.0f||ground.vecPlaneNormal.z<0.70f||ground.fStartSolid||ground.fAllSolid)continue;
+        Vector spot=ground.vecEndPos+Vector(0,0,1);
+        UTIL_TraceHull(spot,spot,dont_ignore_monsters,human_hull,target->edict(),&hull);
+        if(hull.fStartSolid||hull.fAllSolid)continue;
+        out=spot;return true;
+    }
+    return false;
+}
+void GunmodCoopUpdateSpawnPoints()
+{
+    if(!GunmodCoopCanShare()||!gpGlobals||gpGlobals->time<g_flGunmodCoopNextSpawnUpdate)return;
+    g_flGunmodCoopNextSpawnUpdate=gpGlobals->time+.25f;
+    for(int i=1;i<=gpGlobals->maxClients&&i<(int)ARRAYSIZE(g_GunmodCoopSpawnPoints);++i){
+        CBasePlayer*t=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));GunmodCoopDynamicSpawnPoint&p=g_GunmodCoopSpawnPoints[i];
+        if(!t||!t->pev||!t->IsAlive()||t->IsObserver()||t->pev->deadflag!=DEAD_NO){p.valid=false;p.playerEdict=t?t->edict():NULL;p.serialNumber=t?t->edict()->serialnumber:0;continue;}
+        p.playerEdict=t->edict();p.serialNumber=t->edict()->serialnumber;p.valid=GunmodCoopFindSafeSpawn(t,p.origin);
+    }
+}
+void GunmodCoopUpdateOverlapCollision()
+{
+    if(!GunmodCoopCanShare()||!gpGlobals)return;
+    for(int i=1;i<=gpGlobals->maxClients&&i<(int)ARRAYSIZE(g_GunmodCoopOverlap);++i){
+        GunmodCoopOverlapState&st=g_GunmodCoopOverlap[i];if(!st.active)continue;
+        CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if(!p||p->edict()!=st.playerEdict||p->edict()->serialnumber!=st.serialNumber||!p->IsAlive()||p->IsObserver()){st.active=false;continue;}
+        bool overlap=false;Vector amin=p->pev->origin+p->pev->mins,amax=p->pev->origin+p->pev->maxs;
+        for(int j=1;j<=gpGlobals->maxClients;++j){if(j==i)continue;CBasePlayer*q=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(j));if(!q||!q->pev||!q->IsAlive()||q->IsObserver())continue;
+            Vector bmin=q->pev->origin+q->pev->mins,bmax=q->pev->origin+q->pev->maxs;
+            if(amin.x<bmax.x&&amax.x>bmin.x&&amin.y<bmax.y&&amax.y>bmin.y&&amin.z<bmax.z&&amax.z>bmin.z){overlap=true;break;}}
+        if(overlap)p->pev->solid=SOLID_NOT;else{p->pev->solid=st.originalSolid;st.active=false;}
+    }
+}
 bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
 {
     if (!player || !player->pev)
@@ -520,8 +617,9 @@ void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
         if (index > 0)
             g_GunmodCoopSpawnCollision[index].protectedUntil = 0.0f;
     }
-    if (!player || !GunmodCoopCanShare() || !GunmodRules_CoopCheckpointsEnabled())
-        return;
+    if (!player || !GunmodCoopCanShare()) return;
+    ClientPrint(player->pev, HUD_PRINTTALK, "你已死亡。输入 coop_players 查看存活队员，使用 coop_spawn <编号> 在其附近复活。\n");
+    if (!GunmodRules_CoopCheckpointsEnabled()) return;
 
     GunmodCoopEnsureCheckpointMap();
     const char* mapName = STRING(gpGlobals->mapname);
@@ -546,10 +644,81 @@ void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
 
 // Map-local checkpoints are deliberately separate from Featureful's
 // keepinventory transition save/restore system.
+bool GunmodCoop_IsHumanClient(CBasePlayer*p){return GunmodCoopIsHuman(p);}
+void GunmodCoop_StartTransitionVote(const char*map)
+{
+    if(!GunmodCoopCanShare()||!map||!map[0]||g_GunmodCoopTransitionVote.active)return;
+    g_GunmodCoopTransitionVote={};g_GunmodCoopTransitionVote.active=true;g_GunmodCoopTransitionVote.deadline=gpGlobals->time+20.0f;
+    strncpy(g_GunmodCoopTransitionVote.mapName,map,sizeof(g_GunmodCoopTransitionVote.mapName)-1);
+    for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(GunmodCoopIsHuman(p))
+        ClientPrint(p->pev,HUD_PRINTTALK,UTIL_VarArgs("下一关投票：%s。输入 coop_vote yes 或 coop_vote no（20秒）。\n",g_GunmodCoopTransitionVote.mapName));}
+}
+bool GunmodCoop_TransitionVoteActive(){return g_GunmodCoopTransitionVote.active;}
+bool GunmodCoop_TransitionVotePassed()
+{
+    if(!g_GunmodCoopTransitionVote.active||!gpGlobals)return false;int humans=0,yes=0;
+    for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(!GunmodCoopIsHuman(p))continue;++humans;if(g_GunmodCoopTransitionVote.votes[i]>0)++yes;}
+    return humans>0&&yes>=(humans*3+4)/5;
+}
+bool GunmodCoop_TransitionVoteExpired(){return g_GunmodCoopTransitionVote.active&&gpGlobals&&gpGlobals->time>=g_GunmodCoopTransitionVote.deadline;}
+void GunmodCoop_CancelTransitionVote()
+{
+    g_GunmodCoopTransitionVote.active=false;memset(g_GunmodCoopTransitionVote.votes,0,sizeof(g_GunmodCoopTransitionVote.votes));
+    for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(p&&GunmodCoop_IsTransitionObserver(p))GunmodCoop_EndTransitionObserver(p);}
+}
+void GunmodCoop_CompleteTransitionVote(){g_GunmodCoopTransitionVote.active=false;memset(g_GunmodCoopTransitionVote.votes,0,sizeof(g_GunmodCoopTransitionVote.votes));}
+bool GunmodCoop_GetForcedNextMap(char*out,int size)
+{
+    if(!out||size<=1||!g_szGunmodCoopForcedNextMap[0])return false;
+    strncpy(out,g_szGunmodCoopForcedNextMap,size-1);out[size-1]='\0';g_szGunmodCoopForcedNextMap[0]='\0';return true;
+}
+namespace {
+void GunmodCoop_ForceNextMapCommand()
+{
+    if(CMD_ARGC()!=2){ALERT(at_console,"Usage: coop_nextmap <mapname> (server console/RCON administrator)\n");return;}
+    const char*n=CMD_ARGV(1);size_t len=strlen(n);if(!len||len>=sizeof(g_szGunmodCoopForcedNextMap)){ALERT(at_console,"Invalid map name.\n");return;}
+    for(size_t i=0;i<len;++i){char x=n[i];if(!((x>='a'&&x<='z')||(x>='A'&&x<='Z')||(x>='0'&&x<='9')||x=='_'||x=='-')){ALERT(at_console,"Invalid map name.\n");return;}}
+    strncpy(g_szGunmodCoopForcedNextMap,n,sizeof(g_szGunmodCoopForcedNextMap)-1);
+    ALERT(at_console,"Co-op next map forced to %s; used after all humans are ready.\n",g_szGunmodCoopForcedNextMap);
+}
+}
+void GunmodCoop_RegisterCommands(){static bool done=false;if(done)return;done=true;g_engfuncs.pfnAddServerCommand("coop_nextmap",GunmodCoop_ForceNextMapCommand);}
+
 bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
 {
     if (!player || !command || !GunmodCoopCanShare())
         return false;
+
+    if(strcmp(command,"coop_players")==0){
+        ClientPrint(player->pev,HUD_PRINTTALK,"Co-op 玩家列表（编号为客户端槽位）：\n");int count=0;
+        for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*t=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(!t||!t->pev||!t->IsAlive()||t->IsObserver())continue;++count;
+            const char*n=STRING(t->pev->netname);const GunmodCoopDynamicSpawnPoint&p=g_GunmodCoopSpawnPoints[i];
+            ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("%d: %s%s\n",i,n?n:"Player",p.valid&&p.playerEdict==t->edict()&&p.serialNumber==t->edict()->serialnumber?" [可复活]":" [暂无安全复活点]"));}
+        if(!count)ClientPrint(player->pev,HUD_PRINTTALK,"当前没有可观战或复活的队员。\n");
+        ClientPrint(player->pev,HUD_PRINTTALK,"观战：coop_watch <编号>；在其附近复活：coop_spawn <编号>。\n");return true;
+    }
+    if(strcmp(command,"coop_watch")==0){
+        int id=CMD_ARGC()>1?atoi(CMD_ARGV(1)):0;CBasePlayer*t=id>0&&id<=gpGlobals->maxClients?static_cast<CBasePlayer*>(UTIL_PlayerByIndex(id)):NULL;
+        if(!player->IsObserver()||!t||t==player||!t->IsAlive()||t->IsObserver()){ClientPrint(player->pev,HUD_PRINTTALK,"无效观战目标，请先使用 coop_players。\n");return true;}
+        player->m_hObserverTarget=t;player->Observer_SetMode(OBS_IN_EYE);ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在观战：%s\n",STRING(t->pev->netname)));return true;
+    }
+    if(strcmp(command,"coop_spawn")==0){
+        int id=CMD_ARGC()>1?atoi(CMD_ARGV(1)):0;CBasePlayer*t=id>0&&id<=gpGlobals->maxClients?static_cast<CBasePlayer*>(UTIL_PlayerByIndex(id)):NULL;
+        if(player->IsAlive()&&!player->IsObserver()){ClientPrint(player->pev,HUD_PRINTTALK,"你仍然存活，不能选择复活。\n");return true;}
+        if(!t||t==player||!t->IsAlive()||t->IsObserver()){ClientPrint(player->pev,HUD_PRINTTALK,"无效复活目标，请使用 coop_players。\n");return true;}
+        Vector spot;if(!GunmodCoopFindSafeSpawn(t,spot)){ClientPrint(player->pev,HUD_PRINTTALK,"该队员附近没有安全复活点，请选择其他队员。\n");return true;}
+        if(!g_pGameRules->FPlayerCanRespawn(player)||gpGlobals->time<g_pGameRules->FlPlayerSpawnTime(player)){ClientPrint(player->pev,HUD_PRINTTALK,"当前还不能复活，请稍后重试。\n");return true;}
+        int pi=GunmodCoopPlayerIndex(player);if(!pi)return true;g_GunmodCoopQueuedSpawns[pi].active=true;g_GunmodCoopQueuedSpawns[pi].origin=spot;
+        ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在队员 %s 附近复活。\n",STRING(t->pev->netname)));player->Spawn();return true;
+    }
+    if(strcmp(command,"coop_vote")==0){
+        if(!g_GunmodCoopTransitionVote.active){ClientPrint(player->pev,HUD_PRINTTALK,"当前没有进行中的下一关投票。\n");return true;}
+        if(!GunmodCoopIsHuman(player)){ClientPrint(player->pev,HUD_PRINTTALK,"Bot 不能参与投票。\n");return true;}
+        const char*x=CMD_ARGC()>1?CMD_ARGV(1):"";int v=(!strcmp(x,"yes")||!strcmp(x,"1"))?1:((!strcmp(x,"no")||!strcmp(x,"0"))?-1:0);
+        if(!v){ClientPrint(player->pev,HUD_PRINTTALK,"用法：coop_vote yes 或 coop_vote no。\n");return true;}
+        int pi=GunmodCoopPlayerIndex(player);if(pi)g_GunmodCoopTransitionVote.votes[pi]=v;
+        ClientPrint(player->pev,HUD_PRINTTALK,v>0?"已投赞成票。\n":"已投反对票。\n");return true;
+    }
 
     if (!GunmodRules_CoopCheckpointsEnabled())
     {
