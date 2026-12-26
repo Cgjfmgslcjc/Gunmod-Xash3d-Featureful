@@ -51,7 +51,7 @@ Supported behavior callback names:
 | Callback | Arguments | Current dispatch |
 |---|---|---|
 | `spawn` | `self, nil, 0, 0` | Dynamic prop/entity, item, NPC and weapon |
-| `think` | `self, nil, 0, 0` | Dynamic prop/entity; scheduled every 0.05 seconds |
+| `think` | `self, nil, 0, 0` | Dynamic prop/entity every 0.05 seconds; dynamic NPC before native monster Think |
 | `touch` | `self, other, 0, 0` | Dynamic prop/entity |
 | `use` | `self, activator, value, useType` | Dynamic prop/entity |
 | `remove` | `self, nil, 0, 0` | Dynamic prop/entity |
