@@ -178,6 +178,8 @@ Lua behavior is attached to a CFG/JSON dynamic weapon alias. Independent weapon 
 
 - `Damage.Generic`, `Damage.Bullet`, `Damage.Slash`, `Damage.Blast`, `Damage.Burn`, `Damage.Shock` and the other named GoldSrc damage/healing flags expose Featureful's numeric constants.
 - `UseType.Off`, `UseType.On`, `UseType.Set`, `UseType.Toggle` expose the engine use modes passed to NPC/entity callbacks.
+- `MoveType.None`, `MoveType.Walk`, `MoveType.Step`, `MoveType.Fly`, `MoveType.Toss`, `MoveType.Push`, `MoveType.NoClip`, `MoveType.Bounce`, `MoveType.Follow`, `MoveType.PushStep` and `MoveType.Compound` expose GoldSrc movement modes.
+- `Solid.Not`, `Solid.Trigger`, `Solid.BBox`, `Solid.SlideBox`, `Solid.BSP` and `Solid.Custom` expose GoldSrc solidity modes.
 
 ### Trace
 
