@@ -1043,12 +1043,16 @@ void AddHook(const std::string& name, const std::string& id, int callback)
     list.push_back(hook);
 }
 
-bool IsHookReferenceActive(const std::string& name, int callback)
+bool IsHookReferenceActive(const char* name, int callback)
 {
-    std::map<std::string, std::vector<LuaHook> >::const_iterator found = g_hooks.find(name);
-    if (found == g_hooks.end()) return false;
-    for (std::vector<LuaHook>::const_iterator it = found->second.begin(); it != found->second.end(); ++it)
-        if (it->callback == callback) return true;
+    for (std::map<std::string, std::vector<LuaHook> >::const_iterator found = g_hooks.begin();
+         found != g_hooks.end(); ++found)
+    {
+        if (found->first != name) continue;
+        for (std::vector<LuaHook>::const_iterator it = found->second.begin(); it != found->second.end(); ++it)
+            if (it->callback == callback) return true;
+        return false;
+    }
     return false;
 }
 
@@ -1106,7 +1110,7 @@ int HookRun(lua_State* L)
     const int argumentCount = lua_gettop(L) - 1;
     for (std::vector<int>::const_iterator it = callbacks.begin(); it != callbacks.end(); ++it)
     {
-        if (!IsHookReferenceActive(name, *it)) continue;
+        if (!IsHookReferenceActive(name.c_str(), *it)) continue;
         lua_rawgeti(L, LUA_REGISTRYINDEX, *it);
         for (int arg = 0; arg < argumentCount; ++arg)
             lua_pushvalue(L, arg + 2);
@@ -1853,15 +1857,16 @@ extern "C" void GunmodLuaRuntime_EmitHook(const char* name, edict_t* self,
     if (found == g_hooks.end()) return;
 
     if (!lua_checkstack(g_lua, 4)) return;
-    std::vector<int> callbacks;
-    for (std::vector<LuaHook>::const_iterator it = found->second.begin(); it != found->second.end(); ++it)
-        callbacks.push_back(it->callback);
+    int callbacks[256];
+    int callbackCount = 0;
+    for (std::vector<LuaHook>::const_iterator it = found->second.begin();
+         it != found->second.end() && callbackCount < 256; ++it)
+        callbacks[callbackCount++] = it->callback;
 
-    const std::string hookName = name;
-    for (std::vector<int>::const_iterator it = callbacks.begin(); it != callbacks.end(); ++it)
+    for (int i = 0; i < callbackCount; ++i)
     {
-        if (!IsHookReferenceActive(hookName, *it)) continue;
-        lua_rawgeti(g_lua, LUA_REGISTRYINDEX, *it);
+        if (!IsHookReferenceActive(name, callbacks[i])) continue;
+        lua_rawgeti(g_lua, LUA_REGISTRYINDEX, callbacks[i]);
         PushEntity(g_lua, self);
         PushEntity(g_lua, other);
         lua_pushnumber(g_lua, value);
