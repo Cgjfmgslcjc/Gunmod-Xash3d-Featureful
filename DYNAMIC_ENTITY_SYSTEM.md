@@ -6,8 +6,8 @@ Allow a game-resource addon to define new entity classnames and runtime type IDs
 
 Initial supported definition formats:
 
-- CFG: compact key/value definitions for ordinary weapons, items, props and NPC presets.
-- JSON: structured definitions suitable for tooling and nested properties.
+- CFG: compact key/value definitions for supported props, items and generic NPCs.
+- JSON: flat scalar definitions suitable for tooling. Nested properties are not implemented yet.
 - Lua: optional executable behavior callbacks for entities that need custom logic.
 
 All formats must feed one shared, validated runtime registry. File format adapters must not implement entity behavior independently.
@@ -141,7 +141,7 @@ The first server-only runtime slice is now present:
 - `GunmodEntityRegistry` stores string classnames and dynamic IDs independently of edict indices and Featureful weapon IDs.
 - CFG and flat JSON object/array parsers are implemented with strict syntax/value checks and transactional registration.
 - Registry storage now uses stable list nodes, so adding definitions does not invalidate previously returned definition pointers.
-- `base` inheritance is resolved at registration time, supports parents declared later in the same load, copies inherited type/model/script/health defaults, and rejects missing parents or cycles.
+- `base` inheritance is resolved at registration time, supports parents declared later in the same load, copies inherited type/model/script/health, bounds and item-effect defaults, and rejects missing parents or cycles.
 - The server VFS loader reads `cfg/gunmod/entities.cfg` and `cfg/gunmod/entities.json` during the world-precache path.
 - The generic adapter can now be instantiated for a registered dynamic classname through Xash3D's existing `SV_CreateEntity` callback. The original dynamic classname is retained in `pev->classname`; `gm_classname` remains an optional override for the legacy generic map classname.
 - The factory dispatches registered definitions to server-side adapters: physical BBOX/TOSS props, Featureful CItem pickups, and a generic CBaseMonster NPC. The dynamic ID is stored in the instance's `pev->iuser4`.
@@ -164,7 +164,7 @@ ent_create gm_example_crate
 
 `ent_create` requires `sv_enttools_enable 1` and accepts its normal key/value arguments. It reaches the same engine callback and Gunmod registry as map entity creation.
 
-The inventory `GiveNamedItem` path has a separate type guard: registered definitions of type `prop` or generic `entity` are rejected, so `give gm_example_crate` cannot create a crate at the player's origin or pretend that a prop is an inventory item. Dynamic `item` definitions support `item_effect health`, `armor`, and `ammo`. Health uses `pickup_health`; armor uses `pickup_armor`; ammo uses `ammo_type` and `ammo_amount`. Each effect only consumes the pickup when the player actually receives something (for example, a full-health player cannot consume a health pickup). `give gm_healthkit` uses Featureful's normal `GiveNamedItem` spawn-and-touch/use flow, so it immediately applies the effect. `ent_create gm_healthkit` instead leaves a normal touch/use pickup in the world. Dynamic `npc` definitions instantiate a server-side `CBaseMonster` adapter using the configured monster model, health and optional hull bounds. Dynamic `weapon` definitions are still rejected until a weapon adapter can reuse Featureful's weapon metadata and inventory lifecycle safely. Native Featureful classnames remain unaffected.
+The inventory `GiveNamedItem` path has a separate type guard: registered definitions of type `prop`, generic `entity` or `npc` are rejected, so `give gm_example_crate` cannot create a crate at the player's origin or pretend that a prop is an inventory item. Dynamic `item` definitions support `item_effect health`, `armor`, and `ammo`. Health uses `pickup_health`; armor uses `pickup_armor`; ammo uses `ammo_type` and `ammo_amount`. Each effect only consumes the pickup when the player actually receives something (for example, a full-health player cannot consume a health pickup). `give gm_healthkit` uses Featureful's normal `GiveNamedItem` spawn-and-touch/use flow, so it immediately applies the effect. `ent_create gm_healthkit` instead leaves a normal touch/use pickup in the world. Dynamic `npc` definitions instantiate a server-side `CBaseMonster` adapter using the configured monster model, health and optional hull bounds. Dynamic `weapon` definitions are still rejected until a weapon adapter can reuse Featureful's weapon metadata and inventory lifecycle safely. Native Featureful classnames remain unaffected.
 
 Example config:
 
@@ -211,6 +211,8 @@ entity gm_generic_scientist
 }
 ```
 
+The other supported pickup examples can be exercised with `give gm_armor_pickup`, `give gm_9mm_ammo`, or spawned in the world with `ent_create gm_armor_pickup` and `ent_create gm_9mm_ammo`. Generic NPCs are world entities and use `ent_create`, not `give`.
+
 The JSON example can be instantiated with the same generic classname and a different definition key:
 
 ```
@@ -228,7 +230,7 @@ Important current limitations:
 - CFG/JSON parsing currently recognizes `classname`, `type`, `base`, `model`/`model_world`, `script`, `id`, `health`, `mins`, `maxs`, `item_effect`, `pickup_health`, `pickup_armor`, `ammo_type` and `ammo_amount`. Bounds are three-component local-space vectors; both `mins` and `maxs` must be supplied together and each minimum must be smaller than its maximum. Health, armor and ammo items require their corresponding positive effect values and a model. NPCs require a monster model. Unsupported properties and unsupported entity types fail instead of being silently ignored.
 - The prop adapter now applies explicit collision bounds after setting the model. If a definition omits bounds, it uses a default box from `(-16, -16, 0)` to `(16, 16, 32)`, avoiding zero-sized collision hulls for studio models.
 - The dynamic adapter implements `prop`, generic `entity`, `item` effects for health/armor/ammo, and a generic `npc` based on Featureful's `CBaseMonster`. Item pickups use Featureful's normal touch/use, pickup, respawn and no-respawn-on-give behavior; health and armor use `TakeHealth` / `TakeArmor`, while ammo uses the native ammo registry and `GiveAmmo`. A generic dynamic NPC gets the base monster AI lifecycle but does not inherit the specialized behavior of `monster_scientist`, guards or other concrete NPC classes. Dynamic weapon adapters remain pending. Existing native NPC classnames continue to use the original native path.
-- Lua runtime, callbacks, hot reload, and automated parser/runtime tests are not implemented yet.
+- Dynamic weapon adapter, Lua runtime/callbacks, hot reload, and automated parser/runtime tests are not implemented yet.
 - JSON currently supports flat scalar objects only; nested objects/arrays and `\\uXXXX` string escapes are intentionally rejected.
 - Dynamic classnames are routed through Xash3D FWGS's existing `Server_GetPhysicsInterface` / `SV_CreateEntity` server-DLL callback. No engine source changes are required.
 - This is source integration, not a verified Android build or in-game test.
