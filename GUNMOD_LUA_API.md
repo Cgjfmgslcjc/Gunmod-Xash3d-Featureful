@@ -201,6 +201,7 @@ A repetition count of `0` repeats indefinitely. Timers are cleared when the map 
 
 - `Command.Register(name, function(args, rawArgs) ... end)` registers a server console command. Lua command names must start with `gm_` or `gunmod_` to avoid replacing built-in engine commands.
 - `Config.Get(cvarName)`, `Config.GetNumber(cvarName)`, `Config.Set(cvarName, value)` access existing engine CVars.
+- `Script.Load(relativePath)` loads another Lua file through the VFS under `scripts/gunmod/`; paths cannot escape that directory and each script loads only once.
 - `Resource.PrecacheModel(path)`, `Resource.PrecacheSound(path)` use the engine precache system. Call them during `OnMapPrecache` or script initialization before map entities are spawned.
 - `Game.GetMapName()`, `Game.GetTime()`, `Game.GetMaxPlayers()`, `Game.IsDedicated()`.
 
