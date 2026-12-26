@@ -607,7 +607,20 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
         if (classname) {
             player->GiveNamedItem(classname);
             GrantSpecialtyWeaponAmmo(player, classname);
-            player->SwitchToBestWeapon();
+            if (state.hobbyWeapon == BOT_HOBBY_GATEOFBABYLON) {
+                // Equip the specialty weapon directly. Its deliberately low
+                // native priority must not prevent the bot from trying it.
+                for (int i = 0; i < MAX_WEAPONS; ++i) {
+                    CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[i];
+                    if (weapon && weapon->pev && weapon->pev->classname &&
+                        !std::strcmp(STRING(weapon->pev->classname), classname)) {
+                        player->SwitchWeapon(weapon);
+                        break;
+                    }
+                }
+            } else {
+                player->SwitchToBestWeapon();
+            }
         }
     }
 }
@@ -4426,13 +4439,21 @@ void ThinkBot(BotState& state, float now) {
         state.pendingDropTraversal == DropTraversal::KzChain;
     const bool plannedControlledDrop =
         state.pendingDropTraversal == DropTraversal::ControlledDrop;
-    const bool meaningfulFall = bot->v.velocity.z < -120.0f ||
+    const bool meaningfulFall =
         state.lastGroundedOrigin.z - bot->v.origin.z > 32.0f;
-    if (state.wasGrounded && !groundedAfterMove &&
+    const bool hasHorizontalIntent =
+        std::fabs(forwardMove) > 15.0f || std::fabs(sideMove) > 15.0f;
+    const bool leftGroundForDrop = state.wasGrounded && !groundedAfterMove &&
         (!(buttons & IN_JUMP) || plannedDropJump) &&
         (plannedDropJump || plannedControlledDrop || meaningfulFall) &&
-        (plannedDropJump || bot->v.velocity.z <= 1.0f) &&
-        (std::fabs(forwardMove) > 15.0f || std::fabs(sideMove) > 15.0f)) {
+        (plannedDropJump || bot->v.velocity.z <= 1.0f) && hasHorizontalIntent;
+    // Start tracking a normal walk-off only after the bot has actually fallen
+    // more than a short stair step. This avoids treating every descending
+    // stair tread as a dangerous fall.
+    const bool continuedOffEdge = !groundedAfterMove && !state.dropTracking &&
+        !state.wasGrounded && meaningfulFall && bot->v.velocity.z < -80.0f &&
+        hasHorizontalIntent;
+    if (leftGroundForDrop || continuedOffEdge) {
         state.dropTracking = true;
         state.dropStartTime = now;
         state.dropStartHealth = bot->v.health;
