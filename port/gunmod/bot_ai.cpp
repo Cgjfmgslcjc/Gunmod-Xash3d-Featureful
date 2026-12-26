@@ -117,6 +117,11 @@ struct BotState {
     float nextWeaponEvaluation;
     float nextElevatorScan;
     float elevatorWaitUntil;
+    float nextLadderScan;
+    float ladderDecisionUntil;
+    Vector ladderApproach;
+    int ladderDirection;
+    bool ladderSelected;
     edict_t* elevatorPlatform;
     float weaponTacticNextFire;
     float weaponTacticReleaseAt;
@@ -3553,6 +3558,148 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
     return true;
 }
 
+
+#ifndef CONTENTS_LADDER
+#define CONTENTS_LADDER -16
+#endif
+
+// Sample the GoldSrc ladder contents around a bot. Classic HL maps usually
+// encode ladders as world-brush contents rather than func_ladder entities.
+bool FindNearbyWorldLadder(edict_t* bot, Vector& approach, float& ladderMidZ) {
+    if (!bot)
+        return false;
+
+    static const float radii[] = {28.0f, 48.0f, 68.0f, 88.0f, 100.0f};
+    const float sampleZ = bot->v.origin.z + 36.0f;
+    float bestDistance = 1.0e30f;
+    bool found = false;
+    Vector bestSample(0, 0, 0);
+    Vector bestOutward(0, 0, 0);
+
+    for (int angleStep = 0; angleStep < 16; ++angleStep) {
+        const float angle = static_cast<float>(angleStep) * 22.5f *
+            0.01745329252f;
+        const Vector outward(std::cos(angle), std::sin(angle), 0.0f);
+        for (unsigned int ri = 0; ri < sizeof(radii) / sizeof(radii[0]); ++ri) {
+            const Vector sample = bot->v.origin + outward * radii[ri] +
+                Vector(0, 0, 36.0f);
+            if (UTIL_PointContents(sample) != CONTENTS_LADDER)
+                continue;
+            const float distance = radii[ri];
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestSample = sample;
+                bestOutward = outward;
+                found = true;
+            }
+        }
+    }
+
+    if (!found)
+        return false;
+
+    // Recover the ladder's vertical span at the sampled horizontal column so
+    // the direction decision is based on the ladder midpoint, not bot height.
+    float lowZ = bot->v.origin.z;
+    float highZ = bot->v.origin.z;
+    bool sawLadder = false;
+    for (float z = bot->v.origin.z - 512.0f;
+         z <= bot->v.origin.z + 512.0f; z += 16.0f) {
+        const Vector probe(bestSample.x, bestSample.y, z);
+        if (UTIL_PointContents(probe) == CONTENTS_LADDER) {
+            if (!sawLadder) {
+                lowZ = highZ = z;
+                sawLadder = true;
+            } else {
+                lowZ = std::min(lowZ, z);
+                highZ = std::max(highZ, z);
+            }
+        }
+    }
+    if (!sawLadder)
+        return false;
+
+    ladderMidZ = (lowZ + highZ) * 0.5f;
+    // Stop just outside the ladder volume, facing into it.
+    approach = Vector(bestSample.x, bestSample.y, bot->v.origin.z) -
+        bestOutward * 24.0f;
+    return true;
+}
+
+bool UpdateNearbyLadderTraversal(BotState& state, float now,
+    float& forwardMove, float& sideMove, unsigned short& buttons,
+    Vector& viewAngles) {
+    edict_t* bot = state.entity;
+    if (!bot)
+        return false;
+
+    // Once attached, keep the selected direction until the engine detaches
+    // the player at the top or bottom of the ladder.
+    if (bot->v.movetype == MOVETYPE_FLY) {
+        if (!state.ladderSelected)
+            state.ladderDirection = bot->v.velocity.z < -35.0f ? -1 : 1;
+        state.ladderSelected = true;
+        state.ladderDecisionUntil = now + 2.0f;
+        viewAngles.x = state.ladderDirection > 0 ? -45.0f : 45.0f;
+        viewAngles.y = state.yaw;
+        viewAngles.z = 0.0f;
+        forwardMove = state.ladderDirection > 0
+            ? BOT_MOVE_SPEED * 0.72f : -BOT_MOVE_SPEED * 0.72f;
+        sideMove = 0.0f;
+        buttons &= static_cast<unsigned short>(~(IN_BACK |
+            IN_MOVELEFT | IN_MOVERIGHT | IN_JUMP));
+        return true;
+    }
+
+    if (state.ladderSelected) {
+        if (now <= state.ladderDecisionUntil) {
+            Vector route = state.ladderApproach - bot->v.origin;
+            route.z = 0.0f;
+            const float distance = route.Length();
+            if (distance > 22.0f) {
+                const float yaw = std::atan2(route.y, route.x) * 57.29577951f;
+                state.yaw = NormalizeAngle(state.yaw +
+                    ClampFloat(NormalizeAngle(yaw - state.yaw), -24.0f, 24.0f));
+                viewAngles.x = 0.0f;
+                viewAngles.y = state.yaw;
+                viewAngles.z = 0.0f;
+                forwardMove = BOT_MOVE_SPEED * 0.62f;
+                sideMove = 0.0f;
+                return true;
+            }
+            // At the ladder foot/face: look along the ladder and try to attach.
+            viewAngles.x = state.ladderDirection > 0 ? -45.0f : 45.0f;
+            viewAngles.y = state.yaw;
+            viewAngles.z = 0.0f;
+            forwardMove = state.ladderDirection > 0
+                ? BOT_MOVE_SPEED * 0.62f : -BOT_MOVE_SPEED * 0.62f;
+            sideMove = 0.0f;
+            return true;
+        }
+        state.ladderSelected = false;
+        state.ladderDirection = 0;
+    }
+
+    if (now < state.nextLadderScan || !(bot->v.flags & FL_ONGROUND))
+        return false;
+    state.nextLadderScan = now + 0.65f;
+
+    Vector approach;
+    float ladderMidZ = 0.0f;
+    if (!FindNearbyWorldLadder(bot, approach, ladderMidZ))
+        return false;
+
+    // A ladder is an optional exploration route, not a mandatory detour.
+    if (g_engfuncs.pfnRandomLong(0, 1) == 0)
+        return false;
+
+    state.ladderSelected = true;
+    state.ladderDirection = bot->v.origin.z < ladderMidZ ? 1 : -1;
+    state.ladderApproach = approach;
+    state.ladderDecisionUntil = now + 7.0f;
+    return true;
+}
+
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
     if (!bot || bot->free || !bot->pvPrivateData) {
@@ -3708,7 +3855,9 @@ void ThinkBot(BotState& state, float now) {
         UpdatePickupMovement(state, player, now, forwardMove, sideMove, buttons, viewAngles);
     const bool pursuingElevator = !pursuingPickup &&
         UpdateElevatorButton(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    if (!pursuingPickup && !pursuingElevator) {
+    const bool pursuingNearbyLadder = !pursuingPickup && !pursuingElevator &&
+        UpdateNearbyLadderTraversal(state, now, forwardMove, sideMove, buttons, viewAngles);
+    if (!pursuingPickup && !pursuingElevator && !pursuingNearbyLadder) {
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
         if (state.enemy && !state.enemy->free && state.enemy->v.health > 0.0f &&
             state.enemy != state.chatTrackedEnemy) {
@@ -3724,20 +3873,20 @@ void ThinkBot(BotState& state, float now) {
 
     // Threat response overrides ordinary combat immediately. A rocket or
     // fast-moving physics barrel is more urgent than dealing damage.
-    const bool hazardAction = !pursuingPickup && !pursuingElevator &&
+    const bool hazardAction = !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder &&
         UpdateHazardResponse(state, player, now, forwardMove, sideMove, buttons, viewAngles);
     const bool crowbarAction = !state.portalStage && !pursuingPickup &&
-        !pursuingElevator && !hazardAction &&
+        !pursuingElevator && !pursuingNearbyLadder && !hazardAction &&
         UpdateCrowbarCombat(state, player, now, forwardMove, sideMove, buttons, viewAngles);
 
     // Super bots prioritize direct combat. Portal planning is deliberately
     // reserved for ordinary portal specialists so it cannot stall a super bot.
-    const bool portalAssaultAction = !superMode && !pursuingPickup && !pursuingElevator &&
+    const bool portalAssaultAction = !superMode && !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder &&
         !hazardAction && !crowbarAction &&
         UpdatePortalAssault(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    const bool gaussJumpAction = !pursuingPickup && !pursuingElevator && !hazardAction && !crowbarAction && !portalAssaultAction &&
+    const bool gaussJumpAction = !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder && !hazardAction && !crowbarAction && !portalAssaultAction &&
         UpdateGaussJump(state, player, now, buttons, viewAngles, forwardMove, sideMove);
-    if (superMode && !pursuingPickup && !pursuingElevator && !hazardAction && !crowbarAction && !portalAssaultAction && !gaussJumpAction) {
+    if (superMode && !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder && !hazardAction && !crowbarAction && !portalAssaultAction && !gaussJumpAction) {
         bool blocked = false;
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
@@ -3758,7 +3907,7 @@ void ThinkBot(BotState& state, float now) {
         } else {
             ApplyKZAirControl(state, now, forwardMove, sideMove, viewAngles);
         }
-    } else if (!superMode && !pursuingPickup && !pursuingElevator && !hazardAction && !crowbarAction && !portalAssaultAction && (bot->v.flags & FL_ONGROUND)) {
+    } else if (!superMode && !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder && !hazardAction && !crowbarAction && !portalAssaultAction && (bot->v.flags & FL_ONGROUND)) {
         // Ordinary bots do not bunny-hop or use advanced air strafing, but
         // they can clear a verified low obstacle instead of walking into it.
         bool blocked = false;
@@ -3774,7 +3923,8 @@ void ThinkBot(BotState& state, float now) {
     }
 
     // Apply server-side cliff/drop policy after combat and hazard planning.
-    ApplyCliffPolicy(state, now, forwardMove, sideMove, buttons, viewAngles);
+    if (!pursuingNearbyLadder)
+        ApplyCliffPolicy(state, now, forwardMove, sideMove, buttons, viewAngles);
     // Panic reaction is restricted to a fall the route planner misjudged.
     ApplyPanicFall(state, player, now, forwardMove, sideMove, buttons, viewAngles);
 
