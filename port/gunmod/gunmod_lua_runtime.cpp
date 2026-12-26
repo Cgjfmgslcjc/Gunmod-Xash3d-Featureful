@@ -1550,8 +1550,10 @@ void ClearTimers()
     if (g_lua)
     {
         for (std::map<std::string, LuaTimer>::const_iterator it = g_timers.begin(); it != g_timers.end(); ++it)
+        {
             luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.callback);
-        luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.nameRef);
+            luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.nameRef);
+        }
     }
     g_timers.clear();
 }
@@ -1580,7 +1582,7 @@ void TickTimers()
                   timerName.c_str(), lua_tostring(g_lua, -1));
             lua_pop(g_lua, 1);
             it = g_timers.find(*name);
-            if (it != g_timers.end())
+            if (it != g_timers.end() && it->second.callback == callback)
             {
                 luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.callback);
                 luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.nameRef);
@@ -1590,13 +1592,14 @@ void TickTimers()
         }
 
         it = g_timers.find(*name);
-        if (it == g_timers.end()) continue;
+        if (it == g_timers.end() || it->second.callback != callback) continue;
         if (it->second.remaining > 0)
         {
             --it->second.remaining;
             if (it->second.remaining == 0)
             {
                 luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.callback);
+                luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.nameRef);
                 g_timers.erase(it);
                 continue;
             }
