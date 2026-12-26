@@ -189,6 +189,7 @@ public class MainActivity extends Activity {
 }
 
 FILES[BASE / "java/su/xash/featureful/GmrActivity.java"] = (ROOT / "launcher/GmrActivity.java").read_text(encoding="utf-8")
+FILES[BASE / "java/su/xash/featureful/GmrPlayback.java"] = (ROOT / "launcher/GmrPlayback.java").read_text(encoding="utf-8")
 
 def main() -> int:
     parser = argparse.ArgumentParser()
