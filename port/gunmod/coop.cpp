@@ -423,7 +423,7 @@ void GunmodCoop_CapturePlayerLoadouts()
         memcpy(snapshot.ammo, player->m_rgAmmo, sizeof(snapshot.ammo));
         snapshot.longJump = player->m_fLongJump;
         snapshot.itemBits = player->m_iItemsBits;
-        snapshot.valid = snapshot.weaponCount > 0 || snapshot.itemBits != 0;
+        snapshot.valid = true;
     }
 }
 
