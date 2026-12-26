@@ -67,6 +67,7 @@ std::map<std::string, std::vector<LuaHook> > g_hooks;
 std::map<std::string, LuaTimer> g_timers;
 std::map<std::string, int> g_commands;
 std::set<std::string> g_loadedScripts;
+std::string g_currentMapName;
 
 const char* ENTITY_META = "Gunmod.Entity";
 const char* VECTOR_META = "Gunmod.Vector";
@@ -1386,6 +1387,7 @@ extern "C" void GunmodLuaRuntime_Shutdown(void)
     g_timers.clear();
     g_commands.clear();
     g_loadedScripts.clear();
+    g_currentMapName.clear();
     g_thinkerIndex = 0;
     g_thinkerSerial = -1;
 }
@@ -1514,5 +1516,17 @@ extern "C" void GunmodLuaRuntime_EmitHook(const char* name, edict_t* self,
 extern "C" void GunmodLuaRuntime_Tick(void)
 {
     if (!g_lua) return;
+    if (gpGlobals)
+    {
+        const char* current = STRING(gpGlobals->mapname);
+        const std::string mapName = current ? current : "";
+        if (!mapName.empty() && mapName != g_currentMapName)
+        {
+            if (!g_currentMapName.empty())
+                GunmodLuaRuntime_EmitHook("OnMapEnd", nullptr, nullptr, 0.0f);
+            g_currentMapName = mapName;
+            GunmodLuaRuntime_EmitHook("OnMapStart", nullptr, nullptr, 0.0f);
+        }
+    }
     TickTimers();
 }
