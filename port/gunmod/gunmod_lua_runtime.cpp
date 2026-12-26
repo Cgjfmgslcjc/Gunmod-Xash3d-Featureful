@@ -840,6 +840,18 @@ int PropRegister(lua_State* L) { return RegisterDefinition(L, "prop"); }
 int NPCRegister(lua_State* L) { return RegisterDefinition(L, "npc"); }
 int WeaponRegister(lua_State* L) { return RegisterDefinition(L, "weapon"); }
 
+bool IsBehaviorCallbackName(const char* name)
+{
+    static const char* callbacks[] = {
+        "spawn", "think", "touch", "use", "killed", "pickup", "remove",
+        "primary_attack", "secondary_attack", "reload", nullptr
+    };
+    if (!name) return false;
+    for (int i = 0; callbacks[i]; ++i)
+        if (std::strcmp(name, callbacks[i]) == 0) return true;
+    return false;
+}
+
 int RegisterBehavior(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TSTRING);
@@ -847,12 +859,47 @@ int RegisterBehavior(lua_State* L)
     if (!lua_checkstack(L, 8))
         return luaL_error(L, "not enough Lua stack space to register behavior");
 
-    const char* classname = lua_tostring(L, 1);
+    size_t classnameLength = 0;
+    const char* classname = lua_tolstring(L, 1, &classnameLength);
+    if (!classnameLength || classnameLength > 63)
+    {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "behavior classname must contain 1 to 63 characters");
+        return 2;
+    }
+    for (size_t i = 0; i < classnameLength; ++i)
+    {
+        const unsigned char c = static_cast<unsigned char>(classname[i]);
+        if (!(std::isalnum(c) || c == '_' || c == '-'))
+        {
+            lua_pushboolean(L, 0);
+            lua_pushstring(L, "behavior classname contains unsupported characters");
+            return 2;
+        }
+    }
+
     lua_newtable(L);
     const int copiedTable = lua_absindex(L, -1);
+    int callbackCount = 0;
     lua_pushnil(L);
     while (lua_next(L, 2) != 0)
     {
+        if (lua_type(L, -2) != LUA_TSTRING ||
+            !IsBehaviorCallbackName(lua_tostring(L, -2)) ||
+            !lua_isfunction(L, -1))
+        {
+            lua_pop(L, 2);
+            lua_pushboolean(L, 0);
+            lua_pushstring(L, "behavior tables accept only supported callback names mapped to functions");
+            return 2;
+        }
+        if (++callbackCount > 10)
+        {
+            lua_pop(L, 2);
+            lua_pushboolean(L, 0);
+            lua_pushstring(L, "behavior table contains too many callbacks");
+            return 2;
+        }
         lua_pushvalue(L, -2);
         lua_pushvalue(L, -2);
         lua_rawset(L, copiedTable);
@@ -867,11 +914,19 @@ int RegisterBehavior(lua_State* L)
     lua_pop(L, 2);
 
     std::map<std::string, int>::iterator old = g_behaviors.find(classname);
+    if (old == g_behaviors.end() && g_behaviors.size() >= 512)
+    {
+        luaL_unref(L, LUA_REGISTRYINDEX, ref);
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "dynamic behavior registry reached its 512-class limit");
+        return 2;
+    }
     if (old != g_behaviors.end())
         luaL_unref(L, LUA_REGISTRYINDEX, old->second);
     g_behaviors[classname] = ref;
     g_behaviorHasThink[classname] = hasThink;
-    return 0;
+    lua_pushboolean(L, 1);
+    return 1;
 }
 
 int PlayerGetByIndex(lua_State* L)
