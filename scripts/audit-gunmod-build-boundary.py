@@ -213,6 +213,14 @@ def main() -> int:
             failures.append(f"Generic server-side dynamic entity factory is missing: {token}")
     if "LoadDefaultFiles" not in dynamic_header:
         failures.append("Dynamic entity VFS loader declaration is missing")
+    give_patch = (ROOT / "scripts" / "apply-featureful-dynamic-give.py").read_text(encoding="utf-8")
+    for token in ("GunmodEntityRegistry_AllowGive", "GiveNamedItem", "not a weapon or item"):
+        if token not in give_patch:
+            failures.append(f"GiveNamedItem dynamic classname policy is missing: {token}")
+    if "GunmodEntityRegistry_AllowGive" not in dynamic_registry:
+        failures.append("Dynamic entity registry GiveNamedItem policy bridge is missing")
+    if "apply-featureful-dynamic-give.py" not in build_script:
+        failures.append("Android build must apply the temporary GiveNamedItem dynamic-type guard")
     for token in ("ParseVector3", 'key == "mins"', 'key == "maxs"', "entity bounds require both mins and maxs"):
         if token not in dynamic_registry:
             failures.append(f"Dynamic entity collision-bounds parser is missing: {token}")
