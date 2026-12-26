@@ -106,7 +106,6 @@ Entity userdata methods:
 - `GetRenderMode()`, `SetRenderMode(value)`, `GetRenderAmount()`, `SetRenderAmount(value)`
 - `GetRenderColor()`, `SetRenderColor(vector)`
 - `GetHealth()`, `SetHealth(value)`, `GetMaxHealth()`, `SetMaxHealth(value)`
-- `GetFlags()`, `SetFlags(value)`, `GetWaterLevel()`, `GetGroundEntity()`, `EmitSound(sample, channel?, volume?, attenuation?)`
 - `GetFlags()`, `SetFlags(value)`, `GetWaterLevel()`, `GetGroundEntity()`
 - `EmitSound(sample, channel?, volume?, attenuation?)`
 - `GetTargetname()`, `SetTargetname(name)`
