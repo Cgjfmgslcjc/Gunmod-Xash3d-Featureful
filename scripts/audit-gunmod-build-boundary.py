@@ -718,6 +718,7 @@ def main() -> int:
         "EntityGetGroundEntity", "EntityGetNextThink", "EntitySetNextThink",
         "EntityTakeDamage", "take_damage", "OnEntityTakeDamage",
         "LuaIntegerConstant", "damageConstants", "useTypeConstants",
+        "ReadDamageBoolOption", "ReadDamageNumberOption", "ReadDamageIntegerOption",
         "VectorIndex", "VectorNewIndex",
         "moveTypeConstants", "solidConstants",
         "EntityFindAllByTargetname", "EntityFindInSphere",
