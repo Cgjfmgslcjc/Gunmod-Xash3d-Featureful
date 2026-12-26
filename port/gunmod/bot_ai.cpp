@@ -1685,6 +1685,58 @@ bool ApplyPanicFall(BotState& state, CBasePlayer* player, float now,
     return true;
 }
 
+bool CanJumpCrouchObstacle(edict_t* bot, float yaw) {
+    if (!bot || !(bot->v.flags & FL_ONGROUND))
+        return false;
+
+    float gravity = CVAR_GET_FLOAT("sv_gravity");
+    if (gravity < 1.0f) gravity = 800.0f;
+    gravity *= bot->v.gravity > 0.0f ? bot->v.gravity : 1.0f;
+    // GoldSrc standing jump impulse is approximately 270 units/s.
+    // Keep a small margin for air-control and collision tolerances.
+    const float jumpHeight = std::max(0.0f, (270.0f * 270.0f) / (2.0f * gravity) - 3.0f);
+    if (jumpHeight < 24.0f) return false;
+
+    const float radians = yaw * 0.01745329252f;
+    const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
+    bool lowBlocked = false;
+    static const float probeDistances[] = {32.0f, 48.0f, 64.0f, 80.0f};
+    for (unsigned int i = 0; i < sizeof(probeDistances) / sizeof(probeDistances[0]); ++i) {
+        const Vector lowStart = bot->v.origin + Vector(0, 0, 18.0f);
+        TraceResult lowTrace;
+        UTIL_TraceLine(lowStart, lowStart + forward * probeDistances[i],
+                       dont_ignore_monsters, bot, &lowTrace);
+        if (lowTrace.fStartSolid || lowTrace.flFraction < 0.97f) {
+            lowBlocked = true;
+            break;
+        }
+    }
+    if (!lowBlocked) return false;
+
+    // During a duck-jump the player hull is about 36 units high. Test the
+    // centre of that crouched hull at the apex to ensure the obstacle can
+    // actually be cleared without hitting a ceiling or wall.
+    const float crouchedClearance = jumpHeight + 18.0f;
+    TraceResult upperTrace;
+    const Vector upperStart = bot->v.origin + Vector(0, 0, crouchedClearance);
+    UTIL_TraceLine(upperStart, upperStart + forward * 88.0f,
+                   dont_ignore_monsters, bot, &upperTrace);
+    if (upperTrace.fStartSolid || upperTrace.flFraction < 0.97f)
+        return false;
+
+    // Require a walkable landing surface within the jump's vertical reach.
+    const Vector landingStart = bot->v.origin + forward * 96.0f +
+        Vector(0, 0, jumpHeight + 48.0f);
+    const Vector landingEnd = landingStart - Vector(0, 0, jumpHeight + 96.0f);
+    TraceResult landingTrace;
+    UTIL_TraceLine(landingStart, landingEnd, dont_ignore_monsters, bot, &landingTrace);
+    if (landingTrace.fStartSolid || landingTrace.flFraction >= 0.98f ||
+        landingTrace.vecPlaneNormal[2] < 0.65f)
+        return false;
+    const float landingRise = landingTrace.vecEndPos.z - bot->v.origin.z;
+    return landingRise <= jumpHeight + 8.0f &&
+        landingRise >= -MaxSafeFallDrop(bot, bot->v.velocity.z);
+}
 bool CanVaultRail(edict_t* bot, float yaw) {
     if (!bot || !(bot->v.flags & FL_ONGROUND))
         return false;
@@ -2191,7 +2243,9 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         bool safeFloor = false;
         TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
 
-        if (blocked || !safeFloor) {
+        const bool jumpCrouchRoute = (blocked || !safeFloor) &&
+            CanJumpCrouchObstacle(bot, state.yaw);
+        if ((blocked || !safeFloor) && !jumpCrouchRoute) {
             static const float offsets[] = {
                 20.0f, -20.0f, 40.0f, -40.0f, 65.0f, -65.0f,
                 95.0f, -95.0f, 130.0f, -130.0f, 165.0f, -165.0f, 180.0f
@@ -2223,12 +2277,19 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         viewAngles.x = 0.0f;
         viewAngles.y = state.yaw;
         viewAngles.z = 0.0f;
-        if (blocked || !safeFloor) {
+        if (jumpCrouchRoute) {
+            forwardMove = BOT_MOVE_SPEED * 0.78f;
+            sideMove = 0.0f;
+            if ((bot->v.flags & FL_ONGROUND) && now >= state.nextCoopJump) {
+                buttons |= IN_JUMP | IN_DUCK;
+                state.nextCoopJump = now + 0.82f;
+            }
+        } else if (blocked || !safeFloor) {
             forwardMove = 0.0f;
             sideMove = 0.0f;
             if ((bot->v.flags & FL_ONGROUND) && now >= state.nextCoopJump &&
                 (CanVaultRail(bot, state.yaw) || CanKZJump(bot, state.yaw))) {
-                buttons |= IN_JUMP;
+                buttons |= IN_JUMP | IN_DUCK;
                 state.nextCoopJump = now + 0.82f;
             }
         } else {
@@ -4905,13 +4966,14 @@ void ThinkBot(BotState& state, float now) {
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
         if (bot->v.flags & FL_ONGROUND) {
-            const bool railVault = blocked && CanVaultRail(bot, viewAngles.y);
-            const bool obstacleHop = blocked && !railVault && CanKZJump(bot, viewAngles.y);
-            if (railVault) {
-                // Jump while ducking to clear waist-high railings without
-                // requiring the bot to route around them.
+            const bool jumpCrouch = blocked && CanJumpCrouchObstacle(bot, viewAngles.y);
+            const bool railVault = blocked && !jumpCrouch && CanVaultRail(bot, viewAngles.y);
+            const bool obstacleHop = blocked && !jumpCrouch && !railVault && CanKZJump(bot, viewAngles.y);
+            if (jumpCrouch || railVault) {
+                // Prefer a forward jump-crouch over detouring around any
+                // obstacle whose landing height is within normal jump reach.
                 buttons |= IN_JUMP | IN_DUCK;
-                forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.72f);
+                forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.78f);
                 sideMove = 0.0f;
             } else if (obstacleHop || (!blocked && safeFloor && forwardMove > 60.0f)) {
                 // Release jump during flight; press again on landing for
@@ -4927,7 +4989,11 @@ void ThinkBot(BotState& state, float now) {
         bool blocked = false;
         bool safeFloor = false;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor);
-        if (blocked && CanVaultRail(bot, viewAngles.y)) {
+        if (blocked && CanJumpCrouchObstacle(bot, viewAngles.y)) {
+            buttons |= IN_JUMP | IN_DUCK;
+            forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.78f);
+            sideMove = 0.0f;
+        } else if (blocked && CanVaultRail(bot, viewAngles.y)) {
             buttons |= IN_JUMP | IN_DUCK;
             forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.72f);
             sideMove = 0.0f;
@@ -4957,9 +5023,8 @@ void ThinkBot(BotState& state, float now) {
             TraceForwardAndFloor(bot, movementYaw, stairBlocked, stairFloor, &stairRise);
             if (!stairBlocked && stairFloor && stairRise > 5.0f &&
                 now >= state.nextObstacleJump) {
-                buttons |= IN_JUMP;
-                // Send a jump edge instead of holding IN_JUMP across every
-                // server think while the same stair lip remains in the probe.
+                buttons |= IN_JUMP | IN_DUCK;
+                // Jump-crouch stair lips and release before the next edge.
                 state.nextObstacleJump = now + 0.24f;
             }
         }
