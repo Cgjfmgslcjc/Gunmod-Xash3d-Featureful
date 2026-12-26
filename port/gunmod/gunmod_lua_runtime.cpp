@@ -1643,7 +1643,7 @@ void RegisterAPI(lua_State* L)
     lua_pushcfunction(L, LuaPrint);
     lua_setglobal(L, "print");
 
-    const char* disabled[] = {"io", "os", "package", "require", "debug", "coroutine", "dofile",
+    const char* disabled[] = {"io", "os", "package", "require", "debug", "coroutine", "pcall", "xpcall", "dofile",
                               "loadfile", "load", "collectgarbage", nullptr};
     for (int i = 0; disabled[i]; ++i)
     {
