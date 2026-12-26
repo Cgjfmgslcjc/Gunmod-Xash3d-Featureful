@@ -138,19 +138,27 @@ The first server-only runtime slice is now present:
 - Registry storage now uses stable list nodes, so adding definitions does not invalidate previously returned definition pointers.
 - `base` inheritance is resolved at registration time, supports parents declared later in the same load, copies inherited type/model/script/health defaults, and rejects missing parents or cycles.
 - The server VFS loader reads `cfg/gunmod/entities.cfg` and `cfg/gunmod/entities.json` during the world-precache path.
-- `gunmod_script_entity` is the registered generic map entity factory. Maps specify the dynamic definition with the `gm_classname` key.
+- The generic adapter can now be instantiated for a registered dynamic classname through Xash3D's existing `SV_CreateEntity` callback. The original dynamic classname is retained in `pev->classname`; `gm_classname` remains an optional override for the legacy generic map classname.
 - The factory currently applies a model, physical BBOX/TOSS behavior and optional health. Its dynamic ID is stored in the instance's `pev->iuser4`.
 - Example CFG and JSON definitions are packaged from `port/gunmod/assets/cfg/gunmod/entities.cfg` and `entities.json`.
 
-Example map entity using the CFG definition:
+Example map entity using the CFG definition directly:
 
 ```
 {
-    "classname" "gunmod_script_entity"
-    "gm_classname" "gm_example_crate"
+    "classname" "gm_example_crate"
     "origin" "0 0 64"
 }
 ```
+
+The same dynamic classname is accepted by the existing creation paths:
+
+```text
+give gm_example_crate
+ent_create gm_example_crate
+```
+
+`give` follows Featureful's existing cheat gate and creates the entity at the player's origin before dispatching Spawn/Touch. `ent_create` is Xash3D's existing entity-tools client command and requires `sv_enttools_enable 1`; it accepts its normal key/value arguments. Both reach the same engine callback and Gunmod registry.
 
 Example config:
 
@@ -173,13 +181,15 @@ The JSON example can be instantiated with the same generic classname and a diffe
 }
 ```
 
+The Xash3D callback is installed by the server DLL's exported `Server_GetPhysicsInterface` implementation. It only claims classnames already present in the Gunmod registry and returns `-1` for all other names, preserving native Featureful entity factories and Xash3D's normal fallback behavior.
+
 Important current limitations:
 
 - CFG/JSON parsing currently recognizes `classname`, `type`, `base`, `model`/`model_world`, `script`, `id` and `health`. Unsupported properties fail instead of being silently ignored.
-- The first factory only implements generic physical entities. The `type` field is metadata at this stage; weapon, item and NPC adapters are not implemented yet.
+- The dynamic adapter currently implements `prop` and generic `entity` definitions. Dynamic aliases for `weapon`, `item` and `npc` still need their own behavior adapters. Existing native NPC classnames (for example `monster_scientist`) continue to work with the original `give` path; they do not need the dynamic registry.
 - Lua runtime, callbacks, hot reload, and automated parser/runtime tests are not implemented yet.
 - JSON currently supports flat scalar objects only; nested objects/arrays and `\\uXXXX` string escapes are intentionally rejected.
-- Arbitrary map classnames are not supported. Use `gunmod_script_entity` plus `gm_classname` until a server-DLL-only dispatch mechanism is proven.
+- Dynamic classnames are routed through Xash3D FWGS's existing `Server_GetPhysicsInterface` / `SV_CreateEntity` server-DLL callback. No engine source changes are required.
 - This is source integration, not a verified Android build or in-game test.
 
 ## Delivery phases
@@ -205,6 +215,6 @@ Relevant flow:
 3. `DispatchSpawn(edict_t*)` in the server DLL is called only after an entity instance already exists. It is a spawn lifecycle callback, not a fallback factory for unknown classnames.
 4. Therefore, the server DLL cannot use `DispatchSpawn` or the Gunmod registry to turn an arbitrary unknown map classname into a C++ entity after the engine has failed to resolve it.
 
-This confirms the generic-factory fallback as the supported no-engine-change route: register `gunmod_script_entity` at compile time, then select the dynamic definition through `gm_classname`. The same limitation applies to runtime calls that ultimately use `CREATE_NAMED_ENTITY`: they must request a classname known to the engine's entity factory.
+Xash3D FWGS provides a server-DLL-only escape hatch: `Server_GetPhysicsInterface` supplies `SV_CreateEntity`. When the engine cannot find a compiled classname export, `SV_AllocPrivateData` calls this callback before rejecting the entity. Gunmod can therefore instantiate its generic private-data adapter for a registered dynamic classname. This path is used by map entity loading, `give` (through Featureful's `GiveNamedItem` -> `CREATE_NAMED_ENTITY`), and Xash3D's `ent_create` command. It does not require engine modifications. The callback returns `-1` for unknown names, allowing normal native/custom entity resolution to continue.
 
 No Xash3D engine code, engine ABI, Featureful upstream source, or client target is modified by this design.
