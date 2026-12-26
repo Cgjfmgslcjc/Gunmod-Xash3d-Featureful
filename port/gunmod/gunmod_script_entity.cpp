@@ -1,6 +1,7 @@
 #include "extdll.h"
 #include "util.h"
 #include "cbase.h"
+#include "items.h"
 #include "gunmod_entity_registry.h"
 
 #include <cstring>
@@ -81,6 +82,81 @@ private:
     char m_szDefinition[64] = {};
 };
 
+
+class CGunmodDynamicHealthItem : public CItem
+{
+public:
+    void Precache() override
+    {
+        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
+        if (definition && !definition->model.empty())
+            PRECACHE_MODEL((char*)definition->model.c_str());
+    }
+
+    void Spawn() override
+    {
+        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
+        if (!definition || definition->type != "item" ||
+            definition->itemEffect != "health" || !definition->hasPickupHealth ||
+            definition->pickupHealth <= 0.0f || definition->model.empty()) {
+            ALERT(at_console, "Gunmod item: invalid health pickup definition '%s'\\n", m_szDefinition);
+            UTIL_Remove(this);
+            return;
+        }
+
+        pev->iuser4 = definition->id;
+        Precache();
+        SET_MODEL(edict(), definition->model.c_str());
+        CItem::Spawn();
+    }
+
+    bool MyTouch(CBasePlayer* player) override
+    {
+        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
+        if (!player || !definition || !definition->hasPickupHealth ||
+            definition->itemEffect != "health")
+            return false;
+
+        if (player->TakeHealth(this, definition->pickupHealth, DMG_GENERIC) <= 0)
+            return false;
+
+        NotifyPickup(player, pev->classname);
+        return true;
+    }
+
+    Vector DefaultMinHullSize() override
+    {
+        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
+        if (definition && definition->hasMins)
+            return Vector(definition->mins[0], definition->mins[1], definition->mins[2]);
+        return CPickup::DefaultMinHullSize();
+    }
+
+    Vector DefaultMaxHullSize() override
+    {
+        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
+        if (definition && definition->hasMaxs)
+            return Vector(definition->maxs[0], definition->maxs[1], definition->maxs[2]);
+        return CPickup::DefaultMaxHullSize();
+    }
+
+    bool SetDefinitionName(const char* classname)
+    {
+        if (!classname || !classname[0] || std::strlen(classname) >= sizeof(m_szDefinition))
+            return false;
+        std::strcpy(m_szDefinition, classname);
+        return true;
+    }
+
+    int ObjectCaps() override
+    {
+        return CItem::ObjectCaps() & ~FCAP_ACROSS_TRANSITION;
+    }
+
+private:
+    char m_szDefinition[64] = {};
+};
+
 LINK_ENTITY_TO_CLASS(gunmod_script_entity, CGunmodScriptEntity);
 
 /*
@@ -100,6 +176,16 @@ extern "C" int GunmodScriptEntity_CreateDynamic(edict_t* ent, const char* classn
     const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(classname);
     if (!definition)
         return -1;
+
+    if (definition->type == "item" &&
+        definition->itemEffect == "health" &&
+        definition->hasPickupHealth &&
+        definition->pickupHealth > 0.0f &&
+        !definition->model.empty()) {
+        CGunmodDynamicHealthItem* item =
+            GetClassPtr((CGunmodDynamicHealthItem*)&ent->v);
+        return item && item->SetDefinitionName(classname) ? 0 : -1;
+    }
 
     if (definition->type != "prop" && definition->type != "entity")
         return -1;
