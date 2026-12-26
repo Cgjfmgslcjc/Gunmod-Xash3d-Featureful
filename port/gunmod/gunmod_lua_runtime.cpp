@@ -15,6 +15,7 @@ extern "C" {
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 #include <set>
 #include <string>
@@ -48,8 +49,16 @@ struct LuaHook
     int callback;
 };
 
+struct LuaMemoryState
+{
+    size_t used;
+    size_t limit;
+};
+
+LuaMemoryState g_luaMemory = {0, 16u * 1024u * 1024u};
 lua_State* g_lua = nullptr;
 bool g_initializing = false;
+int g_instructionBudget = 0;
 int g_thinkerIndex = 0;
 int g_thinkerSerial = -1;
 unsigned int g_simpleTimerId = 0;
@@ -61,6 +70,41 @@ std::set<std::string> g_loadedScripts;
 
 const char* ENTITY_META = "Gunmod.Entity";
 const char* VECTOR_META = "Gunmod.Vector";
+
+void* LuaAllocator(void* userData, void* pointer, size_t oldSize, size_t newSize)
+{
+    LuaMemoryState* memory = static_cast<LuaMemoryState*>(userData);
+    if (!pointer) oldSize = 0;
+    if (newSize == 0)
+    {
+        if (pointer) std::free(pointer);
+        memory->used = memory->used >= oldSize ? memory->used - oldSize : 0;
+        return nullptr;
+    }
+    if (newSize > oldSize && memory->used + (newSize - oldSize) > memory->limit)
+        return nullptr;
+    void* replacement = std::realloc(pointer, newSize);
+    if (!replacement) return nullptr;
+    memory->used = memory->used >= oldSize ? memory->used - oldSize : 0;
+    memory->used += newSize;
+    return replacement;
+}
+
+void LuaInstructionHook(lua_State* L, lua_Debug*)
+{
+    g_instructionBudget -= 10000;
+    if (g_instructionBudget <= 0)
+        luaL_error(L, "script instruction budget exceeded");
+}
+
+int ProtectedCall(lua_State* L, int argumentCount, int resultCount)
+{
+    g_instructionBudget = 200000;
+    lua_sethook(L, LuaInstructionHook, LUA_MASKCOUNT, 10000);
+    const int status = lua_pcall(L, argumentCount, resultCount, 0);
+    lua_sethook(L, nullptr, 0, 0);
+    return status;
+}
 
 edict_t* ResolveEntityRef(const LuaEntityRef* ref)
 {
@@ -817,9 +861,19 @@ int EventRemoveListener(lua_State* L)
 {
     const std::string name = std::string("event:") + luaL_checkstring(L, 1);
     const std::string id = luaL_checkstring(L, 2);
-    lua_pushstring(L, name.c_str());
-    lua_pushstring(L, id.c_str());
-    return HookRemove(L);
+    std::map<std::string, std::vector<LuaHook> >::iterator found = g_hooks.find(name);
+    if (found == g_hooks.end()) return 0;
+    std::vector<LuaHook>& list = found->second;
+    for (std::vector<LuaHook>::iterator it = list.begin(); it != list.end(); ++it)
+    {
+        if (it->id == id)
+        {
+            luaL_unref(L, LUA_REGISTRYINDEX, it->callback);
+            list.erase(it);
+            break;
+        }
+    }
+    return 0;
 }
 
 int EventEmit(lua_State* L)
@@ -860,6 +914,8 @@ int TimerCreate(lua_State* L)
     const std::string name = luaL_checkstring(L, 1);
     const float delay = std::max(0.01f, static_cast<float>(luaL_checknumber(L, 2)));
     const int repetitions = static_cast<int>(luaL_checkinteger(L, 3));
+    if (repetitions < 0)
+        return luaL_error(L, "timer repetitions cannot be negative");
     luaL_checktype(L, 4, LUA_TFUNCTION);
 
     std::map<std::string, LuaTimer>::iterator old = g_timers.find(name);
@@ -1168,7 +1224,7 @@ void RegisterAPI(lua_State* L)
     lua_pushcfunction(L, LuaPrint);
     lua_setglobal(L, "print");
 
-    const char* disabled[] = {"io", "os", "package", "debug", "dofile",
+    const char* disabled[] = {"io", "os", "package", "require", "debug", "dofile",
                               "loadfile", "load", "collectgarbage", nullptr};
     for (int i = 0; disabled[i]; ++i)
     {
@@ -1302,7 +1358,8 @@ extern "C" int GunmodLuaRuntime_Initialize(void)
     if (g_initializing) return 0;
     g_initializing = true;
 
-    g_lua = luaL_newstate();
+    g_luaMemory.used = 0;
+    g_lua = lua_newstate(LuaAllocator, &g_luaMemory);
     if (!g_lua)
     {
         ALERT(at_console, "[Gunmod Lua] failed to allocate Lua state\n");
