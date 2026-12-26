@@ -61,8 +61,8 @@ public:
 
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
     {
-        GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), ENT(attacker), 0.0f, gib);
-        GunmodLuaRuntime_EmitHook("OnEntityKilled", edict(), ENT(attacker), 0.0f);
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), attacker ? ENT(attacker) : nullptr, 0.0f, gib);
+        GunmodLuaRuntime_EmitHook("OnEntityKilled", edict(), attacker ? ENT(attacker) : nullptr, 0.0f);
         return CBaseEntity::Killed(inflictor, attacker, gib);
     }
 
@@ -296,8 +296,8 @@ public:
 
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
     {
-        GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), ENT(attacker), 0.0f, gib);
-        GunmodLuaRuntime_EmitHook("OnEntityKilled", edict(), ENT(attacker), 0.0f);
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), attacker ? ENT(attacker) : nullptr, 0.0f, gib);
+        GunmodLuaRuntime_EmitHook("OnEntityKilled", edict(), attacker ? ENT(attacker) : nullptr, 0.0f);
         return CBaseMonster::Killed(inflictor, attacker, gib);
     }
 
