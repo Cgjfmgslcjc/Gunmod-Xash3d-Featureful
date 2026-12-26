@@ -1232,6 +1232,13 @@ int TimerCreate(lua_State* L)
     const std::string name = lua_tostring(L, 1);
 
     std::map<std::string, LuaTimer>::iterator old = g_timers.find(name);
+    if (old == g_timers.end() && g_timers.size() >= 256)
+    {
+        luaL_unref(L, LUA_REGISTRYINDEX, callback);
+        luaL_unref(L, LUA_REGISTRYINDEX, nameRef);
+        lua_pushboolean(L, 0);
+        return 1;
+    }
     if (old != g_timers.end())
     {
         luaL_unref(L, LUA_REGISTRYINDEX, old->second.callback);
@@ -1263,6 +1270,13 @@ int TimerSimple(lua_State* L)
     lua_rawgeti(L, LUA_REGISTRYINDEX, nameRef);
     const std::string name = lua_tostring(L, -1);
     lua_pop(L, 1);
+    if (g_timers.size() >= 256)
+    {
+        luaL_unref(L, LUA_REGISTRYINDEX, callback);
+        luaL_unref(L, LUA_REGISTRYINDEX, nameRef);
+        lua_pushboolean(L, 0);
+        return 1;
+    }
     LuaTimer timer;
     timer.name = name;
     timer.callback = callback;
