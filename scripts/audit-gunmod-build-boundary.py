@@ -729,6 +729,8 @@ def main() -> int:
         failures.append("Lua bootstrap script is missing from packaged integration assets")
     if not (GUNMOD / "assets" / "scripts" / "gunmod" / "entities" / "gm_lua_crate.lua").is_file():
         failures.append("Lua dynamic-entity behavior sample is missing")
+    if not (GUNMOD / "assets" / "scripts" / "gunmod" / "weapons" / "gm_lua_pulse.lua").is_file():
+        failures.append("Lua weapon behavior sample is missing")
     lua_cfg = (GUNMOD / "assets" / "cfg" / "gunmod" / "entities.cfg").read_text(encoding="utf-8")
     if 'entity gm_lua_crate' not in lua_cfg or 'script "entities/gm_lua_crate.lua"' not in lua_cfg:
         failures.append("Lua-driven dynamic entity sample definition is missing")
