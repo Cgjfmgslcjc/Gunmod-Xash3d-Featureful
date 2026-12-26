@@ -219,6 +219,16 @@ def main() -> int:
             failures.append(f"GiveNamedItem dynamic classname policy is missing: {token}")
     if "GunmodEntityRegistry_AllowGive" not in dynamic_registry:
         failures.append("Dynamic entity registry GiveNamedItem policy bridge is missing")
+    for token in ('key == "item_effect"', 'key == "pickup_health"', "dynamic item currently requires item_effect health", "definition->itemEffect == \"health\""):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic health pickup definition validation is missing: {token}")
+    for token in ("class CGunmodDynamicHealthItem", "class CGunmodDynamicHealthItem : public CItem",
+                  "player->TakeHealth(this, definition->pickupHealth, DMG_GENERIC)",
+                  "GetClassPtr((CGunmodDynamicHealthItem*)&ent->v)"):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic Featureful CItem adapter is missing: {token}")
+    if "definition->type == \"item\"" not in dynamic_factory:
+        failures.append("Dynamic classname factory does not dispatch item definitions to CItem adapter")
     if "apply-featureful-dynamic-give.py" not in build_script:
         failures.append("Android build must apply the temporary GiveNamedItem dynamic-type guard")
     for token in ("ParseVector3", 'key == "mins"', 'key == "maxs"', "entity bounds require both mins and maxs"):
