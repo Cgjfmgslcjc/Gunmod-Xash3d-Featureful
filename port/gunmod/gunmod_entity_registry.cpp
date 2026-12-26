@@ -50,6 +50,20 @@ bool ParseFloat(const std::string& value, float& result)
     return true;
 }
 
+bool ParseVector3(const std::string& value, float result[3])
+{
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    char extra = 0;
+    if (std::sscanf(value.c_str(), "%f %f %f %c", &x, &y, &z, &extra) != 3)
+        return false;
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z))
+        return false;
+    result[0] = x;
+    result[1] = y;
+    result[2] = z;
+    return true;
+}
+
 class CFGReader
 {
 public:
@@ -125,6 +139,14 @@ bool AssignField(GunmodEntityDefinition& d, const std::string& key, const std::s
         if (!ParseFloat(value, d.health)) return false;
         d.hasHealth = true;
     }
+    else if (key == "mins") {
+        if (!ParseVector3(value, d.mins)) return false;
+        d.hasMins = true;
+    }
+    else if (key == "maxs") {
+        if (!ParseVector3(value, d.maxs)) return false;
+        d.hasMaxs = true;
+    }
     else return false;
     return true;
 }
@@ -140,6 +162,19 @@ bool ValidIdentityAndValues(const GunmodEntityDefinition& d, std::string* error)
     if (d.hasHealth && (!std::isfinite(d.health) || d.health < 0.0f)) {
         SetError(error, "entity health must be finite and cannot be negative");
         return false;
+    }
+    if (d.hasMins != d.hasMaxs) {
+        SetError(error, "entity bounds require both mins and maxs");
+        return false;
+    }
+    if (d.hasMins) {
+        for (int axis = 0; axis < 3; ++axis) {
+            if (!std::isfinite(d.mins[axis]) || !std::isfinite(d.maxs[axis]) ||
+                d.mins[axis] >= d.maxs[axis]) {
+                SetError(error, "entity mins must be smaller than maxs on every axis");
+                return false;
+            }
+        }
     }
     return true;
 }
@@ -175,6 +210,14 @@ bool ResolveOne(const std::string& classname,
         if (!child.hasHealth && parent.hasHealth) {
             child.health = parent.health;
             child.hasHealth = true;
+        }
+        if (!child.hasMins && parent.hasMins) {
+            for (int axis = 0; axis < 3; ++axis) child.mins[axis] = parent.mins[axis];
+            child.hasMins = true;
+        }
+        if (!child.hasMaxs && parent.hasMaxs) {
+            for (int axis = 0; axis < 3; ++axis) child.maxs[axis] = parent.maxs[axis];
+            child.hasMaxs = true;
         }
     }
 
