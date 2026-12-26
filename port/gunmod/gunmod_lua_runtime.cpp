@@ -2240,8 +2240,64 @@ void SetModule(lua_State* L, const char* name, const luaL_Reg* functions)
     lua_setglobal(L, name);
 }
 
+void SetIntegerConstants(lua_State* L, const char* module,
+                          const luaL_Reg* constants)
+{
+    lua_newtable(L);
+    for (const luaL_Reg* item = constants; item->name; ++item)
+    {
+        lua_pushinteger(L, reinterpret_cast<intptr_t>(item->func));
+        lua_setfield(L, -2, item->name);
+    }
+    lua_setglobal(L, module);
+}
+
 void RegisterAPI(lua_State* L)
 {
+    static const luaL_Reg damageConstants[] = {
+        {"Generic", reinterpret_cast<lua_CFunction>(DMG_GENERIC)},
+        {"Crush", reinterpret_cast<lua_CFunction>(DMG_CRUSH)},
+        {"Bullet", reinterpret_cast<lua_CFunction>(DMG_BULLET)},
+        {"Slash", reinterpret_cast<lua_CFunction>(DMG_SLASH)},
+        {"Burn", reinterpret_cast<lua_CFunction>(DMG_BURN)},
+        {"Freeze", reinterpret_cast<lua_CFunction>(DMG_FREEZE)},
+        {"Fall", reinterpret_cast<lua_CFunction>(DMG_FALL)},
+        {"Blast", reinterpret_cast<lua_CFunction>(DMG_BLAST)},
+        {"Club", reinterpret_cast<lua_CFunction>(DMG_CLUB)},
+        {"Shock", reinterpret_cast<lua_CFunction>(DMG_SHOCK)},
+        {"Sonic", reinterpret_cast<lua_CFunction>(DMG_SONIC)},
+        {"EnergyBeam", reinterpret_cast<lua_CFunction>(DMG_ENERGYBEAM)},
+        {"Drown", reinterpret_cast<lua_CFunction>(DMG_DROWN)},
+        {"Paralyze", reinterpret_cast<lua_CFunction>(DMG_PARALYZE)},
+        {"NerveGas", reinterpret_cast<lua_CFunction>(DMG_NERVEGAS)},
+        {"Poison", reinterpret_cast<lua_CFunction>(DMG_POISON)},
+        {"Radiation", reinterpret_cast<lua_CFunction>(DMG_RADIATION)},
+        {"DrownRecover", reinterpret_cast<lua_CFunction>(DMG_DROWNRECOVER)},
+        {"Acid", reinterpret_cast<lua_CFunction>(DMG_ACID)},
+        {"SlowBurn", reinterpret_cast<lua_CFunction>(DMG_SLOWBURN)},
+        {"SlowFreeze", reinterpret_cast<lua_CFunction>(DMG_SLOWFREEZE)},
+        {"Mortar", reinterpret_cast<lua_CFunction>(DMG_MORTAR)},
+        {"TimedNonLethal", reinterpret_cast<lua_CFunction>(DMG_TIMED_MOD_NONLETHAL)},
+        {"TimedIgnoreArmor", reinterpret_cast<lua_CFunction>(DMG_TIMED_MOD_IGNORE_ARMOR)},
+        {"HealGeneric", reinterpret_cast<lua_CFunction>(HEAL_GENERIC)},
+        {"HealCharge", reinterpret_cast<lua_CFunction>(HEAL_CHARGE)},
+        {"HealAllowOverflow", reinterpret_cast<lua_CFunction>(HEAL_ALLOW_OVERFLOW)},
+        {"HealFromCharger", reinterpret_cast<lua_CFunction>(HEAL_FROM_CHARGER)},
+        {"GiveArmorGeneric", reinterpret_cast<lua_CFunction>(GIVEARMOR_GENERIC)},
+        {"GiveArmorAllowOverflow", reinterpret_cast<lua_CFunction>(GIVEARMOR_ALLOW_OVERFLOW)},
+        {nullptr, nullptr}
+    };
+    SetIntegerConstants(L, "Damage", damageConstants);
+
+    static const luaL_Reg useTypeConstants[] = {
+        {"Off", reinterpret_cast<lua_CFunction>(USE_OFF)},
+        {"On", reinterpret_cast<lua_CFunction>(USE_ON)},
+        {"Set", reinterpret_cast<lua_CFunction>(USE_SET)},
+        {"Toggle", reinterpret_cast<lua_CFunction>(USE_TOGGLE)},
+        {nullptr, nullptr}
+    };
+    SetIntegerConstants(L, "UseType", useTypeConstants);
+
     static const char* definitionFields[DEF_FIELD_COUNT] = {
         "classname", "type", "base", "model", "model_world", "script", "item_effect",
         "ammo_type", "weapon_base", "id", "health", "pickup_health",
@@ -2384,7 +2440,7 @@ void RegisterAPI(lua_State* L)
     lua_newtable(L);
     const char* modules[] = {"Entity", "Player", "Item", "Prop", "NPC", "Weapon", "Trace",
                              "Hook", "Event", "Timer", "Config", "Script", "Resource",
-                             "Game", "Command", "Physics", "Vector", nullptr};
+                             "Game", "Command", "Physics", "Damage", "UseType", "Vector", nullptr};
     for (int i = 0; modules[i]; ++i)
     {
         lua_getglobal(L, modules[i]);
