@@ -62,11 +62,11 @@ physics has completed; there is no periodic sampling.
 | Server time | f32 | gpGlobals->time |
 | Frame time | f32 | gpGlobals->frametime |
 | Entity count | u32 | Number of active edicts in this frame |
+| Entity records | variable | One record for every non-free edict |
 
 The file does not store a separate global clock in v1. Readers derive a
 monotonic replay timeline by accumulating frame_time after the first snapshot.
 The original server_time remains map-local metadata and may reset after MAP.
-| Entity records | variable | One record for every non-free edict |
 
 Each entity record contains, in order:
 
