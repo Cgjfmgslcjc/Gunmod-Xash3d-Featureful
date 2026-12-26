@@ -110,6 +110,17 @@ struct BotState {
     edict_t* pickupTarget;
     edict_t* coopLeader;
     float nextCoopLeaderScan;
+    // Each Cbot keeps an independent, slowly changing position around its
+    // Co-op leader instead of converging on the same point.
+    float coopFollowLateral;
+    float coopFollowTrailing;
+    float coopFollowHeading;
+    float nextCoopFollowShuffle;
+    bool coopFollowOffsetInitialized;
+    bool coopPlayerWasClose;
+    int coopPersonalSpaceMode;
+    float coopPersonalSpaceUntil;
+    float coopPersonalSpaceYaw;
     float nextThink;
     float lastThinkTime;
     float nextEnemyScan;
@@ -2097,23 +2108,79 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         return;
     }
 
-    // Follow behind the leader's actual travel direction, not merely where
-    // their camera points. This prevents the bot from cutting across the path.
+    // Keep an individual follow slot for each Cbot. The slot is refreshed
+    // occasionally, creating gentle wandering without making bots orbit the
+    // player every time they turn their camera.
     const bool leaderMoving = leaderSpeed > 55.0f;
-    const float leaderRadians = leaderHeading * 0.01745329252f;
-    // When the leader is standing still, approach the leader directly. Using
-    // the camera yaw as a moving follow point makes the bot orbit whenever the
-    // player looks around. While the leader moves, stay a short distance behind.
-    const Vector followPoint = leaderMoving
-        ? leader->v.origin - Vector(std::cos(leaderRadians), std::sin(leaderRadians), 0.0f) * 104.0f
-        : leader->v.origin;
+    if (leaderMoving)
+        state.coopFollowHeading = leaderHeading;
+    if (!state.coopFollowOffsetInitialized || now >= state.nextCoopFollowShuffle) {
+        if (!state.coopFollowOffsetInitialized)
+            state.coopFollowHeading = leaderHeading;
+        state.coopFollowLateral = g_engfuncs.pfnRandomFloat(-170.0f, 170.0f);
+        state.coopFollowTrailing = g_engfuncs.pfnRandomFloat(112.0f, 218.0f);
+        state.nextCoopFollowShuffle = now + g_engfuncs.pfnRandomFloat(6.0f, 11.0f);
+        state.coopFollowOffsetInitialized = true;
+    }
+
+    const float anchorRadians = state.coopFollowHeading * 0.01745329252f;
+    const Vector anchorForward(std::cos(anchorRadians), std::sin(anchorRadians), 0.0f);
+    const Vector anchorRight(-std::sin(anchorRadians), std::cos(anchorRadians), 0.0f);
+    const Vector followPoint = leader->v.origin -
+        anchorForward * state.coopFollowTrailing +
+        anchorRight * state.coopFollowLateral;
     Vector route = followPoint - bot->v.origin;
     route.z = 0.0f;
     const float routeLength = route.Length();
 
-    // A distance-only dead zone is intentional: route-point error used to
-    // keep bots walking around a nearby stationary player in a tight circle.
-    if ((!leaderMoving && distance <= 190.0f) || (leaderMoving && distance <= 145.0f)) {
+    // React only once per close encounter. Most of the time the bot keeps
+    // its place; sometimes it pauses briefly or steps aside from the player.
+    if (distance > 168.0f) {
+        state.coopPlayerWasClose = false;
+        state.coopPersonalSpaceMode = 0;
+    } else if (distance < 112.0f && !state.coopPlayerWasClose) {
+        state.coopPlayerWasClose = true;
+        const int reaction = g_engfuncs.pfnRandomLong(0, 99);
+        if (reaction < 28) {
+            state.coopPersonalSpaceMode = 1; // brief pause
+            state.coopPersonalSpaceUntil = now + g_engfuncs.pfnRandomFloat(0.9f, 2.0f);
+        } else if (reaction < 66) {
+            state.coopPersonalSpaceMode = 2; // short sidestep away
+            const float awayYaw = std::atan2(-delta.y, -delta.x) * 57.29577951f;
+            const float side = g_engfuncs.pfnRandomLong(0, 1) ? 1.0f : -1.0f;
+            state.coopPersonalSpaceYaw = NormalizeAngle(
+                awayYaw + side * g_engfuncs.pfnRandomFloat(22.0f, 48.0f));
+            state.coopPersonalSpaceUntil = now + g_engfuncs.pfnRandomFloat(0.65f, 1.05f);
+        }
+    }
+
+    if (state.coopPersonalSpaceMode != 0 && now < state.coopPersonalSpaceUntil) {
+        if (state.coopPersonalSpaceMode == 1) {
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+            viewAngles.x = 0.0f;
+            viewAngles.y = state.yaw;
+            viewAngles.z = 0.0f;
+        } else {
+            bool dodgeBlocked = false;
+            bool dodgeFloor = false;
+            TraceForwardAndFloor(bot, state.coopPersonalSpaceYaw,
+                dodgeBlocked, dodgeFloor);
+            viewAngles.x = 0.0f;
+            viewAngles.y = state.coopPersonalSpaceYaw;
+            viewAngles.z = 0.0f;
+            state.yaw = state.coopPersonalSpaceYaw;
+            forwardMove = (!dodgeBlocked && dodgeFloor)
+                ? BOT_MOVE_SPEED * 0.38f : 0.0f;
+            sideMove = 0.0f;
+        }
+        return;
+    }
+    if (state.coopPersonalSpaceMode != 0)
+        state.coopPersonalSpaceMode = 0;
+
+    // The bot settles at its own offset point, not at the leader's origin.
+    if (routeLength <= 48.0f) {
         forwardMove = 0.0f;
         sideMove = 0.0f;
         state.yaw = NormalizeAngle(state.yaw +
@@ -2175,8 +2242,8 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
             forwardMove = 0.0f;
             sideMove = 0.0f;
         } else {
-            const float speed = distance > 720.0f ? 1.0f :
-                (distance > 360.0f ? 0.82f : 0.66f);
+            const float speed = routeLength > 720.0f ? 1.0f :
+                (routeLength > 360.0f ? 0.82f : 0.66f);
             forwardMove = BOT_MOVE_SPEED * speed;
             sideMove = 0.0f;
         }
