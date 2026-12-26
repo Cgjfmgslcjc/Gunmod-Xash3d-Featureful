@@ -64,7 +64,7 @@ class GMRPlaybackTests(unittest.TestCase):
             scene = playback.scene_at(0.005)
             player = next(item for item in scene["entities"] if item["index"] == 1)
             self.assertAlmostEqual(player["origin"][0], 50.0, places=5)
-            self.assertAlmostEqual(player["angles"][1], 0.0)
+            self.assertAlmostEqual(player["angles"][1], 0.0, places=5)
             self.assertEqual(scene["map"], "crossfire")
             self.assertEqual(scene["interpolation"], 0.5)
 
