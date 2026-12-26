@@ -21,6 +21,7 @@ The runtime is initialized from the existing server PhysicsAPI adapter after eng
 - No LuaSocket or network API is linked or exposed.
 - Lua memory is capped at 16 MiB.
 - Each protected script callback has a 200,000-instruction budget.
+- At most 256 listeners per hook/event and 256 active timers are accepted.
 - Callback errors are logged and isolated from the server DLL.
 - There is no arbitrary filesystem access, native FFI, client-side runtime or hot reload.
 
