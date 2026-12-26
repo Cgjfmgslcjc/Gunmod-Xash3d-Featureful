@@ -219,7 +219,7 @@ def main() -> int:
             failures.append(f"GiveNamedItem dynamic classname policy is missing: {token}")
     if "GunmodEntityRegistry_AllowGive" not in dynamic_registry:
         failures.append("Dynamic entity registry GiveNamedItem policy bridge is missing")
-    for token in ('key == "item_effect"', 'key == "pickup_health"', 'key == "pickup_armor"', 'key == "ammo_type"', 'key == "ammo_amount"', 'definition->itemEffect == "health"', 'definition->itemEffect == "armor"', 'definition->itemEffect == "ammo"'):
+    for token in ('key == "item_effect"', 'key == "pickup_health"', 'key == "pickup_armor"', 'key == "ammo_type"', 'key == "ammo_amount"', 'key == "weapon_base"', 'definition->itemEffect == "health"', 'definition->itemEffect == "armor"', 'definition->itemEffect == "ammo"'):
         if token not in dynamic_registry:
             failures.append(f"Dynamic health pickup definition validation is missing: {token}")
     for token in ("class CGunmodDynamicItem : public CItem",
@@ -237,6 +237,19 @@ def main() -> int:
             failures.append(f"Dynamic Featureful CBaseMonster adapter is missing: {token}")
     if 'd.type == "npc"' not in dynamic_registry or "dynamic npc requires a monster model" not in dynamic_registry:
         failures.append("Dynamic NPC definition validation is missing")
+    for token in ("class CGunmodDynamicWeapon : public CConfigurableWeapon",
+                  "GetWeaponIdByName(definition->weaponBase.c_str())",
+                  "baseInfo.pWeapon->GetItemInfo(info)",
+                  "baseInfo.pWeapon->PrecacheDefaultModelSounds()",
+                  "WeaponParameters::Fire::NATIVE",
+                  "CConfigurableWeapon::Spawn()",
+                  "GetClassPtr((CGunmodDynamicWeapon*)&ent->v)"):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic configurable weapon adapter is missing: {token}")
+    if "IsSupportedDynamicWeapon" not in dynamic_registry or "weapon_base must name a registered parameter-driven configurable weapon" not in dynamic_registry:
+        failures.append("Dynamic configurable weapon base validation is missing")
+    if "definition->type == \"weapon\"" not in dynamic_factory:
+        failures.append("Dynamic classname factory does not dispatch supported weapon definitions")
     if "apply-featureful-dynamic-give.py" not in build_script:
         failures.append("Android build must apply the temporary GiveNamedItem dynamic-type guard")
     for token in ("ParseVector3", 'key == "mins"', 'key == "maxs"', "entity bounds require both mins and maxs"):
