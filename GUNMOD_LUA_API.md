@@ -119,7 +119,7 @@ Entity userdata methods:
 - `Player.GetByIndex(index)`, `Player.GetAll()`
 - `Player.GetName(player)`
 - `Player.GetHealth(player)`, `Player.SetHealth(player, amount)`
-- `Player.GetFrags(player)`, `Player.GetDeaths(player)`, `Player.GetTeam(player)`
+- `Player.GetFrags(player)`, `Player.GetDeaths(player)`, `Player.GetTeam(player)` (team name string)
 - `Player.GetEyePosition(player)`, `Player.GetViewAngles(player)`, `Player.GetAimVector(player)`
 - `Player.GetActiveWeapon(player)`
 - `Player.GetAmmo(player, ammoName)`
