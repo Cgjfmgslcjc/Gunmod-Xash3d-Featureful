@@ -12,7 +12,7 @@ old = """int Server_GetPhysicsInterface( int version, server_physics_api_t *api,
 	return 0; // do not tell engine to init physics interface, as we're not using it
 }"""
 new = """void Gunmod_StoreServerPhysicsAPI(int version, server_physics_api_t *api);
-void GunmodReplay_RecordFrame();
+extern "C" void GunmodReplay_RecordFrame();
 
 int Server_GetPhysicsInterface( int version, server_physics_api_t *api, physics_interface_t *interface )
 {

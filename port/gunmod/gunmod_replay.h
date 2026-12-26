@@ -2,4 +2,4 @@
 
 // Server GameDLL replay recorder API.
 void GunmodReplay_RegisterCommands();
-void GunmodReplay_RecordFrame();
+extern "C" void GunmodReplay_RecordFrame();

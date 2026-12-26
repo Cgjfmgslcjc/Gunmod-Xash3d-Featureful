@@ -277,7 +277,7 @@ void GunmodReplay_RegisterCommands()
     g_engfuncs.pfnAddServerCommand("gmr_record_status", RecordStatusCommand);
 }
 
-void GunmodReplay_RecordFrame()
+extern "C" void GunmodReplay_RecordFrame()
 {
     if (!g_replayFile || !gpGlobals || !g_engfuncs.pfnPEntityOfEntIndex)
         return;
