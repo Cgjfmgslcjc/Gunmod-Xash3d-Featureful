@@ -106,9 +106,11 @@ Entity userdata methods:
 - `GetGravity()`, `SetGravity(value)`, `GetFriction()`, `SetFriction(value)`
 - `GetRenderMode()`, `SetRenderMode(value)`, `GetRenderAmount()`, `SetRenderAmount(value)`
 - `GetRenderColor()`, `SetRenderColor(vector)`
-- `GetHealth()`, `SetHealth(value)`, `TakeHealth(amount, healer?, damageType?)`, `GetMaxHealth()`, `SetMaxHealth(value)`
+- `GetHealth()`, `SetHealth(value)`, `TakeHealth(amount, healer?, healType?)`, `TakeDamage(amount, damageType?, attacker?, inflictor?)`, `GetMaxHealth()`, `SetMaxHealth(value)`
 - `GetFlags()`, `SetFlags(value)`, `GetNextThink()`, `SetNextThink(gameTime)` (dynamic props/entities)
 - `GetWaterLevel()`, `GetGroundEntity()`
+
+`TakeDamage` uses Featureful's `DamageInfo` path and returns flags describing the damage result.
 - `EmitSound(sample, channel?, volume?, attenuation?)`
 - `GetTargetname()`, `SetTargetname(name)`
 - `GetOwner()`, `SetOwner(entityOrNil)`
