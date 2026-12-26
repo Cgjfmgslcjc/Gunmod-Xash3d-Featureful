@@ -83,20 +83,18 @@ static char g_szGunmodTransitionMap[cchMapNameMost] = {0};
 \treturn gpGlobals->coop ? true : false;
 }"""
     source = once(source, old_iscoop, new_iscoop, "CHalfLifeMultiplay::IsCoOp")
-    old_before = """void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)
-{
-\tif (IsCoOp() && keepinventory.value)"""
-    new_before = """void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)
-{
-#ifdef GUNMOD_EXTENSION_BUILD
-\tg_bGunmodTransitionCoop = gpGlobals->coop != 0;
-\tg_bGunmodTransitionAllowMonsters = allowmonsters.value != 0.0f;
-\tstrncpy(g_szGunmodTransitionMap, nextMap, sizeof(g_szGunmodTransitionMap) - 1);
-\tg_szGunmodTransitionMap[sizeof(g_szGunmodTransitionMap) - 1] = 0;
-\tg_bGunmodTransitionRulesPending = g_szGunmodTransitionMap[0] != 0;
+    before_signature = "void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)\\n{"
+    before_state = """#ifdef GUNMOD_EXTENSION_BUILD
+\\tg_bGunmodTransitionCoop = gpGlobals->coop != 0;
+\\tg_bGunmodTransitionAllowMonsters = allowmonsters.value != 0.0f;
+\\tstrncpy(g_szGunmodTransitionMap, nextMap, sizeof(g_szGunmodTransitionMap) - 1);
+\\tg_szGunmodTransitionMap[sizeof(g_szGunmodTransitionMap) - 1] = 0;
+\\tg_bGunmodTransitionRulesPending = g_szGunmodTransitionMap[0] != 0;
 #endif
-\tif (IsCoOp() && keepinventory.value)"""
-    source = once(source, old_before, new_before, "CHalfLifeMultiplay::BeforeChangeLevel")
+"""
+    if before_state not in source:
+        source = once(source, before_signature, before_signature + "\\n" + before_state,
+                      "CHalfLifeMultiplay::BeforeChangeLevel")
     return source
 
 def main() -> int:
