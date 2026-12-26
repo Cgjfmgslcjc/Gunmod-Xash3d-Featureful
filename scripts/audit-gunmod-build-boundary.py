@@ -717,6 +717,7 @@ def main() -> int:
         "EntityGetGroundEntity", "EntityGetNextThink", "EntitySetNextThink",
         "EntityFindAllByTargetname", "EntityFindInSphere",
         "PlayerGetHealth", "PlayerGetTeam", "PlayerSetViewAngles", "PlayerIsAlive",
+        "PlayerTakeHealth", "PlayerTakeArmor", "EntityTakeHealth",
         "PlayerGetButtonsPressed", "WeaponFireBullets",
         "GunmodLuaRuntime_OnMapPrecache", "OnMapStart", "OnMapEnd",
     ):
