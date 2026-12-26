@@ -1,0 +1,199 @@
+# Gunmod Lua Runtime
+
+## Runtime and build
+
+Gunmod embeds Lua 5.4.9 into the **server game library only**. The source archive is pinned by SHA-256 in `cmake/GunmodProjectInclude.cmake`; it is built as a position-independent static library for the active Android ABI. The Featureful client target does not link Lua or compile any Lua bridge source.
+
+Lua scripts are read through the game VFS. The bootstrap path is:
+
+- `scripts/gunmod/init.lua`
+- `scripts/gunmod/<entity script path>`
+
+A dynamic entity's CFG `script` property is relative to `scripts/gunmod/`. For example, `script "entities/crate.lua"` loads `scripts/gunmod/entities/crate.lua`.
+
+The runtime is initialized from the existing server PhysicsAPI adapter after engine callbacks are available and before map entity parsing. Data-only CFG/JSON entities continue to work if a Lua script is missing or fails to load.
+
+## Script sandbox
+
+- Lua runs synchronously on the GoldSrc server thread.
+- Entity userdata contains an edict index and serial number, never a retained raw C++ pointer.
+- Lua standard libraries for `io`, `os`, `package`, `require`, `debug`, `dofile`, `loadfile`, `load` and `collectgarbage` are removed.
+- No LuaSocket or network API is linked or exposed.
+- Lua memory is capped at 16 MiB.
+- Each protected script callback has a 200,000-instruction budget.
+- Callback errors are logged and isolated from the server DLL.
+- There is no arbitrary filesystem access, native FFI, client-side runtime or hot reload.
+
+## Entity behavior scripts
+
+Register behavior by the dynamic classname:
+
+```lua
+entity.register_behavior("gm_lua_crate", {
+    spawn = function(self)
+        self:SetHealth(60)
+    end,
+
+    touch = function(self, other)
+        if other and other:IsPlayer() then
+            Player.PrintMessage(other, "You touched the crate.")
+        end
+    end,
+
+    remove = function(self)
+        print("crate removed")
+    end
+})
+```
+
+Supported behavior callback names:
+
+| Callback | Arguments | Current dispatch |
+|---|---|---|
+| `spawn` | `self, nil, 0, 0` | Dynamic prop/entity, item, NPC and weapon |
+| `think` | `self, nil, 0, 0` | Dynamic prop/entity; scheduled every 0.05 seconds |
+| `touch` | `self, other, 0, 0` | Dynamic prop/entity |
+| `use` | `self, activator, value, useType` | Dynamic prop/entity |
+| `remove` | `self, nil, 0, 0` | Dynamic prop/entity |
+| `pickup` | `self, player, 0, 0` | Dynamic item, after a successful pickup |
+| `primary_attack` | `self, owner, 0, 0` | Dynamic configurable-weapon alias |
+| `secondary_attack` | `self, owner, 0, 0` | Dynamic configurable-weapon alias |
+| `reload` | `self, owner, 0, 0` | Dynamic configurable-weapon alias |
+
+A registered weapon callback replaces that attack path. If no callback exists, the original Featureful configurable-weapon implementation runs. Dynamic weapon aliases still reuse a registered Featureful weapon ID and cannot create independent client HUD/prediction slots.
+
+Generic NPC scripts currently receive spawn behavior and the shared entity/NPC API. They do not replace the specialized AI implementation of concrete Featureful NPC classes.
+
+## API reference
+
+### Vector
+
+```lua
+local a = Vector(1, 2, 3)
+local b = Vector(4, 5, 6)
+local sum = a + b
+local direction = a:Normalize()
+local dot = a:Dot(b)
+local cross = a:Cross(b)
+local length = a:Length()
+```
+
+Vector arithmetic supports addition, subtraction, scalar multiplication/division, unary minus and equality. `Normalize()` returns a normalized copy.
+
+### Entity
+
+Static functions:
+
+- `Entity.Create(classname, origin?, angles?, owner?)`
+- `Entity.GetByIndex(index)`
+- `Entity.FindByClass(classname)`
+- `Entity.FindAllByClass(classname)`
+- `Entity.FindByTargetname(targetname)`
+- `Entity.RegisterBehavior(classname, behaviorTable)`
+
+Entity userdata methods:
+
+- `IsValid()`, `GetIndex()`, `GetClassname()`
+- `GetModel()`, `SetModel(path)`
+- `GetOrigin()`, `SetOrigin(vector)`
+- `GetAngles()`, `SetAngles(vector)`
+- `GetVelocity()`, `SetVelocity(vector)`, `AddVelocity(vector)`
+- `GetHealth()`, `SetHealth(value)`
+- `GetTargetname()`, `SetTargetname(name)`
+- `GetOwner()`, `SetOwner(entityOrNil)`
+- `GetMoveType()`, `SetMoveType(value)`
+- `GetSolid()`, `SetSolid(value)`
+- `IsPlayer()`, `IsNPC()`, `Remove()`
+
+### Player
+
+- `Player.GetByIndex(index)`, `Player.GetAll()`
+- `Player.GetName(player)`
+- `Player.GetArmor(player)`, `Player.SetArmor(player, amount)`
+- `Player.Give(player, classname)`
+- `Player.GiveAmmo(player, amount, ammoName)`
+- `Player.PrintMessage(player, text)`
+- `Player.PlaySound(player, soundPath)`
+
+Player values are also available through the shared Entity userdata methods.
+
+### NPC
+
+- `NPC.GetEnemy(npc)`, `NPC.SetEnemy(npc, entityOrNil)`
+- `NPC.GetState(npc)`, `NPC.SetState(npc, stateNumber)`
+- `NPC.SetActivity(npc, activityNumber)`
+
+State and activity values are the numeric Featureful/GoldSrc enum values. Not every monster supports every state or activity.
+
+### Weapon
+
+- `Weapon.GetId(classname)`
+- `Weapon.GetClassname(id)`
+- `Weapon.GetClip(weapon)`, `Weapon.SetClip(weapon, amount)`
+- `Weapon.GetNextPrimaryAttack(weapon)`
+- `Weapon.SetNextPrimaryAttack(weapon, gameTime)`
+- `Weapon.FireBullets(shooter, count, source, direction, spread, distance, damage)`
+
+Lua behavior is attached to a CFG/JSON dynamic weapon alias. Independent weapon registration and new weapon IDs are not implemented.
+
+### Trace
+
+- `Trace.Line(start, end, ignoreEntity?)`
+- `Trace.Hull(start, end, hullNumber, ignoreEntity?)`
+
+Results contain `Hit`, `Fraction`, `StartSolid`, `AllSolid`, `EndPos`, `Normal` and `Entity`.
+
+### Hook and Event
+
+```lua
+Hook.Add("OnPlayerSpawn", "my_spawn_hook", function(player)
+    print("spawned: " .. Player.GetName(player))
+end)
+
+Hook.Remove("OnPlayerSpawn", "my_spawn_hook")
+
+Event.AddListener("my_custom_event", "listener", function(data)
+    print(data.message)
+end)
+
+Event.Emit("my_custom_event", { message = "hello" })
+```
+
+C++-emitted hooks currently include:
+
+- `OnMapPrecache`, `OnMapStart`, `OnMapEnd`
+- `OnEntitySpawn`, `OnEntityThink`, `OnEntityTouch`, `OnEntityUse`, `OnEntityRemoved`
+- `OnPlayerSpawn`, `OnPlayerDeath`
+- `OnPlayerPickup`, `OnItemPickup`, `OnWeaponPickup`, `OnAmmoPickup`
+- `OnWeaponFire`
+
+Some player and pickup events are emitted through Gunmod's existing Co-op/server extension callbacks; this is not yet a universal hook into every native Featureful entity.
+
+### Timer
+
+- `Timer.Simple(delay, callback)`
+- `Timer.Create(name, interval, repetitions, callback)`
+- `Timer.Remove(name)`
+
+A repetition count of `0` repeats indefinitely. Timers are cleared when the map changes.
+
+### Command, Config, Resource and Game
+
+- `Command.Register(name, function(args, rawArgs) ... end)` registers a server console command.
+- `Config.Get(cvarName)`, `Config.GetNumber(cvarName)`, `Config.Set(cvarName, value)` access existing engine CVars.
+- `Resource.PrecacheModel(path)`, `Resource.PrecacheSound(path)` use the engine precache system.
+- `Game.GetMapName()`, `Game.GetTime()`, `Game.GetMaxPlayers()`, `Game.IsDedicated()`.
+
+## Physics
+
+`Physics.IsAvailable()` currently returns `false`. The Lua Physics API is intentionally not implemented until Gunmod's existing pseudo-physics system is upgraded. No force, mass, constraint or rigid-body behavior is simulated by this Lua layer.
+
+## Example
+
+The packaged example `gm_lua_crate` is declared in `cfg/gunmod/entities.cfg` and uses `scripts/gunmod/entities/gm_lua_crate.lua`. Spawn it with the normal Xash3D entity tools:
+
+```
+ent_create gm_lua_crate
+```
+
+The bootstrap also registers `gunmod_lua_status` to report the runtime, current map and connected player count.
