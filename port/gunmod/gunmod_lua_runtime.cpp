@@ -614,7 +614,8 @@ void ReadDefinitionNumber(lua_State* L, int tableIndex, int fieldRef,
 }
 
 bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
-                                 char* errorText, size_t errorTextSize)
+                                 char* errorText, size_t errorTextSize,
+                                 char* scriptPath, size_t scriptPathSize)
 {
     GunmodEntityDefinition definition;
     ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_CLASSNAME], definition.classname);
@@ -677,6 +678,8 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
         std::snprintf(errorText, errorTextSize, "%s", error.c_str());
         return false;
     }
+    if (scriptPath && scriptPathSize)
+        std::snprintf(scriptPath, scriptPathSize, "%s", definition.script.c_str());
     return true;
 }
 
@@ -687,13 +690,16 @@ int RegisterDefinition(lua_State* L, const char* forcedType)
         return luaL_error(L, "not enough Lua stack space to register entity definition");
 
     char errorText[256] = {};
+    char scriptPath[512] = {};
     if (!BuildAndRegisterDefinition(L, lua_absindex(L, 1), forcedType,
-                                    errorText, sizeof(errorText)))
+                                    errorText, sizeof(errorText), scriptPath, sizeof(scriptPath)))
     {
         lua_pushboolean(L, 0);
         lua_pushstring(L, errorText);
         return 2;
     }
+    if (scriptPath[0])
+        GunmodLuaRuntime_LoadScript(scriptPath);
     lua_pushboolean(L, 1);
     return 1;
 }
