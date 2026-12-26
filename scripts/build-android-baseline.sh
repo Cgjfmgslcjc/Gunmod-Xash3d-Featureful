@@ -201,6 +201,7 @@ python3 "$ROOT/scripts/apply-featureful-semclip.py" "$CBASE_HEADER"
 python3 "$ROOT/scripts/apply-featureful-coop-ai.py" "$TALKMONSTER_FILE"
 # Preserve checkpoint positions when Featureful's native trigger_autosave fires.
 python3 "$ROOT/scripts/apply-featureful-coop-autosave.py" "$TRIGGERS_FILE"
+python3 "$ROOT/scripts/apply-featureful-coop-transition-barrier.py" "$TRIGGERS_FILE"
 
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {

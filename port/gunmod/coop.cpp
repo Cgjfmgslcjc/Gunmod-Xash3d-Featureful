@@ -2,6 +2,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
+#include "pm_shared.h"
 #include "weapons.h"
 #include "items.h"
 #include "gamerules.h"
@@ -64,16 +65,172 @@ void GunmodCoopDistributeToLivingTeammates(CBasePlayer* source, GivePickup giveP
     }
     g_bGunmodCoopDistributingPickup = false;
 }
+struct GunmodCoopTransitionObserverState
+{
+    bool active;
+    edict_t* playerEdict;
+    int serialNumber;
+    Vector origin;
+    Vector viewOffset;
+    int solid;
+    int takeDamage;
+    int moveType;
+    int effects;
+    int hideHud;
+    unsigned int physicsFlags;
+    int iuser1;
+    int iuser2;
+    int iuser3;
+    int fixAngle;
+    int observerLastMode;
+    int observerWeapon;
+    float nextObserverInput;
+};
+
+GunmodCoopTransitionObserverState g_GunmodCoopTransitionObservers[33] = {};
+
+int GunmodCoopPlayerIndex(CBasePlayer* player)
+{
+    if (!player || !player->pev)
+        return 0;
+    const int index = ENTINDEX(player->edict());
+    return index > 0 && index < (int)ARRAYSIZE(g_GunmodCoopTransitionObservers) ? index : 0;
+}
+
+bool GunmodCoopTransitionStateMatches(CBasePlayer* player, const GunmodCoopTransitionObserverState& state)
+{
+    return player && state.active && state.playerEdict == player->edict() &&
+        state.serialNumber == player->edict()->serialnumber;
+}
+
 void GunmodCoopEnsureCheckpointMap();
 bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index);
 extern int g_iGunmodCoopPendingCheckpoint[33];
 } 
+
+// Use Featureful's native spectator controls without StartObserver(), which
+// removes the player's inventory. Attack/secondary attack cycle teammates.
+void GunmodCoop_BeginTransitionObserver(CBasePlayer* player)
+{
+    const int index = GunmodCoopPlayerIndex(player);
+    if (!index || !GunmodCoopCanShare())
+        return;
+
+    GunmodCoopTransitionObserverState& state = g_GunmodCoopTransitionObservers[index];
+    if (GunmodCoopTransitionStateMatches(player, state))
+        return;
+
+    state = {};
+    state.active = true;
+    state.playerEdict = player->edict();
+    state.serialNumber = player->edict()->serialnumber;
+    state.origin = player->pev->origin;
+    state.viewOffset = player->pev->view_ofs;
+    state.solid = player->pev->solid;
+    state.takeDamage = player->pev->takedamage;
+    state.moveType = player->pev->movetype;
+    state.effects = player->pev->effects;
+    state.hideHud = player->m_iHideHUD;
+    state.physicsFlags = player->m_afPhysicsFlags;
+    state.iuser1 = player->pev->iuser1;
+    state.iuser2 = player->pev->iuser2;
+    state.iuser3 = player->pev->iuser3;
+    state.fixAngle = player->pev->fixangle;
+    state.observerLastMode = player->m_iObserverLastMode;
+    state.observerWeapon = player->m_iObserverWeapon;
+    state.nextObserverInput = player->m_flNextObserverInput;
+
+    player->m_hObserverTarget = 0;
+    player->m_afPhysicsFlags |= PFLAG_OBSERVER;
+    player->m_iHideHUD = HIDEHUD_HEALTH | HIDEHUD_FLASHLIGHT | HIDEHUD_WEAPONS;
+    player->pev->view_ofs = g_vecZero;
+    player->pev->fixangle = TRUE;
+    player->pev->solid = SOLID_NOT;
+    player->pev->takedamage = DAMAGE_NO;
+    player->pev->movetype = MOVETYPE_NONE;
+    player->pev->effects |= EF_NODRAW;
+    player->m_flNextObserverInput = 0.0f;
+    player->Observer_SetMode(OBS_IN_EYE);
+    UTIL_SetOrigin(player->pev, state.origin);
+
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* watcher = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!watcher || watcher == player || !watcher->IsObserver())
+            continue;
+        if (watcher->m_hObserverTarget == player)
+            watcher->Observer_FindNextPlayer(false);
+    }
+}
+
+bool GunmodCoop_IsTransitionObserver(CBasePlayer* player)
+{
+    const int index = GunmodCoopPlayerIndex(player);
+    if (!index)
+        return false;
+    const GunmodCoopTransitionObserverState& state = g_GunmodCoopTransitionObservers[index];
+    return GunmodCoopTransitionStateMatches(player, state) && player->IsObserver();
+}
+
+void GunmodCoop_KeepTransitionObserverOrigins()
+{
+    for (int i = 1; i <= gpGlobals->maxClients && i < (int)ARRAYSIZE(g_GunmodCoopTransitionObservers); ++i)
+    {
+        GunmodCoopTransitionObserverState& state = g_GunmodCoopTransitionObservers[i];
+        if (!state.active)
+            continue;
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!GunmodCoopTransitionStateMatches(player, state))
+        {
+            state.active = false;
+            continue;
+        }
+        UTIL_SetOrigin(player->pev, state.origin);
+    }
+}
+
+void GunmodCoop_EndTransitionObserver(CBasePlayer* player)
+{
+    const int index = GunmodCoopPlayerIndex(player);
+    if (!index)
+        return;
+    GunmodCoopTransitionObserverState& state = g_GunmodCoopTransitionObservers[index];
+    if (!GunmodCoopTransitionStateMatches(player, state))
+    {
+        state.active = false;
+        return;
+    }
+
+    // Featureful has already placed the player at the new map's landmark.
+    // Restore observer flags, but never restore the previous map's origin.
+    player->pev->view_ofs = state.viewOffset;
+    player->pev->solid = state.solid;
+    player->pev->takedamage = state.takeDamage;
+    player->pev->movetype = state.moveType;
+    if (state.effects & EF_NODRAW)
+        player->pev->effects |= EF_NODRAW;
+    else
+        player->pev->effects &= ~EF_NODRAW;
+    player->m_iHideHUD = state.hideHud;
+    player->m_afPhysicsFlags = state.physicsFlags;
+    player->pev->iuser1 = state.iuser1;
+    player->pev->iuser2 = state.iuser2;
+    player->pev->iuser3 = state.iuser3;
+    player->pev->fixangle = state.fixAngle;
+    player->m_iObserverLastMode = state.observerLastMode;
+    player->m_iObserverWeapon = state.observerWeapon;
+    player->m_flNextObserverInput = state.nextObserverInput;
+    player->m_hObserverTarget = 0;
+    state.active = false;
+}
 
 // Regrant the shared weapon set after a teammate respawns or joins.
 void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
 {
     if (!player || !GunmodCoopCanShare())
         return;
+
+    GunmodCoop_EndTransitionObserver(player);
 
     if (g_bGunmodCoopDistributingPickup)
         return;

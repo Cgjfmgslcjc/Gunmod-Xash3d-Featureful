@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Inject the server-side Co-op transition barrier and visible transition volumes."""
+from __future__ import annotations
+import argparse
+from pathlib import Path
+
+DECL = """#ifdef GUNMOD_EXTENSION_BUILD
+void GunmodCoop_BeginTransitionObserver(CBasePlayer* player);
+bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
+void GunmodCoop_KeepTransitionObserverOrigins();
+#endif
+"""
+PENDING = """#ifdef GUNMOD_EXTENSION_BUILD
+static edict_t* g_pGunmodCoopPendingChangeLevel = NULL;
+static int g_iGunmodCoopPendingChangeLevelSerial = 0;
+#endif
+"""
+METHODS = """\tvoid ChangeLevelNow( CBaseEntity *pActivator );
+#ifdef GUNMOD_EXTENSION_BUILD
+\tbool BeginCoopBarrier( CBaseEntity *pActivator );
+\tvoid EXPORT CoopBarrierThink( void );
+#endif
+"""
+TRANSITION_RENDER = """#ifdef GUNMOD_EXTENSION_BUILD
+\tif (g_pGameRules && g_pGameRules->IsCoOp())
+\t{
+\t\tpev->rendermode = kRenderTransAlpha;
+\t\tpev->renderamt = 88;
+\t\tpev->rendercolor = Vector(255, 255, 255);
+\t\tpev->renderfx = kRenderFxGlowShell;
+\t\tpev->effects &= ~EF_NODRAW;
+\t}
+\telse
+#endif
+\t{
+\t\tpev->model = 0;
+\t\tpev->modelindex = 0;
+\t}"""
+CHANGELEVEL_RENDER = """\tInitTrigger();
+#ifdef GUNMOD_EXTENSION_BUILD
+\tif (g_pGameRules && g_pGameRules->IsCoOp())
+\t{
+\t\tpev->rendermode = kRenderTransAlpha;
+\t\tpev->renderamt = 88;
+\t\tpev->rendercolor = Vector(255, 255, 255);
+\t\tpev->renderfx = kRenderFxGlowShell;
+\t\tpev->effects &= ~EF_NODRAW;
+\t}
+#endif
+\tif (solid == SOLID_BSP)"""
+BARRIER = r'''
+#ifdef GUNMOD_EXTENSION_BUILD
+bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
+{
+	if( !g_pGameRules || !g_pGameRules->IsCoOp() )
+		return false;
+	if( m_bGunmodCoopBarrierCommitted )
+		return true;
+
+	if( !FNullEnt( g_pGunmodCoopPendingChangeLevel ) &&
+		( g_pGunmodCoopPendingChangeLevel != edict() ||
+		  g_iGunmodCoopPendingChangeLevelSerial != edict()->serialnumber ) )
+		return true;
+
+	if( FNullEnt( g_pGunmodCoopPendingChangeLevel ) ||
+		g_iGunmodCoopPendingChangeLevelSerial != edict()->serialnumber )
+	{
+		g_pGunmodCoopPendingChangeLevel = edict();
+		g_iGunmodCoopPendingChangeLevelSerial = edict()->serialnumber;
+		m_bGunmodCoopBarrierCommitted = false;
+		m_flGunmodCoopNextUpdate = 0.0f;
+		m_hActivator = pActivator;
+		SetThink( &CChangeLevel::CoopBarrierThink );
+		pev->nextthink = gpGlobals->time + 0.1f;
+	}
+	return true;
+}
+
+void CChangeLevel::CoopBarrierThink( void )
+{
+	if( !g_pGameRules || !g_pGameRules->IsCoOp() ||
+		g_pGunmodCoopPendingChangeLevel != edict() ||
+		g_iGunmodCoopPendingChangeLevelSerial != edict()->serialnumber )
+	{
+		SetThink( NULL );
+		return;
+	}
+
+	GunmodCoop_KeepTransitionObserverOrigins();
+
+	int totalPlayers = 0;
+	int readyPlayers = 0;
+	for( int i = 1; i <= gpGlobals->maxClients; ++i )
+	{
+		CBasePlayer *pPlayer = static_cast<CBasePlayer*>( UTIL_PlayerByIndex( i ) );
+		if( !pPlayer || !pPlayer->pev || pPlayer->pev->deadflag != DEAD_NO || !pPlayer->IsAlive() )
+			continue;
+
+		++totalPlayers;
+		if( GunmodCoop_IsTransitionObserver( pPlayer ) )
+		{
+			++readyPlayers;
+			continue;
+		}
+		if( InTransitionVolume( pPlayer, m_szLandmarkName ) )
+		{
+			GunmodCoop_BeginTransitionObserver( pPlayer );
+			++readyPlayers;
+		}
+	}
+
+	GunmodCoop_KeepTransitionObserverOrigins();
+
+	if( gpGlobals->time >= m_flGunmodCoopNextUpdate )
+	{
+		for( int i = 1; i <= gpGlobals->maxClients; ++i )
+		{
+			CBasePlayer *pPlayer = static_cast<CBasePlayer*>( UTIL_PlayerByIndex( i ) );
+			if( pPlayer && GunmodCoop_IsTransitionObserver( pPlayer ) )
+			{
+				ClientPrint( pPlayer->pev, HUD_PRINTCENTER,
+					UTIL_VarArgs( "等待其他队员抵达... (%d/%d)\n攻击：下一位队员  副攻击：上一位队员",
+						readyPlayers, totalPlayers ) );
+			}
+		}
+		m_flGunmodCoopNextUpdate = gpGlobals->time + 0.5f;
+	}
+
+	if( totalPlayers > 0 && readyPlayers >= totalPlayers )
+	{
+		m_bGunmodCoopBarrierCommitted = true;
+		SetThink( NULL );
+		CBaseEntity *pActivator = m_hActivator;
+		if( !pActivator || !pActivator->IsPlayer() )
+		{
+			for( int i = 1; i <= gpGlobals->maxClients && !pActivator; ++i )
+				pActivator = UTIL_PlayerByIndex( i );
+		}
+		ChangeLevelNow( pActivator );
+		return;
+	}
+
+	pev->nextthink = gpGlobals->time + 0.1f;
+}
+#endif
+'''
+
+def once(src: str, old: str, new: str, label: str) -> str:
+    if new in src:
+        return src
+    if src.count(old) != 1:
+        raise SystemExit("Could not uniquely locate " + label)
+    return src.replace(old, new, 1)
+
+def transform(src: str) -> str:
+    if "GunmodCoop_BeginTransitionObserver" not in src:
+        src = once(src, '#include "gamerules.h"',
+                   '#include "gamerules.h"\n' + DECL.rstrip(), "triggers includes")
+    if "g_pGunmodCoopPendingChangeLevel" not in src:
+        src = once(src, "#define SF_CHANGELEVEL_USEONLY\t\t0x0002",
+                   PENDING.rstrip() + "\n\n#define SF_CHANGELEVEL_USEONLY\t\t0x0002", "changelevel globals")
+
+    a = src.find("class CChangeLevel : public CBaseTrigger")
+    z = src.find("\n};", a)
+    if a < 0 or z < 0:
+        raise SystemExit("Could not locate CChangeLevel class")
+    cls = src[a:z + 3]
+    if "BeginCoopBarrier" not in cls:
+        cls = once(cls, "\tvoid ChangeLevelNow( CBaseEntity *pActivator );",
+                   METHODS.rstrip(), "CChangeLevel methods")
+    if "m_bGunmodCoopBarrierCommitted" not in cls:
+        cls = once(cls, "\tfloat m_changeTargetDelay;",
+                   "\tfloat m_changeTargetDelay;\n#ifdef GUNMOD_EXTENSION_BUILD\n\tbool m_bGunmodCoopBarrierCommitted;\n\tfloat m_flGunmodCoopNextUpdate;\n#endif",
+                   "CChangeLevel fields")
+    src = src[:a] + cls + src[z + 3:]
+
+    a = src.find("void CTriggerVolume::Spawn()")
+    z = src.find("\n}", a)
+    if a < 0 or z < 0:
+        raise SystemExit("Could not locate trigger_transition Spawn")
+    fn = src[a:z + 2]
+    if "kRenderFxGlowShell" not in fn:
+        fn = once(fn, "\tpev->model = 0;\n\tpev->modelindex = 0;",
+                  TRANSITION_RENDER, "trigger_transition model hiding")
+        src = src[:a] + fn + src[z + 2:]
+
+    spawn = "void CChangeLevel::Spawn()\n{"
+    spawn_new = spawn + """
+#ifdef GUNMOD_EXTENSION_BUILD
+\tm_bGunmodCoopBarrierCommitted = false;
+\tm_flGunmodCoopNextUpdate = 0.0f;
+\tif (FNullEnt(g_pGunmodCoopPendingChangeLevel) ||
+\t\tg_iGunmodCoopPendingChangeLevelSerial != g_pGunmodCoopPendingChangeLevel->serialnumber)
+\t{
+\t\tg_pGunmodCoopPendingChangeLevel = NULL;
+\t\tg_iGunmodCoopPendingChangeLevelSerial = 0;
+\t}
+#endif"""
+    src = once(src, spawn, spawn_new, "CChangeLevel::Spawn")
+    src = once(src, "\tInitTrigger();\n\tif (solid == SOLID_BSP)",
+               CHANGELEVEL_RENDER, "trigger_changelevel render setup")
+
+    use = """void CChangeLevel::UseChangeLevel( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
+{
+\tChangeLevelNow( pActivator );
+}"""
+    use_new = """void CChangeLevel::UseChangeLevel( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
+{
+#ifdef GUNMOD_EXTENSION_BUILD
+\tif( pActivator && pActivator->IsPlayer() && BeginCoopBarrier( pActivator ) )
+\t\treturn;
+#endif
+\tChangeLevelNow( pActivator );
+}"""
+    src = once(src, use, use_new, "CChangeLevel::UseChangeLevel")
+
+    touch = """void CChangeLevel::TouchChangeLevel( CBaseEntity *pOther )
+{
+\tif( !pOther->IsPlayer() )
+\t\treturn;
+
+\tChangeLevelNow( pOther );
+}"""
+    touch_new = """void CChangeLevel::TouchChangeLevel( CBaseEntity *pOther )
+{
+\tif( !pOther->IsPlayer() )
+\t\treturn;
+#ifdef GUNMOD_EXTENSION_BUILD
+\tif( BeginCoopBarrier( pOther ) )
+\t\treturn;
+#endif
+\tChangeLevelNow( pOther );
+}"""
+    src = once(src, touch, touch_new, "CChangeLevel::TouchChangeLevel")
+
+    if "void CChangeLevel::CoopBarrierThink" not in src:
+        anchor = "void CChangeLevel::ChangeLevelNow( CBaseEntity *pActivator )"
+        if src.count(anchor) != 1:
+            raise SystemExit("Could not locate CChangeLevel::ChangeLevelNow")
+        src = src.replace(anchor, BARRIER + "\n" + anchor, 1)
+    return src
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("triggers_cpp", type=Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    original = args.triggers_cpp.read_text(encoding="utf-8-sig")
+    updated = transform(original)
+    if args.check:
+        print("OK: Co-op transition barrier and visible transition markers can be applied")
+    else:
+        args.triggers_cpp.write_text(updated, encoding="utf-8")
+        print("Applied server-side Co-op transition barrier and visible markers")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
