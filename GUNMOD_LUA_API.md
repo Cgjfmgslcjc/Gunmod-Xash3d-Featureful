@@ -131,8 +131,11 @@ Registration tables accept the corresponding CFG fields: `classname`, `type` (op
 
 - `NPC.Register(definitionTable)`
 - `NPC.GetEnemy(npc)`, `NPC.SetEnemy(npc, entityOrNil)`
+- `NPC.GetTarget(npc)`, `NPC.SetTarget(npc, entityOrNil)`
+- `NPC.GetMoveGoal(npc)`, `NPC.SetMoveGoal(npc, entityOrNil)`
 - `NPC.GetState(npc)`, `NPC.SetState(npc, stateNumber)`
-- `NPC.SetActivity(npc, activityNumber)`
+- `NPC.GetActivity(npc)`, `NPC.SetActivity(npc, activityNumber)`
+- `NPC.SetSchedule(npc, scheduleName)` resolves a Featureful schedule by name and returns whether it exists.
 
 State and activity values are the numeric Featureful/GoldSrc enum values. Not every monster supports every state or activity.
 
