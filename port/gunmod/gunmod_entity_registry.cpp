@@ -267,12 +267,12 @@ void GunmodEntityRegistry::LoadDefaultFiles()
             ? LoadCFG(text.c_str(), &error)
             : LoadJSON(text.c_str(), &error);
         if (!ok) {
-            ALERT(at_console, "Gunmod entity definitions: %s: %s\\n", files[i], error.c_str());
+            ALERT(at_console, "Gunmod entity definitions: %s: %s\n", files[i], error.c_str());
             Clear();
             return;
         }
         loadedAny = true;
     }
-    ALERT(at_console, "Gunmod entity registry: %d definitions loaded%s\\n",
+    ALERT(at_console, "Gunmod entity registry: %d definitions loaded%s\n",
           Count(), loadedAny ? "" : " (no definition files found)");
 }
