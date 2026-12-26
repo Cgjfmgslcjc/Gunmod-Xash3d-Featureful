@@ -13,7 +13,7 @@ public:
         const GunmodEntityDefinition* definition =
             GunmodEntityRegistry::Find(m_szDefinition);
         if (!definition) {
-            ALERT(at_console, "Gunmod entity: no definition for '%s'\\n", m_szDefinition);
+            ALERT(at_console, "Gunmod entity: no definition for '%s'\n", m_szDefinition);
             UTIL_Remove(this);
             return;
         }
