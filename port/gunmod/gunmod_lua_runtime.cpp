@@ -194,6 +194,11 @@ void PushEntity(lua_State* L, CBaseEntity* entity)
 
 void PushEntity(lua_State* L, edict_t* ent)
 {
+    if (!ent || ent->free)
+    {
+        lua_pushnil(L);
+        return;
+    }
     PushEntity(L, CBaseEntity::Instance(ent));
 }
 
@@ -454,7 +459,7 @@ int EntitySetTargetname(lua_State* L)
 
 int EntityGetOwner(lua_State* L)
 {
-    PushEntity(L, CBaseEntity::Instance(CheckEntity(L, 1)->pev->owner));
+    PushEntity(L, CheckEntity(L, 1)->pev->owner);
     return 1;
 }
 
