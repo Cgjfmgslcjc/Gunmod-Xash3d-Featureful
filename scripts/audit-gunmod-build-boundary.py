@@ -100,8 +100,9 @@ def main() -> int:
     dynamic_registry = (GUNMOD / "gunmod_entity_registry.cpp").read_text(encoding="utf-8")
     for token in (
         "Server_GetPhysicsInterface",
-        "SV_PHYSICS_INTERFACE_VERSION",
-        "interface->SV_CreateEntity = GunmodScriptEntity_CreateDynamic;",
+        "version != 6",
+        "GunmodPhysicsInterfacePrefix",
+        "physics->SV_CreateEntity = GunmodScriptEntity_CreateDynamic;",
         "GunmodEntityRegistry_LoadDefaultFiles();",
     ):
         if token not in dynamic_patch:
