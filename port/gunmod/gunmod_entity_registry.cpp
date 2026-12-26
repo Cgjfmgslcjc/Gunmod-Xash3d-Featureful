@@ -1,4 +1,5 @@
 #include "extdll.h"
+#include "enginecallback.h"
 #include "gunmod_entity_registry.h"
 
 #include <cstdlib>
