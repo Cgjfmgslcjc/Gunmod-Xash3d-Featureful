@@ -9,6 +9,7 @@ void GunmodCoop_BeginTransitionObserver(CBasePlayer* player);
 bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
 void GunmodCoop_KeepTransitionObserverOrigins();
 void GunmodCoop_CaptureTransitionPositions(const char* landmarkName);
+void GunmodCoop_CapturePlayerLoadouts();
 bool GunmodCoop_IsHumanClient(CBasePlayer* player);
 void GunmodCoop_StartTransitionVote(const char* mapName);
 bool GunmodCoop_TransitionVoteActive();
@@ -173,6 +174,7 @@ void CChangeLevel::CoopBarrierThink( void )
 			}
 		}
 		GunmodBot::GunmodBot_CaptureCoopLoadouts();
+		GunmodCoop_CapturePlayerLoadouts();
 		GunmodCoop_CompleteTransitionVote();
 		m_bGunmodCoopBarrierCommitted = true;
 		SetThink( NULL );
