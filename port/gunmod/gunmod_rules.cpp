@@ -423,6 +423,7 @@ bool GunmodRules_PrecacheWeapons()
 {
     // Load data-driven definitions before map-authored generic entities spawn.
     GunmodEntityRegistry::LoadDefaultFiles();
+    GunmodLuaRuntime_EmitHook("OnMapPrecache", nullptr, nullptr, 0.0f);
     // Register server rules for every game mode, including Co-op. The
     // non-Co-op spawn hook is intentionally bypassed by Featureful Co-op.
     GunmodRules_RegisterCVars();
