@@ -9,6 +9,7 @@ on:
       - rewrite/gunmod-runtime-layer
       - integrate/jumpkit-into-main
       - fix/server-authoritative-hud-colorful
+      - feature/gunmod-replay-launcher
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
