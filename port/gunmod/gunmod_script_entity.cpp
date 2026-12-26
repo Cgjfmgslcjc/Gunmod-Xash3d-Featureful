@@ -72,9 +72,10 @@ public:
     {
         if (GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think"))
         {
+            const float dueTime = pev->nextthink;
             GunmodLuaRuntime_CallEntity(m_szDefinition, "think", edict(), nullptr, 0.0f, 0);
             GunmodLuaRuntime_EmitHook("OnEntityThink", edict(), nullptr, 0.0f);
-            if (pev->nextthink <= gpGlobals->time)
+            if (pev->nextthink == dueTime)
                 pev->nextthink = gpGlobals->time + 0.05f;
         }
     }
