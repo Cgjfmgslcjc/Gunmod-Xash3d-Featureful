@@ -152,6 +152,7 @@ struct BotState {
     float gaussJumpStart;
     float gaussJumpCooldown;
     float nextKZStrafe;
+    float nextObstacleJump;
     int gaussJumpStage;
     int portalStage;
     int portalCrowbarThrows;
@@ -235,14 +236,35 @@ bool IsValidBotModelName(const char* name, size_t length) {
     return true;
 }
 
-void AddBotPlayerModel(const char* name, size_t length) {
+bool BotPlayerModelFileExists(const char* name, size_t length) {
     if (!IsValidBotModelName(name, length) ||
+        !g_engfuncs.pfnLoadFileForMe || !g_engfuncs.pfnFreeFile)
+        return false;
+
+    char modelName[32] = {};
+    std::memcpy(modelName, name, length);
+    modelName[length] = '\0';
+
+    char modelPath[800] = {};
+    std::snprintf(modelPath, sizeof(modelPath),
+        "models/player/%s/%s.mdl", modelName, modelName);
+    int modelLength = 0;
+    byte* modelData = g_engfuncs.pfnLoadFileForMe(modelPath, &modelLength);
+    const bool exists = modelData && modelLength > 0;
+    if (modelData)
+        g_engfuncs.pfnFreeFile(modelData);
+    return exists;
+}
+
+void AddBotPlayerModel(const char* name, size_t length) {
+    if (!BotPlayerModelFileExists(name, length) ||
         g_botPlayerModelCount >= MAX_BOT_PLAYER_MODELS)
         return;
 
     for (int i = 0; i < g_botPlayerModelCount; ++i) {
-        if (EqualModelTextNoCase(g_botPlayerModels[i], name, length) &&
-            g_botPlayerModels[i][length] == '\0')
+        const size_t existingLength = std::strlen(g_botPlayerModels[i]);
+        if (existingLength == length &&
+            EqualModelTextNoCase(g_botPlayerModels[i], name, length))
             return;
     }
 
@@ -254,35 +276,38 @@ void AddBotPlayerModel(const char* name, size_t length) {
 void ScanBotPlayerModels() {
     if (g_botPlayerModelsScanned)
         return;
+
+    // The PhysicsAPI callback is installed by Featureful's
+    // Server_GetPhysicsInterface hook. Do not cache a failed early lookup:
+    // the server may call this on its first frame before the hook is ready.
+    if (!g_gunmodGetFilesList || !g_engfuncs.pfnLoadFileForMe ||
+        !g_engfuncs.pfnFreeFile)
+        return;
+
+    int entryCount = 0;
+    char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
     g_botPlayerModelsScanned = true;
 
-    if (g_gunmodGetFilesList) {
-        int entryCount = 0;
-        // Enumerate path names only. Do not load or parse any model data.
-        // FS_Search returns VFS paths, including files inside mounted PAKs.
-        char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
-        if (entries && entryCount > 0) {
-            static const char prefix[] = "models/player/";
-            for (int i = 0; i < entryCount &&
-                 g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
-                const char* path = entries[i];
-                if (!path || !EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
-                    continue;
+    if (entries && entryCount > 0) {
+        static const char prefix[] = "models/player/";
+        for (int i = 0; i < entryCount &&
+             g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
+            const char* path = entries[i];
+            if (!path || !EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
+                continue;
 
-                const char* relative = path + sizeof(prefix) - 1;
-                const char* slash = std::strchr(relative, '/');
-                // Only accept the canonical models/player/<name>/<name>.mdl
-                // layout. Root-level player.mdl and directory-only entries
-                // must never become random model candidates.
-                if (!slash || slash == relative)
-                    continue;
+            const char* relative = path + sizeof(prefix) - 1;
+            const char* slash = std::strchr(relative, '/');
+            const char* name = relative;
+            size_t nameLength = 0;
 
-                const size_t nameLength = static_cast<size_t>(slash - relative);
-                if (!IsValidBotModelName(relative, nameLength) ||
-                    (nameLength == sizeof("player") - 1 &&
-                     EqualModelTextNoCase(relative, "player", nameLength)))
+            if (slash) {
+                // Some VFS builds return a canonical model file rather than
+                // the immediate directory entry. Accept only <name>/<name>.mdl.
+                if (slash == relative || std::strchr(slash + 1, '/') ||
+                    std::strchr(slash + 1, '\\'))
                     continue;
-
+                nameLength = static_cast<size_t>(slash - relative);
                 const char* filename = slash + 1;
                 const size_t filenameLength = std::strlen(filename);
                 if (filenameLength != nameLength + 4 ||
@@ -292,12 +317,23 @@ void ScanBotPlayerModels() {
                     (filename[nameLength + 2] != 'd' && filename[nameLength + 2] != 'D') ||
                     (filename[nameLength + 3] != 'l' && filename[nameLength + 3] != 'L'))
                     continue;
-
-                AddBotPlayerModel(relative, nameLength);
+            } else {
+                // FS_Search("models/player/*") normally returns immediate
+                // child directories. Reject root-level player.mdl by name
+                // validation, then verify the matching model file below.
+                nameLength = std::strlen(name);
+                if (std::strchr(name, '\\'))
+                    continue;
             }
+
+            if (!IsValidBotModelName(name, nameLength))
+                continue;
+            AddBotPlayerModel(name, nameLength);
         }
     }
 
+    // Only use the stock fallback if its canonical player subdirectory model
+    // really exists. Never treat models/player/player.mdl as a candidate.
     if (g_botPlayerModelCount == 0)
         AddBotPlayerModel("gordon", 6);
 }
@@ -493,6 +529,7 @@ void ResetState(BotState& state, edict_t* entity) {
     state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
     state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
     state.nextKZStrafe = state.nextThink;
+    state.nextObstacleJump = state.nextThink + g_engfuncs.pfnRandomFloat(0.05f, 0.18f);
     state.nextAimJitter = state.nextThink;
     state.nextWeaponEvaluation = state.nextThink;
     state.superMode = false;
@@ -2285,7 +2322,8 @@ bool UpdateWeaponTactics(BotState& state, CBasePlayer* player, float now,
     const char* classname = STRING(weapon->pev->classname);
     if (!state.weaponTacticClass || std::strcmp(state.weaponTacticClass, classname) != 0) {
         state.weaponTacticClass = classname;
-        state.weaponTacticNextFire = now;
+        // Randomize the first shot/burst so newly spawned bots do not fire in lockstep.
+        state.weaponTacticNextFire = now + g_engfuncs.pfnRandomFloat(0.08f, 0.42f);
         state.weaponTacticReleaseAt = 0.0f;
         state.weaponTacticGrenadeCooking = false;
         state.weaponTacticSatchelPlaced = false;
@@ -4292,8 +4330,13 @@ void ThinkBot(BotState& state, float now) {
             bool stairFloor = false;
             float stairRise = 0.0f;
             TraceForwardAndFloor(bot, movementYaw, stairBlocked, stairFloor, &stairRise);
-            if (!stairBlocked && stairFloor && stairRise > 5.0f)
+            if (!stairBlocked && stairFloor && stairRise > 5.0f &&
+                now >= state.nextObstacleJump) {
                 buttons |= IN_JUMP;
+                // Send a jump edge instead of holding IN_JUMP across every
+                // server think while the same stair lip remains in the probe.
+                state.nextObstacleJump = now + 0.24f;
+            }
         }
     }
 
@@ -4929,6 +4972,7 @@ void GunmodBot_Think() {
                 state.nextStrafe = now;
                 state.nextAimJitter = now;
                 state.nextKZStrafe = now;
+                state.nextObstacleJump = now;
                 state.elevatorWaitUntil = 0.0f;
                 state.chatCommandMode = 0;
                 state.chatCommandUntil = 0.0f;
