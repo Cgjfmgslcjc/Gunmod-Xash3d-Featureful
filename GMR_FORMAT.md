@@ -145,6 +145,21 @@ the Launcher's existing Xash3D-source rendering surface. It must not invoke
 live server physics, Bot AI, or entity think functions, and it must not add
 recording-specific hooks or code to the Xash3D engine.
 
+## Android Launcher implementation status
+
+The Gunmod launcher overlay now includes a GMR entry point and an Android
+SAF file picker. `launcher/GmrActivity.java` scans GMR v1 on a worker thread,
+builds a compact timeline metadata list, displays map/frame/time information,
+and preserves all complete frames when the final chunk is truncated. Its
+timeline controls currently operate on the recorded clock; this is not yet
+visual scene playback.
+
+The launcher UI exposes the already specified 30/60/120 FPS export choices
+and independent output width/height fields. These are currently presentation
+controls only: the Xash3D-source render-frame bridge, entity-state scene
+adapter, and FFmpeg encoder/mux pipeline still need to be connected before
+visual playback or MP4 export can be considered functional.
+
 ## Fidelity boundary
 
 Version 1 records server edict state and the animation/render fields exposed
