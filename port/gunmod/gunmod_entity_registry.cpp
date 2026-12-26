@@ -558,3 +558,15 @@ extern "C" void GunmodEntityRegistry_LoadDefaultFiles(void)
 {
     GunmodEntityRegistry::LoadDefaultFiles();
 }
+
+/*
+ * Featureful GiveNamedItem policy bridge. Native classnames are not in this
+ * registry and remain unaffected; dynamic props/entities are not inventory.
+ */
+extern "C" int GunmodEntityRegistry_AllowGive(const char* classname)
+{
+    const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(classname);
+    if (!definition)
+        return 1;
+    return definition->type == "item" || definition->type == "weapon";
+}
