@@ -11,25 +11,38 @@ OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t}"""
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
-\t\tif (pOther && gpGlobals->coop && IsPlayer() && pOther->IsPlayer() && GunmodRules_SemClipEnabled())
-\t\t\treturn false;
+		if (pOther && gpGlobals->coop) {
+			if (GunmodCoop_IsSpawnCollisionProtected(this) ||
+				GunmodCoop_IsSpawnCollisionProtected(pOther)) {
+				// Keep collision with world geometry, doors and other BSP brushes.
+				if (!IsBSPModel() && !pOther->IsBSPModel())
+					return false;
+			}
+			if (IsPlayer() && pOther->IsPlayer() && GunmodRules_SemClipEnabled())
+				return false;
+		}
 #endif
-\t\tif (IsTinyCreature())
-\t\t\treturn pOther->ShouldCollideWithTinyCreatures();
-\t\treturn true;
-\t}"""
+		if (IsTinyCreature())
+			return pOther->ShouldCollideWithTinyCreatures();
+		return true;
+	}"""
 DECL = "bool GunmodRules_SemClipEnabled();"
+COOP_DECL = "bool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
 
 def transform(source: str) -> str:
     if NEW not in source:
         if source.count(OLD) != 1:
             raise SystemExit("Could not uniquely locate Featureful ShouldCollide implementation")
         source = source.replace(OLD, NEW, 1)
-    if DECL not in source:
+    if DECL not in source or COOP_DECL not in source:
         anchor = '#include "extdll.h"'
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate CBaseEntity header declaration anchor")
-        source = source.replace(anchor, anchor + "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n#endif", 1)
+        declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n#endif"
+        if DECL not in source:
+            source = source.replace(anchor, anchor + declarations, 1)
+        elif COOP_DECL not in source:
+            source = source.replace(DECL, DECL + "\n" + COOP_DECL, 1)
     return source
 
 def main() -> int:
