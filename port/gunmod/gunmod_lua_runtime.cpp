@@ -856,6 +856,53 @@ int NPCSetActivity(lua_State* L)
     return 0;
 }
 
+int NPCGetTarget(lua_State* L)
+{
+    PushEntity(L, static_cast<CBaseEntity*>(CheckMonster(L, 1)->m_hTargetEnt));
+    return 1;
+}
+
+int NPCSetTarget(lua_State* L)
+{
+    CBaseMonster* monster = CheckMonster(L, 1);
+    monster->m_hTargetEnt = lua_isnoneornil(L, 2) ? nullptr : CheckEntity(L, 2);
+    return 0;
+}
+
+int NPCGetMoveGoal(lua_State* L)
+{
+    PushEntity(L, static_cast<CBaseEntity*>(CheckMonster(L, 1)->m_hMoveGoalEnt));
+    return 1;
+}
+
+int NPCSetMoveGoal(lua_State* L)
+{
+    CBaseMonster* monster = CheckMonster(L, 1);
+    monster->m_hMoveGoalEnt = lua_isnoneornil(L, 2) ? nullptr : CheckEntity(L, 2);
+    return 0;
+}
+
+int NPCSetSchedule(lua_State* L)
+{
+    CBaseMonster* monster = CheckMonster(L, 1);
+    const char* scheduleName = luaL_checkstring(L, 2);
+    Schedule_t* schedule = monster->ScheduleFromName(scheduleName);
+    if (!schedule)
+    {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    monster->ChangeSchedule(schedule);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+int NPCGetActivity(lua_State* L)
+{
+    lua_pushinteger(L, static_cast<int>(CheckMonster(L, 1)->m_Activity));
+    return 1;
+}
+
 int WeaponGetId(lua_State* L)
 {
     lua_pushinteger(L, GetWeaponIdByName(luaL_checkstring(L, 1)));
@@ -1401,9 +1448,13 @@ void RegisterAPI(lua_State* L)
     SetModule(L, "Prop", propApi);
 
     static const luaL_Reg npcApi[] = {
+        {"Register", NPCRegister},
         {"GetEnemy", NPCGetEnemy}, {"SetEnemy", NPCSetEnemy},
-        {"GetState", NPCGetState}, {"SetState", NPCSetState}, {"Register", NPCRegister},
-        {"SetActivity", NPCSetActivity}, {nullptr, nullptr}
+        {"GetTarget", NPCGetTarget}, {"SetTarget", NPCSetTarget},
+        {"GetMoveGoal", NPCGetMoveGoal}, {"SetMoveGoal", NPCSetMoveGoal},
+        {"GetState", NPCGetState}, {"SetState", NPCSetState},
+        {"GetActivity", NPCGetActivity}, {"SetActivity", NPCSetActivity},
+        {"SetSchedule", NPCSetSchedule}, {nullptr, nullptr}
     };
     SetModule(L, "NPC", npcApi);
 
