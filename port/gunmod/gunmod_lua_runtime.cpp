@@ -1175,6 +1175,39 @@ int PlayerGetViewAngles(lua_State* L)
     return 1;
 }
 
+int PlayerSetViewAngles(lua_State* L)
+{
+    CBasePlayer* player = CheckPlayer(L, 1);
+    player->pev->v_angle = ReadVector(L, 2);
+    player->pev->fixangle = 1;
+    return 0;
+}
+
+int PlayerIsAlive(lua_State* L)
+{
+    CBasePlayer* player = CheckPlayer(L, 1);
+    lua_pushboolean(L, player->pev->deadflag == DEAD_NO && player->pev->health > 0.0f);
+    return 1;
+}
+
+int PlayerGetButtons(lua_State* L)
+{
+    lua_pushinteger(L, CheckPlayer(L, 1)->pev->button);
+    return 1;
+}
+
+int PlayerGetButtonsPressed(lua_State* L)
+{
+    lua_pushinteger(L, CheckPlayer(L, 1)->m_afButtonPressed);
+    return 1;
+}
+
+int PlayerGetButtonsReleased(lua_State* L)
+{
+    lua_pushinteger(L, CheckPlayer(L, 1)->m_afButtonReleased);
+    return 1;
+}
+
 int PlayerGetAimVector(lua_State* L)
 {
     CBasePlayer* player = CheckPlayer(L, 1);
@@ -1974,7 +2007,9 @@ void RegisterAPI(lua_State* L)
         {"GetDeaths", PlayerGetDeaths}, {"GetTeam", PlayerGetTeam},
         {"GetArmor", PlayerGetArmor},
         {"GetEyePosition", PlayerGetEyePosition}, {"GetViewAngles", PlayerGetViewAngles},
-        {"GetAimVector", PlayerGetAimVector},
+        {"SetViewAngles", PlayerSetViewAngles}, {"GetAimVector", PlayerGetAimVector},
+        {"IsAlive", PlayerIsAlive}, {"GetButtons", PlayerGetButtons},
+        {"GetButtonsPressed", PlayerGetButtonsPressed}, {"GetButtonsReleased", PlayerGetButtonsReleased},
         {"GetActiveWeapon", PlayerGetActiveWeapon}, {"GetAmmo", PlayerGetAmmo},
         {"SetArmor", PlayerSetArmor}, {"Give", PlayerGive},
         {"GiveAmmo", PlayerGiveAmmo}, {"PrintMessage", PlayerPrintMessage},
