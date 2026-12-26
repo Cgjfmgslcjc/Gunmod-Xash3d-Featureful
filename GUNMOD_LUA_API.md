@@ -109,7 +109,7 @@ Entity userdata methods:
 - `GetRenderColor()`, `SetRenderColor(vector)`, `GetRenderFx()`, `SetRenderFx(value)`
 - `GetSequence()`, `SetSequence(value)`, `GetFrame()`, `SetFrame(value)`
 - `GetSkin()`, `SetSkin(value)`, `GetBody()`, `SetBody(value)`, `GetEffects()`, `SetEffects(value)`
-- `GetHealth()`, `SetHealth(value)`, `TakeHealth(amount, healer?, healType?)`, `TakeDamage(amount, damageType?, attacker?, inflictor?)`, `GetMaxHealth()`, `SetMaxHealth(value)`
+- `GetHealth()`, `SetHealth(value)`, `TakeHealth(amount, healer?, healType?)`, `TakeDamage(amount, damageType?, attacker?, inflictor?, options?)`, `GetMaxHealth()`, `SetMaxHealth(value)`
 - `GetFlags()`, `SetFlags(value)`, `GetNextThink()`, `SetNextThink(gameTime)` (dynamic props/entities)
 - `GetWaterLevel()`, `GetGroundEntity()`
 - `TakeDamage` uses Featureful's `DamageInfo` path and returns a result table with damage/death flags.
@@ -176,7 +176,8 @@ Lua behavior is attached to a CFG/JSON dynamic weapon alias. Independent weapon 
 
 ### Damage and UseType
 
-- `Damage.Generic`, `Damage.Bullet`, `Damage.Slash`, `Damage.Blast`, `Damage.Burn`, `Damage.Shock` and the other named GoldSrc damage/healing flags expose Featureful's numeric constants.
+- `Damage.Generic`, `Damage.Bullet`, `Damage.Slash`, `Damage.Blast`, `Damage.Burn`, `Damage.Shock`, healing/armor flags and `Damage.GibNormal` / `GibNever` / `GibAlways` expose Featureful's numeric constants.
+- The optional `Entity.TakeDamage` options table accepts boolean flags `nonLethal`, `timedNonLethal`, `ignoreArmor`, `timedIgnoreArmor`, `noPlayerPush`, `noPunch`, `noBlood`, `ignoreTransform`, `ignorePowerShield`, `enforceLightDamage`, `gibCorpse`, `mustSkip`, plus numeric `healthFloor` and `gibPolicy` values.
 - `UseType.Off`, `UseType.On`, `UseType.Set`, `UseType.Toggle` expose the engine use modes passed to NPC/entity callbacks.
 - `MoveType.None`, `MoveType.Walk`, `MoveType.Step`, `MoveType.Fly`, `MoveType.Toss`, `MoveType.Push`, `MoveType.NoClip`, `MoveType.Bounce`, `MoveType.Follow`, `MoveType.PushStep` and `MoveType.Compound` expose GoldSrc movement modes.
 - `Solid.Not`, `Solid.Trigger`, `Solid.BBox`, `Solid.SlideBox`, `Solid.BSP` and `Solid.Custom` expose GoldSrc solidity modes.
