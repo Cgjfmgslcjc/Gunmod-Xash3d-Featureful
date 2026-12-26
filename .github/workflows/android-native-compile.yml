@@ -59,7 +59,7 @@ jobs:
           fetch-depth: 0
 
       - name: Validate GMR reader and format
-        run: python3 -m unittest discover -s tools -p "test_gmr_reader.py"
+        run: python3 -m unittest discover -s tools -p "test_gmr_*.py"
 
       - name: Initialize pinned upstream sources
         run: |
