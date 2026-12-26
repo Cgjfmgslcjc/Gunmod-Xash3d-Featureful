@@ -24,8 +24,11 @@ def transform(source: str) -> str:
             raise SystemExit("player.cpp include anchor missing for Co-op observer hook")
         source = source.replace(include, include + "\n\n" + PRETHINK_DECL, 1)
 
-    prethink = "void CBasePlayer::PreThink( void )"
+    prethink = "void CBasePlayer::PreThink()"
     start = source.find(prethink)
+    if start < 0:
+        prethink = "void CBasePlayer::PreThink( void )"
+        start = source.find(prethink)
     if start < 0:
         raise SystemExit("CBasePlayer::PreThink was not found")
     end = source.find("\nvoid CBasePlayer::", start + len(prethink))
