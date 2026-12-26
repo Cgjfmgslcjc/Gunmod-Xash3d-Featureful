@@ -674,8 +674,10 @@ int EntityIsNPC(lua_State* L)
 int EntityRemove(lua_State* L)
 {
     CBaseEntity* entity = CheckEntity(L, 1);
-    if (entity->IsPlayer() || FStrEq(STRING(entity->pev->classname), "worldspawn"))
-        return luaL_error(L, "players and worldspawn cannot be removed through Entity.Remove");
+    const char* classname = STRING(entity->pev->classname);
+    if (entity->IsPlayer() || FStrEq(classname, "worldspawn") ||
+        FStrEq(classname, "gunmod_lua_thinker"))
+        return luaL_error(L, "players, worldspawn and the Lua runtime thinker cannot be removed");
     UTIL_Remove(entity);
     return 0;
 }
