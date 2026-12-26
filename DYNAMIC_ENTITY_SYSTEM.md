@@ -1,0 +1,141 @@
+# Gunmod Dynamic Entity Framework
+
+## Goal
+
+Allow a game-resource addon to define new entity classnames and runtime type IDs without adding one C++ class or one static `LINK_ENTITY_TO_CLASS` registration per addon entity.
+
+Initial supported definition formats:
+
+- CFG: compact key/value definitions for ordinary weapons, items, props and NPC presets.
+- JSON: structured definitions suitable for tooling and nested properties.
+- Lua: optional executable behavior callbacks for entities that need custom logic.
+
+All formats must feed one shared, validated runtime registry. File format adapters must not implement entity behavior independently.
+
+## Hard boundaries
+
+- Runtime implementation belongs to `port/gunmod` and the server target only.
+- Do not modify Xash3D FWGS engine sources.
+- Do not modify `client.so` sources or target composition.
+- Do not modify the pinned Featureful SDK or its submodule contents.
+- Do not renumber native Featureful weapon IDs or existing Gunmod IDs.
+- Existing Gunmod weapons and behavior must remain intact.
+- A successful parser test is not proof that an arbitrary classname can be spawned by GoldSrc; the entity-factory routing path must be demonstrated separately.
+
+## Core concepts
+
+Keep these identifiers separate:
+
+1. `classname`: public string used by maps, commands and scripts, e.g. `weapon_m82`.
+2. `type_id`: dynamic definition identifier allocated by the Gunmod registry. It is not an edict index or a Featureful ItemInfo slot.
+3. `edict index`: the engine-managed runtime instance slot. It remains subject to GoldSrc limits.
+4. `weapon_id`: the existing finite Featureful weapon metadata/prediction slot. It is not interchangeable with `type_id`.
+
+The dynamic registry should use string-keyed lookup and dynamically sized storage, with validation for duplicate classnames, duplicate explicit IDs, invalid inheritance, missing parents and unsupported fields. Auto IDs should be stable within a loaded registry but must not be presented as persistent network IDs.
+
+## Runtime architecture
+
+```
+resource files
+  CFG / JSON / Lua
+        |
+        v
+format adapters
+        |
+        v
+normalized EntityDefinition
+        |
+        v
+validation + inheritance resolution
+        |
+        v
+DynamicEntityRegistry
+        |
+        v
+server-side generic entity / weapon / item adapters
+        |
+        v
+existing Featureful + GoldSrc server APIs
+```
+
+The registry is initialized on server DLL startup and loads definitions before map entity spawning. Reloading definitions during a live map is a separate feature and must not be assumed for the first implementation.
+
+### Format responsibilities
+
+- CFG and JSON describe data: classname, type, model paths, bounds, solidity, health, ammo settings, weapon parameters, sounds, animation names, and named behavior hooks.
+- Lua describes behavior: event callbacks such as spawn, think, touch, use, primary attack, secondary attack, reload and removal.
+- Lua is optional. A data-only definition must work without a Lua runtime.
+- Lua must only access a deliberately exposed server API. It must not receive raw engine pointers or unrestricted native access.
+- If Lua cannot be built for a supported target, CFG/JSON data definitions must still compile and function.
+
+### Example CFG
+
+```cfg
+entity "weapon_m82"
+{
+    type "weapon"
+    id 10001
+    base "weapon_base_configurable"
+
+    model_view "models/v_m82.mdl"
+    model_player "models/p_m82.mdl"
+    model_world "models/w_m82.mdl"
+
+    damage 100
+    clip_size 10
+    max_ammo 50
+    fire_rate 1.5
+
+    script "entities/weapon_m82.lua"
+}
+```
+
+### Example JSON
+
+```json
+{
+  "classname": "item_medkit",
+  "id": 10002,
+  "type": "item",
+  "base": "item_base",
+  "model": "models/w_medkit.mdl",
+  "health": 25,
+  "events": {
+    "touch": "medkit_on_touch"
+  }
+}
+```
+
+### Example Lua
+
+```lua
+entity.register_behavior("weapon_m82", {
+    primary_attack = function(self, player)
+        self:fire_bullets({
+            damage = self.damage,
+            count = 1
+        })
+    end
+})
+```
+
+These examples define the intended public API; they are not claims that these functions already exist.
+
+## Critical GoldSrc integration question
+
+GoldSrc normally resolves map entity classnames through the server DLL's compiled entity dispatch mechanism. A runtime registry alone does not make an arbitrary new classname spawnable.
+
+The implementation must first prove a server-DLL-only route for intercepting and dispatching an unregistered classname using the existing engine/Featureful ABI. No engine patch is permitted.
+
+If the existing ABI cannot route unknown classnames, the safe fallback is a registered generic classname (for example `gunmod_script_entity`) with the desired dynamic classname carried as a KeyValue. This fallback still supports dynamic definitions and behavior, but maps must use the generic factory classname unless an existing server-side dispatch hook is found. Do not claim arbitrary map classname support until tested.
+
+## Delivery phases
+
+1. Audit the existing server DLL lifecycle, entity dispatch and Featureful weapon factory APIs. Document the exact supported interception point.
+2. Implement a standalone normalized definition model and registry, with parser unit tests for CFG and JSON.
+3. Add server-only generic entity/item dispatch for data-only definitions.
+4. Integrate Lua as an optional behavior backend and expose a restricted API.
+5. Add generic weapon support only where it can reuse existing Featureful weapon behavior without changing client code or native weapon metadata.
+6. Add test definitions and verify classname creation, pickup, weapon use, map transitions and missing/invalid script handling on ARM64.
+
+Do not modify client sources, client CMake target sources, engine sources or upstream submodules during these phases.
