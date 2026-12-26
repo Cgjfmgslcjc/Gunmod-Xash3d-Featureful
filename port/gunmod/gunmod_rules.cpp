@@ -79,6 +79,7 @@ cvar_t mp_coop_noangry = {"mp_coop_noangry", "0", FCVAR_SERVER};
 cvar_t mp_coop_checkpoints = {"mp_coop_checkpoints", "1", FCVAR_SERVER};
 cvar_t mp_coop_friendlyfire = {"mp_coop_friendlyfire", "0", FCVAR_SERVER};
 cvar_t mp_coop_spawn_nocollision = {"mp_coop_spawn_nocollision", "1", FCVAR_SERVER};
+cvar_t mp_coop_player_nocollision = {"mp_coop_player_nocollision", "1", FCVAR_SERVER};
 cvar_t mp_unduck = {"mp_unduck", "0", FCVAR_SERVER};
 cvar_t mp_ar2_mp5 = {"mp_ar2_mp5", "0", FCVAR_SERVER};
 cvar_t hud_colorful = {"hud_colorful", "0", FCVAR_SERVER};
@@ -346,6 +347,7 @@ void GunmodRules_RegisterCVars()
     CVAR_REGISTER(&mp_coop_checkpoints);
     CVAR_REGISTER(&mp_coop_friendlyfire);
     CVAR_REGISTER(&mp_coop_spawn_nocollision);
+    CVAR_REGISTER(&mp_coop_player_nocollision);
     CVAR_REGISTER(&mp_unduck);
     CVAR_REGISTER(&mp_ar2_mp5);
     CVAR_REGISTER(&hud_colorful);
@@ -394,6 +396,11 @@ bool GunmodRules_CoopFriendlyFireEnabled()
 bool GunmodRules_CoopSpawnNoCollisionEnabled()
 {
     return mp_coop_spawn_nocollision.value != 0;
+}
+
+bool GunmodRules_CoopPlayerNoCollisionEnabled()
+{
+    return mp_coop_player_nocollision.value != 0;
 }
 
 bool GunmodRules_TolchockEnabled()

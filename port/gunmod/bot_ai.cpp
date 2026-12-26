@@ -4695,15 +4695,24 @@ void ThinkBot(BotState& state, float now) {
         ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         0.0f, buttons, 0, moveMsec);
 
-    // Use the same native CBasePlayer animation selector as human players.
-    // Jump, weapon attack and death events are still driven by the normal
-    // player/weapon code; this synchronizes the standing/walking gait from
-    // the Bot's authoritative post-move state.
+    // Drive the same native player-model animation state machine used by
+    // human players. FakeClients do not reliably receive the normal input-side
+    // animation transitions, so explicitly signal takeoff and continuously
+    // refresh the grounded gait from authoritative post-move state.
     if (player && player->IsFullyAlive()) {
-        if (!bot->v.velocity.x && !bot->v.velocity.y)
-            player->SetAnimation(PLAYER_IDLE);
-        else if ((bot->v.flags & FL_ONGROUND) || bot->v.waterlevel > WL_Feet)
+        const bool groundedForAnimation = (bot->v.flags & FL_ONGROUND) != 0;
+        const float horizontalSpeed = bot->v.velocity.Length2D();
+        if (!groundedForAnimation && state.wasGrounded) {
+            // A real jump or a walk-off edge transition: start the player hop
+            // sequence once. Subsequent idle/walk updates preserve it in air.
+            player->SetAnimation(PLAYER_JUMP);
+        } else if (horizontalSpeed > 1.0f || bot->v.waterlevel > WL_Feet) {
+            // SetAnimation selects walk/run/crouch/swim gait using the model's
+            // native activity table and the player's actual movement state.
             player->SetAnimation(PLAYER_WALK);
+        } else {
+            player->SetAnimation(PLAYER_IDLE);
+        }
     }
 
     // Keep authoritative server view and body orientation synchronized after

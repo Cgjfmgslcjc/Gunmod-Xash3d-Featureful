@@ -12,6 +12,8 @@ OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
 		if (pOther && gpGlobals->coop) {
+			if (IsPlayer() && pOther->IsPlayer() && GunmodRules_CoopPlayerNoCollisionEnabled())
+				return false;
 			if (GunmodCoop_IsSpawnCollisionProtected(this) ||
 				GunmodCoop_IsSpawnCollisionProtected(pOther)) {
 				// Keep collision with world geometry, doors and other BSP brushes.
@@ -28,6 +30,7 @@ NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 		return true;
 	}"""
 DECL = "bool GunmodRules_SemClipEnabled();"
+COOP_PLAYER_DECL = "bool GunmodRules_CoopPlayerNoCollisionEnabled();"
 COOP_DECL = "class CBaseEntity;\nbool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
 
 def transform(source: str) -> str:
@@ -35,7 +38,7 @@ def transform(source: str) -> str:
         if source.count(OLD) != 1:
             raise SystemExit("Could not uniquely locate Featureful ShouldCollide implementation")
         source = source.replace(OLD, NEW, 1)
-    if DECL not in source or COOP_DECL not in source:
+    if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source:
         anchor = '#include "extdll.h"'
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate CBaseEntity header declaration anchor")

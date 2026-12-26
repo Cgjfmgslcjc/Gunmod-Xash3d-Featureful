@@ -15,3 +15,4 @@ bool GunmodRules_CoopNoAngryEnabled();
 bool GunmodRules_CoopCheckpointsEnabled();
 bool GunmodRules_CoopFriendlyFireEnabled();
 bool GunmodRules_CoopSpawnNoCollisionEnabled();
+bool GunmodRules_CoopPlayerNoCollisionEnabled();
