@@ -41,6 +41,7 @@ struct LuaTimer
 {
     std::string name;
     int callback;
+    int nameRef;
     float interval;
     float nextTime;
     int remaining;
@@ -1105,6 +1106,7 @@ int TimerRemove(lua_State* L)
     if (found != g_timers.end())
     {
         luaL_unref(L, LUA_REGISTRYINDEX, found->second.callback);
+        luaL_unref(L, LUA_REGISTRYINDEX, found->second.nameRef);
         g_timers.erase(found);
     }
     return 0;
@@ -1116,7 +1118,6 @@ int TimerCreate(lua_State* L)
     luaL_checktype(L, 2, LUA_TNUMBER);
     luaL_checktype(L, 3, LUA_TNUMBER);
     luaL_checktype(L, 4, LUA_TFUNCTION);
-    const char* nameValue = lua_tostring(L, 1);
     const float delay = std::max(0.01f, static_cast<float>(lua_tonumber(L, 2)));
     const int repetitions = static_cast<int>(lua_tointeger(L, 3));
     if (repetitions < 0)
@@ -1125,20 +1126,24 @@ int TimerCreate(lua_State* L)
         lua_pushstring(L, "timer repetitions cannot be negative");
         return 2;
     }
+    lua_pushvalue(L, 1);
+    const int nameRef = luaL_ref(L, LUA_REGISTRYINDEX);
     lua_pushvalue(L, 4);
     const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
-    const std::string name = nameValue;
+    const std::string name = lua_tostring(L, 1);
 
     std::map<std::string, LuaTimer>::iterator old = g_timers.find(name);
     if (old != g_timers.end())
     {
         luaL_unref(L, LUA_REGISTRYINDEX, old->second.callback);
+        luaL_unref(L, LUA_REGISTRYINDEX, old->second.nameRef);
         g_timers.erase(old);
     }
 
     LuaTimer timer;
     timer.name = name;
     timer.callback = callback;
+    timer.nameRef = nameRef;
     timer.interval = delay;
     timer.nextTime = gpGlobals ? gpGlobals->time + delay : delay;
     timer.remaining = repetitions;
@@ -1152,12 +1157,17 @@ int TimerSimple(lua_State* L)
     luaL_checktype(L, 1, LUA_TNUMBER);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const float delay = std::max(0.01f, static_cast<float>(lua_tonumber(L, 1)));
+    lua_pushfstring(L, "__simple_%d", static_cast<int>(++g_simpleTimerId));
+    const int nameRef = luaL_ref(L, LUA_REGISTRYINDEX);
     lua_pushvalue(L, 2);
     const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
-    const std::string name = std::string("__simple_") + std::to_string(++g_simpleTimerId);
+    lua_rawgeti(L, LUA_REGISTRYINDEX, nameRef);
+    const std::string name = lua_tostring(L, -1);
+    lua_pop(L, 1);
     LuaTimer timer;
     timer.name = name;
     timer.callback = callback;
+    timer.nameRef = nameRef;
     timer.interval = delay;
     timer.nextTime = gpGlobals ? gpGlobals->time + delay : delay;
     timer.remaining = 1;
@@ -1541,6 +1551,7 @@ void ClearTimers()
     {
         for (std::map<std::string, LuaTimer>::const_iterator it = g_timers.begin(); it != g_timers.end(); ++it)
             luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.callback);
+        luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.nameRef);
     }
     g_timers.clear();
 }
@@ -1562,7 +1573,7 @@ void TickTimers()
         const int callback = it->second.callback;
         const std::string timerName = it->second.name;
         lua_rawgeti(g_lua, LUA_REGISTRYINDEX, callback);
-        lua_pushstring(g_lua, timerName.c_str());
+        lua_rawgeti(g_lua, LUA_REGISTRYINDEX, it->second.nameRef);
         if (ProtectedCall(g_lua, 1, 0) != LUA_OK)
         {
             ALERT(at_console, "[Gunmod Lua] timer '%s': %s\n",
@@ -1572,6 +1583,7 @@ void TickTimers()
             if (it != g_timers.end())
             {
                 luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.callback);
+                luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.nameRef);
                 g_timers.erase(it);
             }
             continue;
