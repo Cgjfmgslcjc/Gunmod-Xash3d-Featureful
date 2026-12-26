@@ -58,7 +58,7 @@ static bool g_bGunmodTransitionAllowMonsters = false;
 """
     source = once(source,
         "static char g_changelevelName[cchMapNameMost];",
-        "static char g_changelevelName[cchMapNameMost];\\n#ifdef GUNMOD_EXTENSION_BUILD\\n" + state.rstrip() + "\\n#endif",
+        "static char g_changelevelName[cchMapNameMost];\n#ifdef GUNMOD_EXTENSION_BUILD\n" + state.rstrip() + "\n#endif",
         "map transition globals")
     restore = """#ifdef GUNMOD_EXTENSION_BUILD
 void Gunmod_RestoreTransitionRules()
@@ -73,10 +73,10 @@ void Gunmod_RestoreTransitionRules()
 }
 #endif
 """
-    state_block = "#ifdef GUNMOD_EXTENSION_BUILD\\n" + state.rstrip() + "\\n#endif"
+    state_block = "#ifdef GUNMOD_EXTENSION_BUILD\n" + state.rstrip() + "\n#endif"
     source = once(source, state_block, state_block + "\\n\\n" + restore.rstrip(),
                   "transition restore function insertion")
-    before_signature = "void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)\\n{"
+    before_signature = "void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)\n{"
     before_state = """#ifdef GUNMOD_EXTENSION_BUILD
     g_bGunmodTransitionCoop = gpGlobals->coop != 0;
     g_bGunmodTransitionAllowMonsters = allowmonsters.value != 0.0f;
@@ -84,7 +84,7 @@ void Gunmod_RestoreTransitionRules()
 #endif
 """
     if before_state not in source:
-        source = once(source, before_signature, before_signature + "\\n" + before_state,
+        source = once(source, before_signature, before_signature + "\n" + before_state,
                       "CHalfLifeMultiplay::BeforeChangeLevel")
     return source
 
