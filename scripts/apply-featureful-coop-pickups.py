@@ -56,8 +56,7 @@ for original, replacement in hooks:
 coop_default_loadout = """#ifdef GUNMOD_EXTENSION_BUILD
 	if (IsCoOp())
 	{
-		pPlayer->pev->weapons &= ~(1 << WEAPON_SUIT);
-		addDefault = FALSE;
+		addDefault = false;
 	}
 #endif
 """

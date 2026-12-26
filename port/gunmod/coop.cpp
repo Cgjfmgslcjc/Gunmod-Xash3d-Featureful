@@ -229,10 +229,12 @@ void GunmodCoop_EndTransitionObserver(CBasePlayer* player)
 // Regrant the shared weapon set after a teammate respawns or joins.
 void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
 {
-    if (!player || !GunmodCoopCanShare())
+    if (!player)
         return;
 
     GunmodCoop_EndTransitionObserver(player);
+    if (!GunmodCoopCanShare())
+        return;
 
     if (g_bGunmodCoopDistributingPickup)
         return;
@@ -250,9 +252,9 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     // The HEV suit is not a spawn default in story Co-op. Once the first
     // player collects it, remember that unlock and restore it for teammates.
     if (g_bGunmodCoopSuitShared)
-        player->pev->weapons |= (1 << WEAPON_SUIT);
+        player->SetJustSuit();
     else
-        player->pev->weapons &= ~(1 << WEAPON_SUIT);
+        player->m_iItemsBits &= ~PLAYER_ITEM_SUIT;
 
     // The first crowbar pickup is shared once. It also unlocks the Gravity Gun
     // for every current and future Co-op participant.
@@ -321,7 +323,7 @@ void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item)
     g_bGunmodCoopSuitShared = true;
     GunmodCoopDistributeToLivingTeammates(player, [](CBasePlayer* teammate)
     {
-        teammate->pev->weapons |= (1 << WEAPON_SUIT);
+        teammate->SetJustSuit();
     });
 }
 
