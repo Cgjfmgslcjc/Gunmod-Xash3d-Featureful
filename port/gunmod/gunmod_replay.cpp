@@ -255,9 +255,9 @@ void RecordStartCommand()
     }
     if (!opened)
     {
-        ALERT(at_error, "Gunmod Replay: cannot create a unique file in %s (errno %d).\\n",
+        ALERT(at_error, "Gunmod Replay: cannot create a unique file in %s (errno %d).\n",
             recordingDirectory, errno);
-        g_replayPath[0] = '\\0';
+        g_replayPath[0] = '\0';
         return;
     }
     std::setvbuf(g_replayFile, nullptr, _IOFBF, 64 * 1024);
