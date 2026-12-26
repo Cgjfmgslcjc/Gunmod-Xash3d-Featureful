@@ -3,21 +3,29 @@
 ## Architecture
 
 The GameDLL recorder writes a frame-indexed binary state stream. It does not
-capture pixels and does not run a second simulation. The Launcher controls
-recording selection, seeking, playback, and export. Rendering is performed by
-the Xash3D engine source itself: GMR playback feeds recorded client-entity
-states into Xash3D's existing client scene pipeline, which continues to render
-BSP worlds, brush entities, studio models, sprites, particles, decals, lighting,
-and HUD content through the normal renderer. No independent GoldSrc renderer
-is planned in the Launcher.
+capture pixels, render frames, or run a second simulation. The recorder is
+server-only and is attached to Featureful's existing server frame-end callback.
 
-The recorder is server-only. It does not add translation units, headers,
-definitions, or runtime hooks to libclient_android_arm64.so. The Android build's
+The Launcher owns GMR file selection, parsing, frame indexing, playback time,
+seeking, interpolation, preview, and video export. Its existing rendering
+surface is based on Xash3D source code; replay frames must be presented through
+that existing Xash3D-derived rendering capability. The Launcher must not grow
+a separate GoldSrc renderer.
+
+**The Xash3D engine source and its client/server runtime are not modified for
+GMR playback.** No GMR parser, playback hook, synthetic network frame, or
+recording-specific code is added to Xash3D. The GMR-to-scene adapter belongs
+on the Launcher side and consumes the recorded state stream.
+
+The recorder does not modify Featureful's client library. The Android build's
 temporary Featureful PhysicsAPI adapter registers the recorder as
-SV_EndFrame, which Xash3D calls after processing the server frame's entity
-physics. The upstream submodule pins remain unchanged. Engine-side replay
-integration will be applied as a reproducible patch to the pinned Xash3D
-worktree when that implementation is added.
+SV_EndFrame, which captures entity state after the server frame's physics
+has completed. The upstream Xash3D submodule pin remains unchanged.
+
+tools/gmr_reader.py and tools/gmr_playback.py are host-side reference
+implementations for validating the binary format, indexing frames, rebuilding
+the elapsed-time timeline, and testing interpolation. They are not renderers
+and are not a substitute for the Launcher's Xash3D-based rendering surface.
 
 ## Current recorder controls
 
@@ -166,13 +174,14 @@ workflow runs the reader tests before building the ARM64 GameDLL.
    player input/view events, and client presentation metadata.
 2. Resource manifest: map checksum, model/sprite/sound references, and
    validation of the exact assets needed to reconstruct a recording.
-3. Xash3D playback adapter: load the recording's maps and resources, translate
-   GMR snapshots into native client frame/entity state, and feed the normal
-   Xash3D scene pipeline without running server simulation.
-4. Launcher exporter: request fixed-rate timestamps from the engine playback
-   API, render through the same Xash3D scene pipeline, encode H.264/AAC, and
-   mux MP4. Export frame rate is independent of the game's recorded frame rate.
+3. Launcher playback adapter: parse GMR chunks, build a compact frame index,
+   resolve the required game resources, reconstruct entity state at arbitrary
+   elapsed timestamps, and provide render-ready scene state to the Launcher's
+   existing Xash3D-source rendering surface.
+4. Launcher exporter: request fixed-rate timestamps from the playback clock,
+   render each timestamp through that same rendering surface, encode the
+   resulting frames, and mux the video. Export frame rate is independent of
+   the game's recorded frame rate.
 
-The Xash3D source remains pinned to its existing upstream commit. Replay
-integration is carried as a separate, reproducible patch and compiled into the
-Android client engine target; it is not a second renderer or a GameDLL change.
+These playback and export modules are Launcher-side work. They must not add
+GMR-specific code to Xash3D or alter its upstream source/submodule pin.
