@@ -1324,9 +1324,13 @@ int HookAdd(lua_State* L)
     luaL_checktype(L, 2, LUA_TSTRING);
     luaL_checktype(L, 3, LUA_TFUNCTION);
     lua_pushvalue(L, 3);
+    const char* nameValue = lua_tostring(L, 1);
+    const char* idValue = lua_tostring(L, 2);
+    if (!nameValue[0] || std::strlen(nameValue) > 63 || !idValue[0] || std::strlen(idValue) > 63)
+        return luaL_error(L, "hook names and ids must contain 1 to 63 characters");
     const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
-    const std::string name = lua_tostring(L, 1);
-    const std::string id = lua_tostring(L, 2);
+    const std::string name = nameValue;
+    const std::string id = idValue;
     AddHook(name, id, callback);
     return 0;
 }
@@ -1396,9 +1400,13 @@ int EventAddListener(lua_State* L)
     luaL_checktype(L, 2, LUA_TSTRING);
     luaL_checktype(L, 3, LUA_TFUNCTION);
     lua_pushvalue(L, 3);
+    const char* eventName = lua_tostring(L, 1);
+    const char* idValue = lua_tostring(L, 2);
+    if (!eventName[0] || std::strlen(eventName) > 57 || !idValue[0] || std::strlen(idValue) > 63)
+        return luaL_error(L, "event names and listener ids must contain 1 to 63 characters");
     const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
-    const std::string name = std::string("event:") + lua_tostring(L, 1);
-    const std::string id = lua_tostring(L, 2);
+    const std::string name = std::string("event:") + eventName;
+    const std::string id = idValue;
     AddHook(name, id, callback);
     return 0;
 }
@@ -1477,10 +1485,6 @@ int TimerCreate(lua_State* L)
         lua_pushstring(L, "timer repetitions cannot be negative");
         return 2;
     }
-    lua_pushvalue(L, 1);
-    const int nameRef = luaL_ref(L, LUA_REGISTRYINDEX);
-    lua_pushvalue(L, 4);
-    const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
     const char* nameValue = lua_tostring(L, 1);
     if (!nameValue[0] || std::strlen(nameValue) > 63)
     {
@@ -1488,6 +1492,10 @@ int TimerCreate(lua_State* L)
         lua_pushstring(L, "timer names must contain 1 to 63 characters");
         return 2;
     }
+    lua_pushvalue(L, 1);
+    const int nameRef = luaL_ref(L, LUA_REGISTRYINDEX);
+    lua_pushvalue(L, 4);
+    const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
     const std::string name = nameValue;
 
     std::map<std::string, LuaTimer>::iterator old = g_timers.find(name);
