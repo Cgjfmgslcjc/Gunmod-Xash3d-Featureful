@@ -161,16 +161,27 @@ bool MakeDirectory(const char* path)
         return true;
     return false;
 }
-void StopRecordingInternal(const char* reason)
+void StopRecordingInternal(const char* reason, bool finalize = true)
 {
     if (!g_replayFile) return;
-    WriteBytes("END!", 4);
-    WriteU64(g_replayFrame);
-    std::fflush(g_replayFile);
-    std::fclose(g_replayFile);
+
+    // Flush all frame data before writing END!. If the earlier writes failed,
+    // leave the file as an interrupted recording instead of claiming it is
+    // complete. Readers can still recover every complete FRAM chunk.
+    bool clean = false;
+    if (finalize && std::fflush(g_replayFile) == 0 &&
+        WriteBytes("END!", 4) && WriteU64(g_replayFrame) &&
+        std::fflush(g_replayFile) == 0)
+    {
+        clean = true;
+    }
+
+    if (std::fclose(g_replayFile) != 0)
+        clean = false;
     g_replayFile = nullptr;
-    ALERT(at_console, "Gunmod Replay: stopped (%s), %llu frames, %llu entity samples. File: %s\n",
-        reason ? reason : "stopped",
+
+    ALERT(at_console, "Gunmod Replay: stopped (%s, %s), %llu frames, %llu entity samples. File: %s\n",
+        reason ? reason : "stopped", clean ? "complete" : "incomplete",
         static_cast<unsigned long long>(g_replayFrame),
         static_cast<unsigned long long>(g_replayEntitySamples), g_replayPath);
 }
@@ -271,7 +282,7 @@ void RecordStartCommand()
         WriteU32(GMR_ENDIAN_MARKER) && WriteU32(0) && WriteString(g_replayMap);
     if (!headerOk)
     {
-        StopRecordingInternal("header write failed");
+        StopRecordingInternal("header write failed", false);
         return;
     }
     ALERT(at_console, "Gunmod Replay: recording started: %s\n", g_replayPath);
@@ -291,7 +302,7 @@ void WriteMapChange(const char* map)
     if (!g_replayFile || !map) return;
     if (!WriteBytes("MAP ", 4) || !WriteString(map))
     {
-        StopRecordingInternal("map marker write failed");
+        StopRecordingInternal("map marker write failed", false);
         return;
     }
     std::snprintf(g_replayMap, sizeof(g_replayMap), "%s", map);
@@ -327,7 +338,7 @@ extern "C" void GunmodReplay_RecordFrame()
         !WriteFloat(gpGlobals->time) || !WriteFloat(gpGlobals->frametime) ||
         !WriteU32(entityCount))
     {
-        StopRecordingInternal("frame header write failed");
+        StopRecordingInternal("frame header write failed", false);
         return;
     }
     for (int index = 0; index < gpGlobals->maxEntities; ++index)
@@ -336,7 +347,7 @@ extern "C" void GunmodReplay_RecordFrame()
         if (!entity || entity->free) continue;
         if (!WriteEntity(entity, static_cast<uint32_t>(index)))
         {
-            StopRecordingInternal("entity write failed");
+            StopRecordingInternal("entity write failed", false);
             return;
         }
         ++g_replayEntitySamples;
