@@ -236,6 +236,79 @@ private:
 };
 
 
+class CGunmodDynamicWeapon : public CConfigurableWeapon
+{
+public:
+    int WeaponId() const override
+    {
+        return m_weaponId;
+    }
+
+    bool GetItemInfo(ItemInfo* info) override
+    {
+        if (!info || m_weaponId <= 0)
+            return false;
+        const WeaponInfo& baseInfo = AccessWeaponInfo(m_weaponId);
+        return baseInfo.pWeapon && baseInfo.pWeapon->GetItemInfo(info);
+    }
+
+    WeaponParameters GetDefaultParameters() const override
+    {
+        if (m_weaponId <= 0)
+            return WeaponParameters{};
+        const WeaponInfo& baseInfo = AccessWeaponInfo(m_weaponId);
+        return baseInfo.pWeapon ? baseInfo.pWeapon->GetDefaultParameters() : WeaponParameters{};
+    }
+
+    bool SetDefinitionName(const char* classname)
+    {
+        if (!classname || !classname[0] || std::strlen(classname) >= sizeof(m_szDefinition))
+            return false;
+
+        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(classname);
+        if (!definition || definition->type != "weapon" || definition->weaponBase.empty())
+            return false;
+
+        const int weaponId = GetWeaponIdByName(definition->weaponBase.c_str());
+        if (weaponId <= 0 || weaponId >= MAX_WEAPONS)
+            return false;
+        const WeaponInfo& baseInfo = AccessWeaponInfo(weaponId);
+        if (!baseInfo.pWeapon || !baseInfo.pWeapon->MyConfigurableWeaponPointer())
+            return false;
+
+        const WeaponParameters& params = GetWeaponParameters(weaponId);
+        if (params.fire.fireType.Get(false) == WeaponParameters::Fire::NATIVE ||
+            params.fire.fireType.Get(true) == WeaponParameters::Fire::NATIVE)
+            return false;
+
+        m_weaponId = weaponId;
+        std::strcpy(m_szDefinition, classname);
+        return true;
+    }
+
+    void Spawn() override
+    {
+        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
+        if (!definition || definition->type != "weapon" || m_weaponId <= 0) {
+            ALERT(at_console, "Gunmod weapon: invalid configurable weapon definition '%s'\\n", m_szDefinition);
+            UTIL_Remove(this);
+            return;
+        }
+        pev->iuser4 = definition->id;
+        CConfigurableWeapon::Spawn();
+    }
+
+    int ObjectCaps() override
+    {
+        return CConfigurableWeapon::ObjectCaps() & ~FCAP_ACROSS_TRANSITION;
+    }
+
+private:
+    int m_weaponId = 0;
+    char m_szDefinition[64] = {};
+};
+
+
 LINK_ENTITY_TO_CLASS(gunmod_script_entity, CGunmodScriptEntity);
 
 /*
@@ -247,6 +320,8 @@ LINK_ENTITY_TO_CLASS(gunmod_script_entity, CGunmodScriptEntity);
  * Return -1 for names/types not owned by this adapter so native/custom entity
  * resolution can continue unchanged.
  */
+extern "C" int GunmodEntityRegistry_AllowGive(const char* classname);
+
 extern "C" int GunmodScriptEntity_CreateDynamic(edict_t* ent, const char* classname)
 {
     if (!ent || !classname || !classname[0])
@@ -265,6 +340,12 @@ extern "C" int GunmodScriptEntity_CreateDynamic(edict_t* ent, const char* classn
         CGunmodDynamicItem* item =
             GetClassPtr((CGunmodDynamicItem*)&ent->v);
         return item && item->SetDefinitionName(classname) ? 0 : -1;
+    }
+
+    if (definition->type == "weapon" && GunmodEntityRegistry_AllowGive(classname)) {
+        CGunmodDynamicWeapon* weapon =
+            GetClassPtr((CGunmodDynamicWeapon*)&ent->v);
+        return weapon && weapon->SetDefinitionName(classname) ? 0 : -1;
     }
 
     if (definition->type == "npc") {
