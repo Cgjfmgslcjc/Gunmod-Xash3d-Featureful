@@ -61,7 +61,7 @@ class GMRPlaybackTests(unittest.TestCase):
     def test_interpolates_continuous_state_and_wraps_angles(self):
         with tempfile.TemporaryDirectory() as directory:
             playback = gmr_playback.GMRPlayback(make_recording(Path(directory) / "test.gmr"))
-            scene = playback.scene_at(1.5)
+            scene = playback.scene_at(0.005)
             player = next(item for item in scene["entities"] if item["index"] == 1)
             self.assertAlmostEqual(player["origin"][0], 50.0)
             self.assertAlmostEqual(player["angles"][1], 0.0)
@@ -71,8 +71,8 @@ class GMRPlaybackTests(unittest.TestCase):
     def test_new_entity_appears_at_its_first_sample(self):
         with tempfile.TemporaryDirectory() as directory:
             playback = gmr_playback.GMRPlayback(make_recording(Path(directory) / "test.gmr"))
-            self.assertEqual(len(playback.scene_at(1.5)["entities"]), 1)
-            self.assertEqual(len(playback.scene_at(2.0)["entities"]), 2)
+            self.assertEqual(len(playback.scene_at(0.005)["entities"]), 1)
+            self.assertEqual(len(playback.scene_at(0.01)["entities"]), 2)
 
     def test_seek_clamps_to_recorded_range(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -83,7 +83,7 @@ class GMRPlaybackTests(unittest.TestCase):
     def test_cache_is_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             playback = gmr_playback.GMRPlayback(make_recording(Path(directory) / "test.gmr"))
-            playback.scene_at(1.5)
+            playback.scene_at(0.005)
             self.assertLessEqual(len(playback._cache), 2)
 
 
