@@ -650,7 +650,7 @@ WeaponParameters CGateOfBabylon::GetDefaultParameters() const
     params.playerModel = "models/p_crowbar.mdl";
     params.worldModel = "models/w_crowbar.mdl";
     params.playerAnimExt = "crowbar";
-    params.priority = 9999;
+    params.priority = 5;
     params.deploy.animIndex = GATE_DRAW;
     params.holster.animIndex = GATE_HOLSTER;
     params.idleAnims.main = WeaponParameters::IdleAnimArray{
