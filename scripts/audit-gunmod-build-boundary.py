@@ -704,6 +704,7 @@ def main() -> int:
         "Entity", "Player", "Item", "Prop", "NPC", "Weapon", "Trace", "Hook", "Event",
         "Timer", "Config", "Resource", "Game", "Command", "Physics",
         "EntityRegisterDefinition", "ItemRegister", "PropRegister", "NPCRegister", "WeaponRegister",
+        "LuaDispatchEntity", "LuaDispatchHook", "g_behaviorHasThink",
         "OnMapStart", "OnMapEnd",
     ):
         if token not in lua_runtime:
@@ -713,7 +714,7 @@ def main() -> int:
         if token not in lua_registry:
             failures.append(f"Lua startup/entity-script loading bridge is missing: {token}")
     for token in ('"spawn"', '"touch"', '"use"', '"think"', '"remove"',
-                  '"pickup"', '"primary_attack"', '"secondary_attack"', '"reload"',
+                  '"pickup"', '"killed"', '"primary_attack"', '"secondary_attack"', '"reload"',
                   "GunmodLuaRuntime_EmitHook"):
         if token not in lua_factory:
             failures.append(f"Dynamic entity Lua behavior dispatch is missing: {token}")
