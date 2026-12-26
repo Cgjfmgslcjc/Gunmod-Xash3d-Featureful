@@ -1294,9 +1294,11 @@ int PlayerGive(lua_State* L)
 int PlayerGiveAmmo(lua_State* L)
 {
     CBasePlayer* player = CheckPlayer(L, 1);
-    const int amount = static_cast<int>(luaL_checkinteger(L, 2));
+    const lua_Integer requestedAmount = luaL_checkinteger(L, 2);
+    if (requestedAmount < 0 || requestedAmount > 32767)
+        return luaL_error(L, "ammo amount must be between 0 and 32767");
     const char* ammo = luaL_checkstring(L, 3);
-    lua_pushinteger(L, player->GiveAmmo(amount, ammo));
+    lua_pushinteger(L, player->GiveAmmo(static_cast<int>(requestedAmount), ammo));
     return 1;
 }
 
@@ -1420,7 +1422,10 @@ int WeaponGetClip(lua_State* L)
 
 int WeaponSetClip(lua_State* L)
 {
-    CheckWeapon(L, 1)->m_iClip = static_cast<int>(luaL_checkinteger(L, 2));
+    const lua_Integer clip = luaL_checkinteger(L, 2);
+    if (clip < -1 || clip > 32767)
+        return luaL_error(L, "weapon clip must be between -1 and 32767");
+    CheckWeapon(L, 1)->m_iClip = static_cast<int>(clip);
     return 0;
 }
 
