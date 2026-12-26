@@ -16,6 +16,7 @@ extern "C" {
 
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1480,7 +1481,14 @@ int TimerCreate(lua_State* L)
     const int nameRef = luaL_ref(L, LUA_REGISTRYINDEX);
     lua_pushvalue(L, 4);
     const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
-    const std::string name = lua_tostring(L, 1);
+    const char* nameValue = lua_tostring(L, 1);
+    if (!nameValue[0] || std::strlen(nameValue) > 63)
+    {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "timer names must contain 1 to 63 characters");
+        return 2;
+    }
+    const std::string name = nameValue;
 
     std::map<std::string, LuaTimer>::iterator old = g_timers.find(name);
     if (old == g_timers.end() && g_timers.size() >= 256)
@@ -1639,6 +1647,12 @@ int CommandRegister(lua_State* L)
     luaL_checktype(L, 1, LUA_TSTRING);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const char* nameValue = lua_tostring(L, 1);
+    if (std::strlen(nameValue) > 63)
+    {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "Lua command names cannot exceed 63 characters");
+        return 2;
+    }
     if (std::strncmp(nameValue, "gm_", 3) != 0 && std::strncmp(nameValue, "gunmod_", 7) != 0)
     {
         lua_pushboolean(L, 0);
