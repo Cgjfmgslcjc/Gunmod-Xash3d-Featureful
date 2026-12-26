@@ -33,5 +33,11 @@
     "classname": "gm_mp5_alias_json",
     "type": "weapon",
     "weapon_base": "weapon_9mmAR"
+  },
+  {
+    "classname": "gm_generic_scientist_json",
+    "type": "npc",
+    "model": "models/scientist.mdl",
+    "health": 50
   }
 ]
