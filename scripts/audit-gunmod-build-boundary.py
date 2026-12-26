@@ -720,6 +720,14 @@ def main() -> int:
                   'GunmodLuaRuntime_LoadScript("init.lua")', "it->script.c_str()"):
         if token not in lua_registry:
             failures.append(f"Lua startup/entity-script loading bridge is missing: {token}")
+    script_adapter = lua_factory.split("class CGunmodScriptEntity", 1)[-1].split("class CGunmodDynamicItem", 1)[0]
+    npc_adapter = lua_factory.split("class CGunmodDynamicNPC", 1)[-1].split("class CGunmodDynamicWeapon", 1)[0]
+    if script_adapter.count("void Think() override") != 1 or "CBaseMonster::Think()" in script_adapter:
+        failures.append("Generic dynamic entity must have exactly one non-monster Think override")
+    if npc_adapter.count("void Think() override") != 1 or "CBaseMonster::Think()" not in npc_adapter:
+        failures.append("Dynamic NPC Lua Think must chain to native CBaseMonster::Think")
+    if 'GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think")' not in script_adapter:
+        failures.append("Dynamic prop/entity Think callback scheduling is missing")
     for token in ('"spawn"', '"touch"', '"use"', '"think"', '"remove"',
                   '"pickup"', '"killed"', '"primary_attack"', '"secondary_attack"', '"reload"',
                   "GunmodLuaRuntime_EmitHook"):
