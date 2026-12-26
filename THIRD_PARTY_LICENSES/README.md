@@ -1,6 +1,6 @@
 # Third-party licenses and notices
 
-This directory records the upstream licensing information for the components used by Gunmod Xash3D Featureful. It is a provenance and compliance index, not a declaration that the entire combined repository is governed by one license.
+This directory records the upstream licensing information for components used by Gunmod Xash3D Featureful. Original project-authored code is licensed under the repository-root GPL-3.0 license. This index documents third-party boundaries; it does not relicense upstream components or assets.
 
 ## Components
 
