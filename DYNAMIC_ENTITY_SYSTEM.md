@@ -164,7 +164,7 @@ ent_create gm_example_crate
 
 `ent_create` requires `sv_enttools_enable 1` and accepts its normal key/value arguments. It reaches the same engine callback and Gunmod registry as map entity creation.
 
-The inventory `GiveNamedItem` path has a separate type guard: registered definitions of type `prop` or generic `entity` are rejected, so `give gm_example_crate` cannot create a crate at the player's origin or pretend that a prop is an inventory item. Only dynamic definitions declared as `item` or `weapon` may pass that guard; their actual item/weapon adapters are still pending. Native Featureful classnames remain unaffected.
+The inventory `GiveNamedItem` path has a separate type guard: registered definitions of type `prop` or generic `entity` are rejected, so `give gm_example_crate` cannot create a crate at the player's origin or pretend that a prop is an inventory item. Dynamic `item` definitions currently support a health pickup with `item_effect health` and a positive `pickup_health`; `give gm_healthkit` uses Featureful's normal `GiveNamedItem` spawn-and-touch/use flow, so it immediately applies the pickup to the player. `ent_create gm_healthkit` instead leaves a normal touch/use pickup in the world. Dynamic `weapon` definitions are still rejected by the inventory give guard until a real weapon adapter exists. Native Featureful classnames remain unaffected.
 
 Example config:
 
@@ -176,6 +176,14 @@ entity gm_example_crate
     mins "-16 -16 0"
     maxs "16 16 32"
     health 0
+}
+
+entity gm_healthkit
+{
+    type item
+    item_effect health
+    model models/w_battery.mdl
+    pickup_health 25
 }
 ```
 
@@ -193,9 +201,9 @@ The callback is attached to Featureful's existing `Server_GetPhysicsInterface` e
 
 Important current limitations:
 
-- CFG/JSON parsing currently recognizes `classname`, `type`, `base`, `model`/`model_world`, `script`, `id`, `health`, `mins` and `maxs`. Bounds are three-component local-space vectors; both `mins` and `maxs` must be supplied together and each minimum must be smaller than its maximum. Unsupported properties fail instead of being silently ignored.
+- CFG/JSON parsing currently recognizes `classname`, `type`, `base`, `model`/`model_world`, `script`, `id`, `health`, `mins`, `maxs`, `item_effect` and `pickup_health`. Bounds are three-component local-space vectors; both `mins` and `maxs` must be supplied together and each minimum must be smaller than its maximum. A health item requires `item_effect health`, positive `pickup_health`, and a model. Unsupported properties fail instead of being silently ignored.
 - The prop adapter now applies explicit collision bounds after setting the model. If a definition omits bounds, it uses a default box from `(-16, -16, 0)` to `(16, 16, 32)`, avoiding zero-sized collision hulls for studio models.
-- The dynamic adapter currently implements `prop` and generic `entity` definitions. Dynamic aliases for `weapon`, `item` and `npc` still need their own behavior adapters. Existing native NPC classnames (for example `monster_scientist`) continue to work with the original `give` path; they do not need the dynamic registry.
+- The dynamic adapter implements `prop`, generic `entity`, and a first Featureful `CItem` adapter for health pickups. Item definitions require `item_effect health`, `pickup_health` greater than zero, and a world model. The adapter uses Featureful's normal item touch/use, pickup, respawn, and no-respawn-on-give behavior; actual healing is performed through `CBaseEntity::TakeHealth`. Dynamic weapon and NPC adapters remain pending. Existing native NPC classnames (for example `monster_scientist`) continue to work with the original `give` path; they do not need the dynamic registry.
 - Lua runtime, callbacks, hot reload, and automated parser/runtime tests are not implemented yet.
 - JSON currently supports flat scalar objects only; nested objects/arrays and `\\uXXXX` string escapes are intentionally rejected.
 - Dynamic classnames are routed through Xash3D FWGS's existing `Server_GetPhysicsInterface` / `SV_CreateEntity` server-DLL callback. No engine source changes are required.
