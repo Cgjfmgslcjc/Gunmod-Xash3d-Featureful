@@ -9,6 +9,7 @@
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 #include "gunmod_entity_registry.h"
+#include "gunmod_lua_runtime.h"
 #include "flying_crowbar.h"
 #include "gateofbabylon.h"
 
@@ -674,6 +675,7 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
     if (!player)
         return;
 
+    GunmodLuaRuntime_EmitHook("OnPlayerSpawn", player->edict(), nullptr, 0.0f);
     GunmodRules_RegisterCVars();
     // This callback is invoked only for non-Co-op multiplayer spawns. It
     // restores Gunmod's mp_allow_weapon/mp_allow_ammo-driven starting kit.
