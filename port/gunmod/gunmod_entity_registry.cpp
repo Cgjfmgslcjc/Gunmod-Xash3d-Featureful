@@ -311,8 +311,8 @@ bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
 {
     if (!ValidIdentityAndValues(d, error)) return false;
     if (d.type.empty()) { SetError(error, "entity type is required"); return false; }
-    // Type-specific checks run after inheritance resolution so item defaults
-    // may be supplied by a base definition.
+    // Type-specific checks run after inheritance resolution so item effects
+    // and configurable weapon bases may be supplied by a parent definition.
     if (d.type == "item") {
         if (d.model.empty()) {
             SetError(error, "dynamic item requires a model");
@@ -666,7 +666,8 @@ extern "C" void GunmodEntityRegistry_LoadDefaultFiles(void)
 
 /*
  * Featureful GiveNamedItem policy bridge. Native classnames are not in this
- * registry and remain unaffected; dynamic props/entities are not inventory.
+ * registry and remain unaffected; only supported dynamic items and weapon
+ * aliases are inventory grants. Props, generic entities and NPCs are rejected.
  */
 extern "C" int GunmodEntityRegistry_AllowGive(const char* classname)
 {
