@@ -64,9 +64,9 @@ def patch_player_cpp(source: str) -> str:
 {"""
     new = """void CBasePlayer::PreThink()
 {
-    // Replicate the Co-op no-player-collision bit through playermove_t::iuser4.
-    // The shared PM_Ignore filter uses this bit on both server movement and
-    // client prediction, while preserving world and non-player collisions.
+    // Mark this player entity so PM_Ignore can filter it from every
+    // other player's physent list. Xash3D copies pev->iuser4 into physent_t.
+    // The marker is only active in Co-op and does not affect world collision.
     if (gpGlobals->coop && GunmodRules_CoopPlayerNoCollisionEnabled())
         pev->iuser4 |= 0x40000000;
     else
@@ -86,9 +86,11 @@ def patch_pm_shared(source: str) -> str:
 }"""
     new = """int PM_Ignore(physent_t *pe)
 {
-\t// A server-replicated local-player flag disables collision against every
-\t// other player for both authoritative movement and client prediction.
-\tif (pe && (pmove->iuser4 & 0x40000000) && pe->player)
+\t// Each player carries the Co-op no-collision marker in its own
+\t// edict user field. Xash3D copies edict iuser fields into physent_t,
+\t// so filter the other player directly instead of relying on the local
+\t// player's pmove user fields being synchronized at the right stage.
+\tif (pe && pe->player && (pe->iuser4 & 0x40000000))
 \t\treturn 1;
 \tif (pe && pe->iuser3 == -1)
 \t\treturn 1;
