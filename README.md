@@ -6,6 +6,14 @@ Gunmod port targeting **Android first**, using:
 - Half-Life Featureful as the modern game-DLL SDK and Android mod-launcher/build-system base.
 - nillerusr/gunmod as the feature source.
 
+## License
+
+Original project code authored for Gunmod Xash3D Featureful is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for the full license text.
+
+This project incorporates or references upstream components. The project-level GPL-3.0 notice does not replace, expand, or override the licenses of Gunmod, Valve/Featureful SDK, Xash3D FWGS, third-party dependencies, or separately licensed assets. Preserve their original notices and follow the applicable terms; see [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES/README.md).
+
+See [AUTHORS.md](AUTHORS.md) for project roles and AI-assisted development acknowledgement. ChatGPT (OpenAI) is credited as an AI coding assistant; this is an acknowledgement, not a claim that an AI is a legal copyright holder or that OpenAI endorses the project.
+
 ## Android-first target
 
 The primary deliverable is an Android-compatible GoldSrc game mod package for the Xash3D FWGS 0.21 Android runtime, with ARM64 (arm64-v8a), ARMv7 (armeabi-v7a), x86 and x86_64 Android ABIs enabled where the pinned upstream toolchain supports them.
