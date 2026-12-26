@@ -677,6 +677,7 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
     if (!player)
         return;
 
+    GunmodLuaRuntime_Initialize(); // Recreate the hidden thinker after savegame restore.
     GunmodLuaRuntime_EmitHook("OnPlayerSpawn", player->edict(), nullptr, 0.0f);
     GunmodRules_RegisterCVars();
     // This callback is invoked only for non-Co-op multiplayer spawns. It
