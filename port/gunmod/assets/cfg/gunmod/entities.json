@@ -13,5 +13,20 @@
     "item_effect": "health",
     "model": "models/w_battery.mdl",
     "pickup_health": 25
+  },
+  {
+    "classname": "gm_armor_pickup_json",
+    "type": "item",
+    "item_effect": "armor",
+    "model": "models/w_battery.mdl",
+    "pickup_armor": 25
+  },
+  {
+    "classname": "gm_9mm_ammo_json",
+    "type": "item",
+    "item_effect": "ammo",
+    "model": "models/w_9mmclip.mdl",
+    "ammo_type": "9mm",
+    "ammo_amount": 17
   }
 ]
