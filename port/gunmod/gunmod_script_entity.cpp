@@ -18,6 +18,12 @@ public:
             return;
         }
 
+        if (definition->type != "prop" && definition->type != "entity") {
+            ALERT(at_console, "Gunmod entity: type '%s' is not implemented yet\n", definition->type.c_str());
+            UTIL_Remove(this);
+            return;
+        }
+
         pev->iuser4 = definition->id;
         if (!definition->model.empty()) {
             PRECACHE_MODEL((char*)definition->model.c_str());
@@ -34,6 +40,13 @@ public:
         }
         if (pev->modelindex > 0)
             UTIL_SetSize(pev, pev->mins, pev->maxs);
+    }
+
+    int ObjectCaps() override
+    {
+        // Generic scripted entities do not cross map transitions until their
+        // definition key and runtime state have explicit save/restore support.
+        return CBaseEntity::ObjectCaps() & ~FCAP_ACROSS_TRANSITION;
     }
 
     void KeyValue(KeyValueData* pkvd) override
