@@ -279,8 +279,8 @@ void ScanBotPlayerModels() {
 
                 const size_t nameLength = static_cast<size_t>(slash - relative);
                 if (!IsValidBotModelName(relative, nameLength) ||
-                    EqualModelTextNoCase(relative, "player", nameLength) &&
-                        nameLength == sizeof("player") - 1)
+                    (nameLength == sizeof("player") - 1 &&
+                     EqualModelTextNoCase(relative, "player", nameLength)))
                     continue;
 
                 const char* filename = slash + 1;
