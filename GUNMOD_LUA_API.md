@@ -92,7 +92,7 @@ Static functions:
 - `Entity.FindAllByClass(classname)`
 - `Entity.FindByTargetname(targetname)`, `Entity.FindAllByTargetname(targetname)`
 - `Entity.FindInSphere(center, radius, classname?)` returns entities in the sphere, optionally filtered by classname.
-- `Entity.RegisterBehavior(classname, behaviorTable)`
+- `Entity.RegisterBehavior(classname, behaviorTable)`, `Entity.RemoveBehavior(classname)`
 - `Entity.RegisterDefinition(definitionTable)` registers a validated runtime classname. It returns `true` or `false, errorMessage`.
 
 Entity userdata methods:
@@ -214,7 +214,7 @@ Callbacks receive their timer name. A repetition count of `0` repeats indefinite
 
 ### Command, Config, Resource and Game
 
-- `Command.Register(name, function(args, rawArgs) ... end)` registers a server console command. Lua command names must start with `gm_` or `gunmod_` to avoid replacing built-in engine commands.
+- `Command.Register(name, function(args, rawArgs) ... end)` registers a server console command; `Command.Remove(name)` unregisters its Lua callback. Lua command names must start with `gm_` or `gunmod_` to avoid replacing built-in engine commands.
 - `Config.Get(cvarName)`, `Config.GetNumber(cvarName)`, `Config.Set(cvarName, value)` access existing engine CVars.
 - `Script.Load(relativePath)` loads another Lua file through the VFS under `scripts/gunmod/`; paths cannot escape that directory and each script loads only once.
 - `Resource.PrecacheModel(path)`, `Resource.PrecacheSound(path)` use the engine precache system. Call them during `OnMapPrecache` or script initialization before map entities are spawned.
