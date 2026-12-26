@@ -784,6 +784,21 @@ int PlayerGetArmor(lua_State* L)
     return 1;
 }
 
+int PlayerGetActiveWeapon(lua_State* L)
+{
+    PushEntity(L, CheckPlayer(L, 1)->m_pActiveItem);
+    return 1;
+}
+
+int PlayerGetAmmo(lua_State* L)
+{
+    CBasePlayer* player = CheckPlayer(L, 1);
+    const char* ammoName = luaL_checkstring(L, 2);
+    const AmmoType* ammoType = CBasePlayerWeapon::GetAmmoType(ammoName);
+    lua_pushinteger(L, ammoType ? player->AmmoInventory(ammoType->id) : 0);
+    return 1;
+}
+
 int PlayerSetArmor(lua_State* L)
 {
     CheckPlayer(L, 1)->pev->armorvalue = static_cast<float>(luaL_checknumber(L, 2));
@@ -1436,6 +1451,7 @@ void RegisterAPI(lua_State* L)
     static const luaL_Reg playerApi[] = {
         {"GetByIndex", PlayerGetByIndex}, {"GetAll", PlayerGetAll},
         {"GetName", PlayerGetName}, {"GetArmor", PlayerGetArmor},
+        {"GetActiveWeapon", PlayerGetActiveWeapon}, {"GetAmmo", PlayerGetAmmo},
         {"SetArmor", PlayerSetArmor}, {"Give", PlayerGive},
         {"GiveAmmo", PlayerGiveAmmo}, {"PrintMessage", PlayerPrintMessage},
         {"PlaySound", PlayerPlaySound}, {nullptr, nullptr}
