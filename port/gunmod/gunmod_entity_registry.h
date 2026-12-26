@@ -10,9 +10,12 @@ struct GunmodEntityDefinition
     std::string base;
     std::string model;
     std::string script;
+    std::string itemEffect;
     int id;
     float health;
     bool hasHealth;
+    float pickupHealth;
+    bool hasPickupHealth;
     float mins[3];
     float maxs[3];
     bool hasMins;
@@ -20,6 +23,7 @@ struct GunmodEntityDefinition
 
     GunmodEntityDefinition()
         : id(0), health(0.0f), hasHealth(false),
+          pickupHealth(0.0f), hasPickupHealth(false),
           hasMins(false), hasMaxs(false)
     {
         mins[0] = mins[1] = mins[2] = 0.0f;
