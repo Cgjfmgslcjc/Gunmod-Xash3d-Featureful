@@ -200,7 +200,7 @@ C++-emitted hooks currently include:
 - `OnEntitySpawn`, `OnEntityThink`, `OnEntityTouch`, `OnEntityUse`, `OnEntityRemoved`, `OnEntityKilled`
 - `OnPlayerSpawn`, `OnPlayerDeath`
 - `OnPlayerPickup`, `OnItemPickup`, `OnWeaponPickup`, `OnAmmoPickup`
-- `OnWeaponFire`
+- `OnWeaponFire` for dynamic weapon aliases; `value` is `0` for primary and `1` for secondary attack dispatch.
 
 Some player and pickup events are emitted through Gunmod's existing Co-op/server extension callbacks; this is not yet a universal hook into every native Featureful entity. There is not yet a universal `OnEntityTakeDamage`, `OnPlayerJoin` or `OnPlayerLeave` hook; `OnEntityKilled` currently covers dynamic props/entities and dynamic NPCs.
 
