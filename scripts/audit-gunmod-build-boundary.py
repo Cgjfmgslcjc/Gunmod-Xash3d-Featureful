@@ -704,6 +704,7 @@ def main() -> int:
         "Entity", "Player", "Item", "Prop", "NPC", "Weapon", "Trace", "Hook", "Event",
         "Timer", "Config", "Resource", "Game", "Command", "Physics",
         "EntityRegisterDefinition", "ItemRegister", "PropRegister", "NPCRegister", "WeaponRegister",
+        "ScriptLoad", "g_loadingScripts",
         "LuaDispatchEntity", "LuaDispatchHook", "g_behaviorHasThink",
         "OnMapStart", "OnMapEnd",
     ):
