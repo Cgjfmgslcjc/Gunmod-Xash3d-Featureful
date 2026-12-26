@@ -434,9 +434,9 @@ static void Recorder_Status_f(void)
 
 void Android_RecorderInit(void)
 {
-    Cmd_AddCommand("xash_record_start", Recorder_Start_f);
-    Cmd_AddCommand("xash_record_stop", Recorder_Stop_f);
-    Cmd_AddCommand("xash_record_status", Recorder_Status_f);
+    Cmd_AddCommand("xash_record_start", Recorder_Start_f, "start H.264 video recording");
+    Cmd_AddCommand("xash_record_stop", Recorder_Stop_f, "stop and finalize the MP4 recording");
+    Cmd_AddCommand("xash_record_status", Recorder_Status_f, "show video recorder status");
 }
 
 qboolean Android_RecorderIsActive(void)
