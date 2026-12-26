@@ -38,7 +38,7 @@ public final class GmrActivity extends Activity {
     private Runnable ticker;
     private String mapName = "";
 
-    private static final class Frame {
+    static final class Frame {
         final long index, byteOffset;
         final int entityCount;
         final float serverTime, frameTime;
