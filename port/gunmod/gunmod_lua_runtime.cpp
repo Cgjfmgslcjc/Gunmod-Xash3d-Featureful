@@ -57,6 +57,14 @@ struct LuaMemoryState
 };
 
 LuaMemoryState g_luaMemory = {0, 16u * 1024u * 1024u};
+struct LuaHookBudgetState
+{
+    lua_Hook hook;
+    int mask;
+    int count;
+    int remaining;
+};
+std::vector<LuaHookBudgetState> g_hookBudgetStack;
 lua_State* g_lua = nullptr;
 bool g_initializing = false;
 int g_instructionBudget = 0;
@@ -101,10 +109,21 @@ void LuaInstructionHook(lua_State* L, lua_Debug*)
 
 int ProtectedCall(lua_State* L, int argumentCount, int resultCount)
 {
+    LuaHookBudgetState previous;
+    previous.hook = lua_gethook(L);
+    previous.mask = lua_gethookmask(L);
+    previous.count = lua_gethookcount(L);
+    previous.remaining = g_instructionBudget;
+    g_hookBudgetStack.push_back(previous);
+
     g_instructionBudget = 200000;
     lua_sethook(L, LuaInstructionHook, LUA_MASKCOUNT, 10000);
     const int status = lua_pcall(L, argumentCount, resultCount, 0);
-    lua_sethook(L, nullptr, 0, 0);
+
+    const LuaHookBudgetState restore = g_hookBudgetStack.back();
+    g_hookBudgetStack.pop_back();
+    g_instructionBudget = restore.remaining;
+    lua_sethook(L, restore.hook, restore.mask, restore.count);
     return status;
 }
 
@@ -1499,6 +1518,8 @@ extern "C" void GunmodLuaRuntime_Shutdown(void)
     g_commands.clear();
     g_loadedScripts.clear();
     g_currentMapName.clear();
+    g_hookBudgetStack.clear();
+    g_instructionBudget = 0;
     g_thinkerIndex = 0;
     g_thinkerSerial = -1;
 }
