@@ -511,7 +511,7 @@ void GunmodEntityRegistry::LoadDefaultFiles()
  * map entity parsing begins. Kept as a narrow bridge so the upstream adapter
  * does not need to include Gunmod registry implementation details.
  */
-void GunmodEntityRegistry_LoadDefaultFiles(void)
+extern "C" void GunmodEntityRegistry_LoadDefaultFiles(void)
 {
     GunmodEntityRegistry::LoadDefaultFiles();
 }
