@@ -676,6 +676,64 @@ int EntityTakeHealth(lua_State* L)
     return 1;
 }
 
+bool ReadDamageBoolOption(lua_State* L, int table, const char* key, bool& output)
+{
+    lua_pushstring(L, key);
+    lua_rawget(L, table);
+    if (lua_isnil(L, -1))
+    {
+        lua_pop(L, 1);
+        return true;
+    }
+    if (lua_type(L, -1) != LUA_TBOOLEAN)
+    {
+        lua_pop(L, 1);
+        return false;
+    }
+    output = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+    return true;
+}
+
+bool ReadDamageNumberOption(lua_State* L, int table, const char* key, float& output)
+{
+    lua_pushstring(L, key);
+    lua_rawget(L, table);
+    if (lua_isnil(L, -1))
+    {
+        lua_pop(L, 1);
+        return true;
+    }
+    if (lua_type(L, -1) != LUA_TNUMBER || !std::isfinite(lua_tonumber(L, -1)))
+    {
+        lua_pop(L, 1);
+        return false;
+    }
+    output = static_cast<float>(lua_tonumber(L, -1));
+    lua_pop(L, 1);
+    return std::isfinite(output);
+}
+
+bool ReadDamageIntegerOption(lua_State* L, int table, const char* key, int& output)
+{
+    lua_pushstring(L, key);
+    lua_rawget(L, table);
+    if (lua_isnil(L, -1))
+    {
+        lua_pop(L, 1);
+        return true;
+    }
+    if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < INT_MIN ||
+        lua_tointeger(L, -1) > INT_MAX)
+    {
+        lua_pop(L, 1);
+        return false;
+    }
+    output = static_cast<int>(lua_tointeger(L, -1));
+    lua_pop(L, 1);
+    return true;
+}
+
 int EntityTakeDamage(lua_State* L)
 {
     CBaseEntity* target = CheckEntity(L, 1);
@@ -685,7 +743,38 @@ int EntityTakeDamage(lua_State* L)
     const int damageType = static_cast<int>(luaL_optinteger(L, 3, DMG_GENERIC));
     CBaseEntity* attacker = lua_isnoneornil(L, 4) ? target : CheckEntity(L, 4);
     CBaseEntity* inflictor = lua_isnoneornil(L, 5) ? attacker : CheckEntity(L, 5);
-    const DamageInfo damageInfo(amount, damageType);
+    DamageInfo damageInfo(amount, damageType);
+
+    if (!lua_isnoneornil(L, 6))
+    {
+        luaL_checktype(L, 6, LUA_TTABLE);
+        const int options = lua_absindex(L, 6);
+        if (!ReadDamageBoolOption(L, options, "nonLethal", damageInfo.healthFloor > 0.0f) ||
+            !ReadDamageBoolOption(L, options, "timedNonLethal", damageInfo.timedNonLethal) ||
+            !ReadDamageBoolOption(L, options, "ignoreArmor", damageInfo.ignoreArmor) ||
+            !ReadDamageBoolOption(L, options, "timedIgnoreArmor", damageInfo.timedIgnoreArmor) ||
+            !ReadDamageBoolOption(L, options, "noPlayerPush", damageInfo.noPlayerPush) ||
+            !ReadDamageBoolOption(L, options, "noPunch", damageInfo.noPunch) ||
+            !ReadDamageBoolOption(L, options, "noBlood", damageInfo.noBlood) ||
+            !ReadDamageBoolOption(L, options, "ignoreTransform", damageInfo.ignoreTransform) ||
+            !ReadDamageBoolOption(L, options, "ignorePowerShield", damageInfo.ignorePowerShield) ||
+            !ReadDamageBoolOption(L, options, "enforceLightDamage", damageInfo.enforceLightDamage) ||
+            !ReadDamageBoolOption(L, options, "gibCorpse", damageInfo.gibCorpse) ||
+            !ReadDamageBoolOption(L, options, "mustSkip", damageInfo.mustSkip))
+            return luaL_error(L, "damage option flags must be booleans");
+
+        float healthFloor = damageInfo.healthFloor;
+        int gibPolicy = damageInfo.gibPolicy;
+        if (!ReadDamageNumberOption(L, options, "healthFloor", healthFloor) ||
+            !ReadDamageIntegerOption(L, options, "gibPolicy", gibPolicy) ||
+            healthFloor < 0.0f || gibPolicy < GIB_NORMAL || gibPolicy > GIB_ALWAYS)
+            return luaL_error(L, "invalid damage healthFloor or gibPolicy option");
+        damageInfo.healthFloor = healthFloor;
+        damageInfo.gibPolicy = gibPolicy;
+        if (damageInfo.healthFloor > 0.0f)
+            damageInfo.SetNonLethal(true);
+    }
+
     const TakeDamageResult result =
         target->TakeDamage(inflictor->pev, attacker->pev, damageInfo);
 
@@ -2304,6 +2393,7 @@ void RegisterAPI(lua_State* L)
         {"HealAllowOverflow", HEAL_ALLOW_OVERFLOW}, {"HealFromCharger", HEAL_FROM_CHARGER},
         {"GiveArmorGeneric", GIVEARMOR_GENERIC},
         {"GiveArmorAllowOverflow", GIVEARMOR_ALLOW_OVERFLOW},
+        {"GibNormal", GIB_NORMAL}, {"GibNever", GIB_NEVER}, {"GibAlways", GIB_ALWAYS},
         {nullptr, 0}
     };
     SetIntegerConstants(L, "Damage", damageConstants);
