@@ -4050,6 +4050,17 @@ void ThinkBot(BotState& state, float now) {
     if (!player)
         return;
 
+    // Co-op transition spectators must stop receiving Bot AI movement and
+    // combat input while their camera follows the remaining teammates.
+    if (player->IsObserver()) {
+        bot->v.button = 0;
+        bot->v.impulse = 0;
+        bot->v.velocity = g_vecZero;
+        state.lastThinkTime = now;
+        state.nextThink = now + BOT_THINK_INTERVAL;
+        return;
+    }
+
     const float elapsed = state.lastThinkTime >= 0.0f
         ? ClampFloat(now - state.lastThinkTime, 0.001f, 0.100f) : BOT_THINK_INTERVAL;
     const unsigned char moveMsec = static_cast<unsigned char>(
