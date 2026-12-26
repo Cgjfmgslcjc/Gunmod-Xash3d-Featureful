@@ -64,7 +64,7 @@ public:
         if (!std::strcmp(pkvd->szKeyName, "gm_classname")) {
             std::strncpy(m_szDefinition, pkvd->szValue, sizeof(m_szDefinition) - 1);
             m_szDefinition[sizeof(m_szDefinition) - 1] = '\0';
-            pkvd->fHandled = TRUE;
+            pkvd->fHandled = 1;
             return;
         }
         CBaseEntity::KeyValue(pkvd);
