@@ -84,6 +84,8 @@ class GMRPlayback:
 
     def _frame(self, position: int) -> dict[str, Any]:
         if position not in self._cache:
+            if len(self._cache) >= 2:
+                self._cache.clear()
             self._cache[position] = read_frame_at(
                 self.path, int(self.frames[position]["offset"])
             )
