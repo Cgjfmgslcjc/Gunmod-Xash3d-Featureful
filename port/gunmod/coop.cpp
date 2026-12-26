@@ -515,7 +515,6 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     if (!GunmodCoopCanShare())
         return;
 
-    const int spawnIndex = GunmodCoopPlayerIndex(player);
     if (spawnIndex > 0 && spawnIndex < (int)ARRAYSIZE(g_GunmodCoopSpawnCollision))
     {
         GunmodCoopSpawnCollisionState& collision = g_GunmodCoopSpawnCollision[spawnIndex];
