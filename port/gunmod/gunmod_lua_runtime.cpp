@@ -357,7 +357,6 @@ int EntitySetModel(lua_State* L)
 {
     CBaseEntity* entity = CheckEntity(L, 1);
     const char* model = luaL_checkstring(L, 2);
-    PRECACHE_MODEL(model);
     SET_MODEL(entity->edict(), model);
     return 0;
 }
@@ -481,7 +480,10 @@ int EntityIsNPC(lua_State* L)
 
 int EntityRemove(lua_State* L)
 {
-    UTIL_Remove(CheckEntity(L, 1));
+    CBaseEntity* entity = CheckEntity(L, 1);
+    if (entity->IsPlayer() || FStrEq(STRING(entity->pev->classname), "worldspawn"))
+        return luaL_error(L, "players and worldspawn cannot be removed through Entity.Remove");
+    UTIL_Remove(entity);
     return 0;
 }
 
@@ -1132,7 +1134,9 @@ int CommandRegister(lua_State* L)
 {
     const std::string name = luaL_checkstring(L, 1);
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    if (name.empty() || name.find_first_of(" \t\r\n;") != std::string::npos)
+    if (name.compare(0, 3, "gm_") != 0 && name.compare(0, 7, "gunmod_") != 0)
+        return luaL_error(L, "Lua commands must start with gm_ or gunmod_");
+    if (name.find_first_of(" \t\r\n;") != std::string::npos)
         return luaL_error(L, "invalid console command name");
 
     std::map<std::string, int>::iterator old = g_commands.find(name);
@@ -1322,7 +1326,7 @@ void RegisterAPI(lua_State* L)
     lua_pushcfunction(L, LuaPrint);
     lua_setglobal(L, "print");
 
-    const char* disabled[] = {"io", "os", "package", "require", "debug", "dofile",
+    const char* disabled[] = {"io", "os", "package", "require", "debug", "coroutine", "dofile",
                               "loadfile", "load", "collectgarbage", nullptr};
     for (int i = 0; disabled[i]; ++i)
     {
