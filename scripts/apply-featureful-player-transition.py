@@ -9,9 +9,36 @@ RESET = """\t// A restored future timestamp can block ItemPostFrame for every we
 \t// Always release the player-wide attack gate after a level transition.
 \tm_flNextAttack = UTIL_WeaponTimeBase();
 """
+PRETHINK_DECL = "extern void GunmodCoop_KeepTransitionObserverOrigins();"
+PRETHINK_CALL = "\t\tGunmodCoop_KeepTransitionObserverOrigins();"
+
 CALLBACK = "\t// Rebind Gunmod weapon state after Featureful has relinked the inventory.\n\tGameDLL_ExtensionPlayerRestore(this);"
 
 def transform(source: str) -> str:
+    # Observer_FindNextPlayer moves the observer edict to the watched player.
+    # Co-op transition observers must keep their own visible model at the
+    # original trigger position, so restore it immediately after observer input.
+    if PRETHINK_DECL not in source:
+        include = '#include "weapon_carry_categories.h"'
+        if source.count(include) != 1:
+            raise SystemExit("player.cpp include anchor missing for Co-op observer hook")
+        source = source.replace(include, include + "\n\n" + PRETHINK_DECL, 1)
+
+    prethink = "void CBasePlayer::PreThink( void )"
+    start = source.find(prethink)
+    if start < 0:
+        raise SystemExit("CBasePlayer::PreThink was not found")
+    end = source.find("\nvoid CBasePlayer::", start + len(prethink))
+    if end < 0:
+        end = len(source)
+    body = source[start:end]
+    observerCheck = "\t\tObserver_CheckProperties();"
+    if PRETHINK_CALL not in body:
+        if body.count(observerCheck) != 1:
+            raise SystemExit("Observer_CheckProperties hook anchor missing or ambiguous")
+        body = body.replace(observerCheck, observerCheck + "\n" + PRETHINK_CALL, 1)
+        source = source[:start] + body + source[end:]
+
     include = '#include "weapon_carry_categories.h"'
     declaration = "extern void GameDLL_ExtensionPlayerRestore(CBasePlayer* player);"
     if declaration not in source:
