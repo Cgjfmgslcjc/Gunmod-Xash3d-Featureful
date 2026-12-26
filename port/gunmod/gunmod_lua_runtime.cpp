@@ -16,6 +16,7 @@ extern "C" {
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <set>
@@ -283,7 +284,9 @@ int VectorCross(lua_State* L)
 int VectorToString(lua_State* L)
 {
     LuaVector* v = CheckVector(L, 1);
-    lua_pushfstring(L, "Vector(%.3f, %.3f, %.3f)", v->x, v->y, v->z);
+    char buffer[128];
+    std::snprintf(buffer, sizeof(buffer), "Vector(%.3f, %.3f, %.3f)", v->x, v->y, v->z);
+    lua_pushstring(L, buffer);
     return 1;
 }
 
