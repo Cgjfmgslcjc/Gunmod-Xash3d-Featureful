@@ -717,6 +717,7 @@ def main() -> int:
         "luaL_requiref(g_lua", 'luaL_loadbufferx(g_lua, source.c_str(), source.size(), path.c_str(), "t")', "1024 * 1024", "512-file limit", "EntitySetSize", "EntitySetRenderColor",
         "EntityGetGroundEntity", "EntityGetNextThink", "EntitySetNextThink",
         "EntityFindAllByTargetname", "EntityFindInSphere",
+        "EntitySetSequence", "EntitySetFrame", "EntitySetEffects", "EntitySetRenderFx",
         "PlayerGetHealth", "PlayerGetTeam", "PlayerSetViewAngles", "PlayerIsAlive",
         "PlayerTakeHealth", "PlayerTakeArmor", "EntityTakeHealth", "EntityTakeDamage",
         "PlayerGetButtonsPressed", "PlayerGetMaxArmor", "PlayerSetMaxArmor",
