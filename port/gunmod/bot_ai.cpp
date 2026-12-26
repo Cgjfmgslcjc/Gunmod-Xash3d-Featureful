@@ -476,6 +476,10 @@ struct BotLoadoutSnapshot {
     int ammo[MAX_AMMO_TYPES];
     char activeWeapon[64];
     bool longJump;
+    int itemBits;
+    int hobbyWeapon;
+    float hobbySkill;
+    bool superMode;
 };
 
 BotLoadoutSnapshot g_botLoadouts[MAX_GUNMOD_BOTS] = {};
@@ -504,6 +508,10 @@ void CaptureBotLoadout(int slot, CBasePlayer* player) {
     }
     std::memcpy(snapshot.ammo, player->m_rgAmmo, sizeof(snapshot.ammo));
     snapshot.longJump = player->m_fLongJump;
+    snapshot.itemBits = player->m_iItemsBits;
+    snapshot.hobbyWeapon = g_bots[slot].hobbyWeapon;
+    snapshot.hobbySkill = g_bots[slot].hobbySkill;
+    snapshot.superMode = g_bots[slot].superMode;
     snapshot.valid = true;
 }
 
@@ -528,6 +536,10 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     }
     std::memcpy(player->m_rgAmmo, snapshot.ammo, sizeof(snapshot.ammo));
     player->m_fLongJump = snapshot.longJump;
+    player->m_iItemsBits = snapshot.itemBits;
+    g_bots[slot].hobbyWeapon = snapshot.hobbyWeapon;
+    g_bots[slot].hobbySkill = snapshot.hobbySkill;
+    g_bots[slot].superMode = snapshot.superMode;
     if (snapshot.activeWeapon[0] &&
         player->HasNamedPlayerItem(snapshot.activeWeapon))
         player->SelectItem(snapshot.activeWeapon);
