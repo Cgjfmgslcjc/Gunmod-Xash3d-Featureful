@@ -183,6 +183,8 @@ python3 "$ROOT/scripts/apply-featureful-extension-hook.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-bot-chat.py" "$CLIENT_FILE"
 # Forward Featureful's existing PhysicsAPI callback to the server-side VFS model scanner.
 python3 "$ROOT/scripts/apply-featureful-physics-api.py" "$CBASE_CPP"
+# Prevent inventory give paths from spawning dynamic props/entities.
+python3 "$ROOT/scripts/apply-featureful-dynamic-give.py" "$PLAYER_FILE"
 # Add native FakeClient creation and the server-only Bot AI think loop.
 python3 "$ROOT/scripts/apply-featureful-bot-ai.py" "$CLIENT_FILE" "$GAME_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
