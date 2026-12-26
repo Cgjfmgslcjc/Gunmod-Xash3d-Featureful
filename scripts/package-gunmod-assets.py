@@ -108,6 +108,12 @@ REQUIRED = (
     "sound/weapons/knife_hit_flesh2.wav",
     "sound/weapons/knife_hit_wall1.wav",
     "sound/weapons/knife_hit_wall2.wav",
+    # Lua bootstrap, dynamic-entity definitions and behavior examples.
+    "cfg/gunmod/entities.cfg",
+    "cfg/gunmod/entities.json",
+    "scripts/gunmod/init.lua",
+    "scripts/gunmod/entities/gm_lua_crate.lua",
+    "scripts/gunmod/weapons/gm_lua_pulse.lua",
 )
 
 def ensure_gravgun_world_texture_companion() -> None:
