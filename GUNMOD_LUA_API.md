@@ -17,9 +17,9 @@ The runtime is initialized from the existing server PhysicsAPI adapter after eng
 
 - Lua runs synchronously on the GoldSrc server thread.
 - Entity userdata contains an edict index and serial number, never a retained raw C++ pointer.
-- Lua standard libraries for `io`, `os`, `package`, `require`, `debug`, `coroutine`, `pcall`, `xpcall`, `dofile`, `loadfile`, `load` and `collectgarbage` are removed. The Lua-level protected-call functions are disabled so scripts cannot catch and loop around instruction-budget aborts.
+- Only the base, table, string, math and UTF-8 libraries are opened. File, OS, package, debug and coroutine libraries are never opened; `require`, `pcall`, `xpcall`, `dofile`, `loadfile`, `load` and `collectgarbage` are removed from the base environment. The Lua-level protected-call functions are disabled so scripts cannot catch and loop around instruction-budget aborts.
 - No LuaSocket or network API is linked or exposed.
-- Lua memory is capped at 16 MiB.
+- Lua memory is capped at 16 MiB; each VFS script source is limited to 1 MiB.
 - Each protected script callback has a 200,000-instruction budget.
 - At most 256 listeners per hook/event and 256 active timers are accepted.
 - Callback errors are logged and isolated from the server DLL.
@@ -101,7 +101,9 @@ Entity userdata methods:
 - `GetOrigin()`, `SetOrigin(vector)`
 - `GetAngles()`, `SetAngles(vector)`
 - `GetVelocity()`, `SetVelocity(vector)`, `AddVelocity(vector)`
-- `GetHealth()`, `SetHealth(value)`
+- `GetHealth()`, `SetHealth(value)`, `GetMaxHealth()`, `SetMaxHealth(value)`
+- `GetFlags()`, `SetFlags(value)`, `GetWaterLevel()`, `GetGroundEntity()`
+- `EmitSound(sample, channel?, volume?, attenuation?)`
 - `GetTargetname()`, `SetTargetname(name)`
 - `GetOwner()`, `SetOwner(entityOrNil)`
 - `GetMoveType()`, `SetMoveType(value)`
@@ -112,6 +114,8 @@ Entity userdata methods:
 
 - `Player.GetByIndex(index)`, `Player.GetAll()`
 - `Player.GetName(player)`
+- `Player.GetHealth(player)`, `Player.SetHealth(player, amount)`
+- `Player.GetFrags(player)`, `Player.GetDeaths(player)`, `Player.GetTeam(player)`
 - `Player.GetEyePosition(player)`, `Player.GetViewAngles(player)`, `Player.GetAimVector(player)`
 - `Player.GetActiveWeapon(player)`
 - `Player.GetAmmo(player, ammoName)`
