@@ -716,6 +716,7 @@ def main() -> int:
         "RemoveBehavior", "CommandRemove",
         "luaL_requiref(g_lua", 'luaL_loadbufferx(g_lua, source.c_str(), source.size(), path.c_str(), "t")', "1024 * 1024", "512-file limit", "EntitySetSize", "EntitySetRenderColor",
         "EntityGetGroundEntity", "EntityGetNextThink", "EntitySetNextThink",
+        "EntityTakeDamage", "take_damage", "OnEntityTakeDamage",
         "EntityFindAllByTargetname", "EntityFindInSphere",
         "EntitySetSequence", "EntitySetFrame", "EntitySetEffects", "EntitySetRenderFx",
         "PlayerGetHealth", "PlayerGetTeam", "PlayerSetViewAngles", "PlayerIsAlive",
@@ -741,7 +742,7 @@ def main() -> int:
         failures.append("Dynamic NPC Touch/Use Lua callbacks are missing")
     if 'GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think")' not in script_adapter:
         failures.append("Dynamic prop/entity Think callback scheduling is missing")
-    for token in ('"spawn"', '"touch"', '"use"', '"think"', '"remove"',
+    for token in ('"spawn"', '"touch"', '"use"', '"think"', '"take_damage"', '"remove"',
                   '"pickup"', '"killed"', '"primary_attack"', '"secondary_attack"', '"reload"',
                   "GunmodLuaRuntime_EmitHook"):
         if token not in lua_factory:
