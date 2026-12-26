@@ -132,6 +132,11 @@ bool AssignField(GunmodEntityDefinition& d, const std::string& key, const std::s
     else if (key == "base") d.base = value;
     else if (key == "model" || key == "model_world") d.model = value;
     else if (key == "script") d.script = value;
+    else if (key == "item_effect") d.itemEffect = value;
+    else if (key == "pickup_health") {
+        if (!ParseFloat(value, d.pickupHealth)) return false;
+        d.hasPickupHealth = true;
+    }
     else if (key == "id") {
         if (!ParseInteger(value, d.id)) return false;
     }
@@ -162,6 +167,20 @@ bool ValidIdentityAndValues(const GunmodEntityDefinition& d, std::string* error)
     if (d.hasHealth && (!std::isfinite(d.health) || d.health < 0.0f)) {
         SetError(error, "entity health must be finite and cannot be negative");
         return false;
+    }
+    if (d.hasPickupHealth && (!std::isfinite(d.pickupHealth) || d.pickupHealth <= 0.0f)) {
+        SetError(error, "pickup_health must be finite and greater than zero");
+        return false;
+    }
+    if (d.type == "item") {
+        if (d.itemEffect != "health") {
+            SetError(error, "dynamic item currently requires item_effect health");
+            return false;
+        }
+        if (!d.hasPickupHealth || d.model.empty()) {
+            SetError(error, "health item requires pickup_health and model");
+            return false;
+        }
     }
     if (d.hasMins != d.hasMaxs) {
         SetError(error, "entity bounds require both mins and maxs");
@@ -207,6 +226,11 @@ bool ResolveOne(const std::string& classname,
         if (child.type.empty()) child.type = parent.type;
         if (child.model.empty()) child.model = parent.model;
         if (child.script.empty()) child.script = parent.script;
+        if (child.itemEffect.empty()) child.itemEffect = parent.itemEffect;
+        if (!child.hasPickupHealth && parent.hasPickupHealth) {
+            child.pickupHealth = parent.pickupHealth;
+            child.hasPickupHealth = true;
+        }
         if (!child.hasHealth && parent.hasHealth) {
             child.health = parent.health;
             child.hasHealth = true;
@@ -570,5 +594,9 @@ extern "C" int GunmodEntityRegistry_AllowGive(const char* classname)
     const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(classname);
     if (!definition)
         return 1;
-    return definition->type == "item" || definition->type == "weapon";
+    return definition->type == "item" &&
+           definition->itemEffect == "health" &&
+           definition->hasPickupHealth &&
+           definition->pickupHealth > 0.0f &&
+           !definition->model.empty();
 }
