@@ -244,12 +244,15 @@ def validate(path: str | Path) -> dict:
                         f"non-contiguous frame index: expected {expected_index}, "
                         f"got {record['index']}"
                     )
-                if summary["last_frame"] is not None and record["server_time"] < summary.get("last_server_time", record["server_time"]):
-                    summary["error"] = "server time moves backwards"
+                if (summary["last_frame"] is not None and
+                        record["map"] == summary.get("last_map") and
+                        record["server_time"] < summary.get("last_server_time", record["server_time"])):
+                    summary["error"] = "server time moves backwards within one map"
                 summary["frames"] += 1
                 summary["entity_samples"] += len(record["entities"])
                 summary["last_frame"] = record["index"]
                 summary["last_server_time"] = record["server_time"]
+                summary["last_map"] = record["map"]
             elif record["type"] == "map":
                 summary["map_changes"].append(record["name"])
             elif record["type"] == "end":
