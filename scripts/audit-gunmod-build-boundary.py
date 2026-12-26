@@ -756,6 +756,12 @@ def main() -> int:
     lua_cfg = (GUNMOD / "assets" / "cfg" / "gunmod" / "entities.cfg").read_text(encoding="utf-8")
     if 'entity gm_lua_crate' not in lua_cfg or 'script "entities/gm_lua_crate.lua"' not in lua_cfg:
         failures.append("Lua-driven dynamic entity sample definition is missing")
+    lua_pak_builder = (ROOT / "scripts" / "package-gunmod-assets.py").read_text(encoding="utf-8")
+    for asset in ("cfg/gunmod/entities.cfg", "cfg/gunmod/entities.json",
+                  "scripts/gunmod/init.lua", "scripts/gunmod/entities/gm_lua_crate.lua",
+                  "scripts/gunmod/weapons/gm_lua_pulse.lua"):
+        if asset not in lua_pak_builder:
+            failures.append(f"Lua runtime asset is not required by the PAK builder: {asset}")
     if not (ROOT / "THIRD_PARTY_LICENSES" / "LUA-5.4.9.txt").is_file():
         failures.append("Lua third-party license notice is missing")
 
