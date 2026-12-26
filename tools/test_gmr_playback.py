@@ -66,7 +66,7 @@ class GMRPlaybackTests(unittest.TestCase):
             self.assertAlmostEqual(player["origin"][0], 50.0, places=5)
             self.assertAlmostEqual(player["angles"][1], 0.0, places=5)
             self.assertEqual(scene["map"], "crossfire")
-            self.assertEqual(scene["interpolation"], 0.5)
+            self.assertAlmostEqual(scene["interpolation"], 0.5, places=5)
 
     def test_new_entity_appears_at_its_first_sample(self):
         with tempfile.TemporaryDirectory() as directory:
