@@ -23,7 +23,7 @@ def transform(source: str) -> str:
     if INCLUDE not in source:
         if source.count(INCLUDE_ANCHOR) != 1:
             raise SystemExit("Could not uniquely locate Featureful multiplayer include block")
-        source = source.replace(INCLUDE_ANCHOR, INCLUDE_ANCHOR + INCLUDE + "\\n", 1)
+        source = source.replace(INCLUDE_ANCHOR, INCLUDE_ANCHOR + INCLUDE + "\n", 1)
     if NEW not in source:
         if source.count(OLD) != 1:
             raise SystemExit("Could not uniquely locate Featureful FPlayerCanTakeDamage")
