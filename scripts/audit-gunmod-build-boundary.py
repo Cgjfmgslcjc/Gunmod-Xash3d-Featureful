@@ -262,6 +262,11 @@ def main() -> int:
             failures.append(f"Dynamic configurable weapon adapter is missing: {token}")
     if "IsSupportedDynamicWeapon" not in dynamic_registry or "weapon_base must name a registered parameter-driven configurable weapon" not in dynamic_registry:
         failures.append("Dynamic configurable weapon base validation is missing")
+    for token in ("child.ammoType.empty()", "child.weaponBase.empty()",
+                  "!child.hasPickupArmor && parent.hasPickupArmor",
+                  "!child.hasPickupAmmoAmount && parent.hasPickupAmmoAmount"):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic item/weapon inheritance field is missing: {token}")
     if "definition->type == \"weapon\"" not in dynamic_factory:
         failures.append("Dynamic classname factory does not dispatch supported weapon definitions")
     for token in ("IMPLEMENT_SAVERESTORE(CGunmodScriptEntity, CBaseEntity)",
