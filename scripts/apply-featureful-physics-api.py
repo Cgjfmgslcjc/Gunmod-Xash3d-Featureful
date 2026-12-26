@@ -14,20 +14,29 @@ old = """int Server_GetPhysicsInterface( int version, server_physics_api_t *api,
 new = """int GunmodScriptEntity_CreateDynamic( edict_t *ent, const char *classname );
 void GunmodEntityRegistry_LoadDefaultFiles( void );
 
+// Featureful keeps this engine extension opaque as void*. Mirror only the
+// stable leading fields of Xash3D's physics_interface_t (physint.h).
+struct GunmodPhysicsInterfacePrefix
+{
+\tint version;
+\tint (*SV_CreateEntity)( edict_t *ent, const char *classname );
+};
+
 int Server_GetPhysicsInterface( int version, server_physics_api_t *api, physics_interface_t *interface )
 {
 \tg_fIsXash3D = true;
 \tg_hasCorrectShouldCollide = true;
 
-\tif( version != SV_PHYSICS_INTERFACE_VERSION || !interface )
+\tif( version != 6 || !interface )
 \t\treturn 0;
 
 \t// Map entities are dispatched before worldspawn::Precache. Load the
 \t// registry here, after GiveFnptrsToDll has supplied engine callbacks.
 \tGunmodEntityRegistry_LoadDefaultFiles();
 
-\tinterface->version = version;
-\tinterface->SV_CreateEntity = GunmodScriptEntity_CreateDynamic;
+\tGunmodPhysicsInterfacePrefix *physics = reinterpret_cast<GunmodPhysicsInterfacePrefix *>(interface);
+\tphysics->version = version;
+\tphysics->SV_CreateEntity = GunmodScriptEntity_CreateDynamic;
 \treturn 1;
 }"""
 if new in source:
