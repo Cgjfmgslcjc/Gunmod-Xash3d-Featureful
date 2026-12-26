@@ -217,6 +217,13 @@ public:
         return true;
     }
 
+    void UpdateOnRemove() override
+    {
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "remove", edict(), nullptr, 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnEntityRemoved", edict(), nullptr, 0.0f);
+        CItem::UpdateOnRemove();
+    }
+
     Vector DefaultMinHullSize() override
     {
         const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
@@ -311,6 +318,13 @@ public:
         GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), attacker ? ENT(attacker) : nullptr, 0.0f, gib);
         GunmodLuaRuntime_EmitHook("OnEntityKilled", edict(), attacker ? ENT(attacker) : nullptr, 0.0f);
         return CBaseMonster::Killed(inflictor, attacker, gib);
+    }
+
+    void UpdateOnRemove() override
+    {
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "remove", edict(), nullptr, 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnEntityRemoved", edict(), nullptr, 0.0f);
+        CBaseMonster::UpdateOnRemove();
     }
 
     bool SetDefinitionName(const char* classname)
@@ -443,6 +457,13 @@ public:
                                         0.0f, 0))
             return;
         CConfigurableWeapon::Reload();
+    }
+
+    void UpdateOnRemove() override
+    {
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "remove", edict(), nullptr, 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnEntityRemoved", edict(), nullptr, 0.0f);
+        CConfigurableWeapon::UpdateOnRemove();
     }
 
     int ObjectCaps() override
