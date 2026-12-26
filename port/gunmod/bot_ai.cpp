@@ -3797,6 +3797,8 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
         if (platform->free || !platform->pvPrivateData || !platform->v.classname) {
             state.elevatorPlatform = nullptr;
             state.elevatorWaitUntil = 0.0f;
+            state.nextElevatorScan = now + 2.0f;
+            return false;
         } else {
             const char* platformClass = STRING(platform->v.classname);
             const bool rideablePlatform =
@@ -3847,7 +3849,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
                     Vector route = center - bot->v.origin;
                     route.z = 0.0f;
                     const float distance = route.Length();
-                    if (distance <= 38.0f) {
+                    if (distance <= 20.0f) {
                         forwardMove = 0.0f;
                         sideMove = 0.0f;
                         buttons = 0;
@@ -3886,6 +3888,8 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
                 }
                 state.elevatorPlatform = nullptr;
                 state.elevatorWaitUntil = 0.0f;
+                state.nextElevatorScan = now + 2.0f;
+                return false;
             } else if (now < state.elevatorWaitUntil) {
                 // A vertical door is not a rideable platform; wait for it to
                 // open, then let normal navigation continue through it.
@@ -3896,6 +3900,8 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
             } else {
                 state.elevatorPlatform = nullptr;
                 state.elevatorWaitUntil = 0.0f;
+                state.nextElevatorScan = now + 2.0f;
+                return false;
             }
         }
     }
