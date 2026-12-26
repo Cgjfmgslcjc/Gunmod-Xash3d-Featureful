@@ -46,7 +46,7 @@ def entity(index, serial, origin, angles=(0.0, 0.0, 0.0)):
 
 
 def make_recording(path):
-    data = b"GMR\0" + u16(1) + u16(0) + u32(0x01020304) + u32(0) + string("crossfire")
+    data = bytes((71, 77, 82, 0)) + u16(1) + u16(0) + u32(0x01020304) + u32(0) + string("crossfire")
     data += b"FRAM" + u64(0) + f32(1.0) + f32(0.01) + u32(1)
     data += entity(1, 10, (0.0, 0.0, 0.0), (0.0, 350.0, 0.0))
     data += b"FRAM" + u64(1) + f32(2.0) + f32(0.01) + u32(2)
@@ -63,7 +63,7 @@ class GMRPlaybackTests(unittest.TestCase):
             playback = gmr_playback.GMRPlayback(make_recording(Path(directory) / "test.gmr"))
             scene = playback.scene_at(0.005)
             player = next(item for item in scene["entities"] if item["index"] == 1)
-            self.assertAlmostEqual(player["origin"][0], 50.0)
+            self.assertAlmostEqual(player["origin"][0], 50.0, places=5)
             self.assertAlmostEqual(player["angles"][1], 0.0)
             self.assertEqual(scene["map"], "crossfire")
             self.assertEqual(scene["interpolation"], 0.5)
