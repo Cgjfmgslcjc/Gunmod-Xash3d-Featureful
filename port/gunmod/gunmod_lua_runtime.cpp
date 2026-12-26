@@ -1475,6 +1475,46 @@ int WeaponGetClassname(lua_State* L)
     return 1;
 }
 
+int WeaponGetPlayer(lua_State* L)
+{
+    PushEntity(L, CheckWeapon(L, 1)->m_pPlayer);
+    return 1;
+}
+
+int WeaponGetPrimaryAmmoName(lua_State* L)
+{
+    const char* name = CheckWeapon(L, 1)->pszAmmo1();
+    if (name) lua_pushstring(L, name);
+    else lua_pushnil(L);
+    return 1;
+}
+
+int WeaponGetSecondaryAmmoName(lua_State* L)
+{
+    const char* name = CheckWeapon(L, 1)->pszAmmo2();
+    if (name) lua_pushstring(L, name);
+    else lua_pushnil(L);
+    return 1;
+}
+
+int WeaponGetMaxClip(lua_State* L)
+{
+    lua_pushinteger(L, CheckWeapon(L, 1)->iMaxClip());
+    return 1;
+}
+
+int WeaponGetWeight(lua_State* L)
+{
+    lua_pushinteger(L, CheckWeapon(L, 1)->iWeight());
+    return 1;
+}
+
+int WeaponGetSlot(lua_State* L)
+{
+    lua_pushinteger(L, CheckWeapon(L, 1)->iItemPosition());
+    return 1;
+}
+
 int WeaponGetClip(lua_State* L)
 {
     lua_pushinteger(L, CheckWeapon(L, 1)->m_iClip);
@@ -2195,6 +2235,9 @@ void RegisterAPI(lua_State* L)
 
     static const luaL_Reg weaponApi[] = {
         {"Register", WeaponRegister}, {"GetId", WeaponGetId}, {"GetClassname", WeaponGetClassname},
+        {"GetPlayer", WeaponGetPlayer}, {"GetPrimaryAmmoName", WeaponGetPrimaryAmmoName},
+        {"GetSecondaryAmmoName", WeaponGetSecondaryAmmoName}, {"GetMaxClip", WeaponGetMaxClip},
+        {"GetWeight", WeaponGetWeight}, {"GetSlot", WeaponGetSlot},
         {"GetClip", WeaponGetClip}, {"SetClip", WeaponSetClip},
         {"GetNextPrimaryAttack", WeaponGetNextPrimaryAttack},
         {"SetNextPrimaryAttack", WeaponSetNextPrimaryAttack},
