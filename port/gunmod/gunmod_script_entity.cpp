@@ -11,6 +11,10 @@
 class CGunmodScriptEntity : public CBaseEntity
 {
 public:
+    static TYPEDESCRIPTION m_SaveData[];
+    int Save(CSave& save) override;
+    int Restore(CRestore& restore) override;
+
     void Spawn() override
     {
         const GunmodEntityDefinition* definition =
@@ -80,14 +84,24 @@ public:
         CBaseEntity::KeyValue(pkvd);
     }
 
-private:
+public:
     char m_szDefinition[64] = {};
 };
 
 
+TYPEDESCRIPTION CGunmodScriptEntity::m_SaveData[] =
+{
+    DEFINE_ARRAY(CGunmodScriptEntity, m_szDefinition, FIELD_CHARACTER, 64),
+};
+IMPLEMENT_SAVERESTORE(CGunmodScriptEntity, CBaseEntity)
+
 class CGunmodDynamicItem : public CItem
 {
 public:
+    static TYPEDESCRIPTION m_SaveData[];
+    int Save(CSave& save) override;
+    int Restore(CRestore& restore) override;
+
     void Precache() override
     {
         const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
@@ -172,13 +186,23 @@ public:
         return CItem::ObjectCaps() & ~FCAP_ACROSS_TRANSITION;
     }
 
-private:
+public:
     char m_szDefinition[64] = {};
 };
+
+TYPEDESCRIPTION CGunmodDynamicItem::m_SaveData[] =
+{
+    DEFINE_ARRAY(CGunmodDynamicItem, m_szDefinition, FIELD_CHARACTER, 64),
+};
+IMPLEMENT_SAVERESTORE(CGunmodDynamicItem, CItem)
 
 class CGunmodDynamicNPC : public CBaseMonster
 {
 public:
+    static TYPEDESCRIPTION m_SaveData[];
+    int Save(CSave& save) override;
+    int Restore(CRestore& restore) override;
+
     void Precache() override
     {
         const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
@@ -231,14 +255,24 @@ public:
         return CBaseMonster::ObjectCaps() & ~FCAP_ACROSS_TRANSITION;
     }
 
-private:
+public:
     char m_szDefinition[64] = {};
 };
 
 
+TYPEDESCRIPTION CGunmodDynamicNPC::m_SaveData[] =
+{
+    DEFINE_ARRAY(CGunmodDynamicNPC, m_szDefinition, FIELD_CHARACTER, 64),
+};
+IMPLEMENT_SAVERESTORE(CGunmodDynamicNPC, CBaseMonster)
+
 class CGunmodDynamicWeapon : public CConfigurableWeapon
 {
 public:
+    static TYPEDESCRIPTION m_SaveData[];
+    int Save(CSave& save) override;
+    int Restore(CRestore& restore) override;
+
     int WeaponId() const override
     {
         return m_weaponId;
@@ -312,11 +346,18 @@ public:
         return CConfigurableWeapon::ObjectCaps() & ~FCAP_ACROSS_TRANSITION;
     }
 
-private:
+public:
     int m_weaponId = 0;
     char m_szDefinition[64] = {};
 };
 
+
+TYPEDESCRIPTION CGunmodDynamicWeapon::m_SaveData[] =
+{
+    DEFINE_FIELD(CGunmodDynamicWeapon, m_weaponId, FIELD_INTEGER),
+    DEFINE_ARRAY(CGunmodDynamicWeapon, m_szDefinition, FIELD_CHARACTER, 64),
+};
+IMPLEMENT_SAVERESTORE(CGunmodDynamicWeapon, CConfigurableWeapon)
 
 LINK_ENTITY_TO_CLASS(gunmod_script_entity, CGunmodScriptEntity);
 
