@@ -1944,8 +1944,10 @@ int LuaDispatchEntity(lua_State* L)
     PushEntity(L, ResolveEntityRef(&otherRef));
     lua_pushnumber(L, lua_tonumber(L, 7));
     lua_pushinteger(L, lua_tointeger(L, 8));
-    lua_call(L, 4, 0);
-    lua_pushboolean(L, 1);
+    lua_call(L, 4, 1);
+    const bool handled = !(lua_isboolean(L, -1) && !lua_toboolean(L, -1));
+    lua_pop(L, 1);
+    lua_pushboolean(L, handled ? 1 : 0);
     return 1;
 }
 
