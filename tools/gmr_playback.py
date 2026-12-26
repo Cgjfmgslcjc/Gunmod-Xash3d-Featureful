@@ -127,6 +127,7 @@ class GMRPlayback:
             return {
                 "time": float(timeline_time),
                 "sample_time": self.times[position],
+                "server_time": left["server_time"],
                 "map": current_map,
                 "frame_index": left["index"],
                 "interpolation": 0.0,
