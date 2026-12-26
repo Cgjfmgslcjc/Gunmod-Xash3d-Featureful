@@ -13,6 +13,8 @@
 namespace
 {
 bool g_bGunmodCoopDistributingPickup = false;
+bool g_bGunmodCoopSuitShared = false;
+bool g_bGunmodCoopCrowbarShared = false;
 constexpr int MAX_GUNMOD_COOP_SHARED_WEAPONS = 64;
 char g_szGunmodCoopSharedWeapons[MAX_GUNMOD_COOP_SHARED_WEAPONS][32] = {};
 int g_iGunmodCoopSharedWeaponCount = 0;
@@ -86,6 +88,23 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
         if (classname[0] && !player->HasNamedPlayerItem(classname))
             player->GiveNamedItem(classname);
     }
+    // The HEV suit is not a spawn default in story Co-op. Once the first
+    // player collects it, remember that unlock and restore it for teammates.
+    if (g_bGunmodCoopSuitShared)
+        player->pev->weapons |= (1 << WEAPON_SUIT);
+    else
+        player->pev->weapons &= ~(1 << WEAPON_SUIT);
+
+    // The first crowbar pickup is shared once. It also unlocks the Gravity Gun
+    // for every current and future Co-op participant.
+    if (g_bGunmodCoopCrowbarShared)
+    {
+        if (!player->HasNamedPlayerItem("weapon_crowbar"))
+            player->GiveNamedItem("weapon_crowbar");
+        if (!player->HasNamedPlayerItem("weapon_gravgun"))
+            player->GiveNamedItem("weapon_gravgun");
+    }
+
     g_bGunmodCoopDistributingPickup = false;
 
     if (!GunmodRules_CoopCheckpointsEnabled())
@@ -102,54 +121,57 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     }
 }
 
-// A weapon pickup is shared immediately with every living teammate.
-// The guard prevents the teammate's own PlayerGotWeapon callback from
-// recursively distributing the same pickup.
+// Only the first crowbar acquisition is shared. The story unlocks the
+// Gravity Gun alongside that first crowbar; later crowbar pickups do nothing.
 void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon)
 {
-    if (!player || !weapon || !weapon->pev || !weapon->pev->classname)
+    if (!player || !weapon || !weapon->pev || !weapon->pev->classname ||
+        !GunmodCoopCanShare() || g_bGunmodCoopDistributingPickup)
         return;
 
     const char* classname = STRING(weapon->pev->classname);
-    if (!classname || !classname[0] || !GunmodCoopCanShare())
+    if (!classname || strcmp(classname, "weapon_crowbar") != 0 ||
+        g_bGunmodCoopCrowbarShared)
         return;
 
+    g_bGunmodCoopCrowbarShared = true;
     GunmodCoopRememberWeapon(classname);
     GunmodCoopDistributeToLivingTeammates(player, [classname](CBasePlayer* teammate)
     {
         teammate->GiveNamedItem(classname);
+        if (!teammate->HasNamedPlayerItem("weapon_gravgun"))
+            teammate->GiveNamedItem("weapon_gravgun");
     });
+
+    if (!player->HasNamedPlayerItem("weapon_gravgun"))
+        player->GiveNamedItem("weapon_gravgun");
 }
 
-// Consumable map items (battery, healthkit, suit upgrades, etc.) are
-// distributed through the same engine pickup path as the original Gunmod.
+// The first successful HEV suit pickup is shared once. Suit ownership is a
+// player weapon bit, not a weapon entity, so set the bit directly on teammates.
 void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item)
 {
-    if (!player || !item || !item->pev || !item->pev->classname)
+    if (!player || !item || !item->pev || !item->pev->classname ||
+        !GunmodCoopCanShare() || g_bGunmodCoopSuitShared)
         return;
 
     const char* classname = STRING(item->pev->classname);
-    if (!classname || !classname[0])
+    if (!classname || strcmp(classname, "item_suit") != 0)
         return;
 
-    GunmodCoopDistributeToLivingTeammates(player, [classname](CBasePlayer* teammate)
+    g_bGunmodCoopSuitShared = true;
+    GunmodCoopDistributeToLivingTeammates(player, [](CBasePlayer* teammate)
     {
-        teammate->GiveNamedItem(classname);
+        teammate->pev->weapons |= (1 << WEAPON_SUIT);
     });
 }
 
-// Ammo is shared as an amount rather than spawning a second ammo entity.
-// Dead teammates are deliberately skipped. Featureful keepinventory preserves
-// inventory across map transitions; death respawns do not currently restore ammo.
+// Weapon ammunition is intentionally personal in story Co-op.
 void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int amount)
 {
-    if (!player || !ammoName || !ammoName[0] || amount <= 0)
-        return;
-
-    GunmodCoopDistributeToLivingTeammates(player, [ammoName, amount](CBasePlayer* teammate)
-    {
-        teammate->GiveAmmo(amount, ammoName);
-    });
+    (void)player;
+    (void)ammoName;
+    (void)amount;
 }
 
 
