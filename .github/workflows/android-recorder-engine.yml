@@ -31,6 +31,9 @@ jobs:
       - name: Initialize pinned Xash3D and SDL sources
         run: git submodule update --init --recursive --depth 1 upstream/xash3d-fwgs
 
+      - name: Prepare SDL Java sources for Gradle
+        run: git clone --depth 1 --branch release-2.32.8 https://github.com/libsdl-org/SDL.git upstream/xash3d-fwgs/3rdparty/SDL
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
