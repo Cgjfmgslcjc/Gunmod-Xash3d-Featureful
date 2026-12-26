@@ -1,5 +1,6 @@
 #include "extdll.h"
 #include "enginecallback.h"
+#include "weapons.h"
 #include "gunmod_entity_registry.h"
 
 #include <cstdlib>
@@ -302,6 +303,10 @@ bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
         } else if (d.itemEffect == "ammo") {
             if (d.ammoType.empty() || !d.hasPickupAmmoAmount) {
                 SetError(error, "ammo item requires ammo_type and ammo_amount");
+                return false;
+            }
+            if (!CBasePlayerWeapon::GetAmmoType(d.ammoType.c_str())) {
+                SetError(error, "ammo item references an unknown ammo_type");
                 return false;
             }
         } else {
