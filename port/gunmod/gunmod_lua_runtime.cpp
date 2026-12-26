@@ -1609,7 +1609,11 @@ int ConfigSet(lua_State* L)
 int ScriptLoad(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TSTRING);
-    lua_pushboolean(L, GunmodLuaRuntime_LoadScript(lua_tostring(L, 1)));
+    size_t length = 0;
+    const char* relativePath = lua_tolstring(L, 1, &length);
+    if (length > 255 || std::strlen(relativePath) != length)
+        return luaL_error(L, "script path must be at most 255 bytes and contain no embedded NUL");
+    lua_pushboolean(L, GunmodLuaRuntime_LoadScript(relativePath));
     return 1;
 }
 
@@ -2144,7 +2148,7 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
 {
     if (!g_lua && !GunmodLuaRuntime_Initialize())
         return 0;
-    if (!relativePath || !relativePath[0])
+    if (!relativePath || !relativePath[0] || std::strlen(relativePath) > 255)
         return 0;
 
     std::string path(relativePath);
@@ -2159,6 +2163,17 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
     }
     if (path.compare(0, 15, "scripts/gunmod/") != 0)
         path = std::string("scripts/gunmod/") + path;
+    if (path.size() > 255)
+        return 0;
+    for (size_t i = 0; i < path.size(); ++i)
+    {
+        const unsigned char c = static_cast<unsigned char>(path[i]);
+        if (!(std::isalnum(c) || c == '_' || c == '-' || c == '.' || c == '/'))
+        {
+            ALERT(at_console, "[Gunmod Lua] rejected invalid script path '%s'\n", path.c_str());
+            return 0;
+        }
+    }
     if (path.size() <= 19 || path.compare(path.size() - 4, 4, ".lua") != 0)
     {
         ALERT(at_console, "[Gunmod Lua] only .lua scripts may be loaded: '%s'\n", path.c_str());
@@ -2170,6 +2185,11 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
     if (g_loadingScripts.find(path) != g_loadingScripts.end())
     {
         ALERT(at_console, "[Gunmod Lua] recursive script load rejected: %s\n", path.c_str());
+        return 0;
+    }
+    if (g_loadedScripts.size() + g_loadingScripts.size() >= 512)
+    {
+        ALERT(at_console, "[Gunmod Lua] script registry reached its 512-file limit\n");
         return 0;
     }
     g_loadingScripts.insert(path);
