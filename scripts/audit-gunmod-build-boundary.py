@@ -718,7 +718,7 @@ def main() -> int:
         "EntityFindAllByTargetname", "EntityFindInSphere",
         "PlayerGetHealth", "PlayerGetTeam", "PlayerSetViewAngles", "PlayerIsAlive",
         "PlayerGetButtonsPressed", "WeaponFireBullets",
-        "OnMapStart", "OnMapEnd",
+        "GunmodLuaRuntime_OnMapPrecache", "OnMapStart", "OnMapEnd",
     ):
         if token not in lua_runtime:
             failures.append(f"Lua runtime sandbox/API implementation is missing: {token}")
