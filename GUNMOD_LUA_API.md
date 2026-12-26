@@ -106,7 +106,7 @@ Entity userdata methods:
 - `GetGravity()`, `SetGravity(value)`, `GetFriction()`, `SetFriction(value)`
 - `GetRenderMode()`, `SetRenderMode(value)`, `GetRenderAmount()`, `SetRenderAmount(value)`
 - `GetRenderColor()`, `SetRenderColor(vector)`
-- `GetHealth()`, `SetHealth(value)`, `GetMaxHealth()`, `SetMaxHealth(value)`
+- `GetHealth()`, `SetHealth(value)`, `TakeHealth(amount, healer?, damageType?)`, `GetMaxHealth()`, `SetMaxHealth(value)`
 - `GetFlags()`, `SetFlags(value)`, `GetNextThink()`, `SetNextThink(gameTime)`
 - `GetWaterLevel()`, `GetGroundEntity()`
 - `EmitSound(sample, channel?, volume?, attenuation?)`
