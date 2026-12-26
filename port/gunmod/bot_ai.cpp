@@ -294,6 +294,13 @@ void ScanBotPlayerModels() {
     int entryCount = 0;
     char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
     if (!entries || entryCount <= 0) {
+        // A valid default skin may still be directly readable even when this
+        // engine build returns no directory entries for the wildcard search.
+        AddBotPlayerModel("gordon", 6);
+        if (g_botPlayerModelCount > 0) {
+            g_botPlayerModelsScanned = true;
+            return;
+        }
         g_botPlayerModelsNextScanTime = now + 1.0f;
         return;
     }
@@ -347,17 +354,52 @@ void ScanBotPlayerModels() {
 
     if (g_botPlayerModelCount > 0) {
         g_botPlayerModelsScanned = true;
-        if (CVAR_GET_FLOAT("gm_bot_debug") != 0.0f) {
-            char message[128];
-            std::snprintf(message, sizeof(message),
-                "[Gunmod Bot] Found %d canonical player model(s).\\n",
-                g_botPlayerModelCount);
-            Print(message);
-        }
     } else {
         // Do not fall back to a model name that was never verified on disk.
         // Retry periodically in case a PAK/search path is mounted later.
         g_botPlayerModelsNextScanTime = now + 1.0f;
+    }
+}
+
+void EnsureBotModelsAssigned() {
+    if (g_botPlayerModelCount <= 0 ||
+        !g_engfuncs.pfnGetInfoKeyBuffer ||
+        !g_engfuncs.pfnInfoKeyValue ||
+        !g_engfuncs.pfnSetClientKeyValue)
+        return;
+
+    for (int slot = 0; slot < MAX_GUNMOD_BOTS; ++slot) {
+        edict_t* bot = g_bots[slot].entity;
+        if (!bot || bot->free || !bot->pvPrivateData ||
+            !(bot->v.flags & FL_FAKECLIENT))
+            continue;
+
+        char* info = g_engfuncs.pfnGetInfoKeyBuffer(bot);
+        const char* currentModel = info
+            ? g_engfuncs.pfnInfoKeyValue(info, "model") : nullptr;
+        bool currentModelIsValid = false;
+        if (currentModel && currentModel[0]) {
+            for (int i = 0; i < g_botPlayerModelCount; ++i) {
+                const size_t modelLength = std::strlen(g_botPlayerModels[i]);
+                if (EqualModelTextNoCase(currentModel,
+                        g_botPlayerModels[i], modelLength) &&
+                    currentModel[modelLength] == '\\0') {
+                    currentModelIsValid = true;
+                    break;
+                }
+            }
+        }
+        if (currentModelIsValid || !info)
+            continue;
+
+        const char* selectedModel = ChooseBotPlayerModel();
+        if (!selectedModel || !selectedModel[0])
+            continue;
+
+        g_engfuncs.pfnSetClientKeyValue(
+            g_engfuncs.pfnIndexOfEdict(bot) - 1, info,
+            const_cast<char*>("model"), const_cast<char*>(selectedModel));
+        ClientUserInfoChanged(bot, info);
     }
 }
 
@@ -5097,6 +5139,7 @@ void GunmodBot_Think() {
     // Scan after the current map's VFS state is established. Empty or early
     // search results remain retryable and cannot lock every Bot to a fallback.
     ScanBotPlayerModels();
+    EnsureBotModelsAssigned();
 
     if (g_lastGlobalTime >= 0.0f && now < g_lastGlobalTime) {
         g_nextBotQuotaRetry = now;
