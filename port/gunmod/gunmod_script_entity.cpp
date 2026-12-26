@@ -37,8 +37,8 @@ public:
             SET_MODEL(edict(), definition->model.c_str());
         }
 
-        // First implementation deliberately supports data-driven physical
-        // entities only. Weapon/item/NPC behavior is added by later adapters.
+        // Physical props and generic entities use this adapter. Items, NPCs
+        // and configurable weapons are dispatched to their own adapters below.
         pev->solid = SOLID_BBOX;
         pev->movetype = MOVETYPE_TOSS;
         if (definition->hasHealth) {
