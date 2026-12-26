@@ -3,6 +3,7 @@
 #include "cbase.h"
 #include "items.h"
 #include "player.h"
+#include "weapons.h"
 #include "gunmod_entity_registry.h"
 
 #include <cstring>
@@ -84,7 +85,7 @@ private:
 };
 
 
-class CGunmodDynamicHealthItem : public CItem
+class CGunmodDynamicItem : public CItem
 {
 public:
     void Precache() override
@@ -98,9 +99,12 @@ public:
     {
         const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
         if (!definition || definition->type != "item" ||
-            definition->itemEffect != "health" || !definition->hasPickupHealth ||
-            definition->pickupHealth <= 0.0f || definition->model.empty()) {
-            ALERT(at_console, "Gunmod item: invalid health pickup definition '%s'\n", m_szDefinition);
+            definition->model.empty() ||
+            (definition->itemEffect == "health" && (!definition->hasPickupHealth || definition->pickupHealth <= 0.0f)) ||
+            (definition->itemEffect == "armor" && (!definition->hasPickupArmor || definition->pickupArmor <= 0.0f)) ||
+            (definition->itemEffect == "ammo" && (definition->ammoType.empty() || !definition->hasPickupAmmoAmount || definition->pickupAmmoAmount <= 0)) ||
+            (definition->itemEffect != "health" && definition->itemEffect != "armor" && definition->itemEffect != "ammo")) {
+            ALERT(at_console, "Gunmod item: invalid pickup definition '%s'\n", m_szDefinition);
             UTIL_Remove(this);
             return;
         }
@@ -114,13 +118,26 @@ public:
     bool MyTouch(CBasePlayer* player) override
     {
         const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
-        if (!player || !definition || !definition->hasPickupHealth ||
-            definition->itemEffect != "health")
+        if (!player || !definition)
             return false;
 
-        if (player->TakeHealth(this, definition->pickupHealth, DMG_GENERIC) <= 0)
-            return false;
+        bool pickedUp = false;
+        if (definition->itemEffect == "health" && definition->hasPickupHealth) {
+            pickedUp = player->TakeHealth(this, definition->pickupHealth, DMG_GENERIC) > 0;
+        } else if (definition->itemEffect == "armor" && definition->hasPickupArmor) {
+            pickedUp = player->TakeArmor(this, definition->pickupArmor, 0) > 0;
+        } else if (definition->itemEffect == "ammo" &&
+                   definition->hasPickupAmmoAmount && !definition->ammoType.empty()) {
+            const AmmoType* ammoType = CBasePlayerWeapon::GetAmmoType(definition->ammoType.c_str());
+            if (ammoType) {
+                const int before = player->AmmoInventory(ammoType->id);
+                player->GiveAmmo(definition->pickupAmmoAmount, definition->ammoType.c_str());
+                pickedUp = player->AmmoInventory(ammoType->id) > before;
+            }
+        }
 
+        if (!pickedUp)
+            return false;
         NotifyPickup(player, pev->classname);
         return true;
     }
@@ -179,12 +196,13 @@ extern "C" int GunmodScriptEntity_CreateDynamic(edict_t* ent, const char* classn
         return -1;
 
     if (definition->type == "item" &&
-        definition->itemEffect == "health" &&
-        definition->hasPickupHealth &&
-        definition->pickupHealth > 0.0f &&
-        !definition->model.empty()) {
-        CGunmodDynamicHealthItem* item =
-            GetClassPtr((CGunmodDynamicHealthItem*)&ent->v);
+        definition->itemEffect.length() > 0 &&
+        !definition->model.empty() &&
+        ((definition->itemEffect == "health" && definition->hasPickupHealth && definition->pickupHealth > 0.0f) ||
+         (definition->itemEffect == "armor" && definition->hasPickupArmor && definition->pickupArmor > 0.0f) ||
+         (definition->itemEffect == "ammo" && !definition->ammoType.empty() && definition->hasPickupAmmoAmount && definition->pickupAmmoAmount > 0))) {
+        CGunmodDynamicItem* item =
+            GetClassPtr((CGunmodDynamicItem*)&ent->v);
         return item && item->SetDefinitionName(classname) ? 0 : -1;
     }
 
