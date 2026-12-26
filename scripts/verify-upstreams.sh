@@ -115,6 +115,9 @@ echo "Launcher and Android package configuration are intentionally left to the o
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
 
 python3 scripts/apply-featureful-player-transition.py upstream/halflife-featureful/dlls/player.cpp --check || fail "Featureful player transition adapter cannot apply cleanly"
+[[ -f scripts/apply-featureful-bot-respawn.py ]] || fail "Cbot respawn identity adapter is missing"
+grep -Fq 'apply-featureful-bot-respawn.py' scripts/build-android-baseline.sh || fail "Android build does not preserve Cbot Fake Client identity on respawn"
+python3 scripts/apply-featureful-bot-respawn.py upstream/halflife-featureful/dlls/player.cpp --check || fail "Featureful Cbot respawn identity adapter cannot apply cleanly"
 [[ -f scripts/apply-featureful-hud-colorful.py ]] || fail "Server-authoritative HUD color player hook is missing"
 grep -Fq 'apply-featureful-hud-colorful.py' scripts/build-android-baseline.sh || fail "Android build does not apply the server HUD color hook"
 grep -Fq 'PLAYER_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore Featureful player.cpp after HUD color injection"

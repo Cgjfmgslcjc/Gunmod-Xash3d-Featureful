@@ -188,6 +188,7 @@ python3 "$ROOT/scripts/apply-featureful-bot-ai.py" "$CLIENT_FILE" "$GAME_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
+python3 "$ROOT/scripts/apply-featureful-bot-respawn.py" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-featureful-hud-colorful.py" "$PLAYER_FILE"
 # Apply shared Jump Kit movement hooks temporarily; restore pinned PM source on exit.
 python3 "$ROOT/scripts/apply-gunmod-jumpkit-pm.py" "$PM_SHARED_FILE"

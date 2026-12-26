@@ -4041,9 +4041,16 @@ bool UpdateNearbyLadderTraversal(BotState& state, float now,
 
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
-    if (!IsLiveFakeClient(bot) || !bot->pvPrivateData) {
+    if (!IsLiveFakeClient(bot)) {
         // Do not run player movement on a human edict reused after a map change.
         state = BotState();
+        return;
+    }
+    if (!bot->pvPrivateData) {
+        // A fake client's private player object can be temporarily unavailable
+        // while Featureful completes a respawn. Keep its BotState attached;
+        // dropping it here would make the quota manager create a duplicate.
+        state.nextThink = now + BOT_THINK_INTERVAL;
         return;
     }
     CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
