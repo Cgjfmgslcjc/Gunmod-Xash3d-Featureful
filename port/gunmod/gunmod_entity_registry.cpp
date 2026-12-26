@@ -505,3 +505,13 @@ void GunmodEntityRegistry::LoadDefaultFiles()
     ALERT(at_console, "Gunmod entity registry: %d definitions loaded%s\n",
           Count(), loadedAny ? "" : " (no definition files found)");
 }
+
+/*
+ * Called by Featureful's existing Server_GetPhysicsInterface export before
+ * map entity parsing begins. Kept as a narrow bridge so the upstream adapter
+ * does not need to include Gunmod registry implementation details.
+ */
+void GunmodEntityRegistry_LoadDefaultFiles(void)
+{
+    GunmodEntityRegistry::LoadDefaultFiles();
+}
