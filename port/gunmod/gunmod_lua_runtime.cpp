@@ -88,6 +88,7 @@ std::map<std::string, std::vector<LuaHook> > g_hooks;
 std::map<std::string, LuaTimer> g_timers;
 std::map<std::string, int> g_commands;
 std::set<std::string> g_loadedScripts;
+std::set<std::string> g_loadingScripts;
 std::string g_currentMapName;
 bool g_dispatchingMapEnd = false;
 
@@ -1286,6 +1287,13 @@ int ConfigSet(lua_State* L)
     return 0;
 }
 
+int ScriptLoad(lua_State* L)
+{
+    luaL_checktype(L, 1, LUA_TSTRING);
+    lua_pushboolean(L, GunmodLuaRuntime_LoadScript(lua_tostring(L, 1)));
+    return 1;
+}
+
 int ResourcePrecacheModel(lua_State* L)
 {
     lua_pushinteger(L, PRECACHE_MODEL(luaL_checkstring(L, 1)));
@@ -1543,6 +1551,11 @@ void RegisterAPI(lua_State* L)
     };
     SetModule(L, "Config", configApi);
 
+    static const luaL_Reg scriptApi[] = {
+        {"Load", ScriptLoad}, {nullptr, nullptr}
+    };
+    SetModule(L, "Script", scriptApi);
+
     static const luaL_Reg resourceApi[] = {
         {"PrecacheModel", ResourcePrecacheModel},
         {"PrecacheSound", ResourcePrecacheSound}, {nullptr, nullptr}
@@ -1568,7 +1581,7 @@ void RegisterAPI(lua_State* L)
 
     lua_newtable(L);
     const char* modules[] = {"Entity", "Player", "Item", "Prop", "NPC", "Weapon", "Trace",
-                             "Hook", "Event", "Timer", "Config", "Resource",
+                             "Hook", "Event", "Timer", "Config", "Script", "Resource",
                              "Game", "Command", "Physics", "Vector", nullptr};
     for (int i = 0; modules[i]; ++i)
     {
@@ -1760,6 +1773,7 @@ extern "C" void GunmodLuaRuntime_Shutdown(void)
     g_timers.clear();
     g_commands.clear();
     g_loadedScripts.clear();
+    g_loadingScripts.clear();
     g_currentMapName.clear();
     g_dispatchingMapEnd = false;
     g_hookBudgetStack.clear();
@@ -1788,12 +1802,19 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
 
     if (g_loadedScripts.find(path) != g_loadedScripts.end())
         return 1;
+    if (g_loadingScripts.find(path) != g_loadingScripts.end())
+    {
+        ALERT(at_console, "[Gunmod Lua] recursive script load rejected: %s\n", path.c_str());
+        return 0;
+    }
+    g_loadingScripts.insert(path);
 
     int length = 0;
     byte* raw = LOAD_FILE_FOR_ME(const_cast<char*>(path.c_str()), &length);
     if (!raw || length <= 0)
     {
         if (raw) FREE_FILE(raw);
+        g_loadingScripts.erase(path);
         ALERT(at_console, "[Gunmod Lua] script not found: %s\n", path.c_str());
         return 0;
     }
@@ -1806,6 +1827,7 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
         ALERT(at_console, "[Gunmod Lua] compile error in %s: %s\n",
               path.c_str(), lua_tostring(g_lua, -1));
         lua_pop(g_lua, 1);
+        g_loadingScripts.erase(path);
         return 0;
     }
     if (ProtectedCall(g_lua, 0, 0) != LUA_OK)
@@ -1813,9 +1835,11 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
         ALERT(at_console, "[Gunmod Lua] runtime error in %s: %s\n",
               path.c_str(), lua_tostring(g_lua, -1));
         lua_pop(g_lua, 1);
+        g_loadingScripts.erase(path);
         return 0;
     }
 
+    g_loadingScripts.erase(path);
     g_loadedScripts.insert(path);
     ALERT(at_console, "[Gunmod Lua] loaded %s\n", path.c_str());
     return 1;
