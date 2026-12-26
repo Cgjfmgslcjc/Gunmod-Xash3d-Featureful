@@ -158,7 +158,9 @@ void GunmodCoop_BeginTransitionObserver(CBasePlayer* player)
         CBasePlayer* watcher = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (!watcher || watcher == player || !watcher->IsObserver())
             continue;
-        if (watcher->m_hObserverTarget == player)
+        if (watcher->pev->iuser1 == OBS_ROAMING)
+            watcher->Observer_SetMode(OBS_IN_EYE);
+        else if (watcher->m_hObserverTarget == player)
             watcher->Observer_FindNextPlayer(false);
     }
 }
