@@ -207,8 +207,22 @@ def transform(src: str) -> str:
     use_new = """void CChangeLevel::UseChangeLevel( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
 #ifdef GUNMOD_EXTENSION_BUILD
-\tif( pActivator && pActivator->IsPlayer() && BeginCoopBarrier( pActivator ) )
-\t\treturn;
+\tif( g_pGameRules && g_pGameRules->IsCoOp() )
+\t{
+\t\tCBaseEntity *pBarrierActivator = pActivator;
+\t\tif( !pBarrierActivator || !pBarrierActivator->IsPlayer() || !pBarrierActivator->IsAlive() )
+\t\t{
+\t\t\tpBarrierActivator = NULL;
+\t\t\tfor( int i = 1; i <= gpGlobals->maxClients && !pBarrierActivator; ++i )
+\t\t\t{
+\t\t\t\tCBaseEntity *pCandidate = UTIL_PlayerByIndex( i );
+\t\t\t\tif( pCandidate && pCandidate->IsAlive() )
+\t\t\t\t\tpBarrierActivator = pCandidate;
+\t\t\t}
+\t\t}
+\t\tif( pBarrierActivator && BeginCoopBarrier( pBarrierActivator ) )
+\t\t\treturn;
+\t}
 #endif
 \tChangeLevelNow( pActivator );
 }"""
