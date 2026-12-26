@@ -86,6 +86,35 @@ threshold, 0.95-second wallrun hang before descent, and 45-unit maximum descent.
 Wallrun contact and movement behavior remain subject to follow-up fixes and
 in-game testing.
 
+## Embedded Lua extension layer
+
+The server extension embeds Lua 5.4.9 through the external CMake overlay. The
+Lua source archive is pinned by SHA-256 and compiled as a position-independent
+static library for the active target ABI. The Lua bridge is server-only; it is
+not linked into the Featureful client and does not require changes to either
+upstream submodule. The first configure/build needs access to the pinned Lua
+source archive unless it is already present in the CMake FetchContent cache.
+
+The runtime loads `scripts/gunmod/init.lua` and per-definition scripts from the
+game VFS. CFG/JSON continue to declare entity data; Lua provides behavior and
+runtime registration. Entity userdata uses index/serial handles rather than
+retained edict or C++ pointers. Script execution is bounded by a 16 MiB Lua
+allocator and a per-callback instruction budget, with file, OS, package,
+debug, coroutine and dynamic loading facilities removed.
+
+Implemented API modules include Entity, Player, Item, Prop, NPC, Weapon,
+Trace, Vector, Hook, Event, Timer, Command, Config, Resource and Game. Dynamic
+weapon scripts are aliases over existing Featureful configurable weapon IDs;
+they do not allocate new client weapon IDs. See
+[`GUNMOD_LUA_API.md`](../../GUNMOD_LUA_API.md) for the API and callback
+reference. A small Lua-controlled crate is included in the integration CFG
+and script assets as a packaged example.
+
+The Lua Physics module is intentionally a placeholder:
+`Physics.IsAvailable()` returns false until the existing Gunmod pseudo-physics
+system is upgraded. No Source VPhysics clone or third-party physics engine is
+introduced by this work.
+
 ## Current implementation status
 
 The files currently present in this directory are an incomplete implementation,
