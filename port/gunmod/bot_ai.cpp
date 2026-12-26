@@ -12,6 +12,7 @@
 #include "bot_panic_fall.h"
 #include "bot_chat_lines.h"
 #include "bot_chat_interaction.h"
+#include "gunmod_rules.h"
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
@@ -4765,6 +4766,8 @@ void GunmodBot_Think() {
 
 
     const float now = gpGlobals->time;
+    // Keep entity cleanup active even when Cbot AI itself is disabled.
+    GunmodRules_RunMaintenance();
     const std::uint32_t currentMapCrc = CurrentBotMapCrc();
     if (currentMapCrc != g_botDropMapCrc) {
         g_botDropMapCrc = currentMapCrc;
