@@ -308,6 +308,14 @@ bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
             SetError(error, "unsupported dynamic item_effect (health, armor, ammo)");
             return false;
         }
+    } else if (d.type == "npc") {
+        if (d.model.empty()) {
+            SetError(error, "dynamic npc requires a monster model");
+            return false;
+        }
+    } else if (d.type != "prop" && d.type != "entity") {
+        SetError(error, "unsupported dynamic entity type (prop, entity, item, npc)");
+        return false;
     }
     return true;
 }
