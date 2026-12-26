@@ -15,7 +15,8 @@ NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 			if (GunmodCoop_IsSpawnCollisionProtected(this) ||
 				GunmodCoop_IsSpawnCollisionProtected(pOther)) {
 				// Keep collision with world geometry, doors and other BSP brushes.
-				if (!IsBSPModel() && !pOther->IsBSPModel())
+				if (!IsBSPModel() && !pOther->IsBSPModel() &&
+					pev->solid != SOLID_TRIGGER && pOther->pev->solid != SOLID_TRIGGER)
 					return false;
 			}
 			if (IsPlayer() && pOther->IsPlayer() && GunmodRules_SemClipEnabled())
