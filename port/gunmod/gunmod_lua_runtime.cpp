@@ -1253,6 +1253,22 @@ int PlayerGetArmor(lua_State* L)
     return 1;
 }
 
+int PlayerGetMaxArmor(lua_State* L)
+{
+    lua_pushinteger(L, CheckPlayer(L, 1)->MaxArmor());
+    return 1;
+}
+
+int PlayerSetMaxArmor(lua_State* L)
+{
+    const lua_Integer value = luaL_checkinteger(L, 2);
+    if (value < 0 || value > 32767)
+        return luaL_error(L, "maximum armor must be between 0 and 32767");
+    const bool clampValue = lua_isnoneornil(L, 3) ? true : lua_toboolean(L, 3) != 0;
+    CheckPlayer(L, 1)->SetMaxArmor(static_cast<int>(value), clampValue);
+    return 0;
+}
+
 int PlayerGetEyePosition(lua_State* L)
 {
     CBasePlayer* player = CheckPlayer(L, 1);
@@ -2148,7 +2164,8 @@ void RegisterAPI(lua_State* L)
         {"SetHealth", PlayerSetHealth}, {"TakeHealth", PlayerTakeHealth}, {"TakeArmor", PlayerTakeArmor},
         {"GetFrags", PlayerGetFrags},
         {"GetDeaths", PlayerGetDeaths}, {"GetTeam", PlayerGetTeam},
-        {"GetArmor", PlayerGetArmor},
+        {"GetArmor", PlayerGetArmor}, {"GetMaxArmor", PlayerGetMaxArmor},
+        {"SetMaxArmor", PlayerSetMaxArmor},
         {"GetEyePosition", PlayerGetEyePosition}, {"GetViewAngles", PlayerGetViewAngles},
         {"SetViewAngles", PlayerSetViewAngles}, {"GetAimVector", PlayerGetAimVector},
         {"IsAlive", PlayerIsAlive}, {"GetButtons", PlayerGetButtons},
