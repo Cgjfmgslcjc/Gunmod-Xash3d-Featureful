@@ -17,7 +17,7 @@ The runtime is initialized from the existing server PhysicsAPI adapter after eng
 
 - Lua runs synchronously on the GoldSrc server thread.
 - Entity userdata contains an edict index and serial number, never a retained raw C++ pointer.
-- Lua standard libraries for `io`, `os`, `package`, `require`, `debug`, `dofile`, `loadfile`, `load` and `collectgarbage` are removed.
+- Lua standard libraries for `io`, `os`, `package`, `require`, `debug`, `coroutine`, `pcall`, `xpcall`, `dofile`, `loadfile`, `load` and `collectgarbage` are removed. The Lua-level protected-call functions are disabled so scripts cannot catch and loop around instruction-budget aborts.
 - No LuaSocket or network API is linked or exposed.
 - Lua memory is capped at 16 MiB.
 - Each protected script callback has a 200,000-instruction budget.
