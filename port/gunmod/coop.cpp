@@ -823,16 +823,16 @@ bool GunmodCoop_OnChatMessage(CBasePlayer* player, const char* message)
     for (size_t i = 0; i < length; ++i)
     {
         const unsigned char ch = static_cast<unsigned char>(message[i]);
-        normalized[i] = (ch < 0x80) ? static_cast<char>(tolower(ch)) : static_cast<char>(ch);
+        normalized[i] = (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : static_cast<char>(ch);
     }
 
     // Check negative phrases first: "不同意" also contains the positive word "同意".
     static const char* negative[] = {
         "不同意", "不赞成", "不支持", "不可以", "不行", "拒绝", "反对", "否决",
-        "no", "n"
+        "no"
     };
     static const char* positive[] = {
-        "赞成", "同意", "支持", "可以", "通过", "yes", "y"
+        "赞成", "同意", "支持", "可以", "通过", "yes"
     };
 
     int vote = 0;
@@ -874,9 +874,16 @@ bool GunmodCoop_OnChatMessage(CBasePlayer* player, const char* message)
     }
 
     const int required = (humans * 3 + 4) / 5;
-    ClientPrint(player->pev, HUD_PRINTTALK,
-        UTIL_VarArgs("已记录你的%s票。当前投票：赞成 %d，反对 %d；需要 %d/%d 人赞成。\n",
-            vote > 0 ? "赞成" : "反对", yes, no, required, humans));
+    const char* voterName = STRING(player->pev->netname);
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* recipient = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!GunmodCoopIsHuman(recipient)) continue;
+        ClientPrint(recipient->pev, HUD_PRINTTALK,
+            UTIL_VarArgs("%s 投了%s票。当前：赞成 %d，反对 %d；需要 %d/%d 人赞成。\\n",
+                voterName ? voterName : "玩家", vote > 0 ? "赞成" : "反对",
+                yes, no, required, humans));
+    }
     return true;
 }
 
