@@ -93,6 +93,8 @@ class GMRPlaybackTests(unittest.TestCase):
             data += b"END!" + u64(2)
             path.write_bytes(data)
 
+            validation = gmr_reader.validate(path)
+            self.assertNotIn("error", validation)
             playback = gmr_playback.GMRPlayback(path)
             self.assertAlmostEqual(playback.duration, 0.01)
             between = playback.scene_at(0.005)
