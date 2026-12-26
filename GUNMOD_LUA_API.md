@@ -138,7 +138,7 @@ Player values are also available through the shared Entity userdata methods.
 - `Prop.Register(definitionTable)` registers a dynamic prop definition.
 - `NPC.Register(definitionTable)` registers a generic Featureful `CBaseMonster` definition.
 
-Registration tables accept the corresponding CFG fields: `classname`, `type` (optional for typed modules), `base`, `model`, `script`, `health`, `mins`, `maxs`, item-effect fields and weapon-base references. Bounds are supplied as `Vector` values.
+Registration tables accept the corresponding CFG fields: `classname`, `type` (optional for typed modules), `base`, `model` (or `model_world`), `script`, `health`, `mins`, `maxs`, item-effect fields and weapon-base references. Unknown fields and incorrect field types are rejected. Bounds are supplied as `Vector` values.
 
 ### NPC
 
