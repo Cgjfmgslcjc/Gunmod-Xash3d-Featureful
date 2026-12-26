@@ -80,19 +80,19 @@ def patch_player_cpp(source: str) -> str:
 def patch_pm_shared(source: str) -> str:
     old = """int PM_Ignore(physent_t *pe)
 {
-    if (pe->iuser3 == -1)
-        return 1;
-    return 0;
+\tif (pe->iuser3 == -1)
+\t\treturn 1;
+\treturn 0;
 }"""
     new = """int PM_Ignore(physent_t *pe)
 {
-    // A server-replicated local-player flag disables collision against every
-    // other player for both authoritative movement and client prediction.
-    if (pe && pmove->iuser4 & 0x40000000 && pe->player)
-        return 1;
-    if (pe && pe->iuser3 == -1)
-        return 1;
-    return 0;
+\t// A server-replicated local-player flag disables collision against every
+\t// other player for both authoritative movement and client prediction.
+\tif (pe && (pmove->iuser4 & 0x40000000) && pe->player)
+\t\treturn 1;
+\tif (pe && pe->iuser3 == -1)
+\t\treturn 1;
+\treturn 0;
 }"""
     if new not in source:
         if source.count(old) != 1:
