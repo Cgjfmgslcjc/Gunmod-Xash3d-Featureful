@@ -74,6 +74,14 @@ int g_instructionBudget = 0;
 int g_thinkerIndex = 0;
 int g_thinkerSerial = -1;
 unsigned int g_simpleTimerId = 0;
+enum DefinitionFieldKey
+{
+    DEF_CLASSNAME, DEF_TYPE, DEF_BASE, DEF_MODEL, DEF_SCRIPT, DEF_ITEM_EFFECT,
+    DEF_AMMO_TYPE, DEF_WEAPON_BASE, DEF_ID, DEF_HEALTH, DEF_PICKUP_HEALTH,
+    DEF_PICKUP_ARMOR, DEF_AMMO_AMOUNT, DEF_MINS, DEF_MAXS, DEF_FIELD_COUNT
+};
+int g_definitionFieldRefs[DEF_FIELD_COUNT] = {};
+
 std::map<std::string, int> g_behaviors;
 std::map<std::string, bool> g_behaviorHasThink;
 std::map<std::string, std::vector<LuaHook> > g_hooks;
@@ -579,19 +587,23 @@ int EntityFindAllByClass(lua_State* L)
     return 1;
 }
 
-void ReadDefinitionString(lua_State* L, int tableIndex, const char* key, std::string& output)
+void RawGetDefinitionField(lua_State* L, int tableIndex, int fieldRef)
 {
-    lua_pushstring(L, key);
+    lua_rawgeti(L, LUA_REGISTRYINDEX, fieldRef);
     lua_rawget(L, tableIndex);
+}
+
+void ReadDefinitionString(lua_State* L, int tableIndex, int fieldRef, std::string& output)
+{
+    RawGetDefinitionField(L, tableIndex, fieldRef);
     if (lua_isstring(L, -1)) output = lua_tostring(L, -1);
     lua_pop(L, 1);
 }
 
-void ReadDefinitionNumber(lua_State* L, int tableIndex, const char* key,
+void ReadDefinitionNumber(lua_State* L, int tableIndex, int fieldRef,
                           float& output, bool& hasValue)
 {
-    lua_pushstring(L, key);
-    lua_rawget(L, tableIndex);
+    RawGetDefinitionField(L, tableIndex, fieldRef);
     if (lua_isnumber(L, -1))
     {
         output = static_cast<float>(lua_tonumber(L, -1));
@@ -604,14 +616,14 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
                                  char* errorText, size_t errorTextSize)
 {
     GunmodEntityDefinition definition;
-    ReadDefinitionString(L, table, "classname", definition.classname);
-    ReadDefinitionString(L, table, "type", definition.type);
-    ReadDefinitionString(L, table, "base", definition.base);
-    ReadDefinitionString(L, table, "model", definition.model);
-    ReadDefinitionString(L, table, "script", definition.script);
-    ReadDefinitionString(L, table, "item_effect", definition.itemEffect);
-    ReadDefinitionString(L, table, "ammo_type", definition.ammoType);
-    ReadDefinitionString(L, table, "weapon_base", definition.weaponBase);
+    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_CLASSNAME], definition.classname);
+    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_TYPE], definition.type);
+    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_BASE], definition.base);
+    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_MODEL], definition.model);
+    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_SCRIPT], definition.script);
+    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_ITEM_EFFECT], definition.itemEffect);
+    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_AMMO_TYPE], definition.ammoType);
+    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_WEAPON_BASE], definition.weaponBase);
 
     if (forcedType)
     {
@@ -624,17 +636,15 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
         definition.type = forcedType;
     }
 
-    lua_pushstring(L, "id");
-    lua_rawget(L, table);
+    RawGetDefinitionField(L, table, g_definitionFieldRefs[DEF_ID]);
     if (lua_isnumber(L, -1)) definition.id = static_cast<int>(lua_tointeger(L, -1));
     lua_pop(L, 1);
 
-    ReadDefinitionNumber(L, table, "health", definition.health, definition.hasHealth);
-    ReadDefinitionNumber(L, table, "pickup_health", definition.pickupHealth, definition.hasPickupHealth);
-    ReadDefinitionNumber(L, table, "pickup_armor", definition.pickupArmor, definition.hasPickupArmor);
+    ReadDefinitionNumber(L, table, g_definitionFieldRefs[DEF_HEALTH], definition.health, definition.hasHealth);
+    ReadDefinitionNumber(L, table, g_definitionFieldRefs[DEF_PICKUP_HEALTH], definition.pickupHealth, definition.hasPickupHealth);
+    ReadDefinitionNumber(L, table, g_definitionFieldRefs[DEF_PICKUP_ARMOR], definition.pickupArmor, definition.hasPickupArmor);
 
-    lua_pushstring(L, "ammo_amount");
-    lua_rawget(L, table);
+    RawGetDefinitionField(L, table, g_definitionFieldRefs[DEF_AMMO_AMOUNT]);
     if (lua_isnumber(L, -1))
     {
         definition.pickupAmmoAmount = static_cast<int>(lua_tointeger(L, -1));
@@ -642,8 +652,7 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
     }
     lua_pop(L, 1);
 
-    lua_pushstring(L, "mins");
-    lua_rawget(L, table);
+    RawGetDefinitionField(L, table, g_definitionFieldRefs[DEF_MINS]);
     if (luaL_testudata(L, -1, VECTOR_META))
     {
         LuaVector* mins = CheckVector(L, -1);
@@ -652,8 +661,7 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
     }
     lua_pop(L, 1);
 
-    lua_pushstring(L, "maxs");
-    lua_rawget(L, table);
+    RawGetDefinitionField(L, table, g_definitionFieldRefs[DEF_MAXS]);
     if (luaL_testudata(L, -1, VECTOR_META))
     {
         LuaVector* maxs = CheckVector(L, -1);
@@ -676,19 +684,6 @@ int RegisterDefinition(lua_State* L, const char* forcedType)
     luaL_checktype(L, 1, LUA_TTABLE);
     if (!lua_checkstack(L, 8))
         return luaL_error(L, "not enough Lua stack space to register entity definition");
-
-    // Intern field names before constructing C++ objects. The raw lookups
-    // below cannot invoke script metamethods or trigger a Lua longjmp.
-    static const char* fields[] = {
-        "classname", "type", "base", "model", "script", "item_effect",
-        "ammo_type", "weapon_base", "id", "health", "pickup_health",
-        "pickup_armor", "ammo_amount", "mins", "maxs", nullptr
-    };
-    for (int i = 0; fields[i]; ++i)
-    {
-        lua_pushstring(L, fields[i]);
-        lua_pop(L, 1);
-    }
 
     char errorText[256] = {};
     if (!BuildAndRegisterDefinition(L, lua_absindex(L, 1), forcedType,
@@ -1451,6 +1446,17 @@ void SetModule(lua_State* L, const char* name, const luaL_Reg* functions)
 
 void RegisterAPI(lua_State* L)
 {
+    static const char* definitionFields[DEF_FIELD_COUNT] = {
+        "classname", "type", "base", "model", "script", "item_effect",
+        "ammo_type", "weapon_base", "id", "health", "pickup_health",
+        "pickup_armor", "ammo_amount", "mins", "maxs"
+    };
+    for (int i = 0; i < DEF_FIELD_COUNT; ++i)
+    {
+        lua_pushstring(L, definitionFields[i]);
+        g_definitionFieldRefs[i] = luaL_ref(L, LUA_REGISTRYINDEX);
+    }
+
     RegisterMetatables(L);
 
     lua_pushcfunction(L, VectorCreate);
@@ -1749,6 +1755,7 @@ extern "C" void GunmodLuaRuntime_Shutdown(void)
     g_lua = nullptr;
     g_behaviors.clear();
     g_behaviorHasThink.clear();
+    for (int i = 0; i < DEF_FIELD_COUNT; ++i) g_definitionFieldRefs[i] = 0;
     g_hooks.clear();
     g_timers.clear();
     g_commands.clear();
