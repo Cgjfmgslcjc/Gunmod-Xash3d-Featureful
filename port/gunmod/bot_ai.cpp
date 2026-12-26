@@ -3570,14 +3570,13 @@ bool FindNearbyWorldLadder(edict_t* bot, Vector& approach, float& ladderMidZ) {
         return false;
 
     static const float radii[] = {28.0f, 48.0f, 68.0f, 88.0f, 100.0f};
-    const float sampleZ = bot->v.origin.z + 36.0f;
     float bestDistance = 1.0e30f;
     bool found = false;
     Vector bestSample(0, 0, 0);
     Vector bestOutward(0, 0, 0);
 
-    for (int angleStep = 0; angleStep < 16; ++angleStep) {
-        const float angle = static_cast<float>(angleStep) * 22.5f *
+    for (int angleStep = 0; angleStep < 32; ++angleStep) {
+        const float angle = static_cast<float>(angleStep) * 11.25f *
             0.01745329252f;
         const Vector outward(std::cos(angle), std::sin(angle), 0.0f);
         for (unsigned int ri = 0; ri < sizeof(radii) / sizeof(radii[0]); ++ri) {
@@ -3690,8 +3689,10 @@ bool UpdateNearbyLadderTraversal(BotState& state, float now,
         return false;
 
     // A ladder is an optional exploration route, not a mandatory detour.
-    if (g_engfuncs.pfnRandomLong(0, 1) == 0)
+    if (g_engfuncs.pfnRandomLong(0, 1) == 0) {
+        state.nextLadderScan = now + 6.0f;
         return false;
+    }
 
     state.ladderSelected = true;
     state.ladderDirection = bot->v.origin.z < ladderMidZ ? 1 : -1;
