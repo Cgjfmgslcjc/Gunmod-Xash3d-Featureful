@@ -47,6 +47,7 @@ struct LuaTimer
     float interval;
     float nextTime;
     int remaining;
+    unsigned int generation;
 };
 
 struct LuaHook
@@ -78,6 +79,7 @@ int g_thinkerIndex = 0;
 int g_thinkerSerial = -1;
 unsigned int g_simpleTimerId = 0;
 unsigned int g_nextHookGeneration = 0;
+unsigned int g_nextTimerGeneration = 0;
 enum DefinitionFieldKey
 {
     DEF_CLASSNAME, DEF_TYPE, DEF_BASE, DEF_MODEL, DEF_SCRIPT, DEF_ITEM_EFFECT,
@@ -1584,6 +1586,7 @@ int TimerCreate(lua_State* L)
     timer.interval = delay;
     timer.nextTime = gpGlobals ? gpGlobals->time + delay : delay;
     timer.remaining = repetitions;
+    timer.generation = ++g_nextTimerGeneration;
     g_timers[name] = timer;
     lua_pushboolean(L, 1);
     return 1;
@@ -1618,6 +1621,7 @@ int TimerSimple(lua_State* L)
     timer.interval = delay;
     timer.nextTime = gpGlobals ? gpGlobals->time + delay : delay;
     timer.remaining = 1;
+    timer.generation = ++g_nextTimerGeneration;
     g_timers[name] = timer;
     lua_pushboolean(L, 1);
     return 1;
@@ -2084,6 +2088,7 @@ void TickTimers()
             continue;
 
         const int callback = it->second.callback;
+        const unsigned int generation = it->second.generation;
         const std::string timerName = it->second.name;
         lua_rawgeti(g_lua, LUA_REGISTRYINDEX, callback);
         lua_rawgeti(g_lua, LUA_REGISTRYINDEX, it->second.nameRef);
@@ -2093,7 +2098,7 @@ void TickTimers()
                   timerName.c_str(), lua_tostring(g_lua, -1));
             lua_pop(g_lua, 1);
             it = g_timers.find(*name);
-            if (it != g_timers.end() && it->second.callback == callback)
+            if (it != g_timers.end() && it->second.generation == generation)
             {
                 luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.callback);
                 luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.nameRef);
@@ -2103,7 +2108,7 @@ void TickTimers()
         }
 
         it = g_timers.find(*name);
-        if (it == g_timers.end() || it->second.callback != callback) continue;
+        if (it == g_timers.end() || it->second.generation != generation) continue;
         if (it->second.remaining > 0)
         {
             --it->second.remaining;
@@ -2177,6 +2182,7 @@ extern "C" void GunmodLuaRuntime_Shutdown(void)
     g_dispatchingMapEnd = false;
     g_hookBudgetStack.clear();
     g_nextHookGeneration = 0;
+    g_nextTimerGeneration = 0;
     g_instructionBudget = 0;
     g_thinkerIndex = 0;
     g_thinkerSerial = -1;
