@@ -196,7 +196,7 @@ Some player and pickup events are emitted through Gunmod's existing Co-op/server
 - `Timer.Create(name, interval, repetitions, callback)`
 - `Timer.Remove(name)`
 
-A repetition count of `0` repeats indefinitely. Timers are cleared when the map changes.
+Callbacks receive their timer name. A repetition count of `0` repeats indefinitely; `Timer.Simple` is one-shot. Timers are cleared when the map changes.
 
 ### Command, Config, Resource and Game
 
