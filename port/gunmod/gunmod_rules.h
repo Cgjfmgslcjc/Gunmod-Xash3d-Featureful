@@ -1,6 +1,7 @@
 #pragma once
 class CBasePlayer;
 void GunmodRules_RegisterCVars();
+void GunmodRules_RunMaintenance();
 bool GunmodRules_PrecacheWeapons();
 bool GunmodRules_UseCustomSpawnLoadout();
 bool GunmodRules_TolchockEnabled();
