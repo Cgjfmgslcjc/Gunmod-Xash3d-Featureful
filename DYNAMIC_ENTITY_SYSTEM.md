@@ -156,14 +156,15 @@ Example map entity using the CFG definition directly:
 }
 ```
 
-The same dynamic classname is accepted by the existing creation paths:
+The dynamic prop classname is accepted by the map loader and Xash3D's existing entity-tools command:
 
 ```text
-give gm_example_crate
 ent_create gm_example_crate
 ```
 
-`give` follows Featureful's existing cheat gate and creates the entity at the player's origin before dispatching Spawn/Touch. `ent_create` is Xash3D's existing entity-tools client command and requires `sv_enttools_enable 1`; it accepts its normal key/value arguments. Both reach the same engine callback and Gunmod registry.
+`ent_create` requires `sv_enttools_enable 1` and accepts its normal key/value arguments. It reaches the same engine callback and Gunmod registry as map entity creation.
+
+The inventory `GiveNamedItem` path has a separate type guard: registered definitions of type `prop` or generic `entity` are rejected, so `give gm_example_crate` cannot create a crate at the player's origin or pretend that a prop is an inventory item. Only dynamic definitions declared as `item` or `weapon` may pass that guard; their actual item/weapon adapters are still pending. Native Featureful classnames remain unaffected.
 
 Example config:
 
