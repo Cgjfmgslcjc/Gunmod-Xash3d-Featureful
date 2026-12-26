@@ -109,8 +109,7 @@ Entity userdata methods:
 - `GetHealth()`, `SetHealth(value)`, `TakeHealth(amount, healer?, healType?)`, `TakeDamage(amount, damageType?, attacker?, inflictor?)`, `GetMaxHealth()`, `SetMaxHealth(value)`
 - `GetFlags()`, `SetFlags(value)`, `GetNextThink()`, `SetNextThink(gameTime)` (dynamic props/entities)
 - `GetWaterLevel()`, `GetGroundEntity()`
-
-`TakeDamage` uses Featureful's `DamageInfo` path and returns flags describing the damage result.
+- `TakeDamage` uses Featureful's `DamageInfo` path and returns a result table with damage/death flags.
 - `EmitSound(sample, channel?, volume?, attenuation?)`
 - `GetTargetname()`, `SetTargetname(name)`
 - `GetOwner()`, `SetOwner(entityOrNil)`
