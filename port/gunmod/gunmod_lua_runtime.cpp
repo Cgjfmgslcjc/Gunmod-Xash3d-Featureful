@@ -701,8 +701,18 @@ int EntityRemove(lua_State* L)
 int EntityCreate(lua_State* L)
 {
     const char* classname = luaL_checkstring(L, 1);
-    if (!classname[0] || std::strlen(classname) > 63)
+    const size_t classnameLength = std::strlen(classname);
+    if (!classnameLength || classnameLength > 63)
         return luaL_error(L, "entity classname must contain 1 to 63 characters");
+    for (size_t i = 0; i < classnameLength; ++i)
+    {
+        const unsigned char c = static_cast<unsigned char>(classname[i]);
+        if (!(std::isalnum(c) || c == '_' || c == '-'))
+            return luaL_error(L, "entity classname contains unsupported characters");
+    }
+    if (FStrEq(classname, "worldspawn") || FStrEq(classname, "player") ||
+        FStrEq(classname, "gunmod_lua_thinker"))
+        return luaL_error(L, "reserved engine classnames cannot be created through Entity.Create");
     const Vector origin = ReadVector(L, 2);
     const Vector angles = ReadVector(L, 3);
     edict_t* owner = lua_isnoneornil(L, 4) ? nullptr : CheckEntity(L, 4)->edict();
