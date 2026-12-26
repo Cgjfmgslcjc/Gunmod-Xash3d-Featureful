@@ -711,7 +711,7 @@ def main() -> int:
         "LuaDispatchEntity", "LuaDispatchHook", "g_behaviorHasThink",
         "256", "512", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
         "IsBehaviorCallbackName", "dynamic behavior registry reached", "hook registry reached",
-        "luaL_requiref(g_lua", "1024 * 1024", "EntitySetSize", "EntitySetRenderColor",
+        "luaL_requiref(g_lua", "1024 * 1024", "512-file limit", "EntitySetSize", "EntitySetRenderColor",
         "EntityGetGroundEntity", "PlayerGetHealth", "PlayerGetTeam", "WeaponFireBullets",
         "OnMapStart", "OnMapEnd",
     ):
