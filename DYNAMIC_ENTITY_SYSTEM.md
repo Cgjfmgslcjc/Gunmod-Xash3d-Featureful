@@ -141,7 +141,7 @@ The first server-only runtime slice is now present:
 - `GunmodEntityRegistry` stores string classnames and dynamic IDs independently of edict indices and Featureful weapon IDs.
 - CFG and flat JSON object/array parsers are implemented with strict syntax/value checks and transactional registration.
 - Registry storage now uses stable list nodes, so adding definitions does not invalidate previously returned definition pointers.
-- `base` inheritance is resolved at registration time, supports parents declared later in the same load, copies inherited type/model/script/health, bounds and item-effect defaults, and rejects missing parents or cycles.
+- `base` inheritance is resolved at registration time, supports parents declared later in the same load, copies inherited type/model/script/health, bounds, item-effect values, ammo type/amount and weapon-base references, and rejects missing parents or cycles.
 - The server VFS loader reads `cfg/gunmod/entities.cfg` and `cfg/gunmod/entities.json` during the world-precache path.
 - The generic adapter can now be instantiated for a registered dynamic classname through Xash3D's existing `SV_CreateEntity` callback. The original dynamic classname is retained in `pev->classname`; `gm_classname` remains an optional override for the legacy generic map classname.
 - The factory dispatches registered definitions to server-side adapters: physical BBOX/TOSS props, Featureful CItem pickups, a generic CBaseMonster NPC, and aliases backed by existing parameter-driven CConfigurableWeapon implementations. The dynamic ID is stored in the instance's `pev->iuser4`; each adapter saves/restores its definition classname, and weapon aliases also save/restore their base weapon ID.
