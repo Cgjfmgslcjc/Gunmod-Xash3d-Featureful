@@ -710,6 +710,8 @@ def main() -> int:
         "ScriptLoad", "g_loadingScripts",
         "LuaDispatchEntity", "LuaDispatchHook", "g_behaviorHasThink",
         "256", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
+        "luaL_requiref(g_lua", "1024 * 1024", "EntitySetSize", "EntitySetRenderColor",
+        "EntityGetGroundEntity", "PlayerGetHealth", "PlayerGetTeam", "WeaponFireBullets",
         "OnMapStart", "OnMapEnd",
     ):
         if token not in lua_runtime:
