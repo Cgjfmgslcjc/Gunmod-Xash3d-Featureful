@@ -315,6 +315,25 @@ public:
         CBaseMonster::Think();
     }
 
+    void Touch(CBaseEntity* other) override
+    {
+        if (!GunmodLuaRuntime_CallEntity(m_szDefinition, "touch",
+                                         edict(), other ? other->edict() : nullptr, 0.0f, 0))
+            CBaseMonster::Touch(other);
+        GunmodLuaRuntime_EmitHook("OnEntityTouch", edict(),
+                                  other ? other->edict() : nullptr, 0.0f);
+    }
+
+    void Use(CBaseEntity* activator, CBaseEntity* caller, USE_TYPE useType, float value) override
+    {
+        if (!GunmodLuaRuntime_CallEntity(m_szDefinition, "use",
+                                         edict(), activator ? activator->edict() : nullptr,
+                                         value, static_cast<int>(useType)))
+            CBaseMonster::Use(activator, caller, useType, value);
+        GunmodLuaRuntime_EmitHook("OnEntityUse", edict(),
+                                  activator ? activator->edict() : nullptr, value);
+    }
+
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
     {
         GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), attacker ? ENT(attacker) : nullptr, 0.0f, gib);
