@@ -701,14 +701,15 @@ def main() -> int:
         '"io", "os", "package", "require"',
         "LOAD_FILE_FOR_ME",
         "scripts/gunmod/",
-        "Entity", "Player", "NPC", "Weapon", "Trace", "Hook", "Event",
+        "Entity", "Player", "Item", "Prop", "NPC", "Weapon", "Trace", "Hook", "Event",
         "Timer", "Config", "Resource", "Game", "Command", "Physics",
         "OnMapStart", "OnMapEnd",
     ):
         if token not in lua_runtime:
             failures.append(f"Lua runtime sandbox/API implementation is missing: {token}")
     for token in ("GunmodLuaRuntime_Initialize", "GunmodLuaRuntime_LoadScript",
-                  'GunmodLuaRuntime_LoadScript("init.lua")', "it->script.c_str()"):
+                  'GunmodLuaRuntime_LoadScript("init.lua")', "it->script.c_str()",
+                  "EntityRegisterDefinition", "ItemRegister", "PropRegister", "NPCRegister", "WeaponRegister"):
         if token not in lua_registry:
             failures.append(f"Lua startup/entity-script loading bridge is missing: {token}")
     for token in ('"spawn"', '"touch"', '"use"', '"think"', '"remove"',
