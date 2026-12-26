@@ -276,6 +276,26 @@ def main() -> int:
                   "DEFINE_FIELD(CGunmodDynamicWeapon, m_weaponId, FIELD_INTEGER)"):
         if token not in dynamic_factory:
             failures.append(f"Dynamic entity save/restore identity support is missing: {token}")
+    # Verify the save descriptors themselves, not only the implementation
+    # macros. Each adapter must serialize its definition key so savegames can
+    # resolve the same registry entry after restoring private data.
+    for token in (
+        "static TYPEDESCRIPTION m_SaveData[];",
+        "int Save(CSave& save) override;",
+        "int Restore(CRestore& restore) override;",
+        "DEFINE_ARRAY(CGunmodScriptEntity, m_szDefinition, FIELD_CHARACTER, 64)",
+        "DEFINE_ARRAY(CGunmodDynamicItem, m_szDefinition, FIELD_CHARACTER, 64)",
+        "DEFINE_ARRAY(CGunmodDynamicNPC, m_szDefinition, FIELD_CHARACTER, 64)",
+        "DEFINE_ARRAY(CGunmodDynamicWeapon, m_szDefinition, FIELD_CHARACTER, 64)",
+    ):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic entity save descriptor is incomplete: {token}")
+    if dynamic_factory.count("static TYPEDESCRIPTION m_SaveData[];") != 4:
+        failures.append("All four dynamic adapters must declare their own save descriptor")
+    if dynamic_factory.count("int Save(CSave& save) override;") != 4 or dynamic_factory.count("int Restore(CRestore& restore) override;") != 4:
+        failures.append("All four dynamic adapters must inherit Featureful save/restore through explicit overrides")
+    if "DEFINE_FIELD(CGunmodDynamicWeapon, m_weaponId, FIELD_INTEGER)" not in dynamic_factory:
+        failures.append("Dynamic weapon save descriptor must preserve its resolved Featureful weapon ID")
     if "apply-featureful-dynamic-give.py" not in build_script:
         failures.append("Android build must apply the temporary GiveNamedItem dynamic-type guard")
     for token in ("ParseVector3", 'key == "mins"', 'key == "maxs"', "entity bounds require both mins and maxs"):
