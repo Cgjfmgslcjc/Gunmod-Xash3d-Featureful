@@ -177,6 +177,8 @@ end)
 Event.Emit("my_custom_event", { message = "hello" })
 ```
 
+For hooks emitted by C++, callbacks receive `self, other, value` (unused arguments are `nil`/zero). `Hook.Run(name, ...)` invokes Lua callbacks with the supplied arguments and returns the first non-`nil` result; C++-emitted event hooks are notifications and currently ignore callback return values.
+
 C++-emitted hooks currently include:
 
 - `OnMapPrecache`, `OnMapStart`, `OnMapEnd`
