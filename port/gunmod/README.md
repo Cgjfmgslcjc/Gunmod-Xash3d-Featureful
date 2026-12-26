@@ -107,8 +107,8 @@ Trace, Vector, Hook, Event, Timer, Command, Config, Resource and Game. Dynamic
 weapon scripts are aliases over existing Featureful configurable weapon IDs;
 they do not allocate new client weapon IDs. See
 [`GUNMOD_LUA_API.md`](../../GUNMOD_LUA_API.md) for the API and callback
-reference. A small Lua-controlled crate is included in the integration CFG
-and script assets as a packaged example.
+reference. A Lua-controlled crate and a Lua-implemented pulse weapon are included in the
+integration assets as packaged examples.
 
 The Lua Physics module is intentionally a placeholder:
 `Physics.IsAvailable()` returns false until the existing Gunmod pseudo-physics
