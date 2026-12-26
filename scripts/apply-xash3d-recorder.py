@@ -103,11 +103,10 @@ static void Android_RecorderSubmitTexture(unsigned int texture, int width, int h
     )
 
     gl_context = root / "ref/gl/gl_context.c"
-    append_once(
+    replace_once(
         gl_context,
         "\tVGUI_SetupDrawing,\n};",
-        "\n\tR_CaptureFrame,",
-        "\tR_CaptureFrame,",
+        "\tVGUI_SetupDrawing,\n\tR_CaptureFrame,\n};",
         "renderer callback table",
     )
 
@@ -143,15 +142,14 @@ void R_CaptureFrame( void )
 \t\tg_screenTargetPresented = true;
 \t}
 
-\tint width = gp_cl->width & ~1;
-\tint height = gp_cl->height & ~1;
+\tint width, height;
+\tGL_GetSceneTargetSize( &width, &height );
+\twidth &= ~1;
+\theight &= ~1;
 \tif( width < 2 || height < 2 )
 \t\treturn;
 
-\tGLint oldActiveTexture = GL_TEXTURE0;
 \tGLint oldTexture = 0;
-\tpglGetIntegerv( GL_ACTIVE_TEXTURE, &oldActiveTexture );
-\tpglActiveTexture( GL_TEXTURE0 );
 \tpglGetIntegerv( GL_TEXTURE_BINDING_2D, &oldTexture );
 
 \tif( !g_recorderTexture )
@@ -173,7 +171,6 @@ void R_CaptureFrame( void )
 \tgEngfuncs.Recorder_SubmitTexture( g_recorderTexture, width, height );
 
 \tpglBindTexture( GL_TEXTURE_2D, oldTexture );
-\tpglActiveTexture( oldActiveTexture );
 }
 
 """
