@@ -93,7 +93,7 @@ struct GunmodCoopDynamicSpawnPoint { edict_t* playerEdict; int serialNumber; boo
 struct GunmodCoopJoinedPlayer { edict_t* playerEdict; int serialNumber; bool firstSpawnProcessed; };
 struct GunmodCoopQueuedSpawn { bool active; Vector origin; };
 struct GunmodCoopOverlapState { bool active; edict_t* playerEdict; int serialNumber; int originalSolid; };
-struct GunmodCoopTransitionVoteState { bool active; float deadline; char mapName[32]; int votes[33]; };
+struct GunmodCoopTransitionVoteState { bool active; float deadline; char mapName[32]; int votes[33]; edict_t* voterEdicts[33]; int voterSerials[33]; };
 GunmodCoopDynamicSpawnPoint g_GunmodCoopSpawnPoints[33] = {};
 GunmodCoopJoinedPlayer g_GunmodCoopJoinedPlayers[33] = {};
 GunmodCoopQueuedSpawn g_GunmodCoopQueuedSpawns[33] = {};
@@ -381,7 +381,7 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     if(spawnIndex>0&&spawnIndex<(int)ARRAYSIZE(g_GunmodCoopJoinedPlayers)){
         GunmodCoopJoinedPlayer&joined=g_GunmodCoopJoinedPlayers[spawnIndex];
         if(joined.playerEdict!=player->edict()||joined.serialNumber!=player->edict()->serialnumber){joined.playerEdict=player->edict();joined.serialNumber=player->edict()->serialnumber;joined.firstSpawnProcessed=false;}
-        if(!joined.firstSpawnProcessed){joined.firstSpawnProcessed=true;if(gpGlobals->time-g_flGunmodCoopMapStartTime>3.0f){
+        if(!joined.firstSpawnProcessed){joined.firstSpawnProcessed=true;if(GunmodCoopIsHuman(player)&&gpGlobals->time-g_flGunmodCoopMapStartTime>3.0f){
             player->StartObserver(player->pev->origin,player->pev->angles);
             ClientPrint(player->pev,HUD_PRINTCENTER,"Late join: use coop_players, then coop_spawn <player slot> to join the team.\n");return;}}
         GunmodCoopQueuedSpawn&queued=g_GunmodCoopQueuedSpawns[spawnIndex];
@@ -657,7 +657,7 @@ bool GunmodCoop_TransitionVoteActive(){return g_GunmodCoopTransitionVote.active;
 bool GunmodCoop_TransitionVotePassed()
 {
     if(!g_GunmodCoopTransitionVote.active||!gpGlobals)return false;int humans=0,yes=0;
-    for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(!GunmodCoopIsHuman(p))continue;++humans;if(g_GunmodCoopTransitionVote.votes[i]>0)++yes;}
+    for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(!GunmodCoopIsHuman(p))continue;++humans;if(g_GunmodCoopTransitionVote.votes[i]>0&&g_GunmodCoopTransitionVote.voterEdicts[i]==p->edict()&&g_GunmodCoopTransitionVote.voterSerials[i]==p->edict()->serialnumber)++yes;}
     return humans>0&&yes>=(humans*3+4)/5;
 }
 bool GunmodCoop_TransitionVoteExpired(){return g_GunmodCoopTransitionVote.active&&gpGlobals&&gpGlobals->time>=g_GunmodCoopTransitionVote.deadline;}
@@ -716,7 +716,7 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         if(!GunmodCoopIsHuman(player)){ClientPrint(player->pev,HUD_PRINTTALK,"Bot 不能参与投票。\n");return true;}
         const char*x=CMD_ARGC()>1?CMD_ARGV(1):"";int v=(!strcmp(x,"yes")||!strcmp(x,"1"))?1:((!strcmp(x,"no")||!strcmp(x,"0"))?-1:0);
         if(!v){ClientPrint(player->pev,HUD_PRINTTALK,"用法：coop_vote yes 或 coop_vote no。\n");return true;}
-        int pi=GunmodCoopPlayerIndex(player);if(pi)g_GunmodCoopTransitionVote.votes[pi]=v;
+        int pi=GunmodCoopPlayerIndex(player);if(pi){g_GunmodCoopTransitionVote.votes[pi]=v;g_GunmodCoopTransitionVote.voterEdicts[pi]=player->edict();g_GunmodCoopTransitionVote.voterSerials[pi]=player->edict()->serialnumber;}
         ClientPrint(player->pev,HUD_PRINTTALK,v>0?"已投赞成票。\n":"已投反对票。\n");return true;
     }
 
