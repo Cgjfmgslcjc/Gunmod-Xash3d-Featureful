@@ -590,6 +590,18 @@ int EntitySetFlags(lua_State* L)
     return 0;
 }
 
+int EntityGetNextThink(lua_State* L)
+{
+    lua_pushnumber(L, CheckEntity(L, 1)->pev->nextthink);
+    return 1;
+}
+
+int EntitySetNextThink(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->nextthink = CheckFiniteNumber(L, 2);
+    return 0;
+}
+
 int EntityGetWaterLevel(lua_State* L)
 {
     lua_pushinteger(L, CheckEntity(L, 1)->pev->waterlevel);
@@ -1942,6 +1954,7 @@ void RegisterMetatables(lua_State* L)
             {"GetHealth", EntityGetHealth}, {"SetHealth", EntitySetHealth},
             {"GetMaxHealth", EntityGetMaxHealth}, {"SetMaxHealth", EntitySetMaxHealth},
             {"GetFlags", EntityGetFlags}, {"SetFlags", EntitySetFlags},
+            {"GetNextThink", EntityGetNextThink}, {"SetNextThink", EntitySetNextThink},
             {"GetWaterLevel", EntityGetWaterLevel}, {"GetGroundEntity", EntityGetGroundEntity},
             {"EmitSound", EntityEmitSound},
             {"GetTargetname", EntityGetTargetname}, {"SetTargetname", EntitySetTargetname},
