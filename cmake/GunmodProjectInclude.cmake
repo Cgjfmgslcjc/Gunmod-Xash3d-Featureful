@@ -20,6 +20,8 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/big_cock.cpp"
         "${_gunmod_root}/gunmod_rules.cpp"
         "${_gunmod_root}/gunmod_entity_registry.cpp"
+        "${_gunmod_root}/gunmod_script_entity.cpp"
+        "${_gunmod_root}/gunmod_entity_registry.cpp"
         "${_gunmod_root}/coop.cpp"
         "${_gunmod_root}/coop_checkpoint_state.cpp"
         "${_gunmod_root}/prop.cpp"
