@@ -255,3 +255,35 @@ Constraints retained:
   captured server edict fields. This must be validated against the pinned
   protocol and GMR schema; missing clientdata, resources, transient events,
   and presentation state may make a faithful conversion impossible.
+
+
+### Native demo conversion feasibility
+
+The pinned engine's demo writer stores protocol packets (including startup
+messages), sequence numbers, and command timing. Its playback parser consumes
+those messages and reconstructs the normal client state before rendering.
+GMR v1 instead stores server-side `entvars_t` snapshots. Although these
+snapshots contain useful presentation fields (model index, origin, angles,
+sequence, frame, render mode, effects, and related values), they are not
+already `entity_state_t` network records and are not a complete demo stream.
+
+A faithful GMR-to-`.dem` converter would need to synthesize at least:
+- valid demo header and startup/serverdata sequence for the recorded map;
+- consistent model/sound resource precache indices and resource lists;
+- entity baselines and packet-entity updates in the exact negotiated protocol;
+- player/clientdata and view state needed by the client;
+- map transitions, time synchronization, and any required signon state.
+
+GMR v1 does not currently capture all of those inputs. Model names are present
+as entity strings, but a model index alone is not enough to guarantee that the
+client precache table maps to the same resource. The format also omits
+clientdata and transient client presentation events. A converter that simply
+writes packet-entity updates would therefore risk incorrect models, missing
+players/HUD state, or invalid signon rather than producing a trustworthy
+playback.
+
+Conclusion: native-demo conversion remains an experiment, not an implemented
+bridge. Before writing a converter, the protocol mapping and missing-data
+requirements must be proven with a small captured fixture and the pinned
+client parser. The current GMR parser/playback remains the source of truth for
+timeline and interpolated snapshots.
