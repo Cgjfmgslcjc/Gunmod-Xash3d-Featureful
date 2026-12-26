@@ -213,6 +213,11 @@ def main() -> int:
             failures.append(f"Generic server-side dynamic entity factory is missing: {token}")
     if "LoadDefaultFiles" not in dynamic_header:
         failures.append("Dynamic entity VFS loader declaration is missing")
+    for token in ("ParseVector3", 'key == "mins"', 'key == "maxs"', "entity bounds require both mins and maxs"):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic entity collision-bounds parser is missing: {token}")
+    if "definition->hasMins && definition->hasMaxs" not in dynamic_factory or "Vector mins(-16.0f, -16.0f, 0.0f)" not in dynamic_factory:
+        failures.append("Dynamic prop factory must apply configured bounds or safe default collision bounds")
     if "GunmodEntityRegistry::LoadDefaultFiles();" not in rules:
         failures.append("Dynamic entity definitions are not loaded during world precache")
     if "gunmod_entity_registry.cpp" not in lists["server"] or "gunmod_script_entity.cpp" not in lists["server"]:
