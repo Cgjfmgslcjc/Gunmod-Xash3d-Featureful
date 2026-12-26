@@ -80,6 +80,29 @@ class GMRPlaybackTests(unittest.TestCase):
             self.assertEqual(playback.scene_at(-10)["frame_index"], 0)
             self.assertEqual(playback.scene_at(99)["frame_index"], 1)
 
+
+    def test_map_switch_uses_elapsed_clock_and_disables_cross_map_interpolation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "map-switch.gmr"
+            data = b"GMR\\0" + u16(1) + u16(0) + u32(0x01020304) + u32(0) + string("crossfire")
+            data += b"FRAM" + u64(0) + f32(120.0) + f32(0.01) + u32(1)
+            data += entity(1, 10, (0.0, 0.0, 0.0))
+            data += b"MAP " + string("c1a1")
+            data += b"FRAM" + u64(1) + f32(0.0) + f32(0.01) + u32(1)
+            data += entity(1, 10, (100.0, 0.0, 0.0))
+            data += b"END!" + u64(2)
+            path.write_bytes(data)
+
+            playback = gmr_playback.GMRPlayback(path)
+            self.assertAlmostEqual(playback.duration, 0.01)
+            between = playback.scene_at(0.005)
+            self.assertEqual(between["map"], "crossfire")
+            self.assertEqual(between["interpolation"], 0.0)
+            self.assertAlmostEqual(between["entities"][0]["origin"][0], 0.0)
+            after = playback.scene_at(0.01)
+            self.assertEqual(after["map"], "c1a1")
+            self.assertEqual(after["frame_index"], 1)
+
     def test_cache_is_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             playback = gmr_playback.GMRPlayback(make_recording(Path(directory) / "test.gmr"))
