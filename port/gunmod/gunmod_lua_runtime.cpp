@@ -794,6 +794,27 @@ int PlayerGetArmor(lua_State* L)
     return 1;
 }
 
+int PlayerGetEyePosition(lua_State* L)
+{
+    CBasePlayer* player = CheckPlayer(L, 1);
+    PushVector(L, player->pev->origin + player->pev->view_ofs);
+    return 1;
+}
+
+int PlayerGetViewAngles(lua_State* L)
+{
+    PushVector(L, CheckPlayer(L, 1)->pev->v_angle);
+    return 1;
+}
+
+int PlayerGetAimVector(lua_State* L)
+{
+    CBasePlayer* player = CheckPlayer(L, 1);
+    UTIL_MakeVectors(player->pev->v_angle + player->pev->punchangle);
+    PushVector(L, Vector(gpGlobals->v_forward[0], gpGlobals->v_forward[1], gpGlobals->v_forward[2]));
+    return 1;
+}
+
 int PlayerGetActiveWeapon(lua_State* L)
 {
     PushEntity(L, CheckPlayer(L, 1)->m_pActiveItem);
@@ -1516,6 +1537,8 @@ void RegisterAPI(lua_State* L)
     static const luaL_Reg playerApi[] = {
         {"GetByIndex", PlayerGetByIndex}, {"GetAll", PlayerGetAll},
         {"GetName", PlayerGetName}, {"GetArmor", PlayerGetArmor},
+        {"GetEyePosition", PlayerGetEyePosition}, {"GetViewAngles", PlayerGetViewAngles},
+        {"GetAimVector", PlayerGetAimVector},
         {"GetActiveWeapon", PlayerGetActiveWeapon}, {"GetAmmo", PlayerGetAmmo},
         {"SetArmor", PlayerSetArmor}, {"Give", PlayerGive},
         {"GiveAmmo", PlayerGiveAmmo}, {"PrintMessage", PlayerPrintMessage},
