@@ -200,7 +200,9 @@ float g_lastGlobalTime = -1.0f;
 float g_nextBotQuotaRetry = 0.0f;
 unsigned int g_botSerial = 0;
 
-int g_generatedName = 1;
+// Stable logical identities survive fake-client recreation on changelevel.
+char g_botPersistentNames[MAX_GUNMOD_BOTS][32] = {};
+char g_botPersistentModels[MAX_GUNMOD_BOTS][32] = {};
 
 // Player models are discovered through Xash3D's server PhysicsAPI file-list
 // callback. Unlike opendir(), this enumerates the active VFS, including PAKs.
@@ -709,10 +711,18 @@ bool CreateBot(const char* requestedName) {
     char name[32];
     if (requestedName && requestedName[0]) {
         std::snprintf(name, sizeof(name), "%s", requestedName);
+        std::snprintf(g_botPersistentNames[slot], sizeof(g_botPersistentNames[slot]), "%s", name);
     } else {
-        std::snprintf(name, sizeof(name), "GunmodBot%02d", g_generatedName++);
+        if (!g_botPersistentNames[slot][0])
+            std::snprintf(g_botPersistentNames[slot], sizeof(g_botPersistentNames[slot]), "GunmodBot%02d", slot + 1);
+        std::snprintf(name, sizeof(name), "%s", g_botPersistentNames[slot]);
     }
     name[sizeof(name) - 1] = '\0';
+    if (!g_botPersistentModels[slot][0]) {
+        const char* selectedModel = ChooseBotPlayerModel();
+        std::snprintf(g_botPersistentModels[slot], sizeof(g_botPersistentModels[slot]), "%s", selectedModel ? selectedModel : "gordon");
+    }
+    const char* botModel = g_botPersistentModels[slot];
 
     edict_t* entity = g_engfuncs.pfnCreateFakeClient(name);
     if (!entity) {
@@ -724,7 +734,6 @@ bool CreateBot(const char* requestedName) {
     char* info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
     if (info) {
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("name"), name);
-        const char* botModel = ChooseBotPlayerModel();
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), const_cast<char*>(botModel));
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("topcolor"), const_cast<char*>("0"));
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("bottomcolor"), const_cast<char*>("0"));
@@ -749,7 +758,7 @@ bool CreateBot(const char* requestedName) {
     if (info) {
         const char* botModel = g_engfuncs.pfnInfoKeyValue(info, "model");
         if (!botModel || !botModel[0]) {
-            botModel = ChooseBotPlayerModel();
+            botModel = g_botPersistentModels[slot];
             g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
                 info, const_cast<char*>("model"), const_cast<char*>(botModel));
         }

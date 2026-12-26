@@ -7,7 +7,7 @@ from pathlib import Path
 DECL = """#ifdef GUNMOD_EXTENSION_BUILD
 void GunmodCoop_BeginTransitionObserver(CBasePlayer* player);
 bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
-void GunmodCoop_KeepTransitionObserverOrigins();
+void GunmodCoop_KeepTransitionObserverOrigins();\nvoid GunmodCoop_CaptureTransitionPositions(const char* landmarkName);
 #endif
 """
 PENDING = """#ifdef GUNMOD_EXTENSION_BUILD
@@ -24,10 +24,10 @@ METHODS = """\tvoid ChangeLevelNow( CBaseEntity *pActivator );
 TRANSITION_RENDER = """#ifdef GUNMOD_EXTENSION_BUILD
 \tif (g_pGameRules && g_pGameRules->IsCoOp())
 \t{
-\t\tpev->rendermode = kRenderTransAlpha;
+\t\tpev->rendermode = kRenderTransColor;
 \t\tpev->renderamt = 88;
 \t\tpev->rendercolor = Vector(255, 255, 255);
-\t\tpev->renderfx = kRenderFxGlowShell;
+\t\tpev->renderfx = kRenderFxNone;
 \t\tpev->effects &= ~EF_NODRAW;
 \t}
 \telse
@@ -40,14 +40,14 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 #ifdef GUNMOD_EXTENSION_BUILD
 \tif (g_pGameRules && g_pGameRules->IsCoOp())
 \t{
-\t\tpev->rendermode = kRenderTransAlpha;
+\t\tpev->rendermode = kRenderTransColor;
 \t\tpev->renderamt = 88;
 \t\tpev->rendercolor = Vector(255, 255, 255);
-\t\tpev->renderfx = kRenderFxGlowShell;
+\t\tpev->renderfx = kRenderFxNone;
 \t\tpev->effects &= ~EF_NODRAW;
 \t}
 #endif
-\tif (solid == SOLID_BSP)"""
+\tif (solid == SOLID_BSP)\n\t{\n\t\tpev->solid = solid;\n\t\t// InitTrigger sets MOVETYPE_NONE; BSP brush entities require PUSH.\n\t\tpev->movetype = MOVETYPE_PUSH;\n\t}"""
 BARRIER = r'''
 #ifdef GUNMOD_EXTENSION_BUILD
 bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
@@ -179,7 +179,7 @@ def transform(src: str) -> str:
     if a < 0 or z < 0:
         raise SystemExit("Could not locate trigger_transition Spawn")
     fn = src[a:z + 2]
-    if "kRenderFxGlowShell" not in fn:
+    if "kRenderTransColor" not in fn:
         fn = once(fn, "\tpev->model = 0;\n\tpev->modelindex = 0;",
                   TRANSITION_RENDER, "trigger_transition model hiding")
         src = src[:a] + fn + src[z + 2:]
@@ -224,7 +224,8 @@ def transform(src: str) -> str:
 \t\t\treturn;
 \t}
 #endif
-\tChangeLevelNow( pActivator );
+\tGunmodCoop_CaptureTransitionPositions( m_szLandmarkName );
+		ChangeLevelNow( pActivator );
 }"""
     src = once(src, use, use_new, "CChangeLevel::UseChangeLevel")
 

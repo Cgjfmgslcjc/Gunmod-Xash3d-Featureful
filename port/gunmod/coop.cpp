@@ -16,6 +16,21 @@ namespace
 bool g_bGunmodCoopDistributingPickup = false;
 bool g_bGunmodCoopSuitShared = false;
 bool g_bGunmodCoopCrowbarShared = false;
+
+struct GunmodCoopTransitionPosition
+{
+    bool active;
+    char playerName[32];
+    Vector landmarkOffset;
+    Vector angles;
+    Vector viewAngles;
+    Vector velocity;
+};
+
+GunmodCoopTransitionPosition g_GunmodCoopTransitionPositions[33] = {};
+char g_szGunmodCoopTransitionLandmark[32] = {};
+bool g_bGunmodCoopTransitionPositionsPending = false;
+
 constexpr int MAX_GUNMOD_COOP_SHARED_WEAPONS = 64;
 char g_szGunmodCoopSharedWeapons[MAX_GUNMOD_COOP_SHARED_WEAPONS][32] = {};
 int g_iGunmodCoopSharedWeaponCount = 0;
@@ -226,6 +241,94 @@ void GunmodCoop_EndTransitionObserver(CBasePlayer* player)
     state.active = false;
 }
 
+// Multiplayer Co-op changes maps with "changelevel <map>", which does not
+// apply the single-player Landmark offset to every player. Preserve each
+// participant's position relative to the paired info_landmark.
+void GunmodCoop_CaptureTransitionPositions(const char* landmarkName)
+{
+    if (!GunmodCoopCanShare() || !landmarkName || !landmarkName[0])
+        return;
+    edict_t* landmark = FIND_ENTITY_BY_TARGETNAME(NULL, landmarkName);
+    while (!FNullEnt(landmark) && !FClassnameIs(landmark, "info_landmark"))
+        landmark = FIND_ENTITY_BY_TARGETNAME(landmark, landmarkName);
+    if (FNullEnt(landmark))
+    {
+        ALERT(at_error, "Gunmod Co-op: source landmark %s not found; using map spawn points.\n", landmarkName);
+        return;
+    }
+
+    memset(g_GunmodCoopTransitionPositions, 0, sizeof(g_GunmodCoopTransitionPositions));
+    strncpy(g_szGunmodCoopTransitionLandmark, landmarkName, sizeof(g_szGunmodCoopTransitionLandmark) - 1);
+    const Vector landmarkOrigin = landmark->v.origin;
+    for (int i = 1; i <= gpGlobals->maxClients && i < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions); ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!player || !player->pev || player->pev->deadflag != DEAD_NO || !player->IsAlive())
+            continue;
+        GunmodCoopTransitionPosition& state = g_GunmodCoopTransitionPositions[i];
+        state.active = true;
+        const char* playerName = STRING(player->pev->netname);
+        if (playerName)
+            strncpy(state.playerName, playerName, sizeof(state.playerName) - 1);
+        state.landmarkOffset = player->pev->origin - landmarkOrigin;
+        state.angles = player->pev->angles;
+        state.viewAngles = player->pev->v_angle;
+        state.velocity = player->pev->velocity;
+    }
+    g_bGunmodCoopTransitionPositionsPending = true;
+}
+
+void GunmodCoop_ApplyTransitionPosition(CBasePlayer* player)
+{
+    if (!player || !player->pev || !g_bGunmodCoopTransitionPositionsPending)
+        return;
+    edict_t* landmark = FIND_ENTITY_BY_TARGETNAME(NULL, g_szGunmodCoopTransitionLandmark);
+    while (!FNullEnt(landmark) && !FClassnameIs(landmark, "info_landmark"))
+        landmark = FIND_ENTITY_BY_TARGETNAME(landmark, g_szGunmodCoopTransitionLandmark);
+    if (FNullEnt(landmark))
+        return;
+
+    const char* playerName = STRING(player->pev->netname);
+    int savedIndex = 0;
+    const int playerIndex = ENTINDEX(player->edict());
+    if (playerIndex > 0 && playerIndex < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions))
+    {
+        const GunmodCoopTransitionPosition& bySlot = g_GunmodCoopTransitionPositions[playerIndex];
+        if (bySlot.active && playerName && strcmp(bySlot.playerName, playerName) == 0)
+            savedIndex = playerIndex;
+    }
+    if (!savedIndex && playerName && playerName[0])
+    {
+        for (int i = 1; i < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions); ++i)
+        {
+            const GunmodCoopTransitionPosition& candidate = g_GunmodCoopTransitionPositions[i];
+            if (candidate.active && strcmp(candidate.playerName, playerName) == 0)
+            {
+                savedIndex = i;
+                break;
+            }
+        }
+    }
+    if (!savedIndex)
+        return;
+
+    GunmodCoopTransitionPosition& state = g_GunmodCoopTransitionPositions[savedIndex];
+    UTIL_SetOrigin(player->pev, landmark->v.origin + state.landmarkOffset);
+    player->pev->angles = state.angles;
+    player->pev->v_angle = state.viewAngles;
+    player->pev->velocity = state.velocity;
+    player->pev->fixangle = 1;
+    state.active = false;
+    bool pending = false;
+    for (int i = 1; i < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions); ++i)
+        pending = pending || g_GunmodCoopTransitionPositions[i].active;
+    if (!pending)
+    {
+        g_bGunmodCoopTransitionPositionsPending = false;
+        g_szGunmodCoopTransitionLandmark[0] = '\0';
+    }
+}
+
 // Regrant the shared weapon set after a teammate respawns or joins.
 void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
 {
@@ -233,6 +336,7 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
         return;
 
     GunmodCoop_EndTransitionObserver(player);
+    GunmodCoop_ApplyTransitionPosition(player);
     if (!GunmodCoopCanShare())
         return;
 
