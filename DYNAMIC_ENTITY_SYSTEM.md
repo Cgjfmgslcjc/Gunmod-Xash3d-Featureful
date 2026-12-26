@@ -186,7 +186,7 @@ The JSON example can be instantiated with the same generic classname and a diffe
 }
 ```
 
-The Xash3D callback is installed by the server DLL's exported `Server_GetPhysicsInterface` implementation. It only claims classnames already present in the Gunmod registry and returns `-1` for all other names, preserving native Featureful entity factories and Xash3D's normal fallback behavior.
+The callback is attached to Featureful's existing `Server_GetPhysicsInterface` export by the build-time adapter script. Gunmod does not define a second export, avoiding a duplicate-symbol conflict. It only claims classnames already present in the Gunmod registry and returns `-1` for all other names, preserving native Featureful entity factories and Xash3D's normal fallback behavior. The registry is loaded from the callback before map entity parsing; world-precache reloads it again for map transitions.
 
 Important current limitations:
 
@@ -220,6 +220,6 @@ Relevant flow:
 3. `DispatchSpawn(edict_t*)` in the server DLL is called only after an entity instance already exists. It is a spawn lifecycle callback, not a fallback factory for unknown classnames.
 4. Therefore, the server DLL cannot use `DispatchSpawn` or the Gunmod registry to turn an arbitrary unknown map classname into a C++ entity after the engine has failed to resolve it.
 
-Xash3D FWGS provides a server-DLL-only escape hatch: `Server_GetPhysicsInterface` supplies `SV_CreateEntity`. When the engine cannot find a compiled classname export, `SV_AllocPrivateData` calls this callback before rejecting the entity. Gunmod can therefore instantiate its generic private-data adapter for a registered dynamic classname. This path is used by map entity loading, `give` (through Featureful's `GiveNamedItem` -> `CREATE_NAMED_ENTITY`), and Xash3D's `ent_create` command. It does not require engine modifications. The callback returns `-1` for unknown names, allowing normal native/custom entity resolution to continue.
+Xash3D FWGS provides a server-DLL-only escape hatch: Featureful's existing `Server_GetPhysicsInterface` export supplies `SV_CreateEntity` through a build-time adapter. When the engine cannot find a compiled classname export, `SV_AllocPrivateData` calls this callback before rejecting the entity. Gunmod can therefore instantiate its generic private-data adapter for a registered dynamic classname. This path is used by map entity loading, `give` (through Featureful's `GiveNamedItem` -> `CREATE_NAMED_ENTITY`), and Xash3D's `ent_create` command. It does not require engine modifications. The callback returns `-1` for unknown names, allowing normal native/custom entity resolution to continue.
 
 No Xash3D engine code, engine ABI, Featureful upstream source, or client target is modified by this design.
