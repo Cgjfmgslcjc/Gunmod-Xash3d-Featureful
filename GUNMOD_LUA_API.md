@@ -19,7 +19,7 @@ The runtime is initialized from the existing server PhysicsAPI adapter after eng
 - Entity userdata contains an edict index and serial number, never a retained raw C++ pointer.
 - Only the base, table, string, math and UTF-8 libraries are opened. File, OS, package, debug and coroutine libraries are never opened; `require`, `pcall`, `xpcall`, `dofile`, `loadfile`, `load` and `collectgarbage` are removed from the base environment. The Lua-level protected-call functions are disabled so scripts cannot catch and loop around instruction-budget aborts.
 - No LuaSocket or network API is linked or exposed.
-- Lua memory is capped at 16 MiB; each VFS script source is limited to 1 MiB.
+- Lua memory is capped at 16 MiB; each VFS script source is limited to 1 MiB, paths to 255 bytes, and the runtime to 512 distinct script files.
 - Each protected script callback has a 200,000-instruction budget.
 - At most 512 behavior classnames, 512 hook/event names, 256 listeners per hook/event, 256 active timers and 256 Lua console commands are accepted.
 - Callback errors are logged and isolated from the server DLL.
