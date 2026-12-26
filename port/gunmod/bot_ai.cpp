@@ -343,7 +343,9 @@ void ScanBotPlayerModels() {
                 continue;
         }
 
-        if (!IsValidBotModelName(name, nameLength))
+        if (!IsValidBotModelName(name, nameLength) ||
+            (nameLength == sizeof("player") - 1 &&
+             EqualModelTextNoCase(name, "player", nameLength)))
             continue;
         AddBotPlayerModel(name, nameLength);
     }
