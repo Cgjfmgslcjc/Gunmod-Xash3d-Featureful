@@ -693,14 +693,14 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         ClientPrint(player->pev,HUD_PRINTTALK,"Co-op 玩家列表（编号为客户端槽位）：\n");int count=0;
         for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*t=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(!t||!t->pev||!t->IsAlive()||t->IsObserver())continue;++count;
             const char*n=STRING(t->pev->netname);const GunmodCoopDynamicSpawnPoint&p=g_GunmodCoopSpawnPoints[i];
-            ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("%d: %s%s\n",i,n?n:"Player",p.valid&&p.playerEdict==t->edict()&&p.serialNumber==t->edict()->serialnumber?" [可复活]":" [暂无安全复活点]"));}
+            ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("%d: %s%s%s\n",i,n?n:"Player",player->m_hObserverTarget==t?" [当前观战]":"",p.valid&&p.playerEdict==t->edict()&&p.serialNumber==t->edict()->serialnumber?" [可复活]":" [暂无安全复活点]"));}
         if(!count)ClientPrint(player->pev,HUD_PRINTTALK,"当前没有可观战或复活的队员。\n");
         ClientPrint(player->pev,HUD_PRINTTALK,"观战：coop_watch <编号>；在其附近复活：coop_spawn <编号>。\n");return true;
     }
     if(strcmp(command,"coop_watch")==0){
         int id=CMD_ARGC()>1?atoi(CMD_ARGV(1)):0;CBasePlayer*t=id>0&&id<=gpGlobals->maxClients?static_cast<CBasePlayer*>(UTIL_PlayerByIndex(id)):NULL;
         if(!player->IsObserver()||!t||t==player||!t->IsAlive()||t->IsObserver()){ClientPrint(player->pev,HUD_PRINTTALK,"无效观战目标，请先使用 coop_players。\n");return true;}
-        player->m_hObserverTarget=t;player->Observer_SetMode(OBS_IN_EYE);ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在观战：%s\n",STRING(t->pev->netname)));return true;
+        player->Observer_SetMode(OBS_ROAMING);player->m_hObserverTarget=t;player->Observer_SetMode(OBS_IN_EYE);ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在观战：%s\n",STRING(t->pev->netname)));return true;
     }
     if(strcmp(command,"coop_spawn")==0){
         int id=CMD_ARGC()>1?atoi(CMD_ARGV(1)):0;CBasePlayer*t=id>0&&id<=gpGlobals->maxClients?static_cast<CBasePlayer*>(UTIL_PlayerByIndex(id)):NULL;
