@@ -1178,7 +1178,7 @@ int EventEmit(lua_State* L)
         callbacks.push_back(it->callback);
     for (std::vector<int>::const_iterator it = callbacks.begin(); it != callbacks.end(); ++it)
     {
-        if (!IsHookReferenceActive(name, *it)) continue;
+        if (!IsHookReferenceActive(name.c_str(), *it)) continue;
         lua_rawgeti(L, LUA_REGISTRYINDEX, *it);
         if (lua_isnoneornil(L, 2)) lua_pushnil(L); else lua_pushvalue(L, 2);
         if (ProtectedCall(L, 1, 0) != LUA_OK)
