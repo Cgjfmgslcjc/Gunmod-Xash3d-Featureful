@@ -715,7 +715,8 @@ def main() -> int:
         "IsKnownDefinitionField", "definition contains an unknown or non-string field name",
         "luaL_requiref(g_lua", "1024 * 1024", "512-file limit", "EntitySetSize", "EntitySetRenderColor",
         "EntityGetGroundEntity", "EntityFindAllByTargetname", "EntityFindInSphere",
-        "PlayerGetHealth", "PlayerGetTeam", "WeaponFireBullets",
+        "PlayerGetHealth", "PlayerGetTeam", "PlayerSetViewAngles", "PlayerIsAlive",
+        "PlayerGetButtonsPressed", "WeaponFireBullets",
         "OnMapStart", "OnMapEnd",
     ):
         if token not in lua_runtime:
