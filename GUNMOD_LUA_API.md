@@ -179,6 +179,8 @@ end)
 Event.Emit("my_custom_event", { message = "hello" })
 ```
 
+For dynamic entity behavior callbacks, returning `false` allows the native base implementation to run for overridable operations such as weapon attacks, Touch and Use; returning `true` or `nil` means the Lua callback handled the operation. Return values from lifecycle notifications such as `spawn`, `killed` and `remove` are ignored.
+
 For hooks emitted by C++, callbacks receive `self, other, value` (unused arguments are `nil`/zero). `Hook.Run(name, ...)` invokes Lua callbacks with the supplied arguments and returns the first non-`nil` result; C++-emitted event hooks are notifications and currently ignore callback return values.
 
 C++-emitted hooks currently include:
