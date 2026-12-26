@@ -59,16 +59,6 @@ public:
         GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
     }
 
-    void Think() override
-    {
-        if (GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think"))
-        {
-            GunmodLuaRuntime_CallEntity(m_szDefinition, "think", edict(), nullptr, 0.0f, 0);
-            GunmodLuaRuntime_EmitHook("OnEntityThink", edict(), nullptr, 0.0f);
-        }
-        CBaseMonster::Think();
-    }
-
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
     {
         GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), attacker ? ENT(attacker) : nullptr, 0.0f, gib);
@@ -311,6 +301,16 @@ public:
         GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
         if (GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think"))
             pev->nextthink = gpGlobals->time + 0.05f;
+    }
+
+    void Think() override
+    {
+        if (GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think"))
+        {
+            GunmodLuaRuntime_CallEntity(m_szDefinition, "think", edict(), nullptr, 0.0f, 0);
+            GunmodLuaRuntime_EmitHook("OnEntityThink", edict(), nullptr, 0.0f);
+        }
+        CBaseMonster::Think();
     }
 
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
