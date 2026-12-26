@@ -4695,26 +4695,10 @@ void ThinkBot(BotState& state, float now) {
         ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         0.0f, buttons, 0, moveMsec);
 
-    // Drive the same native player-model animation state machine used by
-    // human players. FakeClients do not reliably receive the normal input-side
-    // animation transitions, so explicitly signal takeoff and continuously
-    // refresh the grounded gait from authoritative post-move state.
-    if (player && player->IsFullyAlive()) {
-        const bool groundedForAnimation = (bot->v.flags & FL_ONGROUND) != 0;
-        const float horizontalSpeed = bot->v.velocity.Length2D();
-        if (!groundedForAnimation && state.wasGrounded) {
-            // A real jump or a walk-off edge transition: start the player hop
-            // sequence once. Subsequent idle/walk updates preserve it in air.
-            player->SetAnimation(PLAYER_JUMP);
-        } else if (horizontalSpeed > 1.0f || bot->v.waterlevel > WL_Feet) {
-            // SetAnimation selects walk/run/crouch/swim gait using the model's
-            // native activity table and the player's actual movement state.
-            player->SetAnimation(PLAYER_WALK);
-        } else {
-            player->SetAnimation(PLAYER_IDLE);
-        }
-    }
-
+    // RunPlayerMove executes Featureful's normal player PreThink/PostThink
+    // path. Let that state machine own locomotion, jump, crouch and weapon
+    // activities; forcing PLAYER_IDLE/PLAYER_WALK here interrupts attack,
+    // reload and other one-shot sequences.
     // Keep authoritative server view and body orientation synchronized after
     // RunPlayerMove, which may update edict angles as part of movement.
     bot->v.v_angle = viewAngles;
