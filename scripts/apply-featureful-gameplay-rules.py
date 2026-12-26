@@ -73,10 +73,9 @@ void Gunmod_RestoreTransitionRules()
 }
 #endif
 """
-    source = once(source,
-        "#endif\\n",
-        "#endif\\n\\n" + restore,
-        "transition restore function insertion")
+    state_block = "#ifdef GUNMOD_EXTENSION_BUILD\\n" + state.rstrip() + "\\n#endif"
+    source = once(source, state_block, state_block + "\\n\\n" + restore.rstrip(),
+                  "transition restore function insertion")
     before_signature = "void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)\\n{"
     before_state = """#ifdef GUNMOD_EXTENSION_BUILD
     g_bGunmodTransitionCoop = gpGlobals->coop != 0;
@@ -90,20 +89,20 @@ void Gunmod_RestoreTransitionRules()
     return source
 
 def patch_gamerules(source: str) -> str:
-    old = """    SERVER_COMMAND( "exec game.cfg\\n" );
-    SERVER_EXECUTE();
+    old = """\tSERVER_COMMAND( "exec game.cfg\\n" );
+\tSERVER_EXECUTE();
 
-    if( !gpGlobals->deathmatch"""
-    new = """    SERVER_COMMAND( "exec game.cfg\\n" );
-    SERVER_EXECUTE();
+\tif( !gpGlobals->deathmatch"""
+    new = """\tSERVER_COMMAND( "exec game.cfg\\n" );
+\tSERVER_EXECUTE();
 
 #ifdef GUNMOD_EXTENSION_BUILD
-    // Restore transition rules before InstallGameRules selects single/multiplayer rules.
-    extern void Gunmod_RestoreTransitionRules();
-    Gunmod_RestoreTransitionRules();
+\t// Restore transition rules before InstallGameRules selects single/multiplayer rules.
+\textern void Gunmod_RestoreTransitionRules();
+\tGunmod_RestoreTransitionRules();
 #endif
 
-    if( !gpGlobals->deathmatch"""
+\tif( !gpGlobals->deathmatch"""
     return once(source, old, new, "InstallGameRules transition restore hook")
 
 def main() -> int:
