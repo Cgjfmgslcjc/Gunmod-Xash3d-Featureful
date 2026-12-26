@@ -12,10 +12,12 @@ and HUD content through the normal renderer. No independent GoldSrc renderer
 is planned in the Launcher.
 
 The recorder is server-only. It does not add translation units, headers,
-definitions, or runtime hooks to libclient_android_arm64.so, and it does not
-modify either upstream submodule. The Android build's temporary Featureful PhysicsAPI adapter registers the
-recorder as SV_EndFrame, which Xash3D calls after processing the server frame's
-entity physics. The SDK worktree is restored after compilation.
+definitions, or runtime hooks to libclient_android_arm64.so. The Android build's
+temporary Featureful PhysicsAPI adapter registers the recorder as
+SV_EndFrame, which Xash3D calls after processing the server frame's entity
+physics. The upstream submodule pins remain unchanged. Engine-side replay
+integration will be applied as a reproducible patch to the pinned Xash3D
+worktree when that implementation is added.
 
 ## Current recorder controls
 
@@ -112,8 +114,8 @@ belong in the Xash3D client engine. It should load the compact frame index,
 read only the snapshots surrounding the requested elapsed time, and supply
 entity states to the existing Xash3D client scene pipeline. Its seek clock is accumulated frame time from the
 start of the recording, not gpGlobals->time: GoldSrc server time can reset when
-a new map is loaded. The original per-frame server_time is still retained as
-metadata for debugging and map-local timing.
+a new map is loaded. The original per-frame server_time is still retained as metadata for debugging
+and map-local timing.
 
 - Entity identity is the pair (edict index, edict serial).
 - Position, velocity, view angles, animation frame/rate, and selected render
@@ -127,11 +129,11 @@ metadata for debugging and map-local timing.
 - Only two decoded frames are cached, so seeking a long recording does not
   accumulate every decoded entity snapshot in memory.
 
-This is a reference reconstruction layer, not yet the Android Launcher UI or
-the final offline renderer. The renderer still needs to resolve model and map
-resources, draw GoldSrc BSP/studio/sprite content, and export frames to a video
-encoder. It must consume the reconstructed scene without invoking live Bot AI
-or physics.
+This reference layer does not draw anything. The production implementation
+will be an engine-side GMR playback adapter in the pinned Xash3D source. It
+will construct the client frame and entity states, then pass them through
+Xash3D's existing client frame processing and scene assembly. It must not
+invoke live server physics, Bot AI, or entity think functions.
 
 ## Fidelity boundary
 
@@ -164,12 +166,13 @@ workflow runs the reader tests before building the ARM64 GameDLL.
    player input/view events, and client presentation metadata.
 2. Resource manifest: map checksum, model/sprite/sound references, and
    validation of the exact assets needed to reconstruct a recording.
-3. Replay renderer: resolve GoldSrc BSP, studio model, sprite, texture, and
-   lighting resources, then render reconstructed scene states without live
-   physics or Bot AI.
-4. Launcher exporter: render fixed-rate output frames, encode H.264/AAC, and
-   mux MP4. Export frame rate is independent of the recorded game's display FPS.
+3. Xash3D playback adapter: load the recording's maps and resources, translate
+   GMR snapshots into native client frame/entity state, and feed the normal
+   Xash3D scene pipeline without running server simulation.
+4. Launcher exporter: request fixed-rate timestamps from the engine playback
+   API, render through the same Xash3D scene pipeline, encode H.264/AAC, and
+   mux MP4. Export frame rate is independent of the game's recorded frame rate.
 
-The Xash3D-derived renderer must be audited for its actual source-file
-dependencies and license notices before being redistributed. The GameDLL SDK
-and engine source trees remain pinned and unmodified.
+The Xash3D source remains pinned to its existing upstream commit. Replay
+integration is carried as a separate, reproducible patch and compiled into the
+Android client engine target; it is not a second renderer or a GameDLL change.
