@@ -3789,6 +3789,113 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
     if (!bot || !player)
         return false;
 
+    // Follow the lift entity after pressing its control. The previous code
+    // stored elevatorPlatform but never consumed it, so bots waited in place
+    // and then resumed navigation without ever boarding the platform.
+    if (state.elevatorPlatform) {
+        edict_t* platform = state.elevatorPlatform;
+        if (platform->free || !platform->pvPrivateData || !platform->v.classname) {
+            state.elevatorPlatform = nullptr;
+            state.elevatorWaitUntil = 0.0f;
+        } else {
+            const char* platformClass = STRING(platform->v.classname);
+            const bool rideablePlatform =
+                !std::strcmp(platformClass, "func_plat") ||
+                !std::strcmp(platformClass, "func_platrot") ||
+                !std::strcmp(platformClass, "func_train");
+
+            if (rideablePlatform) {
+                edict_t* destination = state.enemy;
+                if (g_pGameRules && g_pGameRules->IsCoOp()) {
+                    edict_t* leader = FindCoopLeader(state, now);
+                    if (leader && leader->v.origin.z > bot->v.origin.z + 96.0f)
+                        destination = leader;
+                }
+                const bool aboard = bot->v.groundentity == platform;
+                const bool arrived = destination && !destination->free &&
+                    std::fabs(bot->v.origin.z - destination->v.origin.z) < 96.0f;
+                const bool platformStopped = platform->v.velocity.Length() < 5.0f;
+
+                if (aboard) {
+                    if ((arrived && platformStopped) ||
+                        now > state.elevatorWaitUntil + 12.0f) {
+                        state.elevatorPlatform = nullptr;
+                        state.elevatorWaitUntil = 0.0f;
+                        return false;
+                    }
+                    // Let the engine carry the bot. Do not feed forward input
+                    // while the platform is moving or waiting at a stop.
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                    buttons = 0;
+                    return true;
+                }
+
+                // Give the activated lift time to reach this floor before
+                // trying to board it. A moving platform is not a walk target.
+                if (now < state.elevatorWaitUntil) {
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                    buttons = 0;
+                    return true;
+                }
+
+                const float platformTop = platform->v.origin.z + platform->v.maxs.z;
+                if (std::fabs(platformTop - bot->v.origin.z) <= 48.0f) {
+                    const Vector center = platform->v.origin +
+                        (platform->v.mins + platform->v.maxs) * 0.5f;
+                    Vector route = center - bot->v.origin;
+                    route.z = 0.0f;
+                    const float distance = route.Length();
+                    if (distance <= 38.0f) {
+                        forwardMove = 0.0f;
+                        sideMove = 0.0f;
+                        buttons = 0;
+                        return true;
+                    }
+
+                    const float desiredYaw = std::atan2(route.y, route.x) *
+                        57.29577951f;
+                    viewAngles.x = 0.0f;
+                    viewAngles.y = desiredYaw;
+                    viewAngles.z = 0.0f;
+                    state.yaw = desiredYaw;
+                    bool blocked = false;
+                    bool safeFloor = false;
+                    TraceForwardAndFloor(bot, desiredYaw, blocked, safeFloor);
+                    if (blocked || !safeFloor) {
+                        forwardMove = 0.0f;
+                        sideMove = 0.0f;
+                    } else {
+                        forwardMove = ClampFloat(distance * 0.72f, 70.0f, 180.0f);
+                        sideMove = 0.0f;
+                    }
+                    buttons = 0;
+                    return true;
+                }
+
+                if (now <= state.elevatorWaitUntil + 8.0f) {
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                    buttons = 0;
+                    return true;
+                }
+                state.elevatorPlatform = nullptr;
+                state.elevatorWaitUntil = 0.0f;
+            } else if (now < state.elevatorWaitUntil) {
+                // A vertical door is not a rideable platform; wait for it to
+                // open, then let normal navigation continue through it.
+                forwardMove = 0.0f;
+                sideMove = 0.0f;
+                buttons = 0;
+                return true;
+            } else {
+                state.elevatorPlatform = nullptr;
+                state.elevatorWaitUntil = 0.0f;
+            }
+        }
+    }
+
     // Once a lift control has been pressed, remain nearby long enough for the
     // platform to arrive even if the upstairs target is temporarily occluded.
     if (now < state.elevatorWaitUntil) {
