@@ -51,6 +51,24 @@ for original, replacement in hooks:
     source = source.replace(original, replacement, 1)
 
 
+# Story Co-op starts without an HEV suit or the multiplayer default pistol,
+# crowbar and ammunition. Map-authored game_player_equip entities still run.
+coop_default_loadout = """#ifdef GUNMOD_EXTENSION_BUILD
+	if (IsCoOp())
+	{
+		pPlayer->pev->weapons &= ~(1 << WEAPON_SUIT);
+		addDefault = FALSE;
+	}
+#endif
+"""
+coop_spawn_anchor = """	if( addDefault )
+	{
+"""
+if coop_default_loadout not in source:
+    if source.count(coop_spawn_anchor) != 1:
+        raise SystemExit("Could not uniquely locate Featureful multiplayer default loadout")
+    source = source.replace(coop_spawn_anchor, coop_default_loadout + coop_spawn_anchor, 1)
+
 
 player_killed_original = """void CHalfLifeMultiplay::PlayerKilled( CBasePlayer *pVictim, entvars_t *pKiller, entvars_t *pInflictor )
 {"""
