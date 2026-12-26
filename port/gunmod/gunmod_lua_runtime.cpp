@@ -816,10 +816,37 @@ bool ReadDefinitionNumber(lua_State* L, int tableIndex, int fieldRef,
     return type == LUA_TNIL || type == LUA_TNUMBER;
 }
 
+bool IsKnownDefinitionField(const char* name)
+{
+    static const char* fields[] = {
+        "classname", "type", "base", "model", "model_world", "script",
+        "item_effect", "ammo_type", "weapon_base", "id", "health",
+        "pickup_health", "pickup_armor", "ammo_amount", "mins", "maxs", nullptr
+    };
+    if (!name) return false;
+    for (int i = 0; fields[i]; ++i)
+        if (std::strcmp(name, fields[i]) == 0) return true;
+    return false;
+}
+
 bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
                                  char* errorText, size_t errorTextSize,
                                  char* scriptPath, size_t scriptPathSize)
 {
+    lua_pushnil(L);
+    while (lua_next(L, table) != 0)
+    {
+        const bool known = lua_type(L, -2) == LUA_TSTRING &&
+                           IsKnownDefinitionField(lua_tostring(L, -2));
+        lua_pop(L, 1);
+        if (!known)
+        {
+            lua_pop(L, 1);
+            std::snprintf(errorText, errorTextSize, "%s", "definition contains an unknown or non-string field name");
+            return false;
+        }
+    }
+
     GunmodEntityDefinition definition;
     if (!ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_CLASSNAME], definition.classname) ||
         !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_TYPE], definition.type) ||
