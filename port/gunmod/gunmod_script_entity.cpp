@@ -2,6 +2,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "items.h"
+#include "player.h"
 #include "gunmod_entity_registry.h"
 
 #include <cstring>
