@@ -1041,6 +1041,12 @@ void AddHook(const std::string& name, const std::string& id, int callback)
             return;
         }
     }
+    if (list.size() >= 256)
+    {
+        luaL_unref(g_lua, LUA_REGISTRYINDEX, callback);
+        ALERT(at_console, "[Gunmod Lua] hook '%s' reached the 256-listener limit\\n", name.c_str());
+        return;
+    }
     LuaHook hook;
     hook.id = id;
     hook.callback = callback;
