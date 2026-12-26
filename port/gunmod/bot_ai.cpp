@@ -271,19 +271,18 @@ void ScanBotPlayerModels() {
 
                 const char* relative = path + sizeof(prefix) - 1;
                 const char* slash = std::strchr(relative, '/');
-                if (!slash) {
-                    const size_t nameLength = std::strlen(relative);
-                    AddBotPlayerModel(relative, nameLength);
-                    continue;
-                }
-                if (slash == relative)
+                // Only accept the canonical models/player/<name>/<name>.mdl
+                // layout. Root-level player.mdl and directory-only entries
+                // must never become random model candidates.
+                if (!slash || slash == relative)
                     continue;
 
                 const size_t nameLength = static_cast<size_t>(slash - relative);
-                if (!IsValidBotModelName(relative, nameLength))
+                if (!IsValidBotModelName(relative, nameLength) ||
+                    EqualModelTextNoCase(relative, "player", nameLength) &&
+                        nameLength == sizeof("player") - 1)
                     continue;
 
-                // Only accept the canonical <name>/<name>.mdl entry.
                 const char* filename = slash + 1;
                 const size_t filenameLength = std::strlen(filename);
                 if (filenameLength != nameLength + 4 ||
@@ -319,7 +318,10 @@ const char* ChooseBotPlayerModel() {
             char* otherInfo = g_engfuncs.pfnGetInfoKeyBuffer(other);
             const char* otherModel = otherInfo
                 ? g_engfuncs.pfnInfoKeyValue(otherInfo, "model") : nullptr;
-            if (otherModel && !std::strcmp(otherModel, g_botPlayerModels[i])) {
+            if (otherModel &&
+                EqualModelTextNoCase(otherModel, g_botPlayerModels[i],
+                    std::strlen(g_botPlayerModels[i])) &&
+                otherModel[std::strlen(g_botPlayerModels[i])] == '\0') {
                 inUse = true;
                 break;
             }
@@ -721,11 +723,14 @@ bool CreateBot(const char* requestedName) {
     }
 
     entity->v.flags |= FL_FAKECLIENT;
+    // Keep the selected model independently of userinfo: ClientPutInServer
+    // may replace the model key with the game's default player model.
+    char selectedModel[32] = {};
+    std::snprintf(selectedModel, sizeof(selectedModel), "%s", ChooseBotPlayerModel());
     char* info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
     if (info) {
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("name"), name);
-        const char* botModel = ChooseBotPlayerModel();
-        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), const_cast<char*>(botModel));
+        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), selectedModel);
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("topcolor"), const_cast<char*>("0"));
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("bottomcolor"), const_cast<char*>("0"));
     }
@@ -742,17 +747,12 @@ bool CreateBot(const char* requestedName) {
     ClientPutInServer(entity);
     entity->v.flags |= FL_FAKECLIENT;
 
-    // Apply the selected model after the player entity has been spawned.
-    // Setting userinfo before ClientConnect alone is not sufficient on every
-    // GoldSrc/Xash game-DLL path: ClientPutInServer may restore the default.
+    // ClientPutInServer can silently restore "player". Reapply the exact
+    // model selected before connection, regardless of the current userinfo.
     info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
     if (info) {
-        const char* botModel = g_engfuncs.pfnInfoKeyValue(info, "model");
-        if (!botModel || !botModel[0]) {
-            botModel = ChooseBotPlayerModel();
-            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
-                info, const_cast<char*>("model"), const_cast<char*>(botModel));
-        }
+        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
+            info, const_cast<char*>("model"), selectedModel);
         ClientUserInfoChanged(entity, info);
     }
 
