@@ -185,11 +185,10 @@ void R_CaptureFrame( void )
         gl_main.write_text(gl_main_source.replace(anchor, capture_function + anchor, 1), encoding="utf-8")
 
     wscript = root / "engine/wscript"
-    append_once(
+    replace_once(
         wscript,
-        "\tif bld.env.DEST_OS == 'android':\n\t\tf = bld.shlib",
-        "\t\tlibs += ['mediandk', 'EGL', 'GLESv2', 'android']\n",
-        "libs += ['mediandk', 'EGL', 'GLESv2', 'android']",
+        "\t\tif bld.env.DEST_OS == 'android':\n\t\t\tf = bld.shlib",
+        "\t\tif bld.env.DEST_OS == 'android':\n\t\t\tlibs += ['mediandk', 'EGL', 'GLESv2', 'android']\n\t\t\tf = bld.shlib",
         "Android recorder link libraries",
     )
 
