@@ -238,6 +238,7 @@ public final class GmrActivity extends Activity {
                 byte[] tag;
                 try { tag=readExact(in,4); } catch(EOFException end) { break; }
                 String chunk=new String(tag,StandardCharsets.US_ASCII);
+                try {
                 if("FRAM".equals(chunk)) {
                     long index=u64(in); float serverTime=f32(in); float frameTime=f32(in); long count=u32(in);
                     if(count>1_000_000L) throw new IOException("实体数量异常："+count);
@@ -249,6 +250,10 @@ public final class GmrActivity extends Activity {
                 } else if("END!".equals(chunk)) {
                     long declared=u64(in); out.cleanEnd=declared==out.frames.size(); break;
                 } else throw new IOException("未知 GMR 数据块："+chunk);
+                } catch (EOFException truncatedChunk) {
+                    // Keep all previously completed frames if the final chunk was interrupted.
+                    break;
+                }
             }
             return out;
         }
