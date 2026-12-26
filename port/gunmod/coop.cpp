@@ -28,6 +28,27 @@ struct GunmodCoopTransitionPosition
 };
 
 GunmodCoopTransitionPosition g_GunmodCoopTransitionPositions[33] = {};
+
+struct GunmodCoopPlayerLoadoutWeapon
+{
+    char classname[64];
+    int clip;
+};
+
+struct GunmodCoopPlayerLoadout
+{
+    bool valid;
+    char playerName[32];
+    int weaponCount;
+    GunmodCoopPlayerLoadoutWeapon weapons[MAX_WEAPONS];
+    int ammo[MAX_AMMO_TYPES];
+    char activeWeapon[64];
+    bool longJump;
+    int itemBits;
+};
+
+GunmodCoopPlayerLoadout g_GunmodCoopPlayerLoadouts[33] = {};
+
 char g_szGunmodCoopTransitionLandmark[32] = {};
 bool g_bGunmodCoopTransitionPositionsPending = false;
 
@@ -362,6 +383,109 @@ void GunmodCoop_ApplyTransitionPosition(CBasePlayer* player)
     }
 }
 
+
+void GunmodCoop_CapturePlayerLoadouts()
+{
+    if (!GunmodCoopCanShare())
+        return;
+
+    memset(g_GunmodCoopPlayerLoadouts, 0, sizeof(g_GunmodCoopPlayerLoadouts));
+    for (int i = 1; i <= gpGlobals->maxClients &&
+         i < (int)ARRAYSIZE(g_GunmodCoopPlayerLoadouts); ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!player || !player->pev || !GunmodCoopIsHuman(player))
+            continue;
+
+        GunmodCoopPlayerLoadout& snapshot = g_GunmodCoopPlayerLoadouts[i];
+        const char* name = STRING(player->pev->netname);
+        if (name)
+            strncpy(snapshot.playerName, name, sizeof(snapshot.playerName) - 1);
+
+        for (int slot = 0; slot < MAX_WEAPONS; ++slot)
+        {
+            CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[slot];
+            if (!weapon || !weapon->pev || !weapon->pev->classname ||
+                snapshot.weaponCount >= MAX_WEAPONS)
+                continue;
+            const char* classname = STRING(weapon->pev->classname);
+            if (!classname || !classname[0])
+                continue;
+            GunmodCoopPlayerLoadoutWeapon& saved =
+                snapshot.weapons[snapshot.weaponCount++];
+            strncpy(saved.classname, classname, sizeof(saved.classname) - 1);
+            saved.clip = weapon->m_iClip;
+            if (weapon == player->m_pActiveItem)
+                strncpy(snapshot.activeWeapon, classname,
+                    sizeof(snapshot.activeWeapon) - 1);
+        }
+
+        memcpy(snapshot.ammo, player->m_rgAmmo, sizeof(snapshot.ammo));
+        snapshot.longJump = player->m_fLongJump;
+        snapshot.itemBits = player->m_iItemsBits;
+        snapshot.valid = snapshot.weaponCount > 0 || snapshot.itemBits != 0;
+    }
+}
+
+bool GunmodCoop_RestorePlayerLoadout(CBasePlayer* player)
+{
+    if (!player || !player->pev || !GunmodCoopCanShare())
+        return false;
+
+    const int index = GunmodCoopPlayerIndex(player);
+    if (!index)
+        return false;
+
+    GunmodCoopPlayerLoadout* snapshot = &g_GunmodCoopPlayerLoadouts[index];
+    const char* name = STRING(player->pev->netname);
+    if (!snapshot->valid || !name || strcmp(snapshot->playerName, name) != 0)
+    {
+        snapshot = NULL;
+        if (name && name[0])
+        {
+            for (int i = 1; i < (int)ARRAYSIZE(g_GunmodCoopPlayerLoadouts); ++i)
+            {
+                GunmodCoopPlayerLoadout& candidate = g_GunmodCoopPlayerLoadouts[i];
+                if (candidate.valid && strcmp(candidate.playerName, name) == 0)
+                {
+                    snapshot = &candidate;
+                    break;
+                }
+            }
+        }
+    }
+    if (!snapshot || !snapshot->valid)
+        return false;
+
+    player->RemoveAllWeapons();
+    player->RemoveAllAmmo();
+    for (int i = 0; i < snapshot->weaponCount; ++i)
+    {
+        const GunmodCoopPlayerLoadoutWeapon& saved = snapshot->weapons[i];
+        if (!saved.classname[0])
+            continue;
+        player->GiveNamedItem(saved.classname);
+        CBasePlayerWeapon* restored = player->GetWeaponByName(saved.classname);
+        if (restored)
+        {
+            restored->m_iClip = saved.clip;
+            restored->m_iClientClip = -1;
+        }
+    }
+
+    memcpy(player->m_rgAmmo, snapshot->ammo, sizeof(snapshot->ammo));
+    player->m_fLongJump = snapshot->longJump;
+    player->m_iItemsBits = snapshot->itemBits;
+    if (snapshot->activeWeapon[0] &&
+        player->HasNamedPlayerItem(snapshot->activeWeapon))
+        player->SelectItem(snapshot->activeWeapon);
+    else
+        player->SwitchToBestWeapon();
+
+    snapshot->valid = false;
+    return true;
+}
+
 void GunmodCoop_Think()
 {
     if(!gpGlobals||!GunmodCoopCanShare())return;
@@ -432,6 +556,10 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     }
 
     g_bGunmodCoopDistributingPickup = false;
+
+    // Restore the inventory snapshot after native spawn defaults and shared
+    // Co-op unlocks have been applied. Normal respawns have no valid snapshot.
+    GunmodCoop_RestorePlayerLoadout(player);
 
     if (!GunmodRules_CoopCheckpointsEnabled())
         return;
