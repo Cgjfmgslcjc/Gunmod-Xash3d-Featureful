@@ -712,7 +712,8 @@ def main() -> int:
         "256", "512", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
         "IsBehaviorCallbackName", "dynamic behavior registry reached", "hook registry reached",
         "luaL_requiref(g_lua", "1024 * 1024", "512-file limit", "EntitySetSize", "EntitySetRenderColor",
-        "EntityGetGroundEntity", "PlayerGetHealth", "PlayerGetTeam", "WeaponFireBullets",
+        "EntityGetGroundEntity", "EntityFindAllByTargetname", "EntityFindInSphere",
+        "PlayerGetHealth", "PlayerGetTeam", "WeaponFireBullets",
         "OnMapStart", "OnMapEnd",
     ):
         if token not in lua_runtime:
