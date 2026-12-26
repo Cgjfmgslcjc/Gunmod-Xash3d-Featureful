@@ -15,3 +15,12 @@ Command.Register("gunmod_lua_status", function(args, raw)
     print("Time: " .. tostring(Game.GetTime()))
     print("Players: " .. tostring(#Player.GetAll()))
 end)
+
+local pulseOk, pulseError = Weapon.Register({
+    classname = "weapon_gm_lua_pulse",
+    weapon_base = "weapon_9mmAR",
+    script = "weapons/gm_lua_pulse.lua"
+})
+if not pulseOk then
+    print("Unable to register Lua pulse weapon: " .. tostring(pulseError))
+end
