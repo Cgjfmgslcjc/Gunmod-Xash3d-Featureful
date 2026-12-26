@@ -1930,6 +1930,18 @@ edict_t* FindCoopLeader(BotState& state, float now) {
     if (!gpGlobals || !state.entity)
         return nullptr;
 
+    if (now < state.nextCoopLeaderScan) {
+        if (IsCoopTransitionTarget(state.coopLeader))
+            return state.coopLeader;
+        if (state.coopLeader && !state.coopLeader->free &&
+            IsValidPlayer(state.coopLeader) &&
+            !(state.coopLeader->v.flags & FL_FAKECLIENT))
+            return state.coopLeader;
+        return nullptr;
+    }
+
+    state.nextCoopLeaderScan = now + 0.75f;
+
     // Once a human has entered a transition, every Cbot should head for the
     // same changelevel volume instead of following a teammate who is still
     // roaming the map. Resolve the trigger from the waiting player's position.
@@ -1939,16 +1951,6 @@ edict_t* FindCoopLeader(BotState& state, float now) {
         state.nextCoopLeaderScan = now + 0.25f;
         return transitionTarget;
     }
-
-    if (now < state.nextCoopLeaderScan) {
-        if (state.coopLeader && !state.coopLeader->free &&
-            IsValidPlayer(state.coopLeader) &&
-            !(state.coopLeader->v.flags & FL_FAKECLIENT))
-            return state.coopLeader;
-        return nullptr;
-    }
-
-    state.nextCoopLeaderScan = now + 0.75f;
     edict_t* best = nullptr;
     float bestDistance = 1.0e30f;
     for (int i = 1; i <= gpGlobals->maxClients; ++i) {
@@ -4822,14 +4824,19 @@ void ThinkBot(BotState& state, float now) {
                 pickupToLeader < 380.0f * 380.0f;
         }
     }
-    const bool pursuingPickup = coopPickupAllowed &&
+    const bool pursuingTransition = g_pGameRules && g_pGameRules->IsCoOp() &&
+        IsCoopTransitionTarget(FindCoopLeader(state, now));
+    if (pursuingTransition)
+        UpdateCoopFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
+
+    const bool pursuingPickup = !pursuingTransition && coopPickupAllowed &&
         (!state.enemy || (pickupIsNearby && enemyIsDistant)) &&
         UpdatePickupMovement(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    const bool pursuingElevator = !pursuingPickup &&
+    const bool pursuingElevator = !pursuingTransition && !pursuingPickup &&
         UpdateElevatorButton(state, player, now, forwardMove, sideMove, buttons, viewAngles);
-    const bool pursuingNearbyLadder = !pursuingPickup && !pursuingElevator &&
+    const bool pursuingNearbyLadder = !pursuingTransition && !pursuingPickup && !pursuingElevator &&
         UpdateNearbyLadderTraversal(state, now, forwardMove, sideMove, buttons, viewAngles);
-    if (!pursuingPickup && !pursuingElevator && !pursuingNearbyLadder) {
+    if (!pursuingTransition && !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder) {
         UpdateCombat(state, now, forwardMove, sideMove, buttons, viewAngles);
         if (state.enemy && !state.enemy->free && state.enemy->v.health > 0.0f &&
             state.enemy != state.chatTrackedEnemy) {
