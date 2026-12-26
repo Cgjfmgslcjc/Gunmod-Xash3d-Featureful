@@ -2,6 +2,7 @@
 """Validate Gunmod client/server translation-unit ownership."""
 from __future__ import annotations
 import sys
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,7 +11,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -93,6 +94,34 @@ def main() -> int:
         if "#ifndef CLIENT_DLL" not in source or "#error" not in source:
             failures.append(f"{name} lacks a compile-time server-only guard")
 
+    # Dynamic classname creation is attached to Featureful's existing
+    # Server_GetPhysicsInterface export by a temporary build-time source patch.
+    dynamic_patch = (ROOT / "scripts" / "apply-featureful-physics-api.py").read_text(encoding="utf-8")
+    dynamic_entity = (GUNMOD / "gunmod_script_entity.cpp").read_text(encoding="utf-8")
+    dynamic_registry = (GUNMOD / "gunmod_entity_registry.cpp").read_text(encoding="utf-8")
+    for token in (
+        "Server_GetPhysicsInterface",
+        "version != 6",
+        "GunmodPhysicsInterfacePrefix",
+        "physics->SV_CreateEntity = GunmodScriptEntity_CreateDynamic;",
+        "GunmodEntityRegistry_LoadDefaultFiles();",
+    ):
+        if token not in dynamic_patch:
+            failures.append(f"Featureful dynamic entity factory patch is missing: {token}")
+    if '#include "enginecallback.h"' not in dynamic_registry:
+        failures.append("Dynamic entity registry must include engine callbacks for ALERT/FREE_FILE")
+    if "void GunmodEntityRegistry_LoadDefaultFiles(void)" not in dynamic_registry:
+        failures.append("Dynamic entity registry early-load bridge is missing")
+    for token in (
+        "GunmodEntityRegistry::Find(classname)",
+        'definition->type != "prop" && definition->type != "entity"',
+        "GetClassPtr((CGunmodScriptEntity*)&ent->v)",
+    ):
+        if token not in dynamic_entity:
+            failures.append(f"Dynamic entity classname adapter is missing: {token}")
+    if "gunmod_physics_interface.cpp" in lists["server"] or "gunmod_physics_interface.cpp" in lists["client"]:
+        failures.append("Duplicate Gunmod PhysicsAPI export source must not be compiled")
+
     for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp",
                  "big_cock.cpp", "big_cock_ammo.cpp", "jumpkit.cpp", "jumpkit_shared.cpp"):
         failures.extend(check_preprocessor_balance(GUNMOD / name))
@@ -163,6 +192,127 @@ def main() -> int:
     semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
     if "#ifndef CLIENT_DLL" not in semclip_patch or "GunmodRules_SemClipEnabled()" not in semclip_patch:
         failures.append("Semiclip collision hook is not server-only")
+
+    for source in ("gunmod_entity_registry.cpp", "gunmod_script_entity.cpp"):
+        if text.count('${_gunmod_root}/' + source) != 1:
+            failures.append(f"Dynamic entity source must appear exactly once in CMake server list: {source}")
+    for relative in ("assets/cfg/gunmod/entities.cfg", "assets/cfg/gunmod/entities.json"):
+        if not (GUNMOD / relative).is_file():
+            failures.append(f"Packaged dynamic entity sample definition is missing: {relative}")
+    cfg_examples = (GUNMOD / "assets/cfg/gunmod/entities.cfg").read_text(encoding="utf-8")
+    for classname in ("gm_healthkit", "gm_armor_pickup", "gm_9mm_ammo", "gm_mp5_alias", "gm_generic_scientist"):
+        if f"entity {classname}" not in cfg_examples:
+            failures.append(f"CFG dynamic entity example is missing: {classname}")
+    try:
+        json_examples = json.loads((GUNMOD / "assets/cfg/gunmod/entities.json").read_text(encoding="utf-8"))
+        json_by_name = {item.get("classname"): item for item in json_examples}
+        for classname in ("gm_healthkit_json", "gm_armor_pickup_json", "gm_9mm_ammo_json",
+                          "gm_mp5_alias_json", "gm_generic_scientist_json"):
+            if classname not in json_by_name:
+                failures.append(f"JSON dynamic entity example is missing: {classname}")
+    except (ValueError, TypeError):
+        failures.append("Packaged dynamic entity JSON examples are not valid JSON")
+    packager = (ROOT / "scripts" / "package-gunmod-assets.py").read_text(encoding="utf-8")
+    if "INTEGRATION_ASSETS.rglob" not in packager:
+        failures.append("Android asset packager does not include integration-owned dynamic entity configs")
+
+    dynamic_registry = (GUNMOD / "gunmod_entity_registry.cpp").read_text(encoding="utf-8")
+    dynamic_header = (GUNMOD / "gunmod_entity_registry.h").read_text(encoding="utf-8")
+    dynamic_factory = (GUNMOD / "gunmod_script_entity.cpp").read_text(encoding="utf-8")
+    for token in ("LoadCFG", "LoadJSON", "FindById", "duplicate entity classname", "duplicate entity id", "LOAD_FILE_FOR_ME", "FREE_FILE"):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic entity registry/parser is missing: {token}")
+    for token in ("duplicate JSON entity property", "duplicate CFG entity property",
+                  "CFG classname is declared after 'entity' and cannot be overridden in its block"):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic entity parser strictness check is missing: {token}")
+    for token in ("gunmod_script_entity", "gm_classname", "GunmodEntityRegistry::Find", "pev->iuser4 = definition->id"):
+        if token not in dynamic_factory:
+            failures.append(f"Generic server-side dynamic entity factory is missing: {token}")
+    if "LoadDefaultFiles" not in dynamic_header:
+        failures.append("Dynamic entity VFS loader declaration is missing")
+    give_patch = (ROOT / "scripts" / "apply-featureful-dynamic-give.py").read_text(encoding="utf-8")
+    for token in ("GunmodEntityRegistry_AllowGive", "GiveNamedItem", "not a weapon or item"):
+        if token not in give_patch:
+            failures.append(f"GiveNamedItem dynamic classname policy is missing: {token}")
+    if "GunmodEntityRegistry_AllowGive" not in dynamic_registry:
+        failures.append("Dynamic entity registry GiveNamedItem policy bridge is missing")
+    for token in ('key == "item_effect"', 'key == "pickup_health"', 'key == "pickup_armor"', 'key == "ammo_type"', 'key == "ammo_amount"', 'key == "weapon_base"', 'definition->itemEffect == "health"', 'definition->itemEffect == "armor"', 'definition->itemEffect == "ammo"'):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic health pickup definition validation is missing: {token}")
+    for token in ("class CGunmodDynamicItem : public CItem",
+                  "player->TakeHealth(this, definition->pickupHealth, DMG_GENERIC)",
+                  "player->TakeArmor(this, definition->pickupArmor, 0)",
+                  "player->GiveAmmo(definition->pickupAmmoAmount, definition->ammoType.c_str())",
+                  "GetClassPtr((CGunmodDynamicItem*)&ent->v)"):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic Featureful CItem adapter is missing: {token}")
+    if "definition->type == \"item\"" not in dynamic_factory:
+        failures.append("Dynamic classname factory does not dispatch item definitions to CItem adapter")
+    for token in ("class CGunmodDynamicNPC : public CBaseMonster", "MonsterInit();",
+                  "GetClassPtr((CGunmodDynamicNPC*)&ent->v)", 'definition->type == "npc"'):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic Featureful CBaseMonster adapter is missing: {token}")
+    if 'd.type == "npc"' not in dynamic_registry or "dynamic npc requires a monster model" not in dynamic_registry:
+        failures.append("Dynamic NPC definition validation is missing")
+    for token in ("class CGunmodDynamicWeapon : public CConfigurableWeapon",
+                  "GetWeaponIdByName(definition->weaponBase.c_str())",
+                  "baseInfo.pWeapon->GetItemInfo(info)",
+                  "baseInfo.pWeapon->PrecacheDefaultModelSounds()",
+                  "WeaponParameters::Fire::NATIVE",
+                  "CConfigurableWeapon::Spawn()",
+                  "GetClassPtr((CGunmodDynamicWeapon*)&ent->v)"):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic configurable weapon adapter is missing: {token}")
+    if "IsSupportedDynamicWeapon" not in dynamic_registry or "weapon_base must name a registered parameter-driven configurable weapon" not in dynamic_registry:
+        failures.append("Dynamic configurable weapon base validation is missing")
+    for token in ("child.ammoType.empty()", "child.weaponBase.empty()",
+                  "!child.hasPickupArmor && parent.hasPickupArmor",
+                  "!child.hasPickupAmmoAmount && parent.hasPickupAmmoAmount"):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic item/weapon inheritance field is missing: {token}")
+    if "definition->type == \"weapon\"" not in dynamic_factory:
+        failures.append("Dynamic classname factory does not dispatch supported weapon definitions")
+    for token in ("IMPLEMENT_SAVERESTORE(CGunmodScriptEntity, CBaseEntity)",
+                  "IMPLEMENT_SAVERESTORE(CGunmodDynamicItem, CItem)",
+                  "IMPLEMENT_SAVERESTORE(CGunmodDynamicNPC, CBaseMonster)",
+                  "IMPLEMENT_SAVERESTORE(CGunmodDynamicWeapon, CConfigurableWeapon)",
+                  "DEFINE_FIELD(CGunmodDynamicWeapon, m_weaponId, FIELD_INTEGER)"):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic entity save/restore identity support is missing: {token}")
+    # Verify the save descriptors themselves, not only the implementation
+    # macros. Each adapter must serialize its definition key so savegames can
+    # resolve the same registry entry after restoring private data.
+    for token in (
+        "static TYPEDESCRIPTION m_SaveData[];",
+        "int Save(CSave& save) override;",
+        "int Restore(CRestore& restore) override;",
+        "DEFINE_ARRAY(CGunmodScriptEntity, m_szDefinition, FIELD_CHARACTER, 64)",
+        "DEFINE_ARRAY(CGunmodDynamicItem, m_szDefinition, FIELD_CHARACTER, 64)",
+        "DEFINE_ARRAY(CGunmodDynamicNPC, m_szDefinition, FIELD_CHARACTER, 64)",
+        "DEFINE_ARRAY(CGunmodDynamicWeapon, m_szDefinition, FIELD_CHARACTER, 64)",
+    ):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic entity save descriptor is incomplete: {token}")
+    if dynamic_factory.count("static TYPEDESCRIPTION m_SaveData[];") != 4:
+        failures.append("All four dynamic adapters must declare their own save descriptor")
+    if dynamic_factory.count("int Save(CSave& save) override;") != 4 or dynamic_factory.count("int Restore(CRestore& restore) override;") != 4:
+        failures.append("All four dynamic adapters must inherit Featureful save/restore through explicit overrides")
+    if "DEFINE_FIELD(CGunmodDynamicWeapon, m_weaponId, FIELD_INTEGER)" not in dynamic_factory:
+        failures.append("Dynamic weapon save descriptor must preserve its resolved Featureful weapon ID")
+    if "apply-featureful-dynamic-give.py" not in build_script:
+        failures.append("Android build must apply the temporary GiveNamedItem dynamic-type guard")
+    for token in ("ParseVector3", 'key == "mins"', 'key == "maxs"', "entity bounds require both mins and maxs"):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic entity collision-bounds parser is missing: {token}")
+    if "definition->hasMins && definition->hasMaxs" not in dynamic_factory or "Vector mins(-16.0f, -16.0f, 0.0f)" not in dynamic_factory:
+        failures.append("Dynamic prop factory must apply configured bounds or safe default collision bounds")
+    if "GunmodEntityRegistry::LoadDefaultFiles();" not in rules:
+        failures.append("Dynamic entity definitions are not loaded during world precache")
+    if "gunmod_entity_registry.cpp" not in lists["server"] or "gunmod_script_entity.cpp" not in lists["server"]:
+        failures.append("Dynamic entity runtime must be compiled only into server DLL")
+    if "gunmod_entity_registry.cpp" in lists["client"] or "gunmod_script_entity.cpp" in lists["client"]:
+        failures.append("Dynamic entity runtime must not be compiled into client DLL")
 
     registry = (ROOT / "scripts" / "apply-featureful-weapon-registry.py").read_text(encoding="utf-8")
     for token in (

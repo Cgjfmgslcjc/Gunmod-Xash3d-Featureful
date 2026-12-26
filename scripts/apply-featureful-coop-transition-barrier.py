@@ -7,7 +7,9 @@ from pathlib import Path
 DECL = """#ifdef GUNMOD_EXTENSION_BUILD
 void GunmodCoop_BeginTransitionObserver(CBasePlayer* player);
 bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
-void GunmodCoop_KeepTransitionObserverOrigins();\nvoid GunmodCoop_CaptureTransitionPositions(const char* landmarkName);
+void GunmodCoop_KeepTransitionObserverOrigins();
+void GunmodCoop_CaptureTransitionPositions(const char* landmarkName);
+namespace GunmodBot { void GunmodBot_CaptureCoopLoadouts(); }
 #endif
 """
 PENDING = """#ifdef GUNMOD_EXTENSION_BUILD
@@ -47,7 +49,7 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 \t\tpev->effects &= ~EF_NODRAW;
 \t}
 #endif
-\tif (solid == SOLID_BSP)\n\t{\n\t\tpev->solid = solid;\n\t\t// InitTrigger sets MOVETYPE_NONE; BSP brush entities require PUSH.\n\t\tpev->movetype = MOVETYPE_PUSH;\n\t}"""
+\tif (solid == SOLID_BSP)"""
 BARRIER = r'''
 #ifdef GUNMOD_EXTENSION_BUILD
 bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
@@ -65,6 +67,8 @@ bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
 	if( FNullEnt( g_pGunmodCoopPendingChangeLevel ) ||
 		g_iGunmodCoopPendingChangeLevelSerial != edict()->serialnumber )
 	{
+		// Snapshot each Cbot inventory before the map transition disconnects FakeClients.
+		GunmodBot::GunmodBot_CaptureCoopLoadouts();
 		g_pGunmodCoopPendingChangeLevel = edict();
 		g_iGunmodCoopPendingChangeLevelSerial = edict()->serialnumber;
 		m_bGunmodCoopBarrierCommitted = false;
@@ -128,6 +132,9 @@ void CChangeLevel::CoopBarrierThink( void )
 
 	if( totalPlayers > 0 && readyPlayers >= totalPlayers )
 	{
+		// Refresh the snapshots at the actual transition boundary so late
+		// pickups and ammunition changes made while teammates gather are kept.
+		GunmodBot::GunmodBot_CaptureCoopLoadouts();
 		m_bGunmodCoopBarrierCommitted = true;
 		SetThink( NULL );
 		CBaseEntity *pActivator = m_hActivator;
@@ -180,7 +187,7 @@ def transform(src: str) -> str:
     if a < 0 or z < 0:
         raise SystemExit("Could not locate trigger_transition Spawn")
     fn = src[a:z + 2]
-    if "kRenderTransColor" not in fn:
+    if "kRenderFxGlowShell" not in fn:
         fn = once(fn, "\tpev->model = 0;\n\tpev->modelindex = 0;",
                   TRANSITION_RENDER, "trigger_transition model hiding")
         src = src[:a] + fn + src[z + 2:]
@@ -225,7 +232,7 @@ def transform(src: str) -> str:
 \t\t\treturn;
 \t}
 #endif
-		ChangeLevelNow( pActivator );
+\tChangeLevelNow( pActivator );
 }"""
     src = once(src, use, use_new, "CChangeLevel::UseChangeLevel")
 

@@ -77,7 +77,7 @@ extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon*
 namespace GunmodBot {
 namespace {
 const int MAX_GUNMOD_BOTS = 32;
-const float BOT_THINK_INTERVAL = 0.10f;
+const float BOT_THINK_INTERVAL = 0.05f;
 const float BOT_MOVE_SPEED = 260.0f;
 const float BOT_MAX_SIGHT = 2048.0f;
 
@@ -152,6 +152,7 @@ struct BotState {
     float gaussJumpStart;
     float gaussJumpCooldown;
     float nextKZStrafe;
+    float nextObstacleJump;
     int gaussJumpStage;
     int portalStage;
     int portalCrowbarThrows;
@@ -210,6 +211,7 @@ const int MAX_BOT_PLAYER_MODELS = 128;
 char g_botPlayerModels[MAX_BOT_PLAYER_MODELS][32] = {};
 int g_botPlayerModelCount = 0;
 bool g_botPlayerModelsScanned = false;
+float g_botPlayerModelsNextScanTime = 0.0f;
 
 bool EqualModelTextNoCase(const char* a, const char* b, size_t length) {
     if (!a || !b)
@@ -237,14 +239,35 @@ bool IsValidBotModelName(const char* name, size_t length) {
     return true;
 }
 
-void AddBotPlayerModel(const char* name, size_t length) {
+bool BotPlayerModelFileExists(const char* name, size_t length) {
     if (!IsValidBotModelName(name, length) ||
+        !g_engfuncs.pfnLoadFileForMe || !g_engfuncs.pfnFreeFile)
+        return false;
+
+    char modelName[32] = {};
+    std::memcpy(modelName, name, length);
+    modelName[length] = '\0';
+
+    char modelPath[800] = {};
+    std::snprintf(modelPath, sizeof(modelPath),
+        "models/player/%s/%s.mdl", modelName, modelName);
+    int modelLength = 0;
+    byte* modelData = g_engfuncs.pfnLoadFileForMe(modelPath, &modelLength);
+    const bool exists = modelData && modelLength > 0;
+    if (modelData)
+        g_engfuncs.pfnFreeFile(modelData);
+    return exists;
+}
+
+void AddBotPlayerModel(const char* name, size_t length) {
+    if (!BotPlayerModelFileExists(name, length) ||
         g_botPlayerModelCount >= MAX_BOT_PLAYER_MODELS)
         return;
 
     for (int i = 0; i < g_botPlayerModelCount; ++i) {
-        if (EqualModelTextNoCase(g_botPlayerModels[i], name, length) &&
-            g_botPlayerModels[i][length] == '\0')
+        const size_t existingLength = std::strlen(g_botPlayerModels[i]);
+        if (existingLength == length &&
+            EqualModelTextNoCase(g_botPlayerModels[i], name, length))
             return;
     }
 
@@ -254,61 +277,144 @@ void AddBotPlayerModel(const char* name, size_t length) {
 }
 
 void ScanBotPlayerModels() {
-    if (g_botPlayerModelsScanned)
+    if (g_botPlayerModelsScanned || !gpGlobals)
         return;
-    g_botPlayerModelsScanned = true;
 
-    if (g_gunmodGetFilesList) {
-        int entryCount = 0;
-        // Enumerate path names only. Do not load or parse any model data.
-        // FS_Search returns VFS paths, including files inside mounted PAKs.
-        char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
-        if (entries && entryCount > 0) {
-            static const char prefix[] = "models/player/";
-            for (int i = 0; i < entryCount &&
-                 g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
-                const char* path = entries[i];
-                if (!path || !EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
-                    continue;
+    const float now = gpGlobals->time;
+    if (now < g_botPlayerModelsNextScanTime)
+        return;
 
-                const char* relative = path + sizeof(prefix) - 1;
-                const char* slash = std::strchr(relative, '/');
-                if (!slash) {
-                    const size_t nameLength = std::strlen(relative);
-                    AddBotPlayerModel(relative, nameLength);
-                    continue;
-                }
-                if (slash == relative)
-                    continue;
-
-                const size_t nameLength = static_cast<size_t>(slash - relative);
-                if (!IsValidBotModelName(relative, nameLength))
-                    continue;
-
-                // Only accept the canonical <name>/<name>.mdl entry.
-                const char* filename = slash + 1;
-                const size_t filenameLength = std::strlen(filename);
-                if (filenameLength != nameLength + 4 ||
-                    !EqualModelTextNoCase(filename, relative, nameLength) ||
-                    filename[nameLength] != '.' ||
-                    (filename[nameLength + 1] != 'm' && filename[nameLength + 1] != 'M') ||
-                    (filename[nameLength + 2] != 'd' && filename[nameLength + 2] != 'D') ||
-                    (filename[nameLength + 3] != 'l' && filename[nameLength + 3] != 'L'))
-                    continue;
-
-                AddBotPlayerModel(relative, nameLength);
-            }
-        }
+    // The PhysicsAPI callback is installed by Featureful's
+    // Server_GetPhysicsInterface hook. Retry until the VFS is ready instead
+    // of permanently caching an empty first-frame result.
+    if (!g_gunmodGetFilesList || !g_engfuncs.pfnLoadFileForMe ||
+        !g_engfuncs.pfnFreeFile) {
+        g_botPlayerModelsNextScanTime = now + 0.5f;
+        return;
     }
 
+    int entryCount = 0;
+    char** entries = g_gunmodGetFilesList("models/player/*", &entryCount, 0);
+    if (!entries || entryCount <= 0) {
+        // A valid default skin may still be directly readable even when this
+        // engine build returns no directory entries for the wildcard search.
+        AddBotPlayerModel("gordon", 6);
+        if (g_botPlayerModelCount > 0) {
+            g_botPlayerModelsScanned = true;
+            return;
+        }
+        g_botPlayerModelsNextScanTime = now + 1.0f;
+        return;
+    }
+
+    static const char prefix[] = "models/player/";
+    for (int i = 0; i < entryCount &&
+         g_botPlayerModelCount < MAX_BOT_PLAYER_MODELS; ++i) {
+        const char* path = entries[i];
+        if (!path || !EqualModelTextNoCase(path, prefix, sizeof(prefix) - 1))
+            continue;
+
+        const char* relative = path + sizeof(prefix) - 1;
+        const char* slash = std::strchr(relative, '/');
+        const char* name = relative;
+        size_t nameLength = 0;
+
+        if (slash) {
+            // Some VFS builds return a canonical model file rather than
+            // the immediate directory entry. Accept only <name>/<name>.mdl.
+            if (slash == relative || std::strchr(slash + 1, '/') ||
+                std::strchr(slash + 1, '\\'))
+                continue;
+            nameLength = static_cast<size_t>(slash - relative);
+            const char* filename = slash + 1;
+            const size_t filenameLength = std::strlen(filename);
+            if (filenameLength != nameLength + 4 ||
+                !EqualModelTextNoCase(filename, relative, nameLength) ||
+                filename[nameLength] != '.' ||
+                (filename[nameLength + 1] != 'm' && filename[nameLength + 1] != 'M') ||
+                (filename[nameLength + 2] != 'd' && filename[nameLength + 2] != 'D') ||
+                (filename[nameLength + 3] != 'l' && filename[nameLength + 3] != 'L'))
+                continue;
+        } else {
+            // FS_Search("models/player/*") normally returns immediate
+            // child directories. A root-level player.mdl is rejected by
+            // the name validator; only its canonical subdirectory file
+            // can be added by BotPlayerModelFileExists().
+            nameLength = std::strlen(name);
+            if (std::strchr(name, '\\'))
+                continue;
+        }
+
+        if (!IsValidBotModelName(name, nameLength) ||
+            (nameLength == sizeof("player") - 1 &&
+             EqualModelTextNoCase(name, "player", nameLength)))
+            continue;
+        AddBotPlayerModel(name, nameLength);
+    }
+
+    // Gordon is only a fallback when its canonical model file exists.
     if (g_botPlayerModelCount == 0)
         AddBotPlayerModel("gordon", 6);
+
+    if (g_botPlayerModelCount > 0) {
+        g_botPlayerModelsScanned = true;
+    } else {
+        // Do not fall back to a model name that was never verified on disk.
+        // Retry periodically in case a PAK/search path is mounted later.
+        g_botPlayerModelsNextScanTime = now + 1.0f;
+    }
+}
+
+const char* ChooseBotPlayerModel();
+
+void EnsureBotModelsAssigned() {
+    if (g_botPlayerModelCount <= 0 ||
+        !g_engfuncs.pfnGetInfoKeyBuffer ||
+        !g_engfuncs.pfnInfoKeyValue ||
+        !g_engfuncs.pfnSetClientKeyValue ||
+        !g_engfuncs.pfnIndexOfEdict)
+        return;
+
+    for (int slot = 0; slot < MAX_GUNMOD_BOTS; ++slot) {
+        edict_t* bot = g_bots[slot].entity;
+        if (!bot || bot->free || !bot->pvPrivateData ||
+            !(bot->v.flags & FL_FAKECLIENT))
+            continue;
+
+        char* info = g_engfuncs.pfnGetInfoKeyBuffer(bot);
+        const char* currentModel = info
+            ? g_engfuncs.pfnInfoKeyValue(info, "model") : nullptr;
+        bool currentModelIsValid = false;
+        if (currentModel && currentModel[0]) {
+            const size_t currentModelLength = std::strlen(currentModel);
+            for (int i = 0; i < g_botPlayerModelCount; ++i) {
+                const size_t modelLength = std::strlen(g_botPlayerModels[i]);
+                if (currentModelLength == modelLength &&
+                    EqualModelTextNoCase(currentModel,
+                        g_botPlayerModels[i], modelLength)) {
+                    currentModelIsValid = true;
+                    break;
+                }
+            }
+        }
+        if (currentModelIsValid || !info)
+            continue;
+
+        const char* selectedModel = ChooseBotPlayerModel();
+        if (!selectedModel || !selectedModel[0])
+            continue;
+
+        g_engfuncs.pfnSetClientKeyValue(
+            g_engfuncs.pfnIndexOfEdict(bot) - 1, info,
+            const_cast<char*>("model"), const_cast<char*>(selectedModel));
+        ClientUserInfoChanged(bot, info);
+    }
 }
 
 const char* ChooseBotPlayerModel() {
     ScanBotPlayerModels();
     if (g_botPlayerModelCount <= 0)
-        return "gordon";
+        return nullptr;
 
     bool available[MAX_BOT_PLAYER_MODELS] = {};
     int availableCount = 0;
@@ -321,7 +427,10 @@ const char* ChooseBotPlayerModel() {
             char* otherInfo = g_engfuncs.pfnGetInfoKeyBuffer(other);
             const char* otherModel = otherInfo
                 ? g_engfuncs.pfnInfoKeyValue(otherInfo, "model") : nullptr;
-            if (otherModel && !std::strcmp(otherModel, g_botPlayerModels[i])) {
+            if (otherModel &&
+                std::strlen(otherModel) == std::strlen(g_botPlayerModels[i]) &&
+                EqualModelTextNoCase(otherModel, g_botPlayerModels[i],
+                    std::strlen(g_botPlayerModels[i]))) {
                 inUse = true;
                 break;
             }
@@ -342,7 +451,7 @@ const char* ChooseBotPlayerModel() {
         if (pick-- == 0)
             return g_botPlayerModels[i];
     }
-    return "gordon";
+    return nullptr;
 }
 
 cvar_t gm_bot_quota = {"gm_bot_quota", "0", FCVAR_SERVER};
@@ -354,6 +463,152 @@ cvar_t gm_bot_hobby_spawn_chance = {"gm_bot_hobby_spawn_chance", "20", FCVAR_SER
 cvar_t gm_bot_panic_fall = {"gm_bot_panic_fall", "1", FCVAR_SERVER};
 cvar_t gm_bot_panic_chance = {"gm_bot_panic_chance", "0.18", FCVAR_SERVER};
 cvar_t gm_bot_chat_language = {"gm_bot_chat_language", "0", FCVAR_SERVER};
+cvar_t gm_bot_separation = {"gm_bot_separation", "1", FCVAR_SERVER};
+cvar_t gm_bot_separation_distance = {"gm_bot_separation_distance", "104", FCVAR_SERVER};
+
+struct BotLoadoutWeaponSnapshot {
+    char classname[64];
+    int clip;
+};
+
+struct BotLoadoutSnapshot {
+    bool valid;
+    int weaponCount;
+    BotLoadoutWeaponSnapshot weapons[MAX_WEAPONS];
+    int ammo[MAX_AMMO_TYPES];
+    char activeWeapon[64];
+    bool longJump;
+    int itemBits;
+    int hobbyWeapon;
+    float hobbySkill;
+    bool superMode;
+};
+
+BotLoadoutSnapshot g_botLoadouts[MAX_GUNMOD_BOTS] = {};
+
+float ClampFloat(float value, float low, float high);
+
+void CaptureBotLoadout(int slot, CBasePlayer* player) {
+    if (slot < 0 || slot >= MAX_GUNMOD_BOTS || !player)
+        return;
+
+    BotLoadoutSnapshot& snapshot = g_botLoadouts[slot];
+    snapshot = {};
+    for (int i = 0; i < MAX_WEAPONS; ++i) {
+        CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[i];
+        if (!weapon || !weapon->pev || !weapon->pev->classname ||
+            snapshot.weaponCount >= MAX_WEAPONS)
+            continue;
+        const char* classname = STRING(weapon->pev->classname);
+        if (!classname || !classname[0])
+            continue;
+        BotLoadoutWeaponSnapshot& saved = snapshot.weapons[snapshot.weaponCount++];
+        std::snprintf(saved.classname, sizeof(saved.classname), "%s", classname);
+        saved.clip = weapon->m_iClip;
+        if (weapon == player->m_pActiveItem)
+            std::snprintf(snapshot.activeWeapon, sizeof(snapshot.activeWeapon), "%s", classname);
+    }
+    std::memcpy(snapshot.ammo, player->m_rgAmmo, sizeof(snapshot.ammo));
+    snapshot.longJump = player->m_fLongJump;
+    snapshot.itemBits = player->m_iItemsBits;
+    snapshot.hobbyWeapon = g_bots[slot].hobbyWeapon;
+    snapshot.hobbySkill = g_bots[slot].hobbySkill;
+    snapshot.superMode = g_bots[slot].superMode;
+    snapshot.valid = true;
+}
+
+bool RestoreBotLoadout(int slot, CBasePlayer* player) {
+    if (slot < 0 || slot >= MAX_GUNMOD_BOTS || !player ||
+        !g_botLoadouts[slot].valid)
+        return false;
+
+    BotLoadoutSnapshot& snapshot = g_botLoadouts[slot];
+    player->RemoveAllWeapons();
+    player->RemoveAllAmmo();
+    for (int i = 0; i < snapshot.weaponCount; ++i) {
+        const BotLoadoutWeaponSnapshot& saved = snapshot.weapons[i];
+        if (!saved.classname[0])
+            continue;
+        player->GiveNamedItem(saved.classname);
+        CBasePlayerWeapon* restored = player->GetWeaponByName(saved.classname);
+        if (restored) {
+            restored->m_iClip = saved.clip;
+            restored->m_iClientClip = -1;
+        }
+    }
+    std::memcpy(player->m_rgAmmo, snapshot.ammo, sizeof(snapshot.ammo));
+    player->m_fLongJump = snapshot.longJump;
+    player->m_iItemsBits = snapshot.itemBits;
+    g_bots[slot].hobbyWeapon = snapshot.hobbyWeapon;
+    g_bots[slot].hobbySkill = snapshot.hobbySkill;
+    g_bots[slot].superMode = snapshot.superMode;
+    if (snapshot.activeWeapon[0] &&
+        player->HasNamedPlayerItem(snapshot.activeWeapon))
+        player->SelectItem(snapshot.activeWeapon);
+    else
+        player->SwitchToBestWeapon();
+
+    snapshot.valid = false;
+    return true;
+}
+
+void ApplyBotSeparation(BotState& state, float& forwardMove,
+                        float& sideMove, const Vector& viewAngles) {
+    if (!g_pGameRules || !g_pGameRules->IsCoOp() ||
+        CVAR_GET_FLOAT("gm_bot_separation") == 0.0f ||
+        !state.entity || state.entity->free)
+        return;
+
+    const float radius = ClampFloat(
+        CVAR_GET_FLOAT("gm_bot_separation_distance"), 48.0f, 192.0f);
+    Vector separation = g_vecZero;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        const edict_t* other = g_bots[i].entity;
+        if (!other || other == state.entity || other->free ||
+            !other->pvPrivateData || !(other->v.flags & FL_FAKECLIENT) ||
+            other->v.deadflag != DEAD_NO || other->v.health <= 0.0f ||
+            std::fabs(other->v.origin.z - state.entity->v.origin.z) > 64.0f)
+            continue;
+
+        Vector away = state.entity->v.origin - other->v.origin;
+        away.z = 0.0f;
+        const float distance = std::sqrt(away.x * away.x + away.y * away.y);
+        if (distance >= radius)
+            continue;
+
+        if (distance < 0.5f) {
+            const int selfIndex = g_engfuncs.pfnIndexOfEdict
+                ? g_engfuncs.pfnIndexOfEdict(state.entity) : 1;
+            const int otherIndex = g_engfuncs.pfnIndexOfEdict
+                ? g_engfuncs.pfnIndexOfEdict(const_cast<edict_t*>(other)) : 2;
+            const float sign = selfIndex < otherIndex ? 1.0f : -1.0f;
+            away = Vector(sign, (selfIndex & 1) ? 0.35f : -0.35f, 0.0f);
+        } else {
+            away = away * (1.0f / distance);
+        }
+
+        const float weight = (radius - distance) / radius;
+        separation = separation + away * weight;
+    }
+
+    const float magnitude = std::sqrt(
+        separation.x * separation.x + separation.y * separation.y);
+    if (magnitude < 0.01f)
+        return;
+
+    separation = separation * (1.0f / magnitude);
+    const float force = ClampFloat(magnitude, 0.0f, 1.0f) * 150.0f;
+    const float yaw = viewAngles.y * 0.01745329252f;
+    const float forwardSeparation =
+        std::cos(yaw) * separation.x + std::sin(yaw) * separation.y;
+    const float sideSeparation =
+        std::sin(yaw) * separation.x - std::cos(yaw) * separation.y;
+
+    forwardMove = ClampFloat(forwardMove + forwardSeparation * force,
+        -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
+    sideMove = ClampFloat(sideMove + sideSeparation * force,
+        -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
+}
 
 void Print(const char* message) {
     if (g_engfuncs.pfnServerPrint)
@@ -493,6 +748,7 @@ void ResetState(BotState& state, edict_t* entity) {
     state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
     state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
     state.nextKZStrafe = state.nextThink;
+    state.nextObstacleJump = state.nextThink + g_engfuncs.pfnRandomFloat(0.05f, 0.18f);
     state.nextAimJitter = state.nextThink;
     state.nextWeaponEvaluation = state.nextThink;
     state.superMode = false;
@@ -718,11 +974,6 @@ bool CreateBot(const char* requestedName) {
         std::snprintf(name, sizeof(name), "%s", g_botPersistentNames[slot]);
     }
     name[sizeof(name) - 1] = '\0';
-    if (!g_botPersistentModels[slot][0]) {
-        const char* selectedModel = ChooseBotPlayerModel();
-        std::snprintf(g_botPersistentModels[slot], sizeof(g_botPersistentModels[slot]), "%s", selectedModel ? selectedModel : "gordon");
-    }
-    const char* botModel = g_botPersistentModels[slot];
 
     edict_t* entity = g_engfuncs.pfnCreateFakeClient(name);
     if (!entity) {
@@ -731,10 +982,20 @@ bool CreateBot(const char* requestedName) {
     }
 
     entity->v.flags |= FL_FAKECLIENT;
+    // Keep the selected model independently of userinfo: ClientPutInServer
+    // may replace the model key with the game's default player model.
+    if (!g_botPersistentModels[slot][0]) {
+        const char* chosenModel = ChooseBotPlayerModel();
+        if (chosenModel && chosenModel[0])
+            std::snprintf(g_botPersistentModels[slot], sizeof(g_botPersistentModels[slot]), "%s", chosenModel);
+    }
+    char selectedModel[32] = {};
+    std::snprintf(selectedModel, sizeof(selectedModel), "%s", g_botPersistentModels[slot]);
     char* info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
     if (info) {
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("name"), name);
-        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), const_cast<char*>(botModel));
+        if (selectedModel[0])
+            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), selectedModel);
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("topcolor"), const_cast<char*>("0"));
         g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("bottomcolor"), const_cast<char*>("0"));
     }
@@ -751,17 +1012,13 @@ bool CreateBot(const char* requestedName) {
     ClientPutInServer(entity);
     entity->v.flags |= FL_FAKECLIENT;
 
-    // Apply the selected model after the player entity has been spawned.
-    // Setting userinfo before ClientConnect alone is not sufficient on every
-    // GoldSrc/Xash game-DLL path: ClientPutInServer may restore the default.
+    // ClientPutInServer can silently restore "player". Reapply the exact
+    // model selected before connection, regardless of the current userinfo.
     info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
     if (info) {
-        const char* botModel = g_engfuncs.pfnInfoKeyValue(info, "model");
-        if (!botModel || !botModel[0]) {
-            botModel = g_botPersistentModels[slot];
+        if (selectedModel[0])
             g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
-                info, const_cast<char*>("model"), const_cast<char*>(botModel));
-        }
+                info, const_cast<char*>("model"), selectedModel);
         ClientUserInfoChanged(entity, info);
     }
 
@@ -780,6 +1037,9 @@ bool CreateBot(const char* requestedName) {
 
     ResetState(g_bots[slot], entity);
     AssignBotHobby(g_bots[slot], player);
+    // If this FakeClient was recreated after a Co-op level transition,
+    // restore its previous inventory instead of keeping a newly assigned hobby loadout.
+    RestoreBotLoadout(slot, player);
     char message[96];
     std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d).\n", name, slot + 1);
     Print(message);
@@ -2099,7 +2359,13 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     viewAngles.z = 0.0f;
     state.yaw = viewAngles.y;
 
-    const float horizontalDistance = std::sqrt(distanceSquared);
+    // Weapon range checks use the full 3D distance above, but movement
+    // spacing must use the horizontal plane. Mixing the two makes bots run
+    // forward/backward incorrectly when a target is on another floor.
+    const float horizontalX = target.x - eye.x;
+    const float horizontalY = target.y - eye.y;
+    const float horizontalDistance = std::sqrt(
+        horizontalX * horizontalX + horizontalY * horizontalY);
     CBasePlayer* combatPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     const bool hobbyWeapon = !superMode && combatPlayer &&
         IsPreferredWeapon(state, combatPlayer->m_pActiveItem);
@@ -2294,7 +2560,8 @@ bool UpdateWeaponTactics(BotState& state, CBasePlayer* player, float now,
     const char* classname = STRING(weapon->pev->classname);
     if (!state.weaponTacticClass || std::strcmp(state.weaponTacticClass, classname) != 0) {
         state.weaponTacticClass = classname;
-        state.weaponTacticNextFire = now;
+        // Randomize the first shot/burst so newly spawned bots do not fire in lockstep.
+        state.weaponTacticNextFire = now + g_engfuncs.pfnRandomFloat(0.08f, 0.42f);
         state.weaponTacticReleaseAt = 0.0f;
         state.weaponTacticGrenadeCooking = false;
         state.weaponTacticSatchelPlaced = false;
@@ -3754,6 +4021,123 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
     if (!bot || !player)
         return false;
 
+    // Follow the lift entity after pressing its control. The previous code
+    // stored elevatorPlatform but never consumed it, so bots waited in place
+    // and then resumed navigation without ever boarding the platform.
+    if (state.elevatorPlatform) {
+        edict_t* platform = state.elevatorPlatform;
+        if (platform->free || !platform->pvPrivateData || !platform->v.classname) {
+            state.elevatorPlatform = nullptr;
+            state.elevatorWaitUntil = 0.0f;
+            state.nextElevatorScan = now + 2.0f;
+            return false;
+        } else {
+            const char* platformClass = STRING(platform->v.classname);
+            const bool rideablePlatform =
+                !std::strcmp(platformClass, "func_plat") ||
+                !std::strcmp(platformClass, "func_platrot") ||
+                !std::strcmp(platformClass, "func_train");
+
+            if (rideablePlatform) {
+                edict_t* destination = state.enemy;
+                if (g_pGameRules && g_pGameRules->IsCoOp()) {
+                    edict_t* leader = FindCoopLeader(state, now);
+                    if (leader && leader->v.origin.z > bot->v.origin.z + 96.0f)
+                        destination = leader;
+                }
+                const bool aboard = bot->v.groundentity == platform;
+                const bool arrived = destination && !destination->free &&
+                    std::fabs(bot->v.origin.z - destination->v.origin.z) < 96.0f;
+                const bool platformStopped = platform->v.velocity.Length() < 5.0f;
+
+                if (aboard) {
+                    if ((arrived && platformStopped) ||
+                        now > state.elevatorWaitUntil + 12.0f) {
+                        state.elevatorPlatform = nullptr;
+                        state.elevatorWaitUntil = 0.0f;
+                        return false;
+                    }
+                    // Let the engine carry the bot. Do not feed forward input
+                    // while the platform is moving or waiting at a stop.
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                    buttons = 0;
+                    return true;
+                }
+
+                // Give the activated lift time to reach this floor before
+                // trying to board it. A moving platform is not a walk target.
+                if (now < state.elevatorWaitUntil) {
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                    buttons = 0;
+                    return true;
+                }
+
+                const float platformTop = platform->v.origin.z + platform->v.maxs.z;
+                if (std::fabs(platformTop - bot->v.origin.z) <= 48.0f) {
+                    const Vector center = platform->v.origin +
+                        (platform->v.mins + platform->v.maxs) * 0.5f;
+                    Vector route = center - bot->v.origin;
+                    route.z = 0.0f;
+                    const float distance = route.Length();
+                    if (distance <= 20.0f) {
+                        forwardMove = 0.0f;
+                        sideMove = 0.0f;
+                        buttons = 0;
+                        return true;
+                    }
+
+                    const float desiredYaw = std::atan2(route.y, route.x) *
+                        57.29577951f;
+                    viewAngles.x = 0.0f;
+                    viewAngles.y = desiredYaw;
+                    viewAngles.z = 0.0f;
+                    state.yaw = desiredYaw;
+                    bool blocked = false;
+                    bool safeFloor = false;
+                    // Probe the approach while still some distance away. Once
+                    // close, do not treat the platform's own side as a wall:
+                    // the bot must be allowed to step onto its surface.
+                    if (distance > 120.0f)
+                        TraceForwardAndFloor(bot, desiredYaw, blocked, safeFloor);
+                    if (blocked || (distance > 120.0f && !safeFloor)) {
+                        forwardMove = 0.0f;
+                        sideMove = 0.0f;
+                    } else {
+                        forwardMove = ClampFloat(distance * 0.72f, 70.0f, 180.0f);
+                        sideMove = 0.0f;
+                    }
+                    buttons = 0;
+                    return true;
+                }
+
+                if (now <= state.elevatorWaitUntil + 8.0f) {
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                    buttons = 0;
+                    return true;
+                }
+                state.elevatorPlatform = nullptr;
+                state.elevatorWaitUntil = 0.0f;
+                state.nextElevatorScan = now + 2.0f;
+                return false;
+            } else if (now < state.elevatorWaitUntil) {
+                // A vertical door is not a rideable platform; wait for it to
+                // open, then let normal navigation continue through it.
+                forwardMove = 0.0f;
+                sideMove = 0.0f;
+                buttons = 0;
+                return true;
+            } else {
+                state.elevatorPlatform = nullptr;
+                state.elevatorWaitUntil = 0.0f;
+                state.nextElevatorScan = now + 2.0f;
+                return false;
+            }
+        }
+    }
+
     // Once a lift control has been pressed, remain nearby long enough for the
     // platform to arrive even if the upstairs target is temporarily occluded.
     if (now < state.elevatorWaitUntil) {
@@ -4056,9 +4440,7 @@ void ThinkBot(BotState& state, float now) {
         return;
     }
     if (!bot->pvPrivateData) {
-        // A fake client's private player object can be temporarily unavailable
-        // while Featureful completes a respawn. Keep its BotState attached;
-        // dropping it here would make the quota manager create a duplicate.
+        // Keep the BotState attached while Featureful completes a FakeClient respawn.
         state.nextThink = now + BOT_THINK_INTERVAL;
         return;
     }
@@ -4077,10 +4459,14 @@ void ThinkBot(BotState& state, float now) {
         return;
     }
 
+    // Fake clients advance their native player animation state through
+    // RunPlayerMove. A 10 Hz command cadence makes locomotion and action
+    // sequences visibly stutter, so drive movement at 20 Hz with matching
+    // command time steps.
     const float elapsed = state.lastThinkTime >= 0.0f
-        ? ClampFloat(now - state.lastThinkTime, 0.001f, 0.100f) : BOT_THINK_INTERVAL;
+        ? ClampFloat(now - state.lastThinkTime, 0.001f, 0.050f) : BOT_THINK_INTERVAL;
     const unsigned char moveMsec = static_cast<unsigned char>(
-        ClampInt(static_cast<int>(elapsed * 1000.0f + 0.5f), 1, 100));
+        ClampInt(static_cast<int>(elapsed * 1000.0f + 0.5f), 1, 50));
     state.lastThinkTime = now;
 
     if (!player->IsFullyAlive()) {
@@ -4238,9 +4624,10 @@ void ThinkBot(BotState& state, float now) {
         }
     }
 
-    // Threat response overrides ordinary combat immediately. A rocket or
-    // fast-moving physics barrel is more urgent than dealing damage.
-    const bool hazardAction = !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder &&
+    // Threat response overrides combat, pickup pursuit, elevator approach,
+    // and ladder traversal immediately. A rocket or fast-moving physics
+    // barrel is more urgent than any planned movement or damage output.
+    const bool hazardAction =
         UpdateHazardResponse(state, player, now, forwardMove, sideMove, buttons, viewAngles);
     const bool crowbarAction = !state.portalStage && !pursuingPickup &&
         !pursuingElevator && !pursuingNearbyLadder && !hazardAction &&
@@ -4308,8 +4695,13 @@ void ThinkBot(BotState& state, float now) {
             bool stairFloor = false;
             float stairRise = 0.0f;
             TraceForwardAndFloor(bot, movementYaw, stairBlocked, stairFloor, &stairRise);
-            if (!stairBlocked && stairFloor && stairRise > 5.0f)
+            if (!stairBlocked && stairFloor && stairRise > 5.0f &&
+                now >= state.nextObstacleJump) {
                 buttons |= IN_JUMP;
+                // Send a jump edge instead of holding IN_JUMP across every
+                // server think while the same stair lip remains in the probe.
+                state.nextObstacleJump = now + 0.24f;
+            }
         }
     }
 
@@ -4463,12 +4855,21 @@ void ThinkBot(BotState& state, float now) {
         state.chatCommandMode &= ~32; // one jump pulse, not a multi-second held jump
     }
 
+    // Keep Co-op bots from collapsing into the same position while following
+    // the same human route. Explicit hold orders still take precedence.
+    if (movementOrder != 1)
+        ApplyBotSeparation(state, forwardMove, sideMove, viewAngles);
+
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
     g_engfuncs.pfnRunPlayerMove(bot, angles,
         ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
         0.0f, buttons, 0, moveMsec);
 
+    // RunPlayerMove executes Featureful's normal player PreThink/PostThink
+    // path. Let that state machine own locomotion, jump, crouch and weapon
+    // activities; forcing PLAYER_IDLE/PLAYER_WALK here interrupts attack,
+    // reload and other one-shot sequences.
     // Keep authoritative server view and body orientation synchronized after
     // RunPlayerMove, which may update edict angles as part of movement.
     bot->v.v_angle = viewAngles;
@@ -4886,15 +5287,25 @@ void GunmodBot_RegisterCommands() {
     CVAR_REGISTER(&gm_bot_panic_fall);
     CVAR_REGISTER(&gm_bot_panic_chance);
     CVAR_REGISTER(&gm_bot_chat_language);
+    CVAR_REGISTER(&gm_bot_separation);
+    CVAR_REGISTER(&gm_bot_separation_distance);
+}
+
+void GunmodBot_CaptureCoopLoadouts() {
+    if (!g_pGameRules || !g_pGameRules->IsCoOp())
+        return;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        edict_t* bot = g_bots[i].entity;
+        if (!IsLiveFakeClient(bot) || !bot->pvPrivateData)
+            continue;
+        CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+        CaptureBotLoadout(i, player);
+    }
 }
 
 void GunmodBot_Think() {
     if (!gpGlobals || !g_engfuncs.pfnRunPlayerMove)
         return;
-
-    // One lightweight VFS filename scan per server/map initialization.
-    ScanBotPlayerModels();
-
 
     const float now = gpGlobals->time;
     // Keep entity cleanup active even when Cbot AI itself is disabled.
@@ -4903,7 +5314,26 @@ void GunmodBot_Think() {
     if (currentMapCrc != g_botDropMapCrc) {
         g_botDropMapCrc = currentMapCrc;
         g_botDropMemory.ResetForMap(currentMapCrc);
+        g_botPlayerModelCount = 0;
+        std::memset(g_botPlayerModels, 0, sizeof(g_botPlayerModels));
+        g_botPlayerModelsScanned = false;
+        g_botPlayerModelsNextScanTime = now;
+        // Some Xash3D transitions retain FakeClients; others recreate them.
+        // Restore retained bots here, while CreateBot handles recreated slots.
+        for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+            edict_t* bot = g_bots[i].entity;
+            if (IsLiveFakeClient(bot) && bot->pvPrivateData) {
+                CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+                RestoreBotLoadout(i, player);
+            }
+        }
     }
+
+    // Scan after the current map's VFS state is established. Empty or early
+    // search results remain retryable and cannot lock every Bot to a fallback.
+    ScanBotPlayerModels();
+    EnsureBotModelsAssigned();
+
     if (g_lastGlobalTime >= 0.0f && now < g_lastGlobalTime) {
         g_nextBotQuotaRetry = now;
         for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
@@ -4945,6 +5375,7 @@ void GunmodBot_Think() {
                 state.nextStrafe = now;
                 state.nextAimJitter = now;
                 state.nextKZStrafe = now;
+                state.nextObstacleJump = now;
                 state.elevatorWaitUntil = 0.0f;
                 state.chatCommandMode = 0;
                 state.chatCommandUntil = 0.0f;

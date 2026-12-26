@@ -35,6 +35,15 @@ constexpr int MAX_GUNMOD_COOP_SHARED_WEAPONS = 64;
 char g_szGunmodCoopSharedWeapons[MAX_GUNMOD_COOP_SHARED_WEAPONS][32] = {};
 int g_iGunmodCoopSharedWeaponCount = 0;
 
+struct GunmodCoopSpawnCollisionState
+{
+    edict_t* playerEdict;
+    int serialNumber;
+    float protectedUntil;
+};
+
+GunmodCoopSpawnCollisionState g_GunmodCoopSpawnCollision[33] = {};
+
 void GunmodCoopRememberWeapon(const char* classname)
 {
     if (!classname || !classname[0])
@@ -340,6 +349,16 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     if (!GunmodCoopCanShare())
         return;
 
+    const int spawnIndex = GunmodCoopPlayerIndex(player);
+    if (spawnIndex > 0 && spawnIndex < (int)ARRAYSIZE(g_GunmodCoopSpawnCollision))
+    {
+        GunmodCoopSpawnCollisionState& collision = g_GunmodCoopSpawnCollision[spawnIndex];
+        collision.playerEdict = player->edict();
+        collision.serialNumber = player->edict()->serialnumber;
+        collision.protectedUntil = GunmodRules_CoopSpawnNoCollisionEnabled()
+            ? gpGlobals->time + 30.0f : gpGlobals->time;
+    }
+
     if (g_bGunmodCoopDistributingPickup)
         return;
 
@@ -384,6 +403,23 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
         g_iGunmodCoopPendingCheckpoint[playerIndex] = 0;
         GunmodCoopApplyCheckpoint(player, checkpointIndex);
     }
+}
+
+// True while this Co-op player is inside the post-spawn collision grace period.
+bool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity)
+{
+    if (!entity || !entity->IsPlayer() || !GunmodCoopCanShare() ||
+        !GunmodRules_CoopSpawnNoCollisionEnabled() || !gpGlobals)
+        return false;
+
+    const int index = ENTINDEX(entity->edict());
+    if (index <= 0 || index >= (int)ARRAYSIZE(g_GunmodCoopSpawnCollision))
+        return false;
+
+    const GunmodCoopSpawnCollisionState& state = g_GunmodCoopSpawnCollision[index];
+    return state.playerEdict == entity->edict() &&
+        state.serialNumber == entity->edict()->serialnumber &&
+        gpGlobals->time < state.protectedUntil;
 }
 
 // Only the first crowbar acquisition is shared. The story unlocks the
@@ -478,6 +514,12 @@ bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
 
 void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
 {
+    if (player)
+    {
+        const int index = GunmodCoopPlayerIndex(player);
+        if (index > 0)
+            g_GunmodCoopSpawnCollision[index].protectedUntil = 0.0f;
+    }
     if (!player || !GunmodCoopCanShare() || !GunmodRules_CoopCheckpointsEnabled())
         return;
 

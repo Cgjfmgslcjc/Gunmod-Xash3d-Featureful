@@ -13,3 +13,6 @@ void GameDLL_ExtensionPlayerRestore(CBasePlayer* player);
 bool GunmodRules_SemClipEnabled();
 bool GunmodRules_CoopNoAngryEnabled();
 bool GunmodRules_CoopCheckpointsEnabled();
+bool GunmodRules_CoopFriendlyFireEnabled();
+bool GunmodRules_CoopSpawnNoCollisionEnabled();
+bool GunmodRules_CoopPlayerNoCollisionEnabled();
