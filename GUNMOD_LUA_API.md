@@ -105,7 +105,9 @@ Entity userdata methods:
 - `GetVelocity()`, `SetVelocity(vector)`, `AddVelocity(vector)`
 - `GetGravity()`, `SetGravity(value)`, `GetFriction()`, `SetFriction(value)`
 - `GetRenderMode()`, `SetRenderMode(value)`, `GetRenderAmount()`, `SetRenderAmount(value)`
-- `GetRenderColor()`, `SetRenderColor(vector)`
+- `GetRenderColor()`, `SetRenderColor(vector)`, `GetRenderFx()`, `SetRenderFx(value)`
+- `GetSequence()`, `SetSequence(value)`, `GetFrame()`, `SetFrame(value)`
+- `GetSkin()`, `SetSkin(value)`, `GetBody()`, `SetBody(value)`, `GetEffects()`, `SetEffects(value)`
 - `GetHealth()`, `SetHealth(value)`, `TakeHealth(amount, healer?, healType?)`, `TakeDamage(amount, damageType?, attacker?, inflictor?)`, `GetMaxHealth()`, `SetMaxHealth(value)`
 - `GetFlags()`, `SetFlags(value)`, `GetNextThink()`, `SetNextThink(gameTime)` (dynamic props/entities)
 - `GetWaterLevel()`, `GetGroundEntity()`
