@@ -16,6 +16,7 @@ namespace
 {
 std::list<GunmodEntityDefinition> g_definitions;
 int g_nextId = 10000;
+bool g_defaultFilesAndLuaLoaded = false;
 
 void SetError(std::string* error, const char* message)
 {
@@ -684,10 +685,13 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath);
 
 extern "C" void GunmodEntityRegistry_LoadDefaultFiles(void)
 {
+    if (g_defaultFilesAndLuaLoaded)
+        return;
+
     GunmodEntityRegistry::LoadDefaultFiles();
 
-    // Lua is optional to data-only entity definitions, but the runtime is
-    // initialized here so script hooks are ready before map entities spawn.
+    // Load the registry and scripts once per server DLL lifetime. Re-reading
+    // CFG/JSON on every map would discard definitions registered by init.lua.
     if (!GunmodLuaRuntime_Initialize())
     {
         ALERT(at_console, "Gunmod Lua runtime unavailable; CFG/JSON entities remain enabled.\\n");
@@ -701,6 +705,7 @@ extern "C" void GunmodEntityRegistry_LoadDefaultFiles(void)
         if (!it->script.empty())
             GunmodLuaRuntime_LoadScript(it->script.c_str());
     }
+    g_defaultFilesAndLuaLoaded = true;
 }
 
 /*
