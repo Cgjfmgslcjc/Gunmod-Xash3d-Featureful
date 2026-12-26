@@ -302,6 +302,8 @@ public:
         MonsterInit();
         GunmodLuaRuntime_CallEntity(m_szDefinition, "spawn", edict(), nullptr, 0.0f, 0);
         GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
+        if (GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think"))
+            pev->nextthink = gpGlobals->time + 0.05f;
     }
 
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
