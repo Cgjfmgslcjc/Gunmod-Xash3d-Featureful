@@ -1942,14 +1942,14 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
         path.find("//") != std::string::npos ||
         path[0] == '/')
     {
-        ALERT(at_console, "[Gunmod Lua] rejected unsafe script path '%s'\\n", relativePath);
+        ALERT(at_console, "[Gunmod Lua] rejected unsafe script path '%s'\n", relativePath);
         return 0;
     }
     if (path.compare(0, 15, "scripts/gunmod/") != 0)
         path = std::string("scripts/gunmod/") + path;
     if (path.size() <= 19 || path.compare(path.size() - 4, 4, ".lua") != 0)
     {
-        ALERT(at_console, "[Gunmod Lua] only .lua scripts may be loaded: '%s'\\n", path.c_str());
+        ALERT(at_console, "[Gunmod Lua] only .lua scripts may be loaded: '%s'\n", path.c_str());
         return 0;
     }
 
@@ -1976,7 +1976,7 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
     {
         FREE_FILE(raw);
         g_loadingScripts.erase(path);
-        ALERT(at_console, "[Gunmod Lua] script exceeds the 1 MiB source limit: %s\\n", path.c_str());
+        ALERT(at_console, "[Gunmod Lua] script exceeds the 1 MiB source limit: %s\n", path.c_str());
         return 0;
     }
 
