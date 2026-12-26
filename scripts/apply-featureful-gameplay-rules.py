@@ -119,8 +119,8 @@ def patch_client(source: str) -> str:
     Gunmod_CompleteTransitionRulesRestore();
 #endif
 """
-    anchor = "\\n}\\n\\n/*\\n================\\nPlayerPreThink"
-    return once(source, anchor, "\\n" + restore + "\\n}\\n\\n/*\\n================\\nPlayerPreThink",
+    anchor = "\n}\n\n/*\n================\nPlayerPreThink"
+    return once(source, anchor, "\n" + restore + "\n}\n\n/*\n================\nPlayerPreThink",
                 "ServerActivate end-of-activation transition-rule restore")
 
 
