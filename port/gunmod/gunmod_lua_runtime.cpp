@@ -1283,6 +1283,13 @@ int TraceHull(lua_State* L)
 
 void AddHook(const std::string& name, const std::string& id, int callback)
 {
+    std::map<std::string, std::vector<LuaHook> >::iterator existing = g_hooks.find(name);
+    if (existing == g_hooks.end() && g_hooks.size() >= 512)
+    {
+        luaL_unref(g_lua, LUA_REGISTRYINDEX, callback);
+        ALERT(at_console, "[Gunmod Lua] hook registry reached its 512-name limit\\n");
+        return;
+    }
     std::vector<LuaHook>& list = g_hooks[name];
     for (std::vector<LuaHook>::iterator it = list.begin(); it != list.end(); ++it)
     {
@@ -1674,10 +1681,16 @@ int CommandRegister(lua_State* L)
         return 2;
     }
 
-    lua_pushvalue(L, 2);
-    const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
     const std::string name = nameValue;
     std::map<std::string, int>::iterator old = g_commands.find(name);
+    if (old == g_commands.end() && g_commands.size() >= 256)
+    {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "Lua command registry reached its 256-command limit");
+        return 2;
+    }
+    lua_pushvalue(L, 2);
+    const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
     if (old != g_commands.end())
         luaL_unref(L, LUA_REGISTRYINDEX, old->second);
 
