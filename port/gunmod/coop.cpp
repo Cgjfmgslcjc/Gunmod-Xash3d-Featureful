@@ -144,7 +144,7 @@ void GunmodCoop_BeginTransitionObserver(CBasePlayer* player)
     player->m_afPhysicsFlags |= PFLAG_OBSERVER;
     player->m_iHideHUD = HIDEHUD_HEALTH | HIDEHUD_FLASHLIGHT | HIDEHUD_WEAPONS;
     player->pev->view_ofs = g_vecZero;
-    player->pev->fixangle = TRUE;
+    player->pev->fixangle = 1;
     player->pev->solid = SOLID_NOT;
     player->pev->takedamage = DAMAGE_NO;
     player->pev->movetype = MOVETYPE_NONE;
