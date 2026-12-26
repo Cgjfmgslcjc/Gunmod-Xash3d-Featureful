@@ -5,6 +5,7 @@
 #include "player.h"
 #include "weapons.h"
 #include "gunmod_entity_registry.h"
+#include "gunmod_lua_runtime.h"
 
 #include <cstring>
 
@@ -54,6 +55,43 @@ public:
             maxs = Vector(definition->maxs[0], definition->maxs[1], definition->maxs[2]);
         }
         UTIL_SetSize(pev, mins, maxs);
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "spawn", edict(), nullptr, 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
+    }
+
+    void Think() override
+    {
+        if (GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think"))
+        {
+            GunmodLuaRuntime_CallEntity(m_szDefinition, "think", edict(), nullptr, 0.0f, 0);
+            pev->nextthink = gpGlobals->time + 0.05f;
+        }
+    }
+
+    void Touch(CBaseEntity* other) override
+    {
+        if (!GunmodLuaRuntime_CallEntity(m_szDefinition, "touch",
+                                         edict(), other ? other->edict() : nullptr, 0.0f, 0))
+            CBaseEntity::Touch(other);
+        GunmodLuaRuntime_EmitHook("OnEntityTouch", edict(),
+                                  other ? other->edict() : nullptr, 0.0f);
+    }
+
+    void Use(CBaseEntity* activator, CBaseEntity* caller, USE_TYPE useType, float value) override
+    {
+        if (!GunmodLuaRuntime_CallEntity(m_szDefinition, "use",
+                                         edict(), activator ? activator->edict() : nullptr,
+                                         value, static_cast<int>(useType)))
+            CBaseEntity::Use(activator, caller, useType, value);
+        GunmodLuaRuntime_EmitHook("OnEntityUse", edict(),
+                                  activator ? activator->edict() : nullptr, value);
+    }
+
+    void UpdateOnRemove() override
+    {
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "remove", edict(), nullptr, 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnEntityRemoved", edict(), nullptr, 0.0f);
+        CBaseEntity::UpdateOnRemove();
     }
 
     bool SetDefinitionName(const char* classname)
@@ -128,6 +166,8 @@ public:
         Precache();
         SET_MODEL(edict(), definition->model.c_str());
         CItem::Spawn();
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "spawn", edict(), nullptr, 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
     }
 
     bool MyTouch(CBasePlayer* player) override
@@ -153,6 +193,8 @@ public:
 
         if (!pickedUp)
             return false;
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "pickup", edict(), player->edict(), 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnPlayerPickup", player->edict(), edict(), 0.0f);
         NotifyPickup(player, pev->classname);
         return true;
     }
@@ -240,6 +282,8 @@ public:
         m_maxHullSize = maxs;
         UTIL_SetSize(pev, mins, maxs);
         MonsterInit();
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "spawn", edict(), nullptr, 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
     }
 
     bool SetDefinitionName(const char* classname)
@@ -339,6 +383,39 @@ public:
         }
         pev->iuser4 = definition->id;
         CConfigurableWeapon::Spawn();
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "spawn", edict(), nullptr, 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
+    }
+
+    void PrimaryAttack() override
+    {
+        if (GunmodLuaRuntime_CallEntity(m_szDefinition, "primary_attack",
+                                        edict(), m_pPlayer ? m_pPlayer->edict() : nullptr,
+                                        0.0f, 0))
+        {
+            GunmodLuaRuntime_EmitHook("OnWeaponFire", edict(),
+                                      m_pPlayer ? m_pPlayer->edict() : nullptr, 0.0f);
+            return;
+        }
+        CConfigurableWeapon::PrimaryAttack();
+    }
+
+    void SecondaryAttack() override
+    {
+        if (GunmodLuaRuntime_CallEntity(m_szDefinition, "secondary_attack",
+                                        edict(), m_pPlayer ? m_pPlayer->edict() : nullptr,
+                                        0.0f, 0))
+            return;
+        CConfigurableWeapon::SecondaryAttack();
+    }
+
+    void Reload() override
+    {
+        if (GunmodLuaRuntime_CallEntity(m_szDefinition, "reload",
+                                        edict(), m_pPlayer ? m_pPlayer->edict() : nullptr,
+                                        0.0f, 0))
+            return;
+        CConfigurableWeapon::Reload();
     }
 
     int ObjectCaps() override
