@@ -86,6 +86,25 @@ threshold, 0.95-second wallrun hang before descent, and 45-unit maximum descent.
 Wallrun contact and movement behavior remain subject to follow-up fixes and
 in-game testing.
 
+## Co-op Cbot spacing and transition equipment
+
+In Co-op, Cbots apply a local separation steering force when they approach
+another live Cbot. This is movement steering rather than a collision dependency,
+so it continues to work when player-player collision is disabled. Explicit
+hold-position orders take precedence.
+
+- `gm_bot_separation 1`: enable automatic Cbot spacing (default).
+- `gm_bot_separation 0`: disable the spacing behavior.
+- `gm_bot_separation_distance 104`: preferred minimum horizontal spacing in
+  world units; runtime values are clamped to 48–192.
+
+When the Co-op transition barrier commits a level change, each Cbot's owned
+weapon classnames, loaded clips, reserve ammo, active weapon, long-jump
+capability, suit/item bits and weapon-hobby preference are snapshotted. The
+snapshot is restored if the engine retains the FakeClient or when the Cbot is
+recreated on the next map. This is server-side and does not change human-player
+inventory handling.
+
 ## Current implementation status
 
 The files currently present in this directory are an incomplete implementation,
