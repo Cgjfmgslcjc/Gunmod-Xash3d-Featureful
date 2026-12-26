@@ -960,10 +960,11 @@ int HookAdd(lua_State* L)
     luaL_checktype(L, 1, LUA_TSTRING);
     luaL_checktype(L, 2, LUA_TSTRING);
     luaL_checktype(L, 3, LUA_TFUNCTION);
+    lua_pushvalue(L, 3);
+    const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
     const std::string name = lua_tostring(L, 1);
     const std::string id = lua_tostring(L, 2);
-    lua_pushvalue(L, 3);
-    AddHook(name, id, luaL_ref(L, LUA_REGISTRYINDEX));
+    AddHook(name, id, callback);
     return 0;
 }
 
@@ -1028,10 +1029,11 @@ int EventAddListener(lua_State* L)
     luaL_checktype(L, 1, LUA_TSTRING);
     luaL_checktype(L, 2, LUA_TSTRING);
     luaL_checktype(L, 3, LUA_TFUNCTION);
+    lua_pushvalue(L, 3);
+    const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
     const std::string name = std::string("event:") + lua_tostring(L, 1);
     const std::string id = lua_tostring(L, 2);
-    lua_pushvalue(L, 3);
-    AddHook(name, id, luaL_ref(L, LUA_REGISTRYINDEX));
+    AddHook(name, id, callback);
     return 0;
 }
 
@@ -1097,7 +1099,7 @@ int TimerCreate(lua_State* L)
     luaL_checktype(L, 2, LUA_TNUMBER);
     luaL_checktype(L, 3, LUA_TNUMBER);
     luaL_checktype(L, 4, LUA_TFUNCTION);
-    const std::string name = lua_tostring(L, 1);
+    const char* nameValue = lua_tostring(L, 1);
     const float delay = std::max(0.01f, static_cast<float>(lua_tonumber(L, 2)));
     const int repetitions = static_cast<int>(lua_tointeger(L, 3));
     if (repetitions < 0)
@@ -1106,6 +1108,9 @@ int TimerCreate(lua_State* L)
         lua_pushstring(L, "timer repetitions cannot be negative");
         return 2;
     }
+    lua_pushvalue(L, 4);
+    const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
+    const std::string name = nameValue;
 
     std::map<std::string, LuaTimer>::iterator old = g_timers.find(name);
     if (old != g_timers.end())
@@ -1114,10 +1119,9 @@ int TimerCreate(lua_State* L)
         g_timers.erase(old);
     }
 
-    lua_pushvalue(L, 4);
     LuaTimer timer;
     timer.name = name;
-    timer.callback = luaL_ref(L, LUA_REGISTRYINDEX);
+    timer.callback = callback;
     timer.interval = delay;
     timer.nextTime = gpGlobals ? gpGlobals->time + delay : delay;
     timer.remaining = repetitions;
@@ -1131,11 +1135,12 @@ int TimerSimple(lua_State* L)
     luaL_checktype(L, 1, LUA_TNUMBER);
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const float delay = std::max(0.01f, static_cast<float>(lua_tonumber(L, 1)));
-    const std::string name = std::string("__simple_") + std::to_string(++g_simpleTimerId);
     lua_pushvalue(L, 2);
+    const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
+    const std::string name = std::string("__simple_") + std::to_string(++g_simpleTimerId);
     LuaTimer timer;
     timer.name = name;
-    timer.callback = luaL_ref(L, LUA_REGISTRYINDEX);
+    timer.callback = callback;
     timer.interval = delay;
     timer.nextTime = gpGlobals ? gpGlobals->time + delay : delay;
     timer.remaining = 1;
@@ -1234,26 +1239,28 @@ int CommandRegister(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TSTRING);
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    const std::string name = lua_tostring(L, 1);
-    if (name.compare(0, 3, "gm_") != 0 && name.compare(0, 7, "gunmod_") != 0)
+    const char* nameValue = lua_tostring(L, 1);
+    if (std::strncmp(nameValue, "gm_", 3) != 0 && std::strncmp(nameValue, "gunmod_", 7) != 0)
     {
         lua_pushboolean(L, 0);
         lua_pushstring(L, "Lua commands must start with gm_ or gunmod_");
         return 2;
     }
-    if (name.find_first_of(" \t\r\n;") != std::string::npos)
+    if (std::strpbrk(nameValue, " \t\r\n;") != nullptr)
     {
         lua_pushboolean(L, 0);
         lua_pushstring(L, "invalid console command name");
         return 2;
     }
 
+    lua_pushvalue(L, 2);
+    const int callback = luaL_ref(L, LUA_REGISTRYINDEX);
+    const std::string name = nameValue;
     std::map<std::string, int>::iterator old = g_commands.find(name);
     if (old != g_commands.end())
         luaL_unref(L, LUA_REGISTRYINDEX, old->second);
 
-    lua_pushvalue(L, 2);
-    g_commands[name] = luaL_ref(L, LUA_REGISTRYINDEX);
+    g_commands[name] = callback;
     if (g_engfuncs.pfnAddServerCommand)
         g_engfuncs.pfnAddServerCommand(name.c_str(), GunmodLua_CommandDispatch);
     lua_pushboolean(L, 1);
