@@ -1287,7 +1287,7 @@ void AddHook(const std::string& name, const std::string& id, int callback)
     if (existing == g_hooks.end() && g_hooks.size() >= 512)
     {
         luaL_unref(g_lua, LUA_REGISTRYINDEX, callback);
-        ALERT(at_console, "[Gunmod Lua] hook registry reached its 512-name limit\\n");
+        ALERT(at_console, "[Gunmod Lua] hook registry reached its 512-name limit\n");
         return;
     }
     std::vector<LuaHook>& list = g_hooks[name];
