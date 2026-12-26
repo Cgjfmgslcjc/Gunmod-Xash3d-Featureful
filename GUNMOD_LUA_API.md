@@ -95,7 +95,7 @@ Static functions:
 Entity userdata methods:
 
 - `IsValid()`, `GetIndex()`, `GetClassname()`
-- `GetModel()`, `SetModel(path)`
+- `GetModel()`, `SetModel(path)` (the model must already be precached)
 - `GetOrigin()`, `SetOrigin(vector)`
 - `GetAngles()`, `SetAngles(vector)`
 - `GetVelocity()`, `SetVelocity(vector)`, `AddVelocity(vector)`
@@ -190,9 +190,9 @@ A repetition count of `0` repeats indefinitely. Timers are cleared when the map 
 
 ### Command, Config, Resource and Game
 
-- `Command.Register(name, function(args, rawArgs) ... end)` registers a server console command.
+- `Command.Register(name, function(args, rawArgs) ... end)` registers a server console command. Lua command names must start with `gm_` or `gunmod_` to avoid replacing built-in engine commands.
 - `Config.Get(cvarName)`, `Config.GetNumber(cvarName)`, `Config.Set(cvarName, value)` access existing engine CVars.
-- `Resource.PrecacheModel(path)`, `Resource.PrecacheSound(path)` use the engine precache system.
+- `Resource.PrecacheModel(path)`, `Resource.PrecacheSound(path)` use the engine precache system. Call them during `OnMapPrecache` or script initialization before map entities are spawned.
 - `Game.GetMapName()`, `Game.GetTime()`, `Game.GetMaxPlayers()`, `Game.IsDedicated()`.
 
 ## Physics
