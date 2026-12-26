@@ -727,7 +727,8 @@ def main() -> int:
         "PlayerTakeHealth", "PlayerTakeArmor", "EntityTakeHealth", "EntityTakeDamage",
         "PlayerGetButtonsPressed", "PlayerGetMaxArmor", "PlayerSetMaxArmor",
         "PlayerGiveAmmo", "WeaponSetClip", "WeaponGetPlayer", "WeaponGetMaxClip",
-        "WeaponGetPrimaryAmmoName", "WeaponGetSlot", "WeaponFireBullets",
+        "WeaponGetPrimaryAmmoName", "WeaponGetSlot", "WeaponSendAnimation",
+        "WeaponGetTimeWeaponIdle", "WeaponFireBullets",
         "GunmodLuaRuntime_OnMapPrecache", "OnMapStart", "OnMapEnd",
     ):
         if token not in lua_runtime:
