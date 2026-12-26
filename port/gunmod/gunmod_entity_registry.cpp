@@ -679,9 +679,28 @@ void GunmodEntityRegistry::LoadDefaultFiles()
  * map entity parsing begins. Kept as a narrow bridge so the upstream adapter
  * does not need to include Gunmod registry implementation details.
  */
+extern "C" int GunmodLuaRuntime_Initialize(void);
+extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath);
+
 extern "C" void GunmodEntityRegistry_LoadDefaultFiles(void)
 {
     GunmodEntityRegistry::LoadDefaultFiles();
+
+    // Lua is optional to data-only entity definitions, but the runtime is
+    // initialized here so script hooks are ready before map entities spawn.
+    if (!GunmodLuaRuntime_Initialize())
+    {
+        ALERT(at_console, "Gunmod Lua runtime unavailable; CFG/JSON entities remain enabled.\\n");
+        return;
+    }
+
+    GunmodLuaRuntime_LoadScript("init.lua");
+    for (std::list<GunmodEntityDefinition>::const_iterator it = g_definitions.begin();
+         it != g_definitions.end(); ++it)
+    {
+        if (!it->script.empty())
+            GunmodLuaRuntime_LoadScript(it->script.c_str());
+    }
 }
 
 /*
