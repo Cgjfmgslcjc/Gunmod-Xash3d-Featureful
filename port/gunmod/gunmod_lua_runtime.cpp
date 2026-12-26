@@ -227,17 +227,26 @@ void PushVector(lua_State* L, const Vector& value)
 
 int LuaPrint(lua_State* L)
 {
-    std::string line;
+    char line[2048] = {};
+    size_t used = 0;
     const int count = lua_gettop(L);
-    for (int i = 1; i <= count; ++i)
+    for (int i = 1; i <= count && used + 2 < sizeof(line); ++i)
     {
-        if (i > 1) line += "\t";
+        if (i > 1) line[used++] = '\\t';
         size_t length = 0;
-        const char* text = luaL_tolstring(L, i, &length);
-        if (text) line.append(text, length);
-        lua_pop(L, 1);
+        const char* text = lua_tolstring(L, i, &length);
+        if (!text)
+        {
+            text = lua_typename(L, lua_type(L, i));
+            length = std::strlen(text);
+        }
+        const size_t available = sizeof(line) - used - 1;
+        const size_t copyLength = length < available ? length : available;
+        std::memcpy(line + used, text, copyLength);
+        used += copyLength;
     }
-    ALERT(at_console, "[Gunmod Lua] %s\n", line.c_str());
+    line[used] = '\\0';
+    ALERT(at_console, "[Gunmod Lua] %s\\n", line);
     return 0;
 }
 
@@ -603,7 +612,11 @@ int RegisterDefinition(lua_State* L, const char* forcedType)
     if (forcedType)
     {
         if (!definition.type.empty() && definition.type != forcedType)
-            return luaL_error(L, "definition type does not match registration module");
+        {
+            lua_pushboolean(L, 0);
+            lua_pushstring(L, "definition type does not match registration module");
+            return 2;
+        }
         definition.type = forcedType;
     }
 
@@ -659,8 +672,9 @@ int WeaponRegister(lua_State* L) { return RegisterDefinition(L, "weapon"); }
 
 int RegisterBehavior(lua_State* L)
 {
-    const char* classname = luaL_checkstring(L, 1);
+    luaL_checktype(L, 1, LUA_TSTRING);
     luaL_checktype(L, 2, LUA_TTABLE);
+    const char* classname = lua_tostring(L, 1);
     lua_pushvalue(L, 2);
     const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
 
@@ -908,9 +922,11 @@ void AddHook(const std::string& name, const std::string& id, int callback)
 
 int HookAdd(lua_State* L)
 {
-    const std::string name = luaL_checkstring(L, 1);
-    const std::string id = luaL_checkstring(L, 2);
+    luaL_checktype(L, 1, LUA_TSTRING);
+    luaL_checktype(L, 2, LUA_TSTRING);
     luaL_checktype(L, 3, LUA_TFUNCTION);
+    const std::string name = lua_tostring(L, 1);
+    const std::string id = lua_tostring(L, 2);
     lua_pushvalue(L, 3);
     AddHook(name, id, luaL_ref(L, LUA_REGISTRYINDEX));
     return 0;
@@ -918,8 +934,10 @@ int HookAdd(lua_State* L)
 
 int HookRemove(lua_State* L)
 {
-    const std::string name = luaL_checkstring(L, 1);
-    const std::string id = luaL_checkstring(L, 2);
+    luaL_checktype(L, 1, LUA_TSTRING);
+    luaL_checktype(L, 2, LUA_TSTRING);
+    const std::string name = lua_tostring(L, 1);
+    const std::string id = lua_tostring(L, 2);
     std::map<std::string, std::vector<LuaHook> >::iterator found = g_hooks.find(name);
     if (found == g_hooks.end()) return 0;
     std::vector<LuaHook>& list = found->second;
@@ -937,7 +955,8 @@ int HookRemove(lua_State* L)
 
 int HookRun(lua_State* L)
 {
-    const std::string name = luaL_checkstring(L, 1);
+    luaL_checktype(L, 1, LUA_TSTRING);
+    const std::string name = lua_tostring(L, 1);
     std::map<std::string, std::vector<LuaHook> >::iterator found = g_hooks.find(name);
     if (found == g_hooks.end())
     {
@@ -971,9 +990,11 @@ int HookRun(lua_State* L)
 
 int EventAddListener(lua_State* L)
 {
-    const std::string name = std::string("event:") + luaL_checkstring(L, 1);
-    const std::string id = luaL_checkstring(L, 2);
+    luaL_checktype(L, 1, LUA_TSTRING);
+    luaL_checktype(L, 2, LUA_TSTRING);
     luaL_checktype(L, 3, LUA_TFUNCTION);
+    const std::string name = std::string("event:") + lua_tostring(L, 1);
+    const std::string id = lua_tostring(L, 2);
     lua_pushvalue(L, 3);
     AddHook(name, id, luaL_ref(L, LUA_REGISTRYINDEX));
     return 0;
@@ -981,8 +1002,10 @@ int EventAddListener(lua_State* L)
 
 int EventRemoveListener(lua_State* L)
 {
-    const std::string name = std::string("event:") + luaL_checkstring(L, 1);
-    const std::string id = luaL_checkstring(L, 2);
+    luaL_checktype(L, 1, LUA_TSTRING);
+    luaL_checktype(L, 2, LUA_TSTRING);
+    const std::string name = std::string("event:") + lua_tostring(L, 1);
+    const std::string id = lua_tostring(L, 2);
     std::map<std::string, std::vector<LuaHook> >::iterator found = g_hooks.find(name);
     if (found == g_hooks.end()) return 0;
     std::vector<LuaHook>& list = found->second;
@@ -1000,7 +1023,8 @@ int EventRemoveListener(lua_State* L)
 
 int EventEmit(lua_State* L)
 {
-    const std::string name = std::string("event:") + luaL_checkstring(L, 1);
+    luaL_checktype(L, 1, LUA_TSTRING);
+    const std::string name = std::string("event:") + lua_tostring(L, 1);
     std::map<std::string, std::vector<LuaHook> >::iterator found = g_hooks.find(name);
     if (found == g_hooks.end()) return 0;
     std::vector<int> callbacks;
@@ -1021,7 +1045,8 @@ int EventEmit(lua_State* L)
 
 int TimerRemove(lua_State* L)
 {
-    const std::string name = luaL_checkstring(L, 1);
+    luaL_checktype(L, 1, LUA_TSTRING);
+    const std::string name = lua_tostring(L, 1);
     std::map<std::string, LuaTimer>::iterator found = g_timers.find(name);
     if (found != g_timers.end())
     {
@@ -1033,12 +1058,19 @@ int TimerRemove(lua_State* L)
 
 int TimerCreate(lua_State* L)
 {
-    const std::string name = luaL_checkstring(L, 1);
-    const float delay = std::max(0.01f, static_cast<float>(luaL_checknumber(L, 2)));
-    const int repetitions = static_cast<int>(luaL_checkinteger(L, 3));
-    if (repetitions < 0)
-        return luaL_error(L, "timer repetitions cannot be negative");
+    luaL_checktype(L, 1, LUA_TSTRING);
+    luaL_checktype(L, 2, LUA_TNUMBER);
+    luaL_checktype(L, 3, LUA_TNUMBER);
     luaL_checktype(L, 4, LUA_TFUNCTION);
+    const std::string name = lua_tostring(L, 1);
+    const float delay = std::max(0.01f, static_cast<float>(lua_tonumber(L, 2)));
+    const int repetitions = static_cast<int>(lua_tointeger(L, 3));
+    if (repetitions < 0)
+    {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "timer repetitions cannot be negative");
+        return 2;
+    }
 
     std::map<std::string, LuaTimer>::iterator old = g_timers.find(name);
     if (old != g_timers.end())
@@ -1055,13 +1087,15 @@ int TimerCreate(lua_State* L)
     timer.nextTime = gpGlobals ? gpGlobals->time + delay : delay;
     timer.remaining = repetitions;
     g_timers[name] = timer;
-    return 0;
+    lua_pushboolean(L, 1);
+    return 1;
 }
 
 int TimerSimple(lua_State* L)
 {
-    const float delay = std::max(0.01f, static_cast<float>(luaL_checknumber(L, 1)));
+    luaL_checktype(L, 1, LUA_TNUMBER);
     luaL_checktype(L, 2, LUA_TFUNCTION);
+    const float delay = std::max(0.01f, static_cast<float>(lua_tonumber(L, 1)));
     const std::string name = std::string("__simple_") + std::to_string(++g_simpleTimerId);
     lua_pushvalue(L, 2);
     LuaTimer timer;
@@ -1163,12 +1197,21 @@ void GunmodLua_CommandDispatch(void)
 
 int CommandRegister(lua_State* L)
 {
-    const std::string name = luaL_checkstring(L, 1);
+    luaL_checktype(L, 1, LUA_TSTRING);
     luaL_checktype(L, 2, LUA_TFUNCTION);
+    const std::string name = lua_tostring(L, 1);
     if (name.compare(0, 3, "gm_") != 0 && name.compare(0, 7, "gunmod_") != 0)
-        return luaL_error(L, "Lua commands must start with gm_ or gunmod_");
+    {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "Lua commands must start with gm_ or gunmod_");
+        return 2;
+    }
     if (name.find_first_of(" \t\r\n;") != std::string::npos)
-        return luaL_error(L, "invalid console command name");
+    {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "invalid console command name");
+        return 2;
+    }
 
     std::map<std::string, int>::iterator old = g_commands.find(name);
     if (old != g_commands.end())
@@ -1177,8 +1220,9 @@ int CommandRegister(lua_State* L)
     lua_pushvalue(L, 2);
     g_commands[name] = luaL_ref(L, LUA_REGISTRYINDEX);
     if (g_engfuncs.pfnAddServerCommand)
-        g_engfuncs.pfnAddServerCommand(const_cast<char*>(name.c_str()), GunmodLua_CommandDispatch);
-    return 0;
+        g_engfuncs.pfnAddServerCommand(name.c_str(), GunmodLua_CommandDispatch);
+    lua_pushboolean(L, 1);
+    return 1;
 }
 
 int PhysicsIsAvailable(lua_State* L)
