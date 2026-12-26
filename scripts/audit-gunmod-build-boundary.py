@@ -10,7 +10,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_replay.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -467,6 +467,15 @@ def main() -> int:
     ):
         if token not in rules:
             failures.append(f"Server-authoritative HUD colorful implementation is missing: {token}")
+
+    replay_hook = (ROOT / "scripts" / "apply-featureful-bot-ai.py").read_text(encoding="utf-8")
+    for token in ("GunmodReplay_RecordFrame();", "GunmodReplay_RegisterCommands();"):
+        if token not in replay_hook:
+            failures.append(f"GameDLL replay lifecycle hook is missing: {token}")
+    replay_source = (GUNMOD / "gunmod_replay.cpp").read_text(encoding="utf-8")
+    for token in ('"GMR\\0"', '"FRAM"', '"MAP "', '"END!"', "pfnPEntityOfEntIndex", "serialnumber", "gpGlobals->time", "gpGlobals->frametime"):
+        if token not in replay_source:
+            failures.append(f"Binary frame recorder is missing: {token}")
 
     if "if(NOT TARGET server)" not in text:
         failures.append("CMake does not fail when the server target is absent")

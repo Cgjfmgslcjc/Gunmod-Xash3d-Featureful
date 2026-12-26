@@ -19,6 +19,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/ar2.cpp"
         "${_gunmod_root}/big_cock.cpp"
         "${_gunmod_root}/gunmod_rules.cpp"
+        "${_gunmod_root}/gunmod_replay.cpp"
         "${_gunmod_root}/coop.cpp"
         "${_gunmod_root}/coop_checkpoint_state.cpp"
         "${_gunmod_root}/prop.cpp"

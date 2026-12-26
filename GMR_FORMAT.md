@@ -1,0 +1,119 @@
+# Gunmod Replay (GMR)
+
+## Architecture
+
+The GameDLL recorder writes a frame-indexed binary state stream. It does not
+capture pixels and does not run a second simulation. The Launcher-side exporter
+will consume the stream and render each output frame through a separate
+Xash3D-derived replay renderer.
+
+The recorder is server-only. It does not add translation units, headers,
+definitions, or runtime hooks to libclient_android_arm64.so, and it does not
+modify either upstream submodule. The Android build's temporary Featureful
+adapter calls the recorder from the server GameDLL's existing StartFrame()
+lifecycle hook and restores the SDK worktree after compilation.
+
+## Current recorder controls
+
+Run these commands in the server console:
+
+- gmr_record_start [name]: create recordings/<name>.gmr below the active game
+  directory and begin recording.
+- gmr_record_stop: close the file and write the terminal chunk.
+- gmr_record_status: print the current recording state and counters.
+
+On Android, the active game directory is expected to resolve to the Xash data
+directory (for example /storage/emulated/0/xash/valve), producing files under
+/storage/emulated/0/xash/valve/recordings/.
+
+## GMR version 1 binary layout
+
+All integers and IEEE-754 floats are little-endian. Strings are encoded as an
+unsigned 16-bit byte length followed by UTF-8 bytes. No C/C++ structure is
+written directly; fields are serialized individually, so pointer values and
+compiler padding never enter the file.
+
+### File header
+
+| Field | Type | Meaning |
+|---|---:|---|
+| Magic | 4 bytes | GMR followed by a zero byte |
+| Version | u16 | 1 |
+| Flags | u16 | Reserved, currently 0 |
+| Endian marker | u32 | 0x01020304 |
+| Reserved | u32 | 0 |
+| Initial map | string | Map active when recording began |
+
+### Frame chunk
+
+Every server GameDLL StartFrame callback is recorded; there is no periodic
+sampling.
+
+| Field | Type | Meaning |
+|---|---:|---|
+| Chunk | 4 bytes | FRAM |
+| Frame index | u64 | Zero-based, contiguous frame number |
+| Server time | f32 | gpGlobals->time |
+| Frame time | f32 | gpGlobals->frametime |
+| Entity count | u32 | Number of active edicts in this frame |
+| Entity records | variable | One record for every non-free edict |
+
+Each entity record contains, in order:
+
+1. Entity index and edict serial number (u32 each).
+2. Classname, global name, model, viewmodel, weaponmodel, team, target,
+   targetname, netname, message, and four noise strings.
+3. Integer state: model index, fix-angle, movement/solid types, skin/body,
+   effects, sequence/gait sequence, render mode/effect, death state, weapon
+   bits, spawn flags, entity flags, colormap, water state, buttons, impulse,
+   player class, weapon animation, duck/step state, game state, old buttons,
+   group info, and four user integers.
+4. Vectors: origin, old origin, velocity, base velocity, client base velocity,
+   move direction, angles, angular velocity, punch angle, view angle, parametric
+   end/start positions, absolute/local bounds, size, view offset, render color,
+   and four user vectors.
+5. Scalar floats: parametric timing, ideal pitch/yaw and speeds, local/think
+   times, gravity/friction, animation frame/time/rate, scale/render amount,
+   health/frags/damageability, max health/teleport/armor, damage accumulators,
+   movement speed, suit timers, max speed/FOV/fall velocity, and four user floats.
+6. Four animation controller bytes and two blending bytes.
+7. Ten entity references (index + serial pair): chain, damage inflictor, enemy,
+   aiment, owner, ground entity, and four user entity references. Null or
+   invalid references use 0xffffffff for both values.
+
+The full active entity set is written on every frame. An entity's absence from
+the next frame represents its removal; a new index/serial pair represents a
+new entity lifetime. The pair prevents edict-slot reuse from confusing replay.
+
+### Map and end chunks
+
+- MAP + length-prefixed map name: marks a map transition within a recording.
+- END! + u64 total frame count: marks a cleanly closed recording.
+
+A file without END! is an interrupted recording. A future reader can still
+scan complete FRAM chunks up to the last complete chunk.
+
+## Fidelity boundary
+
+Version 1 records server edict state and the animation/render fields exposed
+through entvars_t. It does not yet claim pixel-identical reconstruction of
+client-only viewmodel prediction, client HUD, client-side particles, or all
+transient sound/decal/light events. Those require explicit event capture and
+client presentation metadata in later format revisions. The format version
+and chunk model leave room for those additions without storing screen pixels.
+
+## Planned follow-on modules
+
+1. Event capture: sound, playback events, decals, dynamic lights, particles,
+   weapon events, and client presentation events.
+2. Replay controller: seekable frame reader, map/resource validation, stable
+   entity identity, and direct state application without rerunning Bot AI or
+   physics.
+3. Replay renderer: isolate reusable Xash3D BSP, studio model, sprite, texture,
+   and lighting code behind a headless/offscreen frame interface.
+4. Launcher exporter: render fixed-rate output frames, encode H.264/AAC, and
+   mux MP4. Export frame rate is independent of the recorded game's display FPS.
+
+The Xash3D-derived renderer must be audited for its actual source-file
+dependencies and license notices before being redistributed. The GameDLL SDK
+and engine source trees remain pinned and unmodified.

@@ -9,10 +9,12 @@ GAME_INCLUDE_ANCHOR = '#include "ai_debug.h"'
 
 CLIENT_DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
 namespace GunmodBot { void GunmodBot_Think(); }
+void GunmodReplay_RecordFrame();
 #endif
 """
 GAME_DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
 namespace GunmodBot { void GunmodBot_RegisterCommands(); }
+void GunmodReplay_RegisterCommands();
 #endif
 """
 
@@ -58,12 +60,14 @@ def hook_function(source: str, signature: str, call: str, label: str) -> str:
 def transform_client(source: str) -> str:
     source = insert_once(source, CLIENT_INCLUDE_ANCHOR, CLIENT_DECLARATION,
                          "GunmodBot_Think();", "client.cpp")
-    return hook_function(source, "void StartFrame()", "GunmodBot::GunmodBot_Think();", "StartFrame")
+    source = hook_function(source, "void StartFrame()", "GunmodBot::GunmodBot_Think();", "StartFrame")
+    return hook_function(source, "void StartFrame()", "GunmodReplay_RecordFrame();", "StartFrame")
 
 def transform_game(source: str) -> str:
     source = insert_once(source, GAME_INCLUDE_ANCHOR, GAME_DECLARATION,
                          "GunmodBot_RegisterCommands();", "game.cpp")
-    return hook_function(source, "void GameDLLInit()", "GunmodBot::GunmodBot_RegisterCommands();", "GameDLLInit")
+    source = hook_function(source, "void GameDLLInit()", "GunmodBot::GunmodBot_RegisterCommands();", "GameDLLInit")
+    return hook_function(source, "void GameDLLInit()", "GunmodReplay_RegisterCommands();", "GameDLLInit")
 
 def main() -> int:
     parser = argparse.ArgumentParser()
