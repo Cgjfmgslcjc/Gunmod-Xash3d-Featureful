@@ -99,7 +99,7 @@ public:
         if (!definition || definition->type != "item" ||
             definition->itemEffect != "health" || !definition->hasPickupHealth ||
             definition->pickupHealth <= 0.0f || definition->model.empty()) {
-            ALERT(at_console, "Gunmod item: invalid health pickup definition '%s'\\n", m_szDefinition);
+            ALERT(at_console, "Gunmod item: invalid health pickup definition '%s'\n", m_szDefinition);
             UTIL_Remove(this);
             return;
         }
