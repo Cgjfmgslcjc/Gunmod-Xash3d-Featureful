@@ -143,7 +143,11 @@ void CChangeLevel::CoopBarrierThink( void )
 		m_flGunmodCoopNextUpdate = gpGlobals->time + 0.5f;
 	}
 
-	if( totalPlayers > 0 && readyPlayers >= totalPlayers )
+	// Only three fifths of connected human players must reach the
+	// transition volume (or already be in the transition observer state).
+	// FakeClients are excluded by GunmodCoop_IsHumanClient above.
+	const int requiredPlayers = (totalPlayers * 3 + 4) / 5;
+	if( totalPlayers > 0 && readyPlayers >= requiredPlayers )
 	{
 		char forcedMap[32] = {};
 		const bool forcedByAdmin = GunmodCoop_GetForcedNextMap( forcedMap, sizeof(forcedMap) );
