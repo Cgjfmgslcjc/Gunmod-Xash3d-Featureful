@@ -222,6 +222,10 @@ def main() -> int:
     for token in ("LoadCFG", "LoadJSON", "FindById", "duplicate entity classname", "duplicate entity id", "LOAD_FILE_FOR_ME", "FREE_FILE"):
         if token not in dynamic_registry:
             failures.append(f"Dynamic entity registry/parser is missing: {token}")
+    for token in ("duplicate JSON entity property", "duplicate CFG entity property",
+                  "CFG classname is declared after 'entity' and cannot be overridden in its block"):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic entity parser strictness check is missing: {token}")
     for token in ("gunmod_script_entity", "gm_classname", "GunmodEntityRegistry::Find", "pev->iuser4 = definition->id"):
         if token not in dynamic_factory:
             failures.append(f"Generic server-side dynamic entity factory is missing: {token}")
