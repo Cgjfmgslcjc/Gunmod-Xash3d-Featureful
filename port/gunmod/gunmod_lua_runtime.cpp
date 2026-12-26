@@ -782,23 +782,38 @@ void RawGetDefinitionField(lua_State* L, int tableIndex, int fieldRef)
     lua_rawget(L, tableIndex);
 }
 
-void ReadDefinitionString(lua_State* L, int tableIndex, int fieldRef, std::string& output)
+bool ReadDefinitionString(lua_State* L, int tableIndex, int fieldRef,
+                         std::string& output)
 {
     RawGetDefinitionField(L, tableIndex, fieldRef);
-    if (lua_isstring(L, -1)) output = lua_tostring(L, -1);
+    const int type = lua_type(L, -1);
+    if (type == LUA_TSTRING)
+        output = lua_tostring(L, -1);
     lua_pop(L, 1);
+    return type == LUA_TNIL || type == LUA_TSTRING;
 }
 
-void ReadDefinitionNumber(lua_State* L, int tableIndex, int fieldRef,
+bool ReadDefinitionNumber(lua_State* L, int tableIndex, int fieldRef,
                           float& output, bool& hasValue)
 {
     RawGetDefinitionField(L, tableIndex, fieldRef);
-    if (lua_isnumber(L, -1))
+    const int type = lua_type(L, -1);
+    if (type == LUA_TNUMBER)
     {
-        output = static_cast<float>(lua_tonumber(L, -1));
-        hasValue = true;
+        const double value = lua_tonumber(L, -1);
+        if (std::isfinite(value))
+        {
+            output = static_cast<float>(value);
+            hasValue = true;
+        }
+        else
+        {
+            lua_pop(L, 1);
+            return false;
+        }
     }
     lua_pop(L, 1);
+    return type == LUA_TNIL || type == LUA_TNUMBER;
 }
 
 bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
@@ -806,14 +821,18 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
                                  char* scriptPath, size_t scriptPathSize)
 {
     GunmodEntityDefinition definition;
-    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_CLASSNAME], definition.classname);
-    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_TYPE], definition.type);
-    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_BASE], definition.base);
-    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_MODEL], definition.model);
-    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_SCRIPT], definition.script);
-    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_ITEM_EFFECT], definition.itemEffect);
-    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_AMMO_TYPE], definition.ammoType);
-    ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_WEAPON_BASE], definition.weaponBase);
+    if (!ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_CLASSNAME], definition.classname) ||
+        !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_TYPE], definition.type) ||
+        !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_BASE], definition.base) ||
+        !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_MODEL], definition.model) ||
+        !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_SCRIPT], definition.script) ||
+        !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_ITEM_EFFECT], definition.itemEffect) ||
+        !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_AMMO_TYPE], definition.ammoType) ||
+        !ReadDefinitionString(L, table, g_definitionFieldRefs[DEF_WEAPON_BASE], definition.weaponBase))
+    {
+        std::snprintf(errorText, errorTextSize, "%s", "definition string fields must be strings");
+        return false;
+    }
 
     if (forcedType)
     {
@@ -827,18 +846,49 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
     }
 
     RawGetDefinitionField(L, table, g_definitionFieldRefs[DEF_ID]);
-    if (lua_isnumber(L, -1)) definition.id = static_cast<int>(lua_tointeger(L, -1));
+    if (lua_type(L, -1) == LUA_TNUMBER)
+    {
+        if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 0 || lua_tointeger(L, -1) > INT_MAX)
+        {
+            lua_pop(L, 1);
+            std::snprintf(errorText, errorTextSize, "%s", "definition id must be a non-negative 32-bit integer");
+            return false;
+        }
+        definition.id = static_cast<int>(lua_tointeger(L, -1));
+    }
+    else if (!lua_isnil(L, -1))
+    {
+        lua_pop(L, 1);
+        std::snprintf(errorText, errorTextSize, "%s", "definition id must be an integer");
+        return false;
+    }
     lua_pop(L, 1);
 
-    ReadDefinitionNumber(L, table, g_definitionFieldRefs[DEF_HEALTH], definition.health, definition.hasHealth);
-    ReadDefinitionNumber(L, table, g_definitionFieldRefs[DEF_PICKUP_HEALTH], definition.pickupHealth, definition.hasPickupHealth);
-    ReadDefinitionNumber(L, table, g_definitionFieldRefs[DEF_PICKUP_ARMOR], definition.pickupArmor, definition.hasPickupArmor);
+    if (!ReadDefinitionNumber(L, table, g_definitionFieldRefs[DEF_HEALTH], definition.health, definition.hasHealth) ||
+        !ReadDefinitionNumber(L, table, g_definitionFieldRefs[DEF_PICKUP_HEALTH], definition.pickupHealth, definition.hasPickupHealth) ||
+        !ReadDefinitionNumber(L, table, g_definitionFieldRefs[DEF_PICKUP_ARMOR], definition.pickupArmor, definition.hasPickupArmor))
+    {
+        std::snprintf(errorText, errorTextSize, "%s", "definition numeric fields must be finite numbers");
+        return false;
+    }
 
     RawGetDefinitionField(L, table, g_definitionFieldRefs[DEF_AMMO_AMOUNT]);
-    if (lua_isnumber(L, -1))
+    if (lua_type(L, -1) == LUA_TNUMBER)
     {
+        if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) <= 0 || lua_tointeger(L, -1) > INT_MAX)
+        {
+            lua_pop(L, 1);
+            std::snprintf(errorText, errorTextSize, "%s", "ammo_amount must be a positive 32-bit integer");
+            return false;
+        }
         definition.pickupAmmoAmount = static_cast<int>(lua_tointeger(L, -1));
         definition.hasPickupAmmoAmount = true;
+    }
+    else if (!lua_isnil(L, -1))
+    {
+        lua_pop(L, 1);
+        std::snprintf(errorText, errorTextSize, "%s", "ammo_amount must be an integer");
+        return false;
     }
     lua_pop(L, 1);
 
@@ -849,6 +899,12 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
         definition.mins[0] = mins->x; definition.mins[1] = mins->y; definition.mins[2] = mins->z;
         definition.hasMins = true;
     }
+    else if (!lua_isnil(L, -1))
+    {
+        lua_pop(L, 1);
+        std::snprintf(errorText, errorTextSize, "%s", "mins must be a Vector");
+        return false;
+    }
     lua_pop(L, 1);
 
     RawGetDefinitionField(L, table, g_definitionFieldRefs[DEF_MAXS]);
@@ -857,6 +913,12 @@ bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
         LuaVector* maxs = CheckVector(L, -1);
         definition.maxs[0] = maxs->x; definition.maxs[1] = maxs->y; definition.maxs[2] = maxs->z;
         definition.hasMaxs = true;
+    }
+    else if (!lua_isnil(L, -1))
+    {
+        lua_pop(L, 1);
+        std::snprintf(errorText, errorTextSize, "%s", "maxs must be a Vector");
+        return false;
     }
     lua_pop(L, 1);
 
