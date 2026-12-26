@@ -32,4 +32,5 @@ public:
     static bool LoadCFG(const char* text, std::string* error = 0);
     // JSON format: one object or an array of flat entity objects.
     static bool LoadJSON(const char* text, std::string* error = 0);
+    static void LoadDefaultFiles();
 };
