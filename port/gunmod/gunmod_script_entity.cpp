@@ -66,8 +66,8 @@ public:
 
     int ObjectCaps() override
     {
-        // Generic scripted entities do not cross map transitions until their
-        // definition key and runtime state have explicit save/restore support.
+        // Savegames preserve the definition key, but map transitions remain
+        // disabled until the dynamic registry/state is transition-safe.
         return CBaseEntity::ObjectCaps() & ~FCAP_ACROSS_TRANSITION;
     }
 
