@@ -75,6 +75,7 @@ int g_thinkerIndex = 0;
 int g_thinkerSerial = -1;
 unsigned int g_simpleTimerId = 0;
 std::map<std::string, int> g_behaviors;
+std::map<std::string, bool> g_behaviorHasThink;
 std::map<std::string, std::vector<LuaHook> > g_hooks;
 std::map<std::string, LuaTimer> g_timers;
 std::map<std::string, int> g_commands;
@@ -727,10 +728,17 @@ int RegisterBehavior(lua_State* L)
     }
     const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
 
+    lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
+    lua_pushstring(L, "think");
+    lua_rawget(L, -2);
+    const bool hasThink = lua_isfunction(L, -1);
+    lua_pop(L, 2);
+
     std::map<std::string, int>::iterator old = g_behaviors.find(classname);
     if (old != g_behaviors.end())
         luaL_unref(L, LUA_REGISTRYINDEX, old->second);
     g_behaviors[classname] = ref;
+    g_behaviorHasThink[classname] = hasThink;
     return 0;
 }
 
@@ -1740,6 +1748,7 @@ extern "C" void GunmodLuaRuntime_Shutdown(void)
         lua_close(g_lua);
     g_lua = nullptr;
     g_behaviors.clear();
+    g_behaviorHasThink.clear();
     g_hooks.clear();
     g_timers.clear();
     g_commands.clear();
@@ -1807,16 +1816,76 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
 
 extern "C" int GunmodLuaRuntime_HasEntityCallback(const char* classname, const char* callback)
 {
-    if (!g_lua || !classname || !callback) return 0;
-    std::map<std::string, int>::const_iterator found = g_behaviors.find(classname);
-    if (found == g_behaviors.end()) return 0;
-
-    lua_rawgeti(g_lua, LUA_REGISTRYINDEX, found->second);
-    lua_getfield(g_lua, -1, callback);
-    const bool exists = lua_isfunction(g_lua, -1);
-    lua_pop(g_lua, 2);
-    return exists ? 1 : 0;
+    if (!g_lua || !classname || !callback || std::strcmp(callback, "think") != 0)
+        return 0;
+    std::map<std::string, bool>::const_iterator found = g_behaviorHasThink.find(classname);
+    return found != g_behaviorHasThink.end() && found->second ? 1 : 0;
 }
+
+namespace
+{
+void PushEntityHandleParts(lua_State* L, edict_t* entity)
+{
+    if (entity && !entity->free)
+    {
+        lua_pushinteger(L, ENTINDEX(entity));
+        lua_pushinteger(L, entity->serialnumber);
+    }
+    else
+    {
+        lua_pushinteger(L, 0);
+        lua_pushinteger(L, -1);
+    }
+}
+
+int LuaDispatchEntity(lua_State* L)
+{
+    const int behaviorRef = static_cast<int>(lua_tointeger(L, 1));
+    const char* callback = static_cast<const char*>(lua_touserdata(L, 2));
+    LuaEntityRef selfRef;
+    selfRef.index = static_cast<int>(lua_tointeger(L, 3));
+    selfRef.serial = static_cast<int>(lua_tointeger(L, 4));
+    LuaEntityRef otherRef;
+    otherRef.index = static_cast<int>(lua_tointeger(L, 5));
+    otherRef.serial = static_cast<int>(lua_tointeger(L, 6));
+
+    lua_rawgeti(L, LUA_REGISTRYINDEX, behaviorRef);
+    lua_getfield(L, -1, callback ? callback : "");
+    lua_remove(L, -2);
+    if (!lua_isfunction(L, -1))
+    {
+        lua_pop(L, 1);
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+
+    PushEntity(L, ResolveEntityRef(&selfRef));
+    PushEntity(L, ResolveEntityRef(&otherRef));
+    lua_pushnumber(L, lua_tonumber(L, 7));
+    lua_pushinteger(L, lua_tointeger(L, 8));
+    lua_call(L, 4, 0);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+int LuaDispatchHook(lua_State* L)
+{
+    const int callbackRef = static_cast<int>(lua_tointeger(L, 1));
+    LuaEntityRef selfRef;
+    selfRef.index = static_cast<int>(lua_tointeger(L, 2));
+    selfRef.serial = static_cast<int>(lua_tointeger(L, 3));
+    LuaEntityRef otherRef;
+    otherRef.index = static_cast<int>(lua_tointeger(L, 4));
+    otherRef.serial = static_cast<int>(lua_tointeger(L, 5));
+
+    lua_rawgeti(L, LUA_REGISTRYINDEX, callbackRef);
+    PushEntity(L, ResolveEntityRef(&selfRef));
+    PushEntity(L, ResolveEntityRef(&otherRef));
+    lua_pushnumber(L, lua_tonumber(L, 6));
+    lua_call(L, 3, 0);
+    return 0;
+}
+} // namespace
 
 extern "C" int GunmodLuaRuntime_CallEntity(const char* classname, const char* callback,
                                            edict_t* self, edict_t* other,
@@ -1825,28 +1894,26 @@ extern "C" int GunmodLuaRuntime_CallEntity(const char* classname, const char* ca
     if (!g_lua || !classname || !callback) return 0;
     std::map<std::string, int>::const_iterator found = g_behaviors.find(classname);
     if (found == g_behaviors.end()) return 0;
+    if (!lua_checkstack(g_lua, 12)) return 0;
 
-    lua_rawgeti(g_lua, LUA_REGISTRYINDEX, found->second);
-    lua_getfield(g_lua, -1, callback);
-    lua_remove(g_lua, -2);
-    if (!lua_isfunction(g_lua, -1))
-    {
-        lua_pop(g_lua, 1);
-        return 0;
-    }
-
-    PushEntity(g_lua, self);
-    PushEntity(g_lua, other);
+    lua_pushcfunction(g_lua, LuaDispatchEntity);
+    lua_pushinteger(g_lua, found->second);
+    lua_pushlightuserdata(g_lua, const_cast<char*>(callback));
+    PushEntityHandleParts(g_lua, self);
+    PushEntityHandleParts(g_lua, other);
     lua_pushnumber(g_lua, value);
     lua_pushinteger(g_lua, mode);
-    if (ProtectedCall(g_lua, 4, 0) != LUA_OK)
+
+    if (ProtectedCall(g_lua, 8, 1) != LUA_OK)
     {
         ALERT(at_console, "[Gunmod Lua] %s.%s: %s\n",
               classname, callback, lua_tostring(g_lua, -1));
         lua_pop(g_lua, 1);
         return 0;
     }
-    return 1;
+    const bool handled = lua_toboolean(g_lua, -1) != 0;
+    lua_pop(g_lua, 1);
+    return handled ? 1 : 0;
 }
 
 extern "C" void GunmodLuaRuntime_EmitHook(const char* name, edict_t* self,
@@ -1855,8 +1922,8 @@ extern "C" void GunmodLuaRuntime_EmitHook(const char* name, edict_t* self,
     if (!g_lua || !name) return;
     std::map<std::string, std::vector<LuaHook> >::const_iterator found = g_hooks.find(name);
     if (found == g_hooks.end()) return;
+    if (!lua_checkstack(g_lua, 12)) return;
 
-    if (!lua_checkstack(g_lua, 4)) return;
     int callbacks[256];
     int callbackCount = 0;
     for (std::vector<LuaHook>::const_iterator it = found->second.begin();
@@ -1866,11 +1933,12 @@ extern "C" void GunmodLuaRuntime_EmitHook(const char* name, edict_t* self,
     for (int i = 0; i < callbackCount; ++i)
     {
         if (!IsHookReferenceActive(name, callbacks[i])) continue;
-        lua_rawgeti(g_lua, LUA_REGISTRYINDEX, callbacks[i]);
-        PushEntity(g_lua, self);
-        PushEntity(g_lua, other);
+        lua_pushcfunction(g_lua, LuaDispatchHook);
+        lua_pushinteger(g_lua, callbacks[i]);
+        PushEntityHandleParts(g_lua, self);
+        PushEntityHandleParts(g_lua, other);
         lua_pushnumber(g_lua, value);
-        if (ProtectedCall(g_lua, 3, 0) != LUA_OK)
+        if (ProtectedCall(g_lua, 6, 0) != LUA_OK)
         {
             ALERT(at_console, "[Gunmod Lua] hook %s: %s\n", name, lua_tostring(g_lua, -1));
             lua_pop(g_lua, 1);
