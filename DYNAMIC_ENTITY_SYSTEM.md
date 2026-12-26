@@ -121,13 +121,18 @@ entity.register_behavior("weapon_m82", {
 
 These examples define the intended public API; they are not claims that these functions already exist.
 
-## Critical GoldSrc integration question
+## Dynamic classname dispatch
 
-GoldSrc normally resolves map entity classnames through the server DLL's compiled entity dispatch mechanism. A runtime registry alone does not make an arbitrary new classname spawnable.
+GoldSrc's ordinary entity dispatch resolves classnames through compiled server-DLL exports. Xash3D FWGS adds a server-DLL extension point that handles the missing-factory case without modifying engine code:
 
-The implementation must first prove a server-DLL-only route for intercepting and dispatching an unregistered classname using the existing engine/Featureful ABI. No engine patch is permitted.
+1. The engine looks for the requested classname's exported `LINK_ENTITY_TO_CLASS` function.
+2. If it is absent, Xash3D calls `SV_CreateEntity(edict_t*, const char*)` from the server DLL's `Server_GetPhysicsInterface` interface.
+3. Gunmod checks the dynamic registry. For a supported definition, it constructs the generic server-side private-data adapter on the supplied edict and stores the requested classname as the definition key.
+4. The engine then continues its normal KeyValue and Spawn lifecycle.
 
-If the existing ABI cannot route unknown classnames, the safe fallback is a registered generic classname (for example `gunmod_script_entity`) with the desired dynamic classname carried as a KeyValue. This fallback still supports dynamic definitions and behavior, but maps must use the generic factory classname unless an existing server-side dispatch hook is found. Do not claim arbitrary map classname support until tested.
+This callback is used by map entity loading and by runtime creation paths that call `CREATE_NAMED_ENTITY`. In particular, Featureful's existing `give` command calls `CBasePlayer::GiveNamedItem`, which calls `CREATE_NAMED_ENTITY`; Xash3D's existing `ent_create` command also calls `SV_CreateNamedEntity`. Both can therefore create registered dynamic classnames directly.
+
+The callback must return `-1` for unknown or unsupported definitions so native Featureful entity factories and Xash3D fallback handling remain unchanged. This is an Xash3D FWGS extension, not a portable GoldSrc ABI; the legacy `gunmod_script_entity` + `gm_classname` route remains available where needed.
 
 ## Current implementation snapshot
 
@@ -194,9 +199,9 @@ Important current limitations:
 
 ## Delivery phases
 
-1. Audit the existing server DLL lifecycle, entity dispatch and Featureful weapon factory APIs. Document the exact supported interception point.
+1. Audit the existing server DLL lifecycle, entity dispatch and Featureful weapon factory APIs. **Completed:** use Xash3D FWGS `Server_GetPhysicsInterface` / `SV_CreateEntity` for unknown dynamic classnames.
 2. Implement a standalone normalized definition model and registry, with parser unit tests for CFG and JSON.
-3. Add server-only generic entity/item dispatch for data-only definitions.
+3. Add server-only generic entity dispatch for data-only definitions and route map creation, `give`, and `ent_create` through it. **Initial prop/entity adapter completed; item/NPC/weapon adapters remain.**
 4. Integrate Lua as an optional behavior backend and expose a restricted API.
 5. Add generic weapon support only where it can reuse existing Featureful weapon behavior without changing client code or native weapon metadata.
 6. Add test definitions and verify classname creation, pickup, weapon use, map transitions and missing/invalid script handling on ARM64.
