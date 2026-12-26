@@ -7,6 +7,7 @@
 #include <cerrno>
 #include <cmath>
 #include <list>
+#include <map>
 #include <climits>
 
 namespace
@@ -127,19 +128,82 @@ bool AssignField(GunmodEntityDefinition& d, const std::string& key, const std::s
     return true;
 }
 
-bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
+bool ValidIdentityAndValues(const GunmodEntityDefinition& d, std::string* error)
 {
     if (d.classname.empty()) { SetError(error, "entity classname is required"); return false; }
     if (d.classname.size() > 63) { SetError(error, "classname exceeds 63 characters"); return false; }
     for (size_t i = 0; i < d.classname.size(); ++i) {
         if (!IsClassnameChar(d.classname[i])) { SetError(error, "classname contains unsupported characters"); return false; }
     }
-    if (d.type.empty()) { SetError(error, "entity type is required"); return false; }
     if (d.id < 0) { SetError(error, "entity id cannot be negative"); return false; }
     if (d.hasHealth && (!std::isfinite(d.health) || d.health < 0.0f)) {
         SetError(error, "entity health must be finite and cannot be negative");
         return false;
     }
+    return true;
+}
+
+bool ResolveOne(const std::string& classname,
+                std::map<std::string, GunmodEntityDefinition*>& definitions,
+                std::map<std::string, int>& states,
+                std::string* error)
+{
+    std::map<std::string, GunmodEntityDefinition*>::iterator found = definitions.find(classname);
+    if (found == definitions.end()) return false;
+    int& state = states[classname];
+    if (state == 2) return true;
+    if (state == 1) {
+        SetError(error, "entity inheritance cycle detected");
+        return false;
+    }
+    state = 1;
+
+    GunmodEntityDefinition& child = *found->second;
+    if (!child.base.empty()) {
+        std::map<std::string, GunmodEntityDefinition*>::iterator parentIt = definitions.find(child.base);
+        if (parentIt == definitions.end()) {
+            SetError(error, "entity inheritance parent does not exist");
+            return false;
+        }
+        if (!ResolveOne(child.base, definitions, states, error)) return false;
+
+        const GunmodEntityDefinition& parent = *parentIt->second;
+        if (child.type.empty()) child.type = parent.type;
+        if (child.model.empty()) child.model = parent.model;
+        if (child.script.empty()) child.script = parent.script;
+        if (!child.hasHealth && parent.hasHealth) {
+            child.health = parent.health;
+            child.hasHealth = true;
+        }
+    }
+
+    if (child.type.empty()) {
+        SetError(error, "entity type is required (directly or through base)");
+        return false;
+    }
+    state = 2;
+    return true;
+}
+
+bool ResolveInheritance(std::list<GunmodEntityDefinition>& definitions, std::string* error)
+{
+    std::map<std::string, GunmodEntityDefinition*> byName;
+    std::map<std::string, int> states;
+    for (std::list<GunmodEntityDefinition>::iterator it = definitions.begin();
+         it != definitions.end(); ++it)
+        byName[it->classname] = &*it;
+
+    for (std::map<std::string, GunmodEntityDefinition*>::const_iterator it = byName.begin();
+         it != byName.end(); ++it) {
+        if (!ResolveOne(it->first, byName, states, error)) return false;
+    }
+    return true;
+}
+
+bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
+{
+    if (!ValidIdentityAndValues(d, error)) return false;
+    if (d.type.empty()) { SetError(error, "entity type is required"); return false; }
     return true;
 }
 
@@ -150,7 +214,7 @@ bool CommitDefinitions(const std::vector<GunmodEntityDefinition>& incoming, std:
 
     for (size_t i = 0; i < incoming.size(); ++i) {
         GunmodEntityDefinition d = incoming[i];
-        if (!ValidDefinition(d, error)) return false;
+        if (!ValidIdentityAndValues(d, error)) return false;
 
         for (std::list<GunmodEntityDefinition>::const_iterator it = candidate.begin();
              it != candidate.end(); ++it) {
@@ -187,6 +251,12 @@ bool CommitDefinitions(const std::vector<GunmodEntityDefinition>& incoming, std:
             nextId = d.id + 1;
         }
         candidate.push_back(d);
+    }
+
+    if (!ResolveInheritance(candidate, error)) return false;
+    for (std::list<GunmodEntityDefinition>::const_iterator it = candidate.begin();
+         it != candidate.end(); ++it) {
+        if (!ValidDefinition(*it, error)) return false;
     }
 
     g_definitions.swap(candidate);
