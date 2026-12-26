@@ -85,7 +85,7 @@ LINK_ENTITY_TO_CLASS(gunmod_script_entity, CGunmodScriptEntity);
  * Return -1 for names/types not owned by this adapter so native/custom entity
  * resolution can continue unchanged.
  */
-int GunmodScriptEntity_CreateDynamic(edict_t* ent, const char* classname)
+extern "C" int GunmodScriptEntity_CreateDynamic(edict_t* ent, const char* classname)
 {
     if (!ent || !classname || !classname[0])
         return -1;
