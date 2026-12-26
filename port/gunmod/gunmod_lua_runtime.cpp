@@ -267,6 +267,13 @@ void PushVector(lua_State* L, const Vector& value)
     lua_setmetatable(L, -2);
 }
 
+void PushFiniteVector(lua_State* L, const Vector& value)
+{
+    if (!std::isfinite(value.x) || !std::isfinite(value.y) || !std::isfinite(value.z))
+        luaL_error(L, "vector operation produced a non-finite component");
+    PushVector(L, value);
+}
+
 int LuaPrint(lua_State* L)
 {
     char line[2048] = {};
@@ -334,7 +341,9 @@ int VectorNewIndex(lua_State* L)
 int VectorLength(lua_State* L)
 {
     LuaVector* v = CheckVector(L, 1);
-    lua_pushnumber(L, std::sqrt(v->x * v->x + v->y * v->y + v->z * v->z));
+    const float length = std::sqrt(v->x * v->x + v->y * v->y + v->z * v->z);
+    if (!std::isfinite(length)) return luaL_error(L, "vector length is not finite");
+    lua_pushnumber(L, length);
     return 1;
 }
 
@@ -342,10 +351,11 @@ int VectorNormalize(lua_State* L)
 {
     LuaVector* v = CheckVector(L, 1);
     const float length = std::sqrt(v->x * v->x + v->y * v->y + v->z * v->z);
+    if (!std::isfinite(length)) return luaL_error(L, "vector length is not finite");
     if (length <= 0.000001f)
         PushVector(L, Vector(0, 0, 0));
     else
-        PushVector(L, Vector(v->x / length, v->y / length, v->z / length));
+        PushFiniteVector(L, Vector(v->x / length, v->y / length, v->z / length));
     return 1;
 }
 
@@ -353,7 +363,9 @@ int VectorDot(lua_State* L)
 {
     LuaVector* a = CheckVector(L, 1);
     LuaVector* b = CheckVector(L, 2);
-    lua_pushnumber(L, a->x * b->x + a->y * b->y + a->z * b->z);
+    const float dot = a->x * b->x + a->y * b->y + a->z * b->z;
+    if (!std::isfinite(dot)) return luaL_error(L, "vector dot product is not finite");
+    lua_pushnumber(L, dot);
     return 1;
 }
 
@@ -361,9 +373,9 @@ int VectorCross(lua_State* L)
 {
     LuaVector* a = CheckVector(L, 1);
     LuaVector* b = CheckVector(L, 2);
-    PushVector(L, Vector(a->y * b->z - a->z * b->y,
-                         a->z * b->x - a->x * b->z,
-                         a->x * b->y - a->y * b->x));
+    PushFiniteVector(L, Vector(a->y * b->z - a->z * b->y,
+                               a->z * b->x - a->x * b->z,
+                               a->x * b->y - a->y * b->x));
     return 1;
 }
 
@@ -380,7 +392,7 @@ int VectorAdd(lua_State* L)
 {
     LuaVector* a = CheckVector(L, 1);
     LuaVector* b = CheckVector(L, 2);
-    PushVector(L, Vector(a->x + b->x, a->y + b->y, a->z + b->z));
+    PushFiniteVector(L, Vector(a->x + b->x, a->y + b->y, a->z + b->z));
     return 1;
 }
 
@@ -388,7 +400,7 @@ int VectorSub(lua_State* L)
 {
     LuaVector* a = CheckVector(L, 1);
     LuaVector* b = CheckVector(L, 2);
-    PushVector(L, Vector(a->x - b->x, a->y - b->y, a->z - b->z));
+    PushFiniteVector(L, Vector(a->x - b->x, a->y - b->y, a->z - b->z));
     return 1;
 }
 
@@ -396,9 +408,9 @@ int VectorMul(lua_State* L)
 {
     if (lua_isnumber(L, 1))
     {
-        const float scale = static_cast<float>(lua_tonumber(L, 1));
+        const float scale = CheckFiniteNumber(L, 1);
         LuaVector* v = CheckVector(L, 2);
-        PushVector(L, Vector(v->x * scale, v->y * scale, v->z * scale));
+        PushFiniteVector(L, Vector(v->x * scale, v->y * scale, v->z * scale));
     }
     else
     {
@@ -412,17 +424,17 @@ int VectorMul(lua_State* L)
 int VectorDiv(lua_State* L)
 {
     LuaVector* v = CheckVector(L, 1);
-    const float scale = static_cast<float>(luaL_checknumber(L, 2));
+    const float scale = CheckFiniteNumber(L, 2);
     if (std::fabs(scale) < 0.000001f)
         return luaL_error(L, "division by zero");
-    PushVector(L, Vector(v->x / scale, v->y / scale, v->z / scale));
+    PushFiniteVector(L, Vector(v->x / scale, v->y / scale, v->z / scale));
     return 1;
 }
 
 int VectorUnm(lua_State* L)
 {
     LuaVector* v = CheckVector(L, 1);
-    PushVector(L, Vector(-v->x, -v->y, -v->z));
+    PushFiniteVector(L, Vector(-v->x, -v->y, -v->z));
     return 1;
 }
 
