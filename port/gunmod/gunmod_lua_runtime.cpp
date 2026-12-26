@@ -576,6 +576,35 @@ int EntityTakeHealth(lua_State* L)
     return 1;
 }
 
+int EntityTakeDamage(lua_State* L)
+{
+    CBaseEntity* target = CheckEntity(L, 1);
+    const float amount = CheckFiniteNumber(L, 2);
+    if (amount < 0.0f)
+        return luaL_error(L, "damage amount cannot be negative");
+    const int damageType = static_cast<int>(luaL_optinteger(L, 3, DMG_GENERIC));
+    CBaseEntity* attacker = lua_isnoneornil(L, 4) ? target : CheckEntity(L, 4);
+    CBaseEntity* inflictor = lua_isnoneornil(L, 5) ? attacker : CheckEntity(L, 5);
+    const DamageInfo damageInfo(amount, damageType);
+    const TakeDamageResult result =
+        target->TakeDamage(inflictor->pev, attacker->pev, damageInfo);
+
+    lua_newtable(L);
+    lua_pushboolean(L, result.TookDamageToHealth());
+    lua_setfield(L, -2, "TookDamage");
+    lua_pushboolean(L, result.Killed());
+    lua_setfield(L, -2, "Killed");
+    lua_pushboolean(L, result.GotLightDamage());
+    lua_setfield(L, -2, "LightDamage");
+    lua_pushboolean(L, result.GotHeavyDamage());
+    lua_setfield(L, -2, "HeavyDamage");
+    lua_pushboolean(L, result.WasAlreadyDead());
+    lua_setfield(L, -2, "WasAlreadyDead");
+    lua_pushboolean(L, result.DeathPrevented());
+    lua_setfield(L, -2, "DeathPrevented");
+    return 1;
+}
+
 int EntityGetMaxHealth(lua_State* L)
 {
     lua_pushnumber(L, CheckEntity(L, 1)->pev->max_health);
@@ -2049,7 +2078,8 @@ void RegisterMetatables(lua_State* L)
             {"GetRenderMode", EntityGetRenderMode}, {"SetRenderMode", EntitySetRenderMode},
             {"GetRenderAmount", EntityGetRenderAmount}, {"SetRenderAmount", EntitySetRenderAmount},
             {"GetRenderColor", EntityGetRenderColor}, {"SetRenderColor", EntitySetRenderColor},
-            {"GetHealth", EntityGetHealth}, {"SetHealth", EntitySetHealth}, {"TakeHealth", EntityTakeHealth},
+            {"GetHealth", EntityGetHealth}, {"SetHealth", EntitySetHealth},
+            {"TakeHealth", EntityTakeHealth}, {"TakeDamage", EntityTakeDamage},
             {"GetMaxHealth", EntityGetMaxHealth}, {"SetMaxHealth", EntitySetMaxHealth},
             {"GetFlags", EntityGetFlags}, {"SetFlags", EntitySetFlags},
             {"GetNextThink", EntityGetNextThink}, {"SetNextThink", EntitySetNextThink},
