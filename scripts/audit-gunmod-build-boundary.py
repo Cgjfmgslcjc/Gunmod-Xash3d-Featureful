@@ -164,6 +164,16 @@ def main() -> int:
     if "#ifndef CLIENT_DLL" not in semclip_patch or "GunmodRules_SemClipEnabled()" not in semclip_patch:
         failures.append("Semiclip collision hook is not server-only")
 
+    for source in ("gunmod_entity_registry.cpp", "gunmod_script_entity.cpp"):
+        if text.count('${_gunmod_root}/' + source) != 1:
+            failures.append(f"Dynamic entity source must appear exactly once in CMake server list: {source}")
+    for relative in ("assets/cfg/gunmod/entities.cfg", "assets/cfg/gunmod/entities.json"):
+        if not (GUNMOD / relative).is_file():
+            failures.append(f"Packaged dynamic entity sample definition is missing: {relative}")
+    packager = (ROOT / "scripts" / "package-gunmod-assets.py").read_text(encoding="utf-8")
+    if "INTEGRATION_ASSETS.rglob" not in packager:
+        failures.append("Android asset packager does not include integration-owned dynamic entity configs")
+
     dynamic_registry = (GUNMOD / "gunmod_entity_registry.cpp").read_text(encoding="utf-8")
     dynamic_header = (GUNMOD / "gunmod_entity_registry.h").read_text(encoding="utf-8")
     dynamic_factory = (GUNMOD / "gunmod_script_entity.cpp").read_text(encoding="utf-8")
