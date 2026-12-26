@@ -1817,7 +1817,7 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         bool issuedJump = false;
 
         if (now >= state.nextCoopJump && safeFloor &&
-            (leaderRising || (leaderAbove && (rail || jumpable)))) {
+            (leaderRising || (leaderAbove && delta.z <= 58.0f && (rail || jumpable)))) {
             if (rail || jumpable) {
                 buttons |= IN_JUMP;
                 if (rail)
@@ -1829,10 +1829,12 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         }
 
         if (!issuedJump && now >= state.nextCoopJump && leaderAbove &&
-            (!jumpable || blocked)) {
+            (delta.z > 58.0f || !jumpable || blocked)) {
             Vector stagingPoint;
             float stagingYaw = state.yaw;
-            if (FindCoopIntermediateLanding(bot, desiredYaw,
+            const float stagingDesiredYaw = std::atan2(delta.y, delta.x) *
+                57.29577951f;
+            if (FindCoopIntermediateLanding(bot, stagingDesiredYaw,
                     leader->v.origin.x, leader->v.origin.y,
                     stagingPoint, stagingYaw)) {
                 const Vector stagingRoute = stagingPoint - bot->v.origin;
