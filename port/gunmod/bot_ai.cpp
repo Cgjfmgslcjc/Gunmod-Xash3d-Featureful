@@ -382,11 +382,12 @@ void EnsureBotModelsAssigned() {
             ? g_engfuncs.pfnInfoKeyValue(info, "model") : nullptr;
         bool currentModelIsValid = false;
         if (currentModel && currentModel[0]) {
+            const size_t currentModelLength = std::strlen(currentModel);
             for (int i = 0; i < g_botPlayerModelCount; ++i) {
                 const size_t modelLength = std::strlen(g_botPlayerModels[i]);
-                if (EqualModelTextNoCase(currentModel,
-                        g_botPlayerModels[i], modelLength) &&
-                    currentModel[modelLength] == '\\0') {
+                if (currentModelLength == modelLength &&
+                    EqualModelTextNoCase(currentModel,
+                        g_botPlayerModels[i], modelLength)) {
                     currentModelIsValid = true;
                     break;
                 }
@@ -423,9 +424,9 @@ const char* ChooseBotPlayerModel() {
             const char* otherModel = otherInfo
                 ? g_engfuncs.pfnInfoKeyValue(otherInfo, "model") : nullptr;
             if (otherModel &&
+                std::strlen(otherModel) == std::strlen(g_botPlayerModels[i]) &&
                 EqualModelTextNoCase(otherModel, g_botPlayerModels[i],
-                    std::strlen(g_botPlayerModels[i])) &&
-                otherModel[std::strlen(g_botPlayerModels[i])] == '\0') {
+                    std::strlen(g_botPlayerModels[i]))) {
                 inUse = true;
                 break;
             }
