@@ -124,3 +124,8 @@ Weapons already implemented by Featureful are reused directly: M249, Knife, Shoc
 - Cbot 是整个 Bot AI 模块的名称，不是单个 Bot 的游戏内昵称；每个 Bot 实例仍使用独立名称。
 - Bot 识别到玩家名 `Cgjfmgslcjc` 时，可触发 Cbot 专属互动台词。
 - Gate of Babylon 的 Bot 瞄准以实际传送门发射点为基准，避免直接使用玩家准心方向造成弹道偏移。
+
+
+## Third-party licensing and resource provenance
+
+See [THIRD_PARTY_LICENSES/README.md](THIRD_PARTY_LICENSES/README.md) for upstream license notices and component boundaries. The binary assets in the original Gunmod repository are tracked separately in [THIRD_PARTY_LICENSES/RESOURCE_ASSET_AUDIT.md](THIRD_PARTY_LICENSES/RESOURCE_ASSET_AUDIT.md); their redistribution rights are not assumed from the Gunmod source-code license.
