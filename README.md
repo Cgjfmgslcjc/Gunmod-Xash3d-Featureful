@@ -16,6 +16,20 @@ The Featureful Android project builds the Featureful mod extension and its game 
 
 Android builds must produce ELF shared objects, not Windows DLLs. Gunmod extension code is compiled into the server game library only. The client game library is built from the unmodified Featureful SDK sources, with no Gunmod client translation units, metadata mirrors, include paths or compile definitions. APK packaging targets `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64` where upstream builds succeed. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the build gate and runtime relationship.
 
+## Lua extension layer
+
+The server game library embeds Lua 5.4.9 for VFS-loaded gameplay scripts. Lua
+is not linked into the client library and does not require Xash3D engine
+modifications. The runtime exposes controlled entity, player, NPC, weapon,
+trace, hook, event, timer, command, configuration and resource APIs, with
+bounded memory/instruction use and no general filesystem or socket access.
+CFG/JSON continue to define data-oriented dynamic entities; Lua adds behavior
+and runtime registration. The planned Lua Physics API remains unavailable
+until Gunmod's existing pseudo-physics system is upgraded.
+
+See [GUNMOD_LUA_API.md](GUNMOD_LUA_API.md) for the complete API reference and
+[port/gunmod/README.md](port/gunmod/README.md) for implementation/build details.
+
 ## Android launcher
 
 The Chinese Gunmod launcher uses a black/gray theme and starts the installed Xash3D FWGS runtime directly. It does not extract or mount a resource archive, request shared-storage permissions for that purpose, or block startup when resources are unavailable. Gunmod resource files must be supplied separately in the game data directory; missing resources may affect in-game models, sounds, sprites or HUD elements, but do not prevent the launcher from starting the engine.
