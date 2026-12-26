@@ -17,6 +17,7 @@ extern "C" {
 #include <algorithm>
 #include <cmath>
 #include <cctype>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -230,6 +231,14 @@ Vector ReadVector(lua_State* L, int index, const Vector& fallback = Vector(0, 0,
     return Vector(value->x, value->y, value->z);
 }
 
+float CheckFiniteNumber(lua_State* L, int index)
+{
+    const double value = luaL_checknumber(L, index);
+    if (!std::isfinite(value))
+        luaL_error(L, "numeric value must be finite");
+    return static_cast<float>(value);
+}
+
 void PushVector(lua_State* L, const Vector& value)
 {
     LuaVector* out = static_cast<LuaVector*>(lua_newuserdatauv(L, sizeof(LuaVector), 0));
@@ -348,7 +357,7 @@ int VectorMul(lua_State* L)
     else
     {
         LuaVector* v = CheckVector(L, 1);
-        const float scale = static_cast<float>(luaL_checknumber(L, 2));
+        const float scale = CheckFiniteNumber(L, 2);
         PushVector(L, Vector(v->x * scale, v->y * scale, v->z * scale));
     }
     return 1;
@@ -455,7 +464,11 @@ int EntityGetMaxs(lua_State* L)
 int EntitySetSize(lua_State* L)
 {
     CBaseEntity* entity = CheckEntity(L, 1);
-    UTIL_SetSize(entity->pev, ReadVector(L, 2), ReadVector(L, 3));
+    const Vector mins = ReadVector(L, 2);
+    const Vector maxs = ReadVector(L, 3);
+    if (mins.x >= maxs.x || mins.y >= maxs.y || mins.z >= maxs.z)
+        return luaL_error(L, "entity mins must be smaller than maxs on every axis");
+    UTIL_SetSize(entity->pev, mins, maxs);
     return 0;
 }
 
@@ -1231,7 +1244,7 @@ int WeaponFireBullets(lua_State* L)
     const float damage = static_cast<float>(luaL_checknumber(L, 7));
     if (!std::isfinite(distance) || distance <= 0.0f ||
         !std::isfinite(damage) || damage < 0.0f)
-        return luaL_error(L, "bullet distance and damage must be finite and non-negative");
+        return luaL_error(L, "bullet distance must be positive and damage must be finite and non-negative");
     shooter->FireBullets(static_cast<unsigned int>(requestedCount), source, direction, spread,
                          distance, damage, 4, shooter->pev);
     return 0;
@@ -1484,14 +1497,22 @@ int TimerCreate(lua_State* L)
     luaL_checktype(L, 2, LUA_TNUMBER);
     luaL_checktype(L, 3, LUA_TNUMBER);
     luaL_checktype(L, 4, LUA_TFUNCTION);
-    const float delay = std::max(0.01f, static_cast<float>(lua_tonumber(L, 2)));
-    const int repetitions = static_cast<int>(lua_tointeger(L, 3));
-    if (repetitions < 0)
+    const float requestedDelay = static_cast<float>(lua_tonumber(L, 2));
+    const lua_Integer requestedRepetitions = lua_tointeger(L, 3);
+    if (!std::isfinite(requestedDelay) || requestedDelay <= 0.0f)
     {
         lua_pushboolean(L, 0);
-        lua_pushstring(L, "timer repetitions cannot be negative");
+        lua_pushstring(L, "timer interval must be finite and greater than zero");
         return 2;
     }
+    if (requestedRepetitions < 0 || requestedRepetitions > INT_MAX)
+    {
+        lua_pushboolean(L, 0);
+        lua_pushstring(L, "timer repetitions must be between 0 and INT_MAX");
+        return 2;
+    }
+    const float delay = std::max(0.01f, requestedDelay);
+    const int repetitions = static_cast<int>(requestedRepetitions);
     const char* nameValue = lua_tostring(L, 1);
     if (!nameValue[0] || std::strlen(nameValue) > 63)
     {
@@ -1536,7 +1557,10 @@ int TimerSimple(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TNUMBER);
     luaL_checktype(L, 2, LUA_TFUNCTION);
-    const float delay = std::max(0.01f, static_cast<float>(lua_tonumber(L, 1)));
+    const float requestedDelay = static_cast<float>(lua_tonumber(L, 1));
+    if (!std::isfinite(requestedDelay) || requestedDelay <= 0.0f)
+        return luaL_error(L, "timer delay must be finite and greater than zero");
+    const float delay = std::max(0.01f, requestedDelay);
     lua_pushfstring(L, "__simple_%d", static_cast<int>(++g_simpleTimerId));
     const int nameRef = luaL_ref(L, LUA_REGISTRYINDEX);
     lua_pushvalue(L, 2);
