@@ -27,7 +27,7 @@ NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 		return true;
 	}"""
 DECL = "bool GunmodRules_SemClipEnabled();"
-COOP_DECL = "class CBaseEntity;\\nbool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
+COOP_DECL = "class CBaseEntity;\nbool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
 
 def transform(source: str) -> str:
     if NEW not in source:
