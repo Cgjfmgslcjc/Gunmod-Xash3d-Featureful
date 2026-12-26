@@ -217,7 +217,7 @@ entity gm_generic_scientist
 }
 ```
 
-The other supported examples can be exercised with `give gm_armor_pickup`, `give gm_9mm_ammo`, and `give gm_mp5_alias`, or spawned in the world with `ent_create gm_armor_pickup`, `ent_create gm_9mm_ammo`, and `ent_create gm_mp5_alias`. Generic NPCs are world entities and use `ent_create`, not `give`.
+The other supported examples can be exercised with `give gm_armor_pickup`, `give gm_9mm_ammo`, and `give gm_mp5_alias`, or spawned in the world with `ent_create gm_armor_pickup`, `ent_create gm_9mm_ammo`, and `ent_create gm_mp5_alias`. After pickup, `use gm_mp5_alias` selects the alias by its dynamic classname. Aliases that share one `weapon_base` also share its finite weapon slot, so they cannot be carried as separate weapon instances. Generic NPCs are world entities and use `ent_create`, not `give`.
 
 The JSON example can be instantiated with the same generic classname and a different definition key:
 
