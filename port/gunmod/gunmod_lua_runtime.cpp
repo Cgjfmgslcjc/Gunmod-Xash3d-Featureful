@@ -1300,6 +1300,16 @@ void EnsureThinker()
     g_thinkerSerial = thinker->edict()->serialnumber;
 }
 
+void ClearTimers()
+{
+    if (g_lua)
+    {
+        for (std::map<std::string, LuaTimer>::const_iterator it = g_timers.begin(); it != g_timers.end(); ++it)
+            luaL_unref(g_lua, LUA_REGISTRYINDEX, it->second.callback);
+    }
+    g_timers.clear();
+}
+
 void TickTimers()
 {
     if (!g_lua || !gpGlobals || g_timers.empty()) return;
@@ -1524,6 +1534,7 @@ extern "C" void GunmodLuaRuntime_Tick(void)
         {
             if (!g_currentMapName.empty())
                 GunmodLuaRuntime_EmitHook("OnMapEnd", nullptr, nullptr, 0.0f);
+            ClearTimers();
             g_currentMapName = mapName;
             GunmodLuaRuntime_EmitHook("OnMapStart", nullptr, nullptr, 0.0f);
         }
