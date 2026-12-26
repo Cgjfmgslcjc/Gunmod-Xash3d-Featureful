@@ -2285,6 +2285,23 @@ void RegisterAPI(lua_State* L)
     };
     SetIntegerConstants(L, "UseType", useTypeConstants);
 
+    static const LuaIntegerConstant moveTypeConstants[] = {
+        {"None", MOVETYPE_NONE}, {"Walk", MOVETYPE_WALK}, {"Step", MOVETYPE_STEP},
+        {"Fly", MOVETYPE_FLY}, {"Toss", MOVETYPE_TOSS}, {"Push", MOVETYPE_PUSH},
+        {"NoClip", MOVETYPE_NOCLIP}, {"FlyMissile", MOVETYPE_FLYMISSILE},
+        {"Bounce", MOVETYPE_BOUNCE}, {"BounceMissile", MOVETYPE_BOUNCEMISSILE},
+        {"Follow", MOVETYPE_FOLLOW}, {"PushStep", MOVETYPE_PUSHSTEP},
+        {"Compound", MOVETYPE_COMPOUND}, {nullptr, 0}
+    };
+    SetIntegerConstants(L, "MoveType", moveTypeConstants);
+
+    static const LuaIntegerConstant solidConstants[] = {
+        {"Not", SOLID_NOT}, {"Trigger", SOLID_TRIGGER}, {"BBox", SOLID_BBOX},
+        {"SlideBox", SOLID_SLIDEBOX}, {"BSP", SOLID_BSP}, {"Custom", SOLID_CUSTOM},
+        {nullptr, 0}
+    };
+    SetIntegerConstants(L, "Solid", solidConstants);
+
     static const char* definitionFields[DEF_FIELD_COUNT] = {
         "classname", "type", "base", "model", "model_world", "script", "item_effect",
         "ammo_type", "weapon_base", "id", "health", "pickup_health",
@@ -2427,7 +2444,7 @@ void RegisterAPI(lua_State* L)
     lua_newtable(L);
     const char* modules[] = {"Entity", "Player", "Item", "Prop", "NPC", "Weapon", "Trace",
                              "Hook", "Event", "Timer", "Config", "Script", "Resource",
-                             "Game", "Command", "Physics", "Damage", "UseType", "Vector", nullptr};
+                             "Game", "Command", "Physics", "Damage", "UseType", "MoveType", "Solid", "Vector", nullptr};
     for (int i = 0; modules[i]; ++i)
     {
         lua_getglobal(L, modules[i]);
