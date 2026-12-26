@@ -2563,6 +2563,20 @@ extern "C" void GunmodLuaRuntime_EmitHook(const char* name, edict_t* self,
     }
 }
 
+extern "C" void GunmodLuaRuntime_OnMapPrecache(void)
+{
+    if (!g_lua) return;
+    if (!g_currentMapName.empty())
+    {
+        g_dispatchingMapEnd = true;
+        GunmodLuaRuntime_EmitHook("OnMapEnd", nullptr, nullptr, 0.0f);
+        g_dispatchingMapEnd = false;
+    }
+    ClearTimers();
+    g_currentMapName.clear();
+    GunmodLuaRuntime_EmitHook("OnMapPrecache", nullptr, nullptr, 0.0f);
+}
+
 extern "C" void GunmodLuaRuntime_Tick(void)
 {
     if (!g_lua) return;
