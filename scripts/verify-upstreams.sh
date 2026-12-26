@@ -125,3 +125,4 @@ for backup in HUD_UTIL_BACKUP HUD_RENDERER_BACKUP HUD_MSG_BACKUP; do
   grep -Fq "$backup" scripts/build-android-baseline.sh || fail "Android build does not restore temporary Featureful HUD source: $backup"
 done
 python3 scripts/apply-gunmod-hud-colorful.py upstream/halflife-featureful/cl_dll/cl_util.h upstream/halflife-featureful/cl_dll/hud_renderer.cpp upstream/halflife-featureful/cl_dll/hud_msg.cpp --check || fail "Featureful client HUD color receiver cannot apply cleanly"
+python3 scripts/apply-featureful-gameplay-rules.py upstream/halflife-featureful/dlls/game.cpp upstream/halflife-featureful/dlls/game.h upstream/halflife-featureful/dlls/monsters.cpp upstream/halflife-featureful/dlls/multiplay_gamerules.cpp upstream/halflife-featureful/dlls/gamerules.cpp --check || fail "Featureful gameplay-rules adapter cannot apply cleanly"
