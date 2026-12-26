@@ -10,6 +10,7 @@
 #include "gunmod_weapon_ids.h"
 #include "gunmod_entity_registry.h"
 #include "gunmod_lua_runtime.h"
+extern "C" void GunmodEntityRegistry_LoadDefaultFiles(void);
 #include "flying_crowbar.h"
 #include "gateofbabylon.h"
 
@@ -422,7 +423,7 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 bool GunmodRules_PrecacheWeapons()
 {
     // Load data-driven definitions before map-authored generic entities spawn.
-    GunmodEntityRegistry::LoadDefaultFiles();
+    GunmodEntityRegistry_LoadDefaultFiles(); // Idempotent; preserves Lua-registered definitions.
     GunmodLuaRuntime_Initialize(); // Recreate the thinker after each map transition.
     GunmodLuaRuntime_EmitHook("OnMapPrecache", nullptr, nullptr, 0.0f);
     // Register server rules for every game mode, including Co-op. The
