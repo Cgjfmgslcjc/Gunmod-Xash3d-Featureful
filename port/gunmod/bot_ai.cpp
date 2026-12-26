@@ -24,6 +24,7 @@ extern bool GunmodPortalGun_PredictBotExit(CBasePlayer* player,
     const Vector& entryVelocity, const Vector& entryForward,
     Vector& exitOrigin, Vector& exitVelocity, Vector& exitForward);
 extern int GunmodGateOfBabylon_GetBotSpawnerCount(CBasePlayer* player);
+extern bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
 
 #include <algorithm>
 #include <cmath>
@@ -1875,9 +1876,68 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
 }
 
 
+bool IsCoopTransitionTarget(edict_t* entity) {
+    if (!entity || entity->free || !entity->pvPrivateData || !entity->v.classname)
+        return false;
+    return std::strcmp(STRING(entity->v.classname), "trigger_changelevel") == 0;
+}
+
+edict_t* FindCoopTransitionTarget(BotState& state) {
+    if (!gpGlobals || !state.entity || !g_pGameRules || !g_pGameRules->IsCoOp())
+        return nullptr;
+
+    float bestScore = 1.0e30f;
+    edict_t* best = nullptr;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i) {
+        edict_t* humanEdict = g_engfuncs.pfnPEntityOfEntIndex(i);
+        if (!humanEdict || humanEdict == state.entity || humanEdict->free ||
+            !humanEdict->pvPrivateData || (humanEdict->v.flags & FL_FAKECLIENT))
+            continue;
+        CBasePlayer* human = (CBasePlayer*)CBasePlayer::Instance(&humanEdict->v);
+        if (!human || !GunmodCoop_IsTransitionObserver(human))
+            continue;
+
+        const Vector humanOrigin = humanEdict->v.origin;
+        edict_t* trigger = nullptr;
+        while ((trigger = FIND_ENTITY_BY_CLASSNAME(trigger, "trigger_changelevel")) != nullptr) {
+            if (trigger->free || !trigger->pvPrivateData ||
+                trigger->v.solid != SOLID_TRIGGER)
+                continue;
+
+            const Vector boxMin = trigger->v.origin + trigger->v.mins;
+            const Vector boxMax = trigger->v.origin + trigger->v.maxs;
+            const float dx = humanOrigin.x < boxMin.x ? boxMin.x - humanOrigin.x :
+                (humanOrigin.x > boxMax.x ? humanOrigin.x - boxMax.x : 0.0f);
+            const float dy = humanOrigin.y < boxMin.y ? boxMin.y - humanOrigin.y :
+                (humanOrigin.y > boxMax.y ? humanOrigin.y - boxMax.y : 0.0f);
+            const float dz = humanOrigin.z < boxMin.z ? boxMin.z - humanOrigin.z :
+                (humanOrigin.z > boxMax.z ? humanOrigin.z - boxMax.z : 0.0f);
+            const float score = dx * dx + dy * dy + dz * dz;
+            if (score < bestScore) {
+                bestScore = score;
+                best = trigger;
+            }
+        }
+    }
+
+    // Transition observers are kept at their original trigger position. A
+    // small fallback radius tolerates brush-bound rounding differences.
+    return bestScore <= 256.0f * 256.0f ? best : nullptr;
+}
+
 edict_t* FindCoopLeader(BotState& state, float now) {
     if (!gpGlobals || !state.entity)
         return nullptr;
+
+    // Once a human has entered a transition, every Cbot should head for the
+    // same changelevel volume instead of following a teammate who is still
+    // roaming the map. Resolve the trigger from the waiting player's position.
+    edict_t* transitionTarget = FindCoopTransitionTarget(state);
+    if (transitionTarget) {
+        state.coopLeader = transitionTarget;
+        state.nextCoopLeaderScan = now + 0.25f;
+        return transitionTarget;
+    }
 
     if (now < state.nextCoopLeaderScan) {
         if (state.coopLeader && !state.coopLeader->free &&
@@ -2055,6 +2115,95 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         viewAngles.x = 0.0f;
         viewAngles.y = state.yaw;
         viewAngles.z = 0.0f;
+        return;
+    }
+
+    if (IsCoopTransitionTarget(leader)) {
+        const Vector volumeMin = leader->v.origin + leader->v.mins;
+        const Vector volumeMax = leader->v.origin + leader->v.maxs;
+        const Vector botMin = bot->v.origin + bot->v.mins;
+        const Vector botMax = bot->v.origin + bot->v.maxs;
+        const bool inside =
+            botMax.x >= volumeMin.x && botMin.x <= volumeMax.x &&
+            botMax.y >= volumeMin.y && botMin.y <= volumeMax.y &&
+            botMax.z >= volumeMin.z && botMin.z <= volumeMax.z;
+        if (inside) {
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+            buttons = 0;
+            viewAngles.x = 0.0f;
+            viewAngles.y = state.yaw;
+            viewAngles.z = 0.0f;
+            return;
+        }
+
+        Vector route = leader->v.origin + (leader->v.mins + leader->v.maxs) * 0.5f -
+            bot->v.origin;
+        route.z = 0.0f;
+        const float distance = route.Length();
+        if (distance <= 1.0f) {
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+            return;
+        }
+
+        const float desiredYaw = std::atan2(route.y, route.x) * 57.29577951f;
+        state.yaw = NormalizeAngle(state.yaw +
+            ClampFloat(NormalizeAngle(desiredYaw - state.yaw), -24.0f, 24.0f));
+        bool blocked = false;
+        bool safeFloor = false;
+        TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
+
+        if (blocked || !safeFloor) {
+            static const float offsets[] = {
+                20.0f, -20.0f, 40.0f, -40.0f, 65.0f, -65.0f,
+                95.0f, -95.0f, 130.0f, -130.0f, 165.0f, -165.0f, 180.0f
+            };
+            float bestProgress = -1.0e30f;
+            bool found = false;
+            for (unsigned int i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
+                const float candidateYaw = NormalizeAngle(desiredYaw + offsets[i]);
+                bool candidateBlocked = false;
+                bool candidateFloor = false;
+                TraceForwardAndFloor(bot, candidateYaw, candidateBlocked, candidateFloor);
+                if (candidateBlocked || !candidateFloor)
+                    continue;
+                const float radians = candidateYaw * 0.01745329252f;
+                const float progress = std::cos(radians) * route.x +
+                    std::sin(radians) * route.y - std::fabs(offsets[i]) * 0.45f;
+                if (!found || progress > bestProgress) {
+                    found = true;
+                    bestProgress = progress;
+                    state.yaw = candidateYaw;
+                }
+            }
+            if (found) {
+                blocked = false;
+                safeFloor = true;
+            }
+        }
+
+        viewAngles.x = 0.0f;
+        viewAngles.y = state.yaw;
+        viewAngles.z = 0.0f;
+        if (blocked || !safeFloor) {
+            forwardMove = 0.0f;
+            sideMove = 0.0f;
+            if ((bot->v.flags & FL_ONGROUND) && now >= state.nextCoopJump &&
+                (CanVaultRail(bot, state.yaw) || CanKZJump(bot, state.yaw))) {
+                buttons |= IN_JUMP;
+                state.nextCoopJump = now + 0.82f;
+            }
+        } else {
+            forwardMove = BOT_MOVE_SPEED * (distance > 720.0f ? 0.92f :
+                (distance > 300.0f ? 0.78f : 0.62f));
+            sideMove = 0.0f;
+            if ((bot->v.flags & FL_ONGROUND) && now >= state.nextCoopJump &&
+                CanVaultRail(bot, state.yaw)) {
+                buttons |= IN_JUMP | IN_DUCK;
+                state.nextCoopJump = now + 0.82f;
+            }
+        }
         return;
     }
 
@@ -4264,9 +4413,11 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
             }
         }
     }
+    const bool transitionDestination = IsCoopTransitionTarget(destinationEnemy);
     if (!destinationEnemy || destinationEnemy->free || !destinationEnemy->pvPrivateData ||
-        (destinationEnemy->v.flags & FL_NOTARGET) ||
-        destinationEnemy->v.deadflag != DEAD_NO || destinationEnemy->v.health <= 0.0f ||
+        (!transitionDestination && (destinationEnemy->v.flags & FL_NOTARGET)) ||
+        (!transitionDestination && (destinationEnemy->v.deadflag != DEAD_NO ||
+            destinationEnemy->v.health <= 0.0f)) ||
         destinationEnemy->v.origin.z < bot->v.origin.z + 96.0f ||
         now < state.nextElevatorScan)
         return false;
