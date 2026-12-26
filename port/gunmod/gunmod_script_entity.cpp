@@ -176,6 +176,60 @@ private:
     char m_szDefinition[64] = {};
 };
 
+class CGunmodDynamicNPC : public CBaseMonster
+{
+public:
+    void Precache() override
+    {
+        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
+        if (definition && !definition->model.empty())
+            PRECACHE_MODEL((char*)definition->model.c_str());
+    }
+
+    void Spawn() override
+    {
+        const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
+        if (!definition || definition->type != "npc" || definition->model.empty()) {
+            ALERT(at_console, "Gunmod NPC: invalid definition '%s'\\n", m_szDefinition);
+            UTIL_Remove(this);
+            return;
+        }
+
+        pev->iuser4 = definition->id;
+        Precache();
+        SET_MODEL(edict(), definition->model.c_str());
+        pev->solid = SOLID_SLIDEBOX;
+        pev->movetype = MOVETYPE_STEP;
+        pev->takedamage = DAMAGE_YES;
+        if (definition->hasHealth) {
+            pev->health = definition->health;
+            pev->max_health = definition->health;
+        }
+        if (definition->hasMins && definition->hasMaxs) {
+            m_minHullSize = Vector(definition->mins[0], definition->mins[1], definition->mins[2]);
+            m_maxHullSize = Vector(definition->maxs[0], definition->maxs[1], definition->maxs[2]);
+        }
+        MonsterInit();
+    }
+
+    bool SetDefinitionName(const char* classname)
+    {
+        if (!classname || !classname[0] || std::strlen(classname) >= sizeof(m_szDefinition))
+            return false;
+        std::strcpy(m_szDefinition, classname);
+        return true;
+    }
+
+    int ObjectCaps() override
+    {
+        return CBaseMonster::ObjectCaps() & ~FCAP_ACROSS_TRANSITION;
+    }
+
+private:
+    char m_szDefinition[64] = {};
+};
+
+
 LINK_ENTITY_TO_CLASS(gunmod_script_entity, CGunmodScriptEntity);
 
 /*
@@ -205,6 +259,12 @@ extern "C" int GunmodScriptEntity_CreateDynamic(edict_t* ent, const char* classn
         CGunmodDynamicItem* item =
             GetClassPtr((CGunmodDynamicItem*)&ent->v);
         return item && item->SetDefinitionName(classname) ? 0 : -1;
+    }
+
+    if (definition->type == "npc") {
+        CGunmodDynamicNPC* npc =
+            GetClassPtr((CGunmodDynamicNPC*)&ent->v);
+        return npc && npc->SetDefinitionName(classname) ? 0 : -1;
     }
 
     if (definition->type != "prop" && definition->type != "entity")
