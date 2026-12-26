@@ -100,8 +100,13 @@ Entity userdata methods:
 - `GetModel()`, `SetModel(path)` (the model must already be precached)
 - `GetOrigin()`, `SetOrigin(vector)`
 - `GetAngles()`, `SetAngles(vector)`
+- `GetMins()`, `GetMaxs()`, `SetSize(mins, maxs)`
 - `GetVelocity()`, `SetVelocity(vector)`, `AddVelocity(vector)`
+- `GetGravity()`, `SetGravity(value)`, `GetFriction()`, `SetFriction(value)`
+- `GetRenderMode()`, `SetRenderMode(value)`, `GetRenderAmount()`, `SetRenderAmount(value)`
+- `GetRenderColor()`, `SetRenderColor(vector)`
 - `GetHealth()`, `SetHealth(value)`, `GetMaxHealth()`, `SetMaxHealth(value)`
+- `GetFlags()`, `SetFlags(value)`, `GetWaterLevel()`, `GetGroundEntity()`, `EmitSound(sample, channel?, volume?, attenuation?)`
 - `GetFlags()`, `SetFlags(value)`, `GetWaterLevel()`, `GetGroundEntity()`
 - `EmitSound(sample, channel?, volume?, attenuation?)`
 - `GetTargetname()`, `SetTargetname(name)`
