@@ -179,15 +179,21 @@ def build_index(path: str | Path) -> dict:
         "path": str(path), "version": None, "initial_map": "",
         "frames": [], "map_changes": [], "clean_end": False,
     }
+    timeline_time = 0.0
+    have_frame = False
     for record in iter_recording(path):
         if record["type"] == "header":
             result["version"] = record["version"]
             result["initial_map"] = record["map"]
         elif record["type"] == "frame":
+            if have_frame:
+                timeline_time += max(0.0, float(record["frame_time"]))
+            have_frame = True
             result["frames"].append({
                 "index": record["index"], "offset": record["offset"],
                 "server_time": record["server_time"],
                 "frame_time": record["frame_time"],
+                "timeline_time": timeline_time,
                 "map": record["map"],
                 "entity_count": len(record["entities"]),
             })
