@@ -1892,9 +1892,36 @@ int GameIsDedicated(lua_State* L)
 
 int CommandRegister(lua_State* L);
 
+struct LuaCommandInvocation
+{
+    int callback;
+    int argc;
+    const char* rawArgs;
+    const char* argv[64];
+};
+
+int LuaDispatchCommand(lua_State* L)
+{
+    LuaCommandInvocation* invocation =
+        static_cast<LuaCommandInvocation*>(lua_touserdata(L, 1));
+    if (!invocation) return 0;
+
+    lua_rawgeti(L, LUA_REGISTRYINDEX, invocation->callback);
+    lua_newtable(L);
+    for (int i = 1; i < invocation->argc; ++i)
+    {
+        lua_pushstring(L, invocation->argv[i] ? invocation->argv[i] : "");
+        lua_rawseti(L, -2, i);
+    }
+    lua_pushstring(L, invocation->rawArgs ? invocation->rawArgs : "");
+    lua_call(L, 2, 0);
+    return 0;
+}
+
 void GunmodLua_CommandDispatch(void)
 {
-    if (!g_lua || !g_engfuncs.pfnCmd_Argv || !g_engfuncs.pfnCmd_Argc)
+    if (!g_lua || !g_engfuncs.pfnCmd_Argv || !g_engfuncs.pfnCmd_Argc ||
+        !lua_checkstack(g_lua, 4))
         return;
 
     const char* commandName = CMD_ARGV(0);
@@ -1902,16 +1929,17 @@ void GunmodLua_CommandDispatch(void)
     if (found == g_commands.end())
         return;
 
-    lua_rawgeti(g_lua, LUA_REGISTRYINDEX, found->second);
-    lua_newtable(g_lua);
-    const int argc = CMD_ARGC();
-    for (int i = 1; i < argc; ++i)
-    {
-        lua_pushstring(g_lua, CMD_ARGV(i));
-        lua_rawseti(g_lua, -2, i);
-    }
-    lua_pushstring(g_lua, CMD_ARGS());
-    if (ProtectedCall(g_lua, 2, 0) != LUA_OK)
+    LuaCommandInvocation invocation = {};
+    invocation.callback = found->second;
+    invocation.argc = CMD_ARGC();
+    if (invocation.argc > 64) invocation.argc = 64;
+    invocation.rawArgs = CMD_ARGS();
+    for (int i = 1; i < invocation.argc; ++i)
+        invocation.argv[i] = CMD_ARGV(i);
+
+    lua_pushcfunction(g_lua, LuaDispatchCommand);
+    lua_pushlightuserdata(g_lua, &invocation);
+    if (ProtectedCall(g_lua, 1, 0) != LUA_OK)
     {
         ALERT(at_console, "[Gunmod Lua] command '%s': %s\n",
               commandName ? commandName : "", lua_tostring(g_lua, -1));
