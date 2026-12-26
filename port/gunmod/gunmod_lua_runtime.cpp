@@ -710,8 +710,20 @@ int RegisterBehavior(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TSTRING);
     luaL_checktype(L, 2, LUA_TTABLE);
+    if (!lua_checkstack(L, 8))
+        return luaL_error(L, "not enough Lua stack space to register behavior");
+
     const char* classname = lua_tostring(L, 1);
-    lua_pushvalue(L, 2);
+    lua_newtable(L);
+    const int copiedTable = lua_absindex(L, -1);
+    lua_pushnil(L);
+    while (lua_next(L, 2) != 0)
+    {
+        lua_pushvalue(L, -2);
+        lua_pushvalue(L, -2);
+        lua_rawset(L, copiedTable);
+        lua_pop(L, 1);
+    }
     const int ref = luaL_ref(L, LUA_REGISTRYINDEX);
 
     std::map<std::string, int>::iterator old = g_behaviors.find(classname);
