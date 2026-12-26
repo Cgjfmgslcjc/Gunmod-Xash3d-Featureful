@@ -66,10 +66,9 @@ public:
     {
         GunmodLuaRuntime_EmitHook("OnEntityTakeDamage", edict(),
                                   attacker ? ENT(attacker) : nullptr, damageInfo.damage);
-        if (GunmodLuaRuntime_CallEntity(m_szDefinition, "take_damage", edict(),
-                                        attacker ? ENT(attacker) : nullptr,
-                                        damageInfo.damage, damageInfo.type))
-            return TakeDamageResult();
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "take_damage", edict(),
+                                     attacker ? ENT(attacker) : nullptr,
+                                     damageInfo.damage, damageInfo.type);
         return CBaseEntity::TakeDamage(inflictor, attacker, damageInfo);
     }
 
@@ -334,10 +333,9 @@ public:
     {
         GunmodLuaRuntime_EmitHook("OnEntityTakeDamage", edict(),
                                   attacker ? ENT(attacker) : nullptr, damageInfo.damage);
-        if (GunmodLuaRuntime_CallEntity(m_szDefinition, "take_damage", edict(),
-                                        attacker ? ENT(attacker) : nullptr,
-                                        damageInfo.damage, damageInfo.type))
-            return TakeDamageResult();
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "take_damage", edict(),
+                                     attacker ? ENT(attacker) : nullptr,
+                                     damageInfo.damage, damageInfo.type);
         return CBaseMonster::TakeDamage(inflictor, attacker, damageInfo);
     }
 
