@@ -149,6 +149,7 @@ State and activity values are the numeric Featureful/GoldSrc enum values. Not ev
 - `Weapon.GetClip(weapon)`, `Weapon.SetClip(weapon, amount)`
 - `Weapon.GetNextPrimaryAttack(weapon)`
 - `Weapon.SetNextPrimaryAttack(weapon, gameTime)`
+- `Weapon.GetNextSecondaryAttack(weapon)`, `Weapon.SetNextSecondaryAttack(weapon, gameTime)`
 - `Weapon.FireBullets(shooter, count, source, direction, spread, distance, damage)`
 
 Lua behavior is attached to a CFG/JSON dynamic weapon alias. Independent weapon implementations and new client weapon IDs are not implemented; `Weapon.Register` creates only a validated alias to an existing parameter-driven Featureful weapon.
