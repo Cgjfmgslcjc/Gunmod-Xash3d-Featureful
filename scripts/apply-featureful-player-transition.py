@@ -9,8 +9,12 @@ RESET = """\t// A restored future timestamp can block ItemPostFrame for every we
 \t// Always release the player-wide attack gate after a level transition.
 \tm_flNextAttack = UTIL_WeaponTimeBase();
 """
-PRETHINK_DECL = "extern void GunmodCoop_KeepTransitionObserverOrigins();"
-PRETHINK_CALL = "\t\tGunmodCoop_KeepTransitionObserverOrigins();"
+PRETHINK_DECL = """#ifdef GUNMOD_EXTENSION_BUILD
+extern void GunmodCoop_KeepTransitionObserverOrigins();
+#endif"""
+PRETHINK_CALL = """#ifdef GUNMOD_EXTENSION_BUILD
+\t\tGunmodCoop_KeepTransitionObserverOrigins();
+#endif"""
 
 CALLBACK = "\t// Rebind Gunmod weapon state after Featureful has relinked the inventory.\n\tGameDLL_ExtensionPlayerRestore(this);"
 
