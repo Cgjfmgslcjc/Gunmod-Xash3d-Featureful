@@ -154,7 +154,7 @@ State and activity values are the numeric Featureful/GoldSrc enum values. Not ev
 - `Weapon.GetNextSecondaryAttack(weapon)`, `Weapon.SetNextSecondaryAttack(weapon, gameTime)`
 - `Weapon.FireBullets(shooter, count, source, direction, spread, distance, damage)`
 
-Lua behavior is attached to a CFG/JSON dynamic weapon alias. Independent weapon implementations and new client weapon IDs are not implemented; `Weapon.Register` creates only a validated alias to an existing parameter-driven Featureful weapon.
+Lua behavior is attached to a CFG/JSON dynamic weapon alias. Independent weapon implementations and new client weapon IDs are not implemented; `Weapon.Register` creates only a validated alias to an existing parameter-driven Featureful weapon. The packaged `weapon_gm_lua_pulse` example uses `weapon_9mmAR` as its base and implements its primary attack in Lua.
 
 ### Trace
 
@@ -219,4 +219,4 @@ The packaged example `gm_lua_crate` is declared in `cfg/gunmod/entities.cfg` and
 ent_create gm_lua_crate
 ```
 
-The bootstrap also registers `gunmod_lua_status` to report the runtime, current map and connected player count.
+The bootstrap also registers `gunmod_lua_status` to report the runtime, current map and connected player count, and registers `weapon_gm_lua_pulse`. The sample weapon can be obtained with `give weapon_gm_lua_pulse`.
