@@ -193,6 +193,14 @@ void R_CaptureFrame( void )
         "Android recorder link libraries",
     )
 
+    gradle = root / "android/app/build.gradle.kts"
+    replace_once(
+        gradle,
+        'setOf("armeabi-v7a", "arm64-v8a", "x86")',
+        'setOf("arm64-v8a")',
+        "Android ABI restriction",
+    )
+
     destination = root / "engine/platform/android/recorder_android.c"
     if not destination.exists():
         shutil.copyfile(recorder_source, destination)
