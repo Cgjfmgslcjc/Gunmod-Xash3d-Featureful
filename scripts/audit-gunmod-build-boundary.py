@@ -708,7 +708,7 @@ def main() -> int:
         "Timer", "Config", "Resource", "Game", "Command", "Physics",
         "EntityRegisterDefinition", "ItemRegister", "PropRegister", "NPCRegister", "WeaponRegister",
         "ScriptLoad", "g_loadingScripts",
-        "LuaDispatchEntity", "LuaDispatchHook", "g_behaviorHasThink",
+        "LuaDispatchEntity", "LuaDispatchHook", "LuaDispatchCommand", "LuaInitializeState", "g_behaviorHasThink",
         "g_nextHookGeneration", "g_nextTimerGeneration", "it->second.generation != generation",
         "256", "512", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
         "IsBehaviorCallbackName", "dynamic behavior registry reached", "hook registry reached",
