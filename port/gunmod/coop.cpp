@@ -704,12 +704,14 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
     }
     if(strcmp(command,"coop_spawn")==0){
         int id=CMD_ARGC()>1?atoi(CMD_ARGV(1)):0;CBasePlayer*t=id>0&&id<=gpGlobals->maxClients?static_cast<CBasePlayer*>(UTIL_PlayerByIndex(id)):NULL;
+        if(GunmodCoop_IsTransitionObserver(player)){ClientPrint(player->pev,HUD_PRINTTALK,"正在等待下一关，不能在此时复活。\\n");return true;}
         if(player->IsAlive()&&!player->IsObserver()){ClientPrint(player->pev,HUD_PRINTTALK,"你仍然存活，不能选择复活。\n");return true;}
         if(!t||t==player||!t->IsAlive()||t->IsObserver()){ClientPrint(player->pev,HUD_PRINTTALK,"无效复活目标，请使用 coop_players。\n");return true;}
         Vector spot;if(!GunmodCoopFindSafeSpawn(t,spot)){ClientPrint(player->pev,HUD_PRINTTALK,"该队员附近没有安全复活点，请选择其他队员。\n");return true;}
         if(!g_pGameRules->FPlayerCanRespawn(player)||gpGlobals->time<g_pGameRules->FlPlayerSpawnTime(player)){ClientPrint(player->pev,HUD_PRINTTALK,"当前还不能复活，请稍后重试。\n");return true;}
         int pi=GunmodCoopPlayerIndex(player);if(!pi)return true;g_GunmodCoopQueuedSpawns[pi].active=true;g_GunmodCoopQueuedSpawns[pi].origin=spot;
-        ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在队员 %s 附近复活。\n",STRING(t->pev->netname)));player->Spawn();return true;
+        ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在队员 %s 附近复活。\n",STRING(t->pev->netname)));if(player->IsObserver())player->StopObserver();else player->Spawn();
+        return true;
     }
     if(strcmp(command,"coop_vote")==0){
         if(!g_GunmodCoopTransitionVote.active){ClientPrint(player->pev,HUD_PRINTTALK,"当前没有进行中的下一关投票。\n");return true;}
