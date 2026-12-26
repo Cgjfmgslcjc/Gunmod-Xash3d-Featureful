@@ -3,9 +3,13 @@
 ## Architecture
 
 The GameDLL recorder writes a frame-indexed binary state stream. It does not
-capture pixels and does not run a second simulation. The Launcher-side exporter
-will consume the stream and render each output frame through a separate
-Xash3D-derived replay renderer.
+capture pixels and does not run a second simulation. The Launcher controls
+recording selection, seeking, playback, and export. Rendering is performed by
+the Xash3D engine source itself: GMR playback feeds recorded client-entity
+states into Xash3D's existing client scene pipeline, which continues to render
+BSP worlds, brush entities, studio models, sprites, particles, decals, lighting,
+and HUD content through the normal renderer. No independent GoldSrc renderer
+is planned in the Launcher.
 
 The recorder is server-only. It does not add translation units, headers,
 definitions, or runtime hooks to libclient_android_arm64.so, and it does not
@@ -100,10 +104,13 @@ scan complete FRAM chunks up to the last complete chunk.
 
 ## Reference timeline reconstruction
 
-`tools/gmr_playback.py` provides the first seekable playback layer used to
-validate the Launcher-side renderer contract. It loads the compact frame index,
-reads only the two snapshots surrounding a requested elapsed time, and returns
-a render-ready entity list. Its seek clock is accumulated frame time from the
+`tools/gmr_playback.py` is a host-side reference implementation used to test
+GMR indexing, time seeking, entity identity, and interpolation rules. It is
+not the production renderer and is not intended to be embedded as a second
+renderer in the Launcher. The production GMR parser and playback controller
+belong in the Xash3D client engine. It should load the compact frame index,
+read only the snapshots surrounding the requested elapsed time, and supply
+entity states to the existing Xash3D client scene pipeline. Its seek clock is accumulated frame time from the
 start of the recording, not gpGlobals->time: GoldSrc server time can reset when
 a new map is loaded. The original per-frame server_time is still retained as
 metadata for debugging and map-local timing.
