@@ -1659,13 +1659,13 @@ int ScriptLoad(lua_State* L)
 
 int ResourcePrecacheModel(lua_State* L)
 {
-    lua_pushinteger(L, PRECACHE_MODEL(luaL_checkstring(L, 1)));
+    lua_pushinteger(L, PRECACHE_MODEL(const_cast<char*>(luaL_checkstring(L, 1))));
     return 1;
 }
 
 int ResourcePrecacheSound(lua_State* L)
 {
-    lua_pushinteger(L, PRECACHE_SOUND(luaL_checkstring(L, 1)));
+    lua_pushinteger(L, PRECACHE_SOUND(const_cast<char*>(luaL_checkstring(L, 1))));
     return 1;
 }
 
