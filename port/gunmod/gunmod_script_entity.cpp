@@ -299,7 +299,7 @@ public:
     {
         const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
         if (!definition || definition->type != "weapon" || m_weaponId <= 0) {
-            ALERT(at_console, "Gunmod weapon: invalid configurable weapon definition '%s'\\n", m_szDefinition);
+            ALERT(at_console, "Gunmod weapon: invalid configurable weapon definition '%s'\n", m_szDefinition);
             UTIL_Remove(this);
             return;
         }
