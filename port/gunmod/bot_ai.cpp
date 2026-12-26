@@ -2127,7 +2127,13 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     viewAngles.z = 0.0f;
     state.yaw = viewAngles.y;
 
-    const float horizontalDistance = std::sqrt(distanceSquared);
+    // Weapon range checks use the full 3D distance above, but movement
+    // spacing must use the horizontal plane. Mixing the two makes bots run
+    // forward/backward incorrectly when a target is on another floor.
+    const float horizontalX = target.x - eye.x;
+    const float horizontalY = target.y - eye.y;
+    const float horizontalDistance = std::sqrt(
+        horizontalX * horizontalX + horizontalY * horizontalY);
     CBasePlayer* combatPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     const bool hobbyWeapon = !superMode && combatPlayer &&
         IsPreferredWeapon(state, combatPlayer->m_pActiveItem);
