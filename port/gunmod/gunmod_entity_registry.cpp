@@ -133,6 +133,15 @@ bool AssignField(GunmodEntityDefinition& d, const std::string& key, const std::s
     else if (key == "model" || key == "model_world") d.model = value;
     else if (key == "script") d.script = value;
     else if (key == "item_effect") d.itemEffect = value;
+    else if (key == "ammo_type") d.ammoType = value;
+    else if (key == "pickup_armor") {
+        if (!ParseFloat(value, d.pickupArmor)) return false;
+        d.hasPickupArmor = true;
+    }
+    else if (key == "ammo_amount") {
+        if (!ParseInteger(value, d.pickupAmmoAmount)) return false;
+        d.hasPickupAmmoAmount = true;
+    }
     else if (key == "pickup_health") {
         if (!ParseFloat(value, d.pickupHealth)) return false;
         d.hasPickupHealth = true;
@@ -170,6 +179,14 @@ bool ValidIdentityAndValues(const GunmodEntityDefinition& d, std::string* error)
     }
     if (d.hasPickupHealth && (!std::isfinite(d.pickupHealth) || d.pickupHealth <= 0.0f)) {
         SetError(error, "pickup_health must be finite and greater than zero");
+        return false;
+    }
+    if (d.hasPickupArmor && (!std::isfinite(d.pickupArmor) || d.pickupArmor <= 0.0f)) {
+        SetError(error, "pickup_armor must be finite and greater than zero");
+        return false;
+    }
+    if (d.hasPickupAmmoAmount && d.pickupAmmoAmount <= 0) {
+        SetError(error, "ammo_amount must be greater than zero");
         return false;
     }
     if (d.hasMins != d.hasMaxs) {
@@ -217,6 +234,15 @@ bool ResolveOne(const std::string& classname,
         if (child.model.empty()) child.model = parent.model;
         if (child.script.empty()) child.script = parent.script;
         if (child.itemEffect.empty()) child.itemEffect = parent.itemEffect;
+        if (child.ammoType.empty()) child.ammoType = parent.ammoType;
+        if (!child.hasPickupArmor && parent.hasPickupArmor) {
+            child.pickupArmor = parent.pickupArmor;
+            child.hasPickupArmor = true;
+        }
+        if (!child.hasPickupAmmoAmount && parent.hasPickupAmmoAmount) {
+            child.pickupAmmoAmount = parent.pickupAmmoAmount;
+            child.hasPickupAmmoAmount = true;
+        }
         if (!child.hasPickupHealth && parent.hasPickupHealth) {
             child.pickupHealth = parent.pickupHealth;
             child.hasPickupHealth = true;
@@ -265,12 +291,21 @@ bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
     // Type-specific checks run after inheritance resolution so item defaults
     // may be supplied by a base definition.
     if (d.type == "item") {
-        if (d.itemEffect != "health") {
-            SetError(error, "dynamic item currently requires item_effect health");
+        if (d.model.empty()) {
+            SetError(error, "dynamic item requires a model");
             return false;
         }
-        if (!d.hasPickupHealth || d.model.empty()) {
-            SetError(error, "health item requires pickup_health and model");
+        if (d.itemEffect == "health") {
+            if (!d.hasPickupHealth) { SetError(error, "health item requires pickup_health"); return false; }
+        } else if (d.itemEffect == "armor") {
+            if (!d.hasPickupArmor) { SetError(error, "armor item requires pickup_armor"); return false; }
+        } else if (d.itemEffect == "ammo") {
+            if (d.ammoType.empty() || !d.hasPickupAmmoAmount) {
+                SetError(error, "ammo item requires ammo_type and ammo_amount");
+                return false;
+            }
+        } else {
+            SetError(error, "unsupported dynamic item_effect (health, armor, ammo)");
             return false;
         }
     }
@@ -596,9 +631,14 @@ extern "C" int GunmodEntityRegistry_AllowGive(const char* classname)
     const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(classname);
     if (!definition)
         return 1;
-    return definition->type == "item" &&
-           definition->itemEffect == "health" &&
-           definition->hasPickupHealth &&
-           definition->pickupHealth > 0.0f &&
-           !definition->model.empty();
+    if (definition->type != "item" || definition->model.empty())
+        return 0;
+    if (definition->itemEffect == "health")
+        return definition->hasPickupHealth && definition->pickupHealth > 0.0f;
+    if (definition->itemEffect == "armor")
+        return definition->hasPickupArmor && definition->pickupArmor > 0.0f;
+    if (definition->itemEffect == "ammo")
+        return !definition->ammoType.empty() && definition->hasPickupAmmoAmount &&
+               definition->pickupAmmoAmount > 0;
+    return 0;
 }
