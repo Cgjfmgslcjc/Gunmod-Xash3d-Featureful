@@ -969,6 +969,15 @@ void AddHook(const std::string& name, const std::string& id, int callback)
     list.push_back(hook);
 }
 
+bool IsHookReferenceActive(const std::string& name, int callback)
+{
+    std::map<std::string, std::vector<LuaHook> >::const_iterator found = g_hooks.find(name);
+    if (found == g_hooks.end()) return false;
+    for (std::vector<LuaHook>::const_iterator it = found->second.begin(); it != found->second.end(); ++it)
+        if (it->callback == callback) return true;
+    return false;
+}
+
 int HookAdd(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TSTRING);
@@ -1023,6 +1032,7 @@ int HookRun(lua_State* L)
     const int argumentCount = lua_gettop(L) - 1;
     for (std::vector<int>::const_iterator it = callbacks.begin(); it != callbacks.end(); ++it)
     {
+        if (!IsHookReferenceActive(name, *it)) continue;
         lua_rawgeti(L, LUA_REGISTRYINDEX, *it);
         for (int arg = 0; arg < argumentCount; ++arg)
             lua_pushvalue(L, arg + 2);
@@ -1087,6 +1097,7 @@ int EventEmit(lua_State* L)
         callbacks.push_back(it->callback);
     for (std::vector<int>::const_iterator it = callbacks.begin(); it != callbacks.end(); ++it)
     {
+        if (!IsHookReferenceActive(name, *it)) continue;
         lua_rawgeti(L, LUA_REGISTRYINDEX, *it);
         if (lua_isnoneornil(L, 2)) lua_pushnil(L); else lua_pushvalue(L, 2);
         if (ProtectedCall(L, 1, 0) != LUA_OK)
@@ -1765,8 +1776,10 @@ extern "C" void GunmodLuaRuntime_EmitHook(const char* name, edict_t* self,
     for (std::vector<LuaHook>::const_iterator it = found->second.begin(); it != found->second.end(); ++it)
         callbacks.push_back(it->callback);
 
+    const std::string hookName = name;
     for (std::vector<int>::const_iterator it = callbacks.begin(); it != callbacks.end(); ++it)
     {
+        if (!IsHookReferenceActive(hookName, *it)) continue;
         lua_rawgeti(g_lua, LUA_REGISTRYINDEX, *it);
         PushEntity(g_lua, self);
         PushEntity(g_lua, other);
