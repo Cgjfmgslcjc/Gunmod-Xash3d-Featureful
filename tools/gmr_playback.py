@@ -68,10 +68,9 @@ class GMRPlayback:
         self.frames = self.index["frames"]
         if not self.frames:
             raise ValueError("GMR contains no frame snapshots")
-        self.times = [float(frame["server_time"]) for frame in self.frames]
-        for previous, current in zip(self.times, self.times[1:]):
-            if current < previous:
-                raise ValueError("GMR server time moves backwards")
+        # timeline_time accumulates frame_time and remains monotonic when
+        # gpGlobals time resets after a map transition.
+        self.times = [float(frame["timeline_time"]) for frame in self.frames]
         self._cache: dict[int, dict[str, Any]] = {}
 
     @property
@@ -98,19 +97,20 @@ class GMRPlayback:
             for entity in frame["entities"]
         }
 
-    def scene_at(self, server_time: float) -> dict[str, Any]:
-        """Return a render-ready scene at absolute recorded server time."""
-        position = bisect_right(self.times, float(server_time)) - 1
+    def scene_at(self, timeline_time: float) -> dict[str, Any]:
+        """Return a render-ready scene at elapsed seconds since recording start."""
+        position = bisect_right(self.times, float(timeline_time)) - 1
         position = max(0, min(position, len(self.frames) - 1))
         left_meta = self.frames[position]
         left = self._frame(position)
         entities_left = self._entity_map(left)
 
         # Clamp before/after the recording to the nearest recorded snapshot.
-        if position + 1 >= len(self.frames) or server_time <= self.times[0]:
+        if position + 1 >= len(self.frames) or timeline_time <= self.times[0]:
             return {
-                "time": float(server_time),
+                "time": float(timeline_time),
                 "sample_time": self.times[position],
+                "server_time": left["server_time"],
                 "map": left_meta.get("map", self.index.get("initial_map", "")),
                 "frame_index": left["index"],
                 "interpolation": 0.0,
@@ -125,7 +125,7 @@ class GMRPlayback:
         # Never interpolate across a map transition or a zero-duration pair.
         if next_map != current_map or next_time <= self.times[position]:
             return {
-                "time": float(server_time),
+                "time": float(timeline_time),
                 "sample_time": self.times[position],
                 "map": current_map,
                 "frame_index": left["index"],
@@ -135,7 +135,7 @@ class GMRPlayback:
 
         right = self._frame(position + 1)
         entities_right = self._entity_map(right)
-        alpha = max(0.0, min(1.0, (float(server_time) - self.times[position]) /
+        alpha = max(0.0, min(1.0, (float(timeline_time) - self.times[position]) /
                                   (next_time - self.times[position])))
         scene_entities = []
         for identity, entity in entities_left.items():
@@ -146,8 +146,9 @@ class GMRPlayback:
             )
 
         return {
-            "time": float(server_time),
+            "time": float(timeline_time),
             "sample_time": self.times[position],
+            "server_time": left["server_time"],
             "map": current_map,
             "frame_index": left["index"],
             "interpolation": alpha,
