@@ -14,15 +14,26 @@ old = """int Server_GetPhysicsInterface( int version, server_physics_api_t *api,
 new = """void Gunmod_StoreServerPhysicsAPI(int version, server_physics_api_t *api);
 extern "C" void GunmodReplay_RecordFrame();
 
+// Xash3D FWGS physint.h v6 layout. Featureful's SDK intentionally exposes
+// physics_interface_t as void*, so use only the stable prefix through SV_EndFrame.
+struct GunmodXashPhysicsInterfaceV6
+{
+	int version;
+	void (*reservedCallbacks[12])(void);
+	void (*SV_EndFrame)(void);
+};
+
 int Server_GetPhysicsInterface( int version, server_physics_api_t *api, physics_interface_t *interface )
 {
 	g_fIsXash3D = true;
 	g_hasCorrectShouldCollide = true;
 	Gunmod_StoreServerPhysicsAPI(version, api);
-	if (version != SV_PHYSICS_INTERFACE_VERSION || !interface)
+	if (version != 6 || !interface)
 		return 0;
-	interface->version = version;
-	interface->SV_EndFrame = GunmodReplay_RecordFrame;
+	GunmodXashPhysicsInterfaceV6 *xashInterface =
+		static_cast<GunmodXashPhysicsInterfaceV6 *>(interface);
+	xashInterface->version = version;
+	xashInterface->SV_EndFrame = GunmodReplay_RecordFrame;
 	return 1;
 }"""
 if new in source:

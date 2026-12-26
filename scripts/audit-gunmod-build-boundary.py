@@ -472,7 +472,7 @@ def main() -> int:
     if "GunmodReplay_RegisterCommands();" not in replay_hook:
         failures.append("GameDLL replay command registration hook is missing")
     physics_hook = (ROOT / "scripts" / "apply-featureful-physics-api.py").read_text(encoding="utf-8")
-    for token in ('extern "C" void GunmodReplay_RecordFrame();', "interface->SV_EndFrame = GunmodReplay_RecordFrame;", "SV_PHYSICS_INTERFACE_VERSION", "return 1;"):
+    for token in ('extern "C" void GunmodReplay_RecordFrame();', "GunmodXashPhysicsInterfaceV6", "reservedCallbacks[12]", "xashInterface->SV_EndFrame = GunmodReplay_RecordFrame;", "version != 6", "return 1;"):
         if token not in physics_hook:
             failures.append(f"Post-physics replay callback is missing: {token}")
     replay_source = (GUNMOD / "gunmod_replay.cpp").read_text(encoding="utf-8")
