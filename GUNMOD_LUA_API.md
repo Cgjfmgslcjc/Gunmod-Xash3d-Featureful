@@ -107,7 +107,7 @@ Entity userdata methods:
 - `GetRenderMode()`, `SetRenderMode(value)`, `GetRenderAmount()`, `SetRenderAmount(value)`
 - `GetRenderColor()`, `SetRenderColor(vector)`
 - `GetHealth()`, `SetHealth(value)`, `TakeHealth(amount, healer?, damageType?)`, `GetMaxHealth()`, `SetMaxHealth(value)`
-- `GetFlags()`, `SetFlags(value)`, `GetNextThink()`, `SetNextThink(gameTime)`
+- `GetFlags()`, `SetFlags(value)`, `GetNextThink()`, `SetNextThink(gameTime)` (dynamic props/entities)
 - `GetWaterLevel()`, `GetGroundEntity()`
 - `EmitSound(sample, channel?, volume?, attenuation?)`
 - `GetTargetname()`, `SetTargetname(name)`
@@ -120,7 +120,7 @@ Entity userdata methods:
 
 - `Player.GetByIndex(index)`, `Player.GetAll()`
 - `Player.GetName(player)`
-- `Player.GetHealth(player)`, `Player.SetHealth(player, amount)`
+- `Player.GetHealth(player)`, `Player.SetHealth(player, amount)`, `Player.TakeHealth(player, amount)`, `Player.TakeArmor(player, amount)`
 - `Player.GetFrags(player)`, `Player.GetDeaths(player)`, `Player.GetTeam(player)` (team name string)
 - `Player.GetEyePosition(player)`, `Player.GetViewAngles(player)`, `Player.SetViewAngles(player, vector)`, `Player.GetAimVector(player)`
 - `Player.IsAlive(player)`, `Player.GetButtons(player)`, `Player.GetButtonsPressed(player)`, `Player.GetButtonsReleased(player)`
@@ -199,7 +199,7 @@ C++-emitted hooks currently include:
 - `OnMapPrecache`, `OnMapStart`, `OnMapEnd`
 - `OnEntitySpawn`, `OnEntityThink`, `OnEntityTouch`, `OnEntityUse`, `OnEntityRemoved`, `OnEntityKilled`
 - `OnPlayerSpawn`, `OnPlayerDeath`
-- `OnPlayerPickup`, `OnItemPickup`, `OnWeaponPickup`, `OnAmmoPickup`
+- `OnItemPickup`, `OnWeaponPickup`, `OnAmmoPickup`
 - `OnWeaponFire` for dynamic weapon aliases; `value` is `0` for primary and `1` for secondary attack dispatch.
 
 Some player and pickup events are emitted through Gunmod's existing Co-op/server extension callbacks; this is not yet a universal hook into every native Featureful entity. There is not yet a universal `OnEntityTakeDamage`, `OnPlayerJoin` or `OnPlayerLeave` hook; `OnEntityKilled` currently covers dynamic props/entities and dynamic NPCs.
