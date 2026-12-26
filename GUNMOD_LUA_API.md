@@ -53,8 +53,8 @@ Supported behavior callback names:
 |---|---|---|
 | `spawn` | `self, nil, 0, 0` | Dynamic prop/entity, item, NPC and weapon |
 | `think` | `self, nil, 0, 0` | Dynamic prop/entity every 0.05 seconds; dynamic NPC before native monster Think |
-| `touch` | `self, other, 0, 0` | Dynamic prop/entity |
-| `use` | `self, activator, value, useType` | Dynamic prop/entity |
+| `touch` | `self, other, 0, 0` | Dynamic prop/entity and generic NPC |
+| `use` | `self, activator, value, useType` | Dynamic prop/entity and generic NPC |
 | `remove` | `self, nil, 0, 0` | All dynamic adapters: prop/entity, item, NPC and weapon |
 | `killed` | `self, attacker, 0, gibMode` | Dynamic prop/entity and NPC |
 | `pickup` | `self, player, 0, 0` | Dynamic item, after a successful pickup |
