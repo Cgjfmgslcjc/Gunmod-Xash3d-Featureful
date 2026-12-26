@@ -709,6 +709,7 @@ def main() -> int:
         "EntityRegisterDefinition", "ItemRegister", "PropRegister", "NPCRegister", "WeaponRegister",
         "ScriptLoad", "g_loadingScripts",
         "LuaDispatchEntity", "LuaDispatchHook", "g_behaviorHasThink",
+        "g_nextHookGeneration", "g_nextTimerGeneration", "generation != generation",
         "256", "512", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
         "IsBehaviorCallbackName", "dynamic behavior registry reached", "hook registry reached",
         "luaL_requiref(g_lua", "1024 * 1024", "512-file limit", "EntitySetSize", "EntitySetRenderColor",
