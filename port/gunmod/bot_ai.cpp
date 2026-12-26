@@ -122,6 +122,15 @@ struct BotState {
     Vector ladderApproach;
     int ladderDirection;
     bool ladderSelected;
+    float nextCoopJump;
+    bool coopTrailReplayActive;
+    int coopTrailReplayIndex;
+    int coopTrailHead;
+    int coopTrailCount;
+    float coopTrailTimes[64];
+    Vector coopTrailOrigins[64];
+    Vector coopTrailVelocities[64];
+    unsigned short coopTrailFlags[64];
     edict_t* elevatorPlatform;
     float weaponTacticNextFire;
     float weaponTacticReleaseAt;
@@ -1494,6 +1503,146 @@ edict_t* FindCoopLeader(BotState& state, float now) {
     return best;
 }
 
+
+void RecordCoopLeaderTrail(BotState& state, edict_t* leader, float now) {
+    if (!leader || leader->free)
+        return;
+    if (state.coopTrailCount > 0) {
+        const int last = (state.coopTrailHead + 63) % 64;
+        const Vector delta = leader->v.origin - state.coopTrailOrigins[last];
+        const float movedSq = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+        if (movedSq < 18.0f * 18.0f && now - state.coopTrailTimes[last] < 0.35f)
+            return;
+    }
+    const int slot = state.coopTrailHead;
+    state.coopTrailOrigins[slot] = leader->v.origin;
+    state.coopTrailVelocities[slot] = leader->v.velocity;
+    state.coopTrailFlags[slot] = static_cast<unsigned short>(
+        leader->v.flags & (FL_ONGROUND | FL_DUCKING));
+    state.coopTrailTimes[slot] = now;
+    state.coopTrailHead = (slot + 1) % 64;
+    if (state.coopTrailCount < 64)
+        ++state.coopTrailCount;
+}
+
+bool FindCoopIntermediateLanding(edict_t* bot, float desiredYaw,
+    float targetX, float targetY, Vector& landing, float& landingYaw) {
+    if (!bot || !(bot->v.flags & FL_ONGROUND))
+        return false;
+    float bestScore = -1.0e30f;
+    bool found = false;
+    static const float distances[] = {80.0f, 104.0f, 132.0f, 160.0f, 190.0f, 220.0f};
+    static const float offsets[] = {0.0f, -12.0f, 12.0f, -24.0f, 24.0f, -38.0f, 38.0f};
+    for (unsigned int oi = 0; oi < sizeof(offsets) / sizeof(offsets[0]); ++oi) {
+        const float yaw = NormalizeAngle(desiredYaw + offsets[oi]);
+        const float radians = yaw * 0.01745329252f;
+        const Vector forward(std::cos(radians), std::sin(radians), 0.0f);
+        for (unsigned int di = 0; di < sizeof(distances) / sizeof(distances[0]); ++di) {
+            const float distance = distances[di];
+            const Vector probe = bot->v.origin + forward * distance;
+            TraceResult floor;
+            UTIL_TraceLine(probe + Vector(0, 0, 112), probe - Vector(0, 0, 112),
+                dont_ignore_monsters, bot, &floor);
+            if (floor.fStartSolid || floor.flFraction >= 0.98f ||
+                floor.vecPlaneNormal[2] < 0.68f)
+                continue;
+            const float rise = floor.vecEndPos.z - bot->v.origin.z;
+            if (rise < 10.0f || rise > 50.0f)
+                continue;
+            TraceResult path;
+            UTIL_TraceLine(bot->v.origin + Vector(0, 0, 42),
+                Vector(probe.x, probe.y, floor.vecEndPos.z + 42),
+                dont_ignore_monsters, bot, &path);
+            if (path.fStartSolid || path.flFraction < 0.94f)
+                continue;
+            const float progress = forward.x * (targetX - bot->v.origin.x) +
+                forward.y * (targetY - bot->v.origin.y);
+            const float score = progress - std::fabs(offsets[oi]) * 1.8f -
+                std::fabs(distance - 150.0f) * 0.12f;
+            if (!found || score > bestScore) {
+                found = true;
+                bestScore = score;
+                landing = Vector(probe.x, probe.y, floor.vecEndPos.z);
+                landingYaw = yaw;
+            }
+        }
+    }
+    return found;
+}
+
+bool UpdateCoopTrailReplay(BotState& state, edict_t* bot, edict_t* leader,
+    float now, float& forwardMove, float& sideMove, unsigned short& buttons,
+    Vector& viewAngles) {
+    if (!bot || !leader || state.coopTrailCount < 2)
+        return false;
+    if (!state.coopTrailReplayActive) {
+        float bestDistance = 1.0e30f;
+        int bestIndex = -1;
+        const int oldest = (state.coopTrailHead - state.coopTrailCount + 64) % 64;
+        for (int i = 0; i < state.coopTrailCount; ++i) {
+            const int index = (oldest + i) % 64;
+            if (now - state.coopTrailTimes[index] > 9.0f)
+                continue;
+            const float d = DistanceSquared(bot->v.origin, state.coopTrailOrigins[index]);
+            if (d < bestDistance) {
+                bestDistance = d;
+                bestIndex = index;
+            }
+        }
+        if (bestIndex < 0)
+            return false;
+        state.coopTrailReplayIndex = bestIndex;
+        state.coopTrailReplayActive = true;
+    }
+
+    int targetIndex = state.coopTrailReplayIndex;
+    Vector target = state.coopTrailOrigins[targetIndex];
+    Vector route = target - bot->v.origin;
+    float horizontal = std::sqrt(route.x * route.x + route.y * route.y);
+    for (int advance = 0; advance < state.coopTrailCount; ++advance) {
+        if (horizontal > 46.0f && std::fabs(route.z) < 72.0f)
+            break;
+        const int next = (targetIndex + 1) % 64;
+        if (next == state.coopTrailHead)
+            break;
+        targetIndex = next;
+        target = state.coopTrailOrigins[targetIndex];
+        route = target - bot->v.origin;
+        horizontal = std::sqrt(route.x * route.x + route.y * route.y);
+        state.coopTrailReplayIndex = targetIndex;
+    }
+    const int newest = (state.coopTrailHead + 63) % 64;
+    if (targetIndex == newest &&
+        std::sqrt(DistanceSquared(bot->v.origin, leader->v.origin)) < 150.0f) {
+        state.coopTrailReplayActive = false;
+        return false;
+    }
+    if (horizontal < 1.0f) {
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        return true;
+    }
+    const float yaw = std::atan2(route.y, route.x) * 57.29577951f;
+    state.yaw = NormalizeAngle(state.yaw +
+        ClampFloat(NormalizeAngle(yaw - state.yaw), -25.0f, 25.0f));
+    viewAngles.x = 0.0f;
+    viewAngles.y = state.yaw;
+    viewAngles.z = 0.0f;
+    forwardMove = BOT_MOVE_SPEED * (horizontal > 240.0f ? 0.78f : 0.58f);
+    sideMove = 0.0f;
+    const unsigned short recordedFlags = state.coopTrailFlags[targetIndex];
+    if (recordedFlags & FL_DUCKING)
+        buttons |= IN_DUCK;
+    if ((bot->v.flags & FL_ONGROUND) && now >= state.nextCoopJump &&
+        (route.z > 18.0f ||
+         (!(recordedFlags & FL_ONGROUND) &&
+          state.coopTrailVelocities[targetIndex].z > 70.0f))) {
+        buttons |= IN_JUMP;
+        state.nextCoopJump = now + 0.82f;
+    }
+    return true;
+}
+
 void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
                       float& sideMove, unsigned short& buttons, Vector& viewAngles) {
     edict_t* bot = state.entity;
@@ -1516,6 +1665,8 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
     if (leaderSpeed > 45.0f)
         leaderHeading = std::atan2(leader->v.velocity.y, leader->v.velocity.x) *
             57.29577951f;
+
+    RecordCoopLeaderTrail(state, leader, now);
 
     // GoldSrc ladders put the player in MOVETYPE_FLY. First approach the
     // ladder at the leader's horizontal position; once close, copy the
@@ -1640,14 +1791,17 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         }
     }
 
-    // Imitate traversal cues from the human player when local steering cannot
-    // reproduce the same route. Only issue jumps after the bot's own hull and
-    // landing probes confirm a usable obstacle crossing.
+    if (state.stuckCount >= 2)
+        state.coopTrailReplayActive = true;
+    if (state.coopTrailReplayActive &&
+        UpdateCoopTrailReplay(state, bot, leader, now, forwardMove,
+            sideMove, buttons, viewAngles))
+        return;
+
     const bool leaderAirborne = !(leader->v.flags & FL_ONGROUND);
     const bool leaderRising = leaderAirborne && leader->v.velocity.z > 70.0f;
-    const bool leaderAbove = distance < 620.0f &&
-        leader->v.origin.z > bot->v.origin.z + 30.0f &&
-        leader->v.origin.z < bot->v.origin.z + 210.0f;
+    const bool leaderAbove = distance < 760.0f &&
+        leader->v.origin.z > bot->v.origin.z + 42.0f;
     const bool leaderCrouching = (leader->v.flags & FL_DUCKING) != 0;
     if (leaderCrouching)
         buttons |= IN_DUCK;
@@ -1660,26 +1814,62 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor, &stairRise, &floorDelta);
         const bool rail = CanVaultRail(bot, viewAngles.y);
         const bool jumpable = CanKZJump(bot, viewAngles.y);
-        if (safeFloor && ((leaderRising || leaderAbove) && (rail || jumpable))) {
-            buttons |= IN_JUMP;
-            if (rail)
-                buttons |= IN_DUCK;
-            forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.72f);
-        } else if (blocked && rail) {
+        bool issuedJump = false;
+
+        if (now >= state.nextCoopJump && safeFloor &&
+            (leaderRising || (leaderAbove && (rail || jumpable)))) {
+            if (rail || jumpable) {
+                buttons |= IN_JUMP;
+                if (rail)
+                    buttons |= IN_DUCK;
+                forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.72f);
+                state.nextCoopJump = now + 0.82f;
+                issuedJump = true;
+            }
+        }
+
+        if (!issuedJump && now >= state.nextCoopJump && leaderAbove &&
+            (!jumpable || blocked)) {
+            Vector stagingPoint;
+            float stagingYaw = state.yaw;
+            if (FindCoopIntermediateLanding(bot, desiredYaw,
+                    leader->v.origin.x, leader->v.origin.y,
+                    stagingPoint, stagingYaw)) {
+                const Vector stagingRoute = stagingPoint - bot->v.origin;
+                const float stagingDistance = std::sqrt(
+                    stagingRoute.x * stagingRoute.x + stagingRoute.y * stagingRoute.y);
+                state.yaw = stagingYaw;
+                viewAngles.x = 0.0f;
+                viewAngles.y = state.yaw;
+                viewAngles.z = 0.0f;
+                forwardMove = BOT_MOVE_SPEED * 0.74f;
+                sideMove = 0.0f;
+                if (stagingDistance < 205.0f) {
+                    buttons |= IN_JUMP;
+                    state.nextCoopJump = now + 0.82f;
+                    issuedJump = true;
+                }
+            }
+        }
+
+        if (!issuedJump && !leaderAbove && now >= state.nextCoopJump &&
+            blocked && rail) {
             buttons |= IN_JUMP | IN_DUCK;
-            forwardMove = BOT_MOVE_SPEED * 0.72f;
-        } else if (blocked && jumpable) {
+            forwardMove = BOT_MOVE_SPEED * 0.70f;
+            state.nextCoopJump = now + 0.82f;
+        } else if (!issuedJump && !leaderAbove && now >= state.nextCoopJump &&
+            blocked && jumpable) {
             buttons |= IN_JUMP;
             forwardMove = BOT_MOVE_SPEED * 0.68f;
-        } else if (leaderAbove && safeFloor && (stairRise > 8.0f || floorDelta < -24.0f)) {
-            // Give the movement solver an extra push over repeated stair risers
-            // and steep upward ramp probes while following a player above us.
-            if (stairRise > 8.0f)
+            state.nextCoopJump = now + 0.82f;
+        } else if (leaderAbove && safeFloor &&
+            (stairRise > 8.0f || floorDelta < -24.0f)) {
+            if (stairRise > 8.0f && now >= state.nextCoopJump) {
                 buttons |= IN_JUMP;
+                state.nextCoopJump = now + 0.82f;
+            }
             forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.78f);
         } else if (leaderCrouching && !blocked) {
-            // Preserve crouch passages even when the bot's standing hull
-            // barely clears the current trace.
             buttons |= IN_DUCK;
         }
     } else if (leaderAirborne && leader->v.origin.z > bot->v.origin.z + 24.0f) {
