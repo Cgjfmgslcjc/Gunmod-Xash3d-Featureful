@@ -718,6 +718,7 @@ def main() -> int:
         "EntityGetGroundEntity", "EntityGetNextThink", "EntitySetNextThink",
         "EntityTakeDamage", "take_damage", "OnEntityTakeDamage",
         "LuaIntegerConstant", "damageConstants", "useTypeConstants",
+        "moveTypeConstants", "solidConstants",
         "EntityFindAllByTargetname", "EntityFindInSphere",
         "EntitySetSequence", "EntitySetFrame", "EntitySetEffects", "EntitySetRenderFx",
         "PlayerGetHealth", "PlayerGetTeam", "PlayerSetViewAngles", "PlayerIsAlive",
