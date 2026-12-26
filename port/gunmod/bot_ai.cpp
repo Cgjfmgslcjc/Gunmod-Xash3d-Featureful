@@ -1076,7 +1076,9 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
         // Sample the floor along the route to distinguish continuous ramps and
         // ordinary stairs from a real ledge.
         if (blocked || !safeFloor) {
-            static const float sampleDistances[] = {24.0f, 48.0f, 72.0f, 96.0f};
+            static const float sampleDistances[] = {
+                12.0f, 28.0f, 44.0f, 60.0f, 76.0f, 92.0f
+            };
             float previousDelta = 0.0f;
             float lastDelta = 0.0f;
             float maxDiscreteRise = 0.0f;
@@ -1095,6 +1097,8 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
                 }
                 const float delta = bot->v.origin.z - sampleFloor.vecEndPos.z;
                 if (delta < -112.0f || delta > safeDrop ||
+                    (i == 0 && sampleFloor.vecPlaneNormal[2] > 0.95f &&
+                     delta < -22.0f) ||
                     (i > 0 && std::fabs(delta - previousDelta) > 34.0f)) {
                     samplesValid = false;
                     break;
@@ -2571,9 +2575,9 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
         // Non-specialists keep selecting conventional damage weapons.
         score = 0.35f;
     } else if (!std::strcmp(classname, "weapon_gateofbabylon")) {
-        // Gate of Babylon is a situational specialty weapon, not a default
-        // best-in-slot choice. Keep its score below ordinary reliable weapons.
-        score *= 0.55f;
+        // Keep its ordinary score modest, but account for its native bolt
+        // damage being implemented outside the generic weapon parameter table.
+        score = std::max(score, 16.0f) * 0.55f;
     }
 
     // JSON-backed priority and fire parameters are sampled on every pass,
@@ -2599,6 +2603,12 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
         !std::strcmp(STRING(player->m_pActiveItem->pev->classname), "weapon_portalgun"))
         activeScore = !state.superMode && state.hobbyWeapon == BOT_HOBBY_PORTALGUN &&
             situation.targetDistance > 520.0f ? 35.0f : 0.35f;
+    if (player->m_pActiveItem && player->m_pActiveItem->pev &&
+        FClassnameIs(player->m_pActiveItem->pev, "weapon_gateofbabylon"))
+        activeScore = !state.superMode &&
+            state.hobbyWeapon == BOT_HOBBY_GATEOFBABYLON &&
+            situation.targetDistance > 220.0f &&
+            situation.targetDistance < 1800.0f ? 32.0f : activeScore;
 
     for (int i = 0; i < MAX_WEAPONS; ++i) {
         CBasePlayerWeapon* candidate = player->m_rgpPlayerWeapons[i];
@@ -2613,6 +2623,11 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
             !std::strcmp(STRING(candidate->pev->classname), "weapon_portalgun"))
             score = !state.superMode && state.hobbyWeapon == BOT_HOBBY_PORTALGUN &&
                 situation.targetDistance > 520.0f ? 35.0f : 0.35f;
+        if (candidate->pev && FClassnameIs(candidate->pev, "weapon_gateofbabylon") &&
+            !state.superMode && state.hobbyWeapon == BOT_HOBBY_GATEOFBABYLON &&
+            situation.targetDistance > 220.0f &&
+            situation.targetDistance < 1800.0f)
+            score = 32.0f;
         if (score > bestScore) {
             bestScore = score;
             best = candidate;
