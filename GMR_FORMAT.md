@@ -152,9 +152,13 @@ SAF file picker. `launcher/GmrActivity.java` scans GMR v1 on a worker thread,
 builds a compact timeline metadata list (including each FRAM byte offset and entity count),
 displays map/frame/time information, and preserves all complete frames when
 the final chunk is truncated. Timeline lookup uses a binary search over the
-recorded clock rather than scanning every frame on each UI tick. The parser
-index is now sufficient to seek directly to a selected frame for later
-snapshot decoding; this is not yet visual scene playback.
+recorded clock rather than scanning every frame on each UI tick. The launcher
+now has a random-access v1 snapshot reader: it seeks to indexed FRAM offsets,
+decodes complete entity records, matches entity identity by (edict index,
+serial), and interpolates continuous transform/render fields without blending
+across map transitions. The first snapshot is decoded when a file is loaded
+to validate that the index and entity schema agree. This is still data-level
+scene reconstruction, not Xash3D visual scene playback.
 
 The launcher UI exposes the already specified 30/60/120 FPS export choices
 and independent output width/height fields. These are currently presentation
