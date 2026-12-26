@@ -2401,7 +2401,7 @@ extern "C" int GunmodLuaRuntime_LoadScript(const char* relativePath)
     const std::string source(reinterpret_cast<const char*>(raw), static_cast<size_t>(length));
     FREE_FILE(raw);
 
-    if (luaL_loadbuffer(g_lua, source.c_str(), source.size(), path.c_str()) != LUA_OK)
+    if (luaL_loadbufferx(g_lua, source.c_str(), source.size(), path.c_str(), "t") != LUA_OK)
     {
         ALERT(at_console, "[Gunmod Lua] compile error in %s: %s\n",
               path.c_str(), lua_tostring(g_lua, -1));
