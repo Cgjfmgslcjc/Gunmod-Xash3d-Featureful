@@ -4,10 +4,14 @@
 #include <cstdlib>
 #include <cctype>
 #include <cstdio>
+#include <cerrno>
+#include <cmath>
+#include <list>
+#include <climits>
 
 namespace
 {
-std::vector<GunmodEntityDefinition> g_definitions;
+std::list<GunmodEntityDefinition> g_definitions;
 int g_nextId = 10000;
 
 void SetError(std::string* error, const char* message)
@@ -20,10 +24,34 @@ bool IsClassnameChar(char c)
     return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-';
 }
 
+bool ParseInteger(const std::string& value, int& result)
+{
+    if (value.empty()) return false;
+    errno = 0;
+    char* end = 0;
+    const long parsed = std::strtol(value.c_str(), &end, 10);
+    if (errno == ERANGE || !end || *end || parsed < INT_MIN || parsed > INT_MAX)
+        return false;
+    result = static_cast<int>(parsed);
+    return true;
+}
+
+bool ParseFloat(const std::string& value, float& result)
+{
+    if (value.empty()) return false;
+    errno = 0;
+    char* end = 0;
+    const float parsed = std::strtof(value.c_str(), &end);
+    if (errno == ERANGE || !end || *end || !std::isfinite(parsed))
+        return false;
+    result = parsed;
+    return true;
+}
+
 class CFGReader
 {
 public:
-    explicit CFGReader(const char* text) : m_text(text ? text : ""), m_pos(0) {}
+    explicit CFGReader(const char* text) : m_text(text ? text : ""), m_pos(0), m_error(false) {}
 
     bool ReadToken(std::string& out)
     {
@@ -39,10 +67,20 @@ public:
         if (c == '"') {
             ++m_pos;
             while (m_text[m_pos] && m_text[m_pos] != '"') {
-                if (m_text[m_pos] == '\\' && m_text[m_pos + 1]) ++m_pos;
+                if (m_text[m_pos] == '\\') {
+                    ++m_pos;
+                    if (!m_text[m_pos]) {
+                        m_error = true;
+                        return false;
+                    }
+                }
                 out.push_back(m_text[m_pos++]);
             }
-            if (m_text[m_pos] == '"') ++m_pos;
+            if (m_text[m_pos] != '"') {
+                m_error = true;
+                return false;
+            }
+            ++m_pos;
             return true;
         }
         while (m_text[m_pos] && !std::isspace(static_cast<unsigned char>(m_text[m_pos])) &&
@@ -51,6 +89,8 @@ public:
         }
         return !out.empty();
     }
+
+    bool HasError() const { return m_error; }
 
 private:
     void SkipSpaceAndComments()
@@ -66,6 +106,7 @@ private:
     }
     const char* m_text;
     size_t m_pos;
+    bool m_error;
 };
 
 bool AssignField(GunmodEntityDefinition& d, const std::string& key, const std::string& value)
@@ -75,8 +116,13 @@ bool AssignField(GunmodEntityDefinition& d, const std::string& key, const std::s
     else if (key == "base") d.base = value;
     else if (key == "model" || key == "model_world") d.model = value;
     else if (key == "script") d.script = value;
-    else if (key == "id") d.id = std::atoi(value.c_str());
-    else if (key == "health") { d.health = static_cast<float>(std::atof(value.c_str())); d.hasHealth = true; }
+    else if (key == "id") {
+        if (!ParseInteger(value, d.id)) return false;
+    }
+    else if (key == "health") {
+        if (!ParseFloat(value, d.health)) return false;
+        d.hasHealth = true;
+    }
     else return false;
     return true;
 }
@@ -90,7 +136,61 @@ bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
     }
     if (d.type.empty()) { SetError(error, "entity type is required"); return false; }
     if (d.id < 0) { SetError(error, "entity id cannot be negative"); return false; }
-    if (d.hasHealth && d.health < 0.0f) { SetError(error, "entity health cannot be negative"); return false; }
+    if (d.hasHealth && (!std::isfinite(d.health) || d.health < 0.0f)) {
+        SetError(error, "entity health must be finite and cannot be negative");
+        return false;
+    }
+    return true;
+}
+
+bool CommitDefinitions(const std::vector<GunmodEntityDefinition>& incoming, std::string* error)
+{
+    std::list<GunmodEntityDefinition> candidate = g_definitions;
+    int nextId = g_nextId;
+
+    for (size_t i = 0; i < incoming.size(); ++i) {
+        GunmodEntityDefinition d = incoming[i];
+        if (!ValidDefinition(d, error)) return false;
+
+        for (std::list<GunmodEntityDefinition>::const_iterator it = candidate.begin();
+             it != candidate.end(); ++it) {
+            if (it->classname == d.classname) {
+                SetError(error, "duplicate entity classname");
+                return false;
+            }
+            if (d.id != 0 && it->id == d.id) {
+                SetError(error, "duplicate entity id");
+                return false;
+            }
+        }
+
+        if (d.id == 0) {
+            while (nextId > 0) {
+                bool used = false;
+                for (std::list<GunmodEntityDefinition>::const_iterator it = candidate.begin();
+                     it != candidate.end(); ++it) {
+                    if (it->id == nextId) { used = true; break; }
+                }
+                if (!used) break;
+                ++nextId;
+            }
+            if (nextId <= 0 || nextId == INT_MAX) {
+                SetError(error, "dynamic entity id space exhausted");
+                return false;
+            }
+            d.id = nextId++;
+        } else if (d.id >= nextId) {
+            if (d.id == INT_MAX) {
+                SetError(error, "explicit entity id leaves no room for automatic ids");
+                return false;
+            }
+            nextId = d.id + 1;
+        }
+        candidate.push_back(d);
+    }
+
+    g_definitions.swap(candidate);
+    g_nextId = nextId;
     return true;
 }
 
@@ -100,15 +200,25 @@ bool ParseJSONString(const char*& p, std::string& out)
     ++p;
     out.clear();
     while (*p && *p != '"') {
-        if (*p == '\\' && p[1]) {
+        if (static_cast<unsigned char>(*p) < 0x20) return false;
+        if (*p == '\\') {
             ++p;
+            if (!*p) return false;
             switch (*p) {
+            case '"': out.push_back('"'); break;
+            case '\\': out.push_back('\\'); break;
+            case '/': out.push_back('/'); break;
+            case 'b': out.push_back('\b'); break;
+            case 'f': out.push_back('\f'); break;
             case 'n': out.push_back('\n'); break;
+            case 'r': out.push_back('\r'); break;
             case 't': out.push_back('\t'); break;
-            default: out.push_back(*p); break;
+            default: return false; // Unicode escapes are not accepted by this first flat parser.
             }
             ++p;
-        } else out.push_back(*p++);
+        } else {
+            out.push_back(*p++);
+        }
     }
     if (*p != '"') return false;
     ++p;
@@ -123,62 +233,139 @@ void SkipJSONSpace(const char*& p)
 bool ParseJSONObject(const char*& p, GunmodEntityDefinition& d, std::string* error)
 {
     SkipJSONSpace(p);
-    if (*p++ != '{') { SetError(error, "expected JSON object"); return false; }
+    if (*p != '{') { SetError(error, "expected JSON object"); return false; }
+    ++p;
+    SkipJSONSpace(p);
+    if (*p == '}') { ++p; return true; }
+
     for (;;) {
-        SkipJSONSpace(p);
-        if (*p == '}') { ++p; return true; }
         std::string key, value;
         if (!ParseJSONString(p, key)) { SetError(error, "expected JSON property name"); return false; }
         SkipJSONSpace(p);
-        if (*p++ != ':') { SetError(error, "expected ':' after JSON property"); return false; }
+        if (*p != ':') { SetError(error, "expected ':' after JSON property"); return false; }
+        ++p;
         SkipJSONSpace(p);
+
         if (*p == '"') {
-            if (!ParseJSONString(p, value)) { SetError(error, "invalid JSON string"); return false; }
+            if (!ParseJSONString(p, value)) { SetError(error, "invalid JSON string or escape"); return false; }
         } else {
             const char* begin = p;
             while (*p && *p != ',' && *p != '}' && !std::isspace(static_cast<unsigned char>(*p))) ++p;
+            if (begin == p) { SetError(error, "missing JSON property value"); return false; }
             value.assign(begin, p - begin);
+            if (value == "null" || value == "true" || value == "false" ||
+                value.find_first_of("{}[]") != std::string::npos) {
+                SetError(error, "entity properties must use supported scalar values");
+                return false;
+            }
         }
+
         if (!AssignField(d, key, value)) {
-            // Unknown fields are rejected to prevent silently ignored gameplay settings.
-            SetError(error, "unsupported JSON entity property");
+            SetError(error, "unsupported JSON entity property or invalid property value");
             return false;
         }
         SkipJSONSpace(p);
-        if (*p == ',') { ++p; continue; }
+        if (*p == ',') {
+            ++p;
+            SkipJSONSpace(p);
+            if (*p == '}' || !*p) { SetError(error, "trailing comma or incomplete JSON object"); return false; }
+            continue;
+        }
         if (*p == '}') { ++p; return true; }
         SetError(error, "expected ',' or '}' in JSON object");
         return false;
     }
 }
+
+bool ParseCFGDefinitions(const char* text, std::vector<GunmodEntityDefinition>& parsed, std::string* error)
+{
+    CFGReader reader(text);
+    std::string token;
+    while (reader.ReadToken(token)) {
+        if (token != "entity") { SetError(error, "expected 'entity' declaration"); return false; }
+        GunmodEntityDefinition d;
+        if (!reader.ReadToken(d.classname)) { SetError(error, "missing entity classname"); return false; }
+        if (!reader.ReadToken(token) || token != "{") { SetError(error, "expected '{' after classname"); return false; }
+        bool closed = false;
+        while (reader.ReadToken(token)) {
+            if (token == "}") { closed = true; break; }
+            const std::string key = token;
+            std::string value;
+            if (!reader.ReadToken(value)) { SetError(error, "missing value in entity block"); return false; }
+            if (value == "=") {
+                if (!reader.ReadToken(value)) { SetError(error, "missing value after '='"); return false; }
+            }
+            if (!AssignField(d, key, value)) { SetError(error, "unsupported CFG entity property or invalid value"); return false; }
+        }
+        if (reader.HasError()) { SetError(error, "unterminated quoted CFG token"); return false; }
+        if (!closed) { SetError(error, "unterminated entity block"); return false; }
+        parsed.push_back(d);
+    }
+    if (reader.HasError()) { SetError(error, "unterminated quoted CFG token"); return false; }
+    if (parsed.empty()) { SetError(error, "CFG file contains no entity definitions"); return false; }
+    return true;
 }
 
-bool GunmodEntityRegistry::Register(const GunmodEntityDefinition& input, std::string* error)
+bool ParseJSONDefinitions(const char* text, std::vector<GunmodEntityDefinition>& parsed, std::string* error)
 {
-    GunmodEntityDefinition d = input;
-    if (!ValidDefinition(d, error)) return false;
-    if (Find(d.classname.c_str())) { SetError(error, "duplicate entity classname"); return false; }
-    if (d.id == 0) d.id = g_nextId++;
-    else {
-        if (FindById(d.id)) { SetError(error, "duplicate entity id"); return false; }
-        if (d.id >= g_nextId) g_nextId = d.id + 1;
+    if (!text) { SetError(error, "JSON input is null"); return false; }
+    const char* p = text;
+    SkipJSONSpace(p);
+    const bool array = (*p == '[');
+    if (array) ++p;
+
+    for (;;) {
+        SkipJSONSpace(p);
+        if (array && *p == ']') {
+            ++p;
+            break;
+        }
+        GunmodEntityDefinition d;
+        if (!ParseJSONObject(p, d, error)) return false;
+        parsed.push_back(d);
+        SkipJSONSpace(p);
+
+        if (*p == ',') {
+            if (!array) { SetError(error, "multiple JSON objects require an array"); return false; }
+            ++p;
+            SkipJSONSpace(p);
+            if (*p == ']' || !*p) { SetError(error, "trailing comma or incomplete JSON array"); return false; }
+            continue;
+        }
+        if (array && *p == ']') { ++p; break; }
+        if (!array) break;
+        SetError(error, "expected ',' or ']' in JSON array");
+        return false;
     }
-    g_definitions.push_back(d);
+
+    SkipJSONSpace(p);
+    if (*p) { SetError(error, "trailing data after JSON entity definitions"); return false; }
+    if (parsed.empty()) { SetError(error, "JSON contains no entity definitions"); return false; }
     return true;
+}
+}
+
+bool GunmodEntityRegistry::Register(const GunmodEntityDefinition& definition, std::string* error)
+{
+    std::vector<GunmodEntityDefinition> one;
+    one.push_back(definition);
+    return CommitDefinitions(one, error);
 }
 
 const GunmodEntityDefinition* GunmodEntityRegistry::Find(const char* classname)
 {
     if (!classname) return 0;
-    for (size_t i = 0; i < g_definitions.size(); ++i)
-        if (g_definitions[i].classname == classname) return &g_definitions[i];
+    for (std::list<GunmodEntityDefinition>::const_iterator it = g_definitions.begin();
+         it != g_definitions.end(); ++it)
+        if (it->classname == classname) return &*it;
     return 0;
 }
 
 const GunmodEntityDefinition* GunmodEntityRegistry::FindById(int id)
 {
-    for (size_t i = 0; i < g_definitions.size(); ++i)
-        if (g_definitions[i].id == id) return &g_definitions[i];
+    for (std::list<GunmodEntityDefinition>::const_iterator it = g_definitions.begin();
+         it != g_definitions.end(); ++it)
+        if (it->id == id) return &*it;
     return 0;
 }
 
@@ -195,63 +382,25 @@ int GunmodEntityRegistry::Count()
 
 bool GunmodEntityRegistry::LoadCFG(const char* text, std::string* error)
 {
-    CFGReader reader(text);
-    std::string token;
-    int loaded = 0;
-    while (reader.ReadToken(token)) {
-        if (token != "entity") { SetError(error, "expected 'entity' declaration"); return false; }
-        GunmodEntityDefinition d;
-        if (!reader.ReadToken(d.classname)) { SetError(error, "missing entity classname"); return false; }
-        if (!reader.ReadToken(token) || token != "{") { SetError(error, "expected '{' after classname"); return false; }
-        while (reader.ReadToken(token) && token != "}") {
-            const std::string key = token;
-            std::string value;
-            if (!reader.ReadToken(value)) { SetError(error, "missing value in entity block"); return false; }
-            if (value == "=") {
-                if (!reader.ReadToken(value)) { SetError(error, "missing value after '='"); return false; }
-            }
-            if (!AssignField(d, key, value)) { SetError(error, "unsupported CFG entity property"); return false; }
-        }
-        if (token != "}") { SetError(error, "unterminated entity block"); return false; }
-        if (!Register(d, error)) return false;
-        ++loaded;
-    }
-    if (!loaded) { SetError(error, "CFG file contains no entity definitions"); return false; }
-    return true;
+    std::vector<GunmodEntityDefinition> parsed;
+    if (!ParseCFGDefinitions(text, parsed, error)) return false;
+    return CommitDefinitions(parsed, error);
 }
 
 bool GunmodEntityRegistry::LoadJSON(const char* text, std::string* error)
 {
-    if (!text) { SetError(error, "JSON input is null"); return false; }
-    const char* p = text;
-    SkipJSONSpace(p);
-    int loaded = 0;
-    const bool array = (*p == '[');
-    if (array) ++p;
-    for (;;) {
-        SkipJSONSpace(p);
-        if (array && *p == ']') { ++p; break; }
-        GunmodEntityDefinition d;
-        if (!ParseJSONObject(p, d, error) || !Register(d, error)) return false;
-        ++loaded;
-        SkipJSONSpace(p);
-        if (*p == ',') { ++p; continue; }
-        if (array && *p == ']') { ++p; break; }
-        if (!array) break;
-        SetError(error, "expected ',' or ']' in JSON array");
-        return false;
-    }
-    SkipJSONSpace(p);
-    if (*p) { SetError(error, "trailing data after JSON entity definitions"); return false; }
-    if (!loaded) { SetError(error, "JSON contains no entity definitions"); return false; }
-    return true;
+    std::vector<GunmodEntityDefinition> parsed;
+    if (!ParseJSONDefinitions(text, parsed, error)) return false;
+    return CommitDefinitions(parsed, error);
 }
 
 void GunmodEntityRegistry::LoadDefaultFiles()
 {
     Clear();
     const char* files[] = { "cfg/gunmod/entities.cfg", "cfg/gunmod/entities.json" };
+    std::vector<GunmodEntityDefinition> allDefinitions;
     bool loadedAny = false;
+
     for (int i = 0; i < 2; ++i) {
         int length = 0;
         byte* raw = LOAD_FILE_FOR_ME((char*)files[i], &length);
@@ -259,20 +408,29 @@ void GunmodEntityRegistry::LoadDefaultFiles()
             if (raw) FREE_FILE(raw);
             continue;
         }
-        std::string text((const char*)raw, (size_t)length);
+
+        std::string source((const char*)raw, (size_t)length);
         FREE_FILE(raw);
-        text.push_back('\0');
+        std::vector<GunmodEntityDefinition> parsed;
         std::string error;
         const bool ok = (i == 0)
-            ? LoadCFG(text.c_str(), &error)
-            : LoadJSON(text.c_str(), &error);
+            ? ParseCFGDefinitions(source.c_str(), parsed, &error)
+            : ParseJSONDefinitions(source.c_str(), parsed, &error);
         if (!ok) {
             ALERT(at_console, "Gunmod entity definitions: %s: %s\n", files[i], error.c_str());
-            Clear();
             return;
         }
+        allDefinitions.insert(allDefinitions.end(), parsed.begin(), parsed.end());
         loadedAny = true;
     }
+
+    std::string error;
+    if (loadedAny && !CommitDefinitions(allDefinitions, &error)) {
+        ALERT(at_console, "Gunmod entity definitions rejected: %s\n", error.c_str());
+        Clear();
+        return;
+    }
+
     ALERT(at_console, "Gunmod entity registry: %d definitions loaded%s\n",
           Count(), loadedAny ? "" : " (no definition files found)");
 }
