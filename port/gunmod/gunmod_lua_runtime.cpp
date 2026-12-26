@@ -2236,6 +2236,25 @@ void RegisterAPI(lua_State* L)
     }
 }
 
+int LuaInitializeState(lua_State* L)
+{
+    // Open only deterministic gameplay libraries. Keep all setup allocations
+    // inside a protected Lua call so an exhausted allocator cannot longjmp
+    // across the C++ initialization frame.
+    luaL_requiref(L, LUA_GNAME, luaopen_base, 1);
+    lua_pop(L, 1);
+    luaL_requiref(L, LUA_TABLIBNAME, luaopen_table, 1);
+    lua_pop(L, 1);
+    luaL_requiref(L, LUA_STRLIBNAME, luaopen_string, 1);
+    lua_pop(L, 1);
+    luaL_requiref(L, LUA_MATHLIBNAME, luaopen_math, 1);
+    lua_pop(L, 1);
+    luaL_requiref(L, LUA_UTF8LIBNAME, luaopen_utf8, 1);
+    lua_pop(L, 1);
+    RegisterAPI(L);
+    return 0;
+}
+
 bool CallLuaFunction(int callbackRef, const char* label,
                      edict_t* self, edict_t* other, float value, int mode)
 {
@@ -2387,19 +2406,17 @@ extern "C" int GunmodLuaRuntime_Initialize(void)
         return 0;
     }
 
-    // Open only deterministic gameplay libraries; no file, OS, package,
-    // debug or coroutine facilities are made available to scripts.
-    luaL_requiref(g_lua, LUA_GNAME, luaopen_base, 1);
-    lua_pop(g_lua, 1);
-    luaL_requiref(g_lua, LUA_TABLIBNAME, luaopen_table, 1);
-    lua_pop(g_lua, 1);
-    luaL_requiref(g_lua, LUA_STRLIBNAME, luaopen_string, 1);
-    lua_pop(g_lua, 1);
-    luaL_requiref(g_lua, LUA_MATHLIBNAME, luaopen_math, 1);
-    lua_pop(g_lua, 1);
-    luaL_requiref(g_lua, LUA_UTF8LIBNAME, luaopen_utf8, 1);
-    lua_pop(g_lua, 1);
-    RegisterAPI(g_lua);
+    lua_pushcfunction(g_lua, LuaInitializeState);
+    if (ProtectedCall(g_lua, 0, 0) != LUA_OK)
+    {
+        ALERT(at_console, "[Gunmod Lua] API initialization failed: %s\\n", lua_tostring(g_lua, -1));
+        lua_pop(g_lua, 1);
+        lua_close(g_lua);
+        g_lua = nullptr;
+        for (int i = 0; i < DEF_FIELD_COUNT; ++i) g_definitionFieldRefs[i] = 0;
+        g_initializing = false;
+        return 0;
+    }
     EnsureThinker();
 
     ALERT(at_console, "[Gunmod Lua] Lua 5.4 runtime initialized (server only)\n");
