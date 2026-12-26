@@ -361,11 +361,14 @@ void ScanBotPlayerModels() {
     }
 }
 
+const char* ChooseBotPlayerModel();
+
 void EnsureBotModelsAssigned() {
     if (g_botPlayerModelCount <= 0 ||
         !g_engfuncs.pfnGetInfoKeyBuffer ||
         !g_engfuncs.pfnInfoKeyValue ||
-        !g_engfuncs.pfnSetClientKeyValue)
+        !g_engfuncs.pfnSetClientKeyValue ||
+        !g_engfuncs.pfnIndexOfEdict)
         return;
 
     for (int slot = 0; slot < MAX_GUNMOD_BOTS; ++slot) {
