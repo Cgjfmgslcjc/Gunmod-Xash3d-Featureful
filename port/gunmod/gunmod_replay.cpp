@@ -142,6 +142,15 @@ bool WriteEntity(const edict_t* entity, uint32_t index)
         WriteEntityReference(v.euser1) && WriteEntityReference(v.euser2) &&
         WriteEntityReference(v.euser3) && WriteEntityReference(v.euser4);
 }
+bool FileExists(const char* path)
+{
+    FILE* file = std::fopen(path, "rb");
+    if (!file)
+        return false;
+    std::fclose(file);
+    return true;
+}
+
 bool MakeDirectory(const char* path)
 {
 #if XASH_WIN32
@@ -219,14 +228,36 @@ void RecordStartCommand()
         }
     }
     if (!fileName[0]) std::strcpy(fileName, "recording");
-    std::snprintf(g_replayPath, sizeof(g_replayPath), "%s/%s.gmr",
-        recordingDirectory, fileName);
 
-    g_replayFile = std::fopen(g_replayPath, "wb");
-    if (!g_replayFile)
+    char baseName[sizeof(fileName)] = {};
+    std::snprintf(baseName, sizeof(baseName), "%s", fileName);
+    bool opened = false;
+    for (unsigned int suffix = 0; suffix < 10000u; ++suffix)
     {
-        ALERT(at_error, "Gunmod Replay: cannot open %s (errno %d).\n", g_replayPath, errno);
-        g_replayPath[0] = '\0';
+        if (suffix == 0)
+            std::snprintf(fileName, sizeof(fileName), "%s", baseName);
+        else
+            std::snprintf(fileName, sizeof(fileName), "%.60s_%u", baseName, suffix);
+
+        std::snprintf(g_replayPath, sizeof(g_replayPath), "%s/%s.gmr",
+            recordingDirectory, fileName);
+        if (FileExists(g_replayPath))
+            continue;
+
+        g_replayFile = std::fopen(g_replayPath, "wb");
+        if (g_replayFile)
+        {
+            opened = true;
+            break;
+        }
+        if (errno != EEXIST)
+            break;
+    }
+    if (!opened)
+    {
+        ALERT(at_error, "Gunmod Replay: cannot create a unique file in %s (errno %d).\\n",
+            recordingDirectory, errno);
+        g_replayPath[0] = '\\0';
         return;
     }
     std::setvbuf(g_replayFile, nullptr, _IOFBF, 64 * 1024);
