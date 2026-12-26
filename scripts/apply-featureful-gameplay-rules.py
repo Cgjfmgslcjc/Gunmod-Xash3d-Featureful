@@ -55,47 +55,56 @@ def patch_multiplay(source: str) -> str:
     state = """static bool g_bGunmodTransitionRulesPending = false;
 static bool g_bGunmodTransitionCoop = false;
 static bool g_bGunmodTransitionAllowMonsters = false;
-static char g_szGunmodTransitionMap[cchMapNameMost] = {0};
 """
     source = once(source,
         "static char g_changelevelName[cchMapNameMost];",
-        "static char g_changelevelName[cchMapNameMost];\n#ifdef GUNMOD_EXTENSION_BUILD\n" + state.rstrip() + "\n#endif",
+        "static char g_changelevelName[cchMapNameMost];\\n#ifdef GUNMOD_EXTENSION_BUILD\\n" + state.rstrip() + "\\n#endif",
         "map transition globals")
-    old_iscoop = """bool CHalfLifeMultiplay::IsCoOp()
+    restore = """#ifdef GUNMOD_EXTENSION_BUILD
+void Gunmod_RestoreTransitionRules()
 {
-\treturn gpGlobals->coop ? true : false;
-}"""
-    new_iscoop = """bool CHalfLifeMultiplay::IsCoOp()
-{
-#ifdef GUNMOD_EXTENSION_BUILD
-\t// Featureful/engine map initialization can reset these server rules.
-\t// Restore them once the requested destination map is active.
-\tif (g_bGunmodTransitionRulesPending &&
-\t\tFStrEq(STRING(gpGlobals->mapname), g_szGunmodTransitionMap))
-\t{
-\t\tgpGlobals->coop = g_bGunmodTransitionCoop ? 1 : 0;
-\t\tCVAR_SET("coop", g_bGunmodTransitionCoop ? "1" : "0");
-\t\tCVAR_SET("mp_allowmonsters", g_bGunmodTransitionAllowMonsters ? "1" : "0");
-\t\tg_bGunmodTransitionRulesPending = false;
-\t\tg_szGunmodTransitionMap[0] = 0;
-\t}
+    if (!g_bGunmodTransitionRulesPending)
+        return;
+
+    gpGlobals->coop = g_bGunmodTransitionCoop ? 1 : 0;
+    CVAR_SET("coop", g_bGunmodTransitionCoop ? "1" : "0");
+    CVAR_SET("mp_allowmonsters", g_bGunmodTransitionAllowMonsters ? "1" : "0");
+    g_bGunmodTransitionRulesPending = false;
+}
 #endif
-\treturn gpGlobals->coop ? true : false;
-}"""
-    source = once(source, old_iscoop, new_iscoop, "CHalfLifeMultiplay::IsCoOp")
-    before_signature = "void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)\n{"
+"""
+    source = once(source,
+        "#endif\\n",
+        "#endif\\n\\n" + restore,
+        "transition restore function insertion")
+    before_signature = "void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)\\n{"
     before_state = """#ifdef GUNMOD_EXTENSION_BUILD
-\tg_bGunmodTransitionCoop = gpGlobals->coop != 0;
-\tg_bGunmodTransitionAllowMonsters = allowmonsters.value != 0.0f;
-\tstrncpy(g_szGunmodTransitionMap, nextMap, sizeof(g_szGunmodTransitionMap) - 1);
-\tg_szGunmodTransitionMap[sizeof(g_szGunmodTransitionMap) - 1] = 0;
-\tg_bGunmodTransitionRulesPending = g_szGunmodTransitionMap[0] != 0;
+    g_bGunmodTransitionCoop = gpGlobals->coop != 0;
+    g_bGunmodTransitionAllowMonsters = allowmonsters.value != 0.0f;
+    g_bGunmodTransitionRulesPending = true;
 #endif
 """
     if before_state not in source:
-        source = once(source, before_signature, before_signature + "\n" + before_state,
+        source = once(source, before_signature, before_signature + "\\n" + before_state,
                       "CHalfLifeMultiplay::BeforeChangeLevel")
     return source
+
+def patch_gamerules(source: str) -> str:
+    old = """    SERVER_COMMAND( "exec game.cfg\\n" );
+    SERVER_EXECUTE();
+
+    if( !gpGlobals->deathmatch"""
+    new = """    SERVER_COMMAND( "exec game.cfg\\n" );
+    SERVER_EXECUTE();
+
+#ifdef GUNMOD_EXTENSION_BUILD
+    // Restore transition rules before InstallGameRules selects single/multiplayer rules.
+    extern void Gunmod_RestoreTransitionRules();
+    Gunmod_RestoreTransitionRules();
+#endif
+
+    if( !gpGlobals->deathmatch"""
+    return once(source, old, new, "InstallGameRules transition restore hook")
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -103,18 +112,19 @@ def main() -> int:
     parser.add_argument("game_h", type=Path)
     parser.add_argument("monsters_cpp", type=Path)
     parser.add_argument("multiplay_cpp", type=Path)
+    parser.add_argument("gamerules_cpp", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    paths = [args.game_cpp, args.game_h, args.monsters_cpp, args.multiplay_cpp]
-    transforms = [patch_game_cpp, patch_game_h, patch_monsters, patch_multiplay]
+    paths = [args.game_cpp, args.game_h, args.monsters_cpp, args.multiplay_cpp, args.gamerules_cpp]
+    transforms = [patch_game_cpp, patch_game_h, patch_monsters, patch_multiplay, patch_gamerules]
     originals = [p.read_text(encoding="utf-8-sig") for p in paths]
     updated = [fn(text) for fn, text in zip(transforms, originals)]
     if args.check:
-        print("OK: map-transition rules and npc_corpse_fade hooks can be applied")
+        print("OK: pre-InstallGameRules transition restore and npc_corpse_fade hooks can be applied")
     else:
         for path, text in zip(paths, updated):
             path.write_text(text, encoding="utf-8")
-        print("Applied persistent coop/mp_allowmonsters and npc_corpse_fade rules")
+        print("Applied pre-InstallGameRules coop/mp_allowmonsters restore and npc_corpse_fade rules")
     return 0
 
 if __name__ == "__main__":
