@@ -111,17 +111,17 @@ def patch_gamerules(source: str) -> str:
     return once(source, old, new, "InstallGameRules transition restore hook")
 
 def patch_client(source: str) -> str:
-    old = """void ServerActivate( edict_t *pEdictList, int edictCount, int clientMax )
-{
-\tint\t\ti;"""
-    new = """void ServerActivate( edict_t *pEdictList, int edictCount, int clientMax )
-{
-#ifdef GUNMOD_EXTENSION_BUILD
+    # Restore after every map entity has completed Activate(). Restoring at
+    # the beginning of ServerActivate allowed world/map entities to overwrite
+    # coop and mp_allowmonsters immediately afterwards.
+    restore = """#ifdef GUNMOD_EXTENSION_BUILD
     extern void Gunmod_CompleteTransitionRulesRestore();
     Gunmod_CompleteTransitionRulesRestore();
 #endif
-\tint\t\ti;"""
-    return once(source, old, new, "ServerActivate final transition-rule restore")
+"""
+    anchor = "\\n}\\n\\n/*\\n================\\nPlayerPreThink"
+    return once(source, anchor, "\\n" + restore + "\\n}\\n\\n/*\\n================\\nPlayerPreThink",
+                "ServerActivate end-of-activation transition-rule restore")
 
 
 def main() -> int:
