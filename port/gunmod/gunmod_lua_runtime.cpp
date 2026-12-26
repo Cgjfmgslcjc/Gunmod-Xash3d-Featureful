@@ -564,8 +564,8 @@ int PlayerSetArmor(lua_State* L)
 int PlayerGive(lua_State* L)
 {
     CBasePlayer* player = CheckPlayer(L, 1);
-    CBaseEntity* item = player->GiveNamedItem(luaL_checkstring(L, 2));
-    PushEntity(L, item);
+    player->GiveNamedItem(luaL_checkstring(L, 2));
+    lua_pushboolean(L, 1);
     return 1;
 }
 
