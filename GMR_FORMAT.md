@@ -56,6 +56,10 @@ physics has completed; there is no periodic sampling.
 | Server time | f32 | gpGlobals->time |
 | Frame time | f32 | gpGlobals->frametime |
 | Entity count | u32 | Number of active edicts in this frame |
+
+The file does not store a separate global clock in v1. Readers derive a
+monotonic replay timeline by accumulating frame_time after the first snapshot.
+The original server_time remains map-local metadata and may reset after MAP.
 | Entity records | variable | One record for every non-free edict |
 
 Each entity record contains, in order:
@@ -149,13 +153,13 @@ workflow runs the reader tests before building the ARM64 GameDLL.
 
 ## Planned follow-on modules
 
-1. Event capture: sound, playback events, decals, dynamic lights, particles,
-   weapon events, and client presentation events.
-2. Replay controller: seekable frame reader, map/resource validation, stable
-   entity identity, and direct state application without rerunning Bot AI or
-   physics.
-3. Replay renderer: isolate reusable Xash3D BSP, studio model, sprite, texture,
-   and lighting code behind a headless/offscreen frame interface.
+1. Event capture: sound, decals, dynamic lights, particles, weapon events,
+   player input/view events, and client presentation metadata.
+2. Resource manifest: map checksum, model/sprite/sound references, and
+   validation of the exact assets needed to reconstruct a recording.
+3. Replay renderer: resolve GoldSrc BSP, studio model, sprite, texture, and
+   lighting resources, then render reconstructed scene states without live
+   physics or Bot AI.
 4. Launcher exporter: render fixed-rate output frames, encode H.264/AAC, and
    mux MP4. Export frame rate is independent of the recorded game's display FPS.
 
