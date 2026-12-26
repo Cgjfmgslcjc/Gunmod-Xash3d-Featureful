@@ -84,7 +84,7 @@ class GMRPlaybackTests(unittest.TestCase):
     def test_map_switch_uses_elapsed_clock_and_disables_cross_map_interpolation(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "map-switch.gmr"
-            data = b"GMR\\0" + u16(1) + u16(0) + u32(0x01020304) + u32(0) + string("crossfire")
+            data = bytes((71, 77, 82, 0)) + u16(1) + u16(0) + u32(0x01020304) + u32(0) + string("crossfire")
             data += b"FRAM" + u64(0) + f32(120.0) + f32(0.01) + u32(1)
             data += entity(1, 10, (0.0, 0.0, 0.0))
             data += b"MAP " + string("c1a1")
