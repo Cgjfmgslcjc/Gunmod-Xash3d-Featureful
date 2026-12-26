@@ -1353,50 +1353,87 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
             break;
         }
 
-        // A horizontal hull sweep also collides with descending stair risers.
-        // Sample the floor along the route to distinguish continuous ramps and
-        // ordinary stairs from a real ledge.
+        // Treat a walkable ramp or a flight of ordinary stairs as one
+        // continuous ground route. The horizontal player hull intersects
+        // ramp faces and stair risers, so it must not be interpreted as a
+        // solid obstacle when the sampled floor profile proves it traversable.
         if (blocked || !safeFloor) {
             static const float sampleDistances[] = {
-                12.0f, 28.0f, 44.0f, 60.0f, 76.0f, 92.0f
+                16.0f, 32.0f, 48.0f, 64.0f, 80.0f, 96.0f, 112.0f
             };
+            static const float lateralOffsets[] = {-12.0f, 0.0f, 12.0f};
             float previousDelta = 0.0f;
             float lastDelta = 0.0f;
-            float maxDiscreteRise = 0.0f;
-            bool samplesValid = true;
+            float maxStepRise = 0.0f;
+            float maxStepDrop = 0.0f;
+            float totalProfileChange = 0.0f;
+            bool profileValid = true;
+
             for (unsigned int i = 0;
                  i < sizeof(sampleDistances) / sizeof(sampleDistances[0]); ++i) {
-                const Vector sample = bot->v.origin + forward * sampleDistances[i];
-                TraceResult sampleFloor;
-                UTIL_TraceLine(sample + Vector(0, 0, 52.0f),
-                    sample - Vector(0, 0, 180.0f),
-                    dont_ignore_monsters, bot, &sampleFloor);
-                if (sampleFloor.fStartSolid || sampleFloor.flFraction >= 0.98f ||
-                    sampleFloor.vecPlaneNormal[2] < 0.65f) {
-                    samplesValid = false;
+                float heights[3] = {};
+                int validSamples = 0;
+                for (unsigned int lane = 0;
+                     lane < sizeof(lateralOffsets) / sizeof(lateralOffsets[0]); ++lane) {
+                    const Vector sample = bot->v.origin +
+                        forward * sampleDistances[i] +
+                        Vector(-forward.y, forward.x, 0.0f) * lateralOffsets[lane];
+                    TraceResult sampleFloor;
+                    UTIL_TraceLine(sample + Vector(0, 0, 96.0f),
+                        sample - Vector(0, 0, 192.0f),
+                        dont_ignore_monsters, bot, &sampleFloor);
+                    if (sampleFloor.fStartSolid || sampleFloor.flFraction >= 0.98f ||
+                        sampleFloor.vecPlaneNormal[2] < 0.55f)
+                        continue;
+                    heights[validSamples++] = sampleFloor.vecEndPos.z;
+                }
+
+                // At least two lanes must find ground, so a narrow ledge or
+                // a floor edge beside the bot cannot masquerade as a route.
+                if (validSamples < 2) {
+                    profileValid = false;
                     break;
                 }
-                const float delta = bot->v.origin.z - sampleFloor.vecEndPos.z;
-                if (delta < -112.0f || delta > safeDrop ||
-                    (i == 0 && sampleFloor.vecPlaneNormal[2] > 0.95f &&
-                     delta < -22.0f) ||
-                    (i > 0 && std::fabs(delta - previousDelta) > 34.0f)) {
-                    samplesValid = false;
+
+                float routeHeight = heights[0];
+                if (validSamples == 3) {
+                    const float a = heights[0], b = heights[1], c = heights[2];
+                    routeHeight = std::max(std::min(a, b),
+                        std::min(std::max(a, b), c));
+                } else {
+                    routeHeight = (heights[0] + heights[1]) * 0.5f;
+                }
+
+                const float delta = bot->v.origin.z - routeHeight;
+                if (delta < -112.0f || delta > safeDrop) {
+                    profileValid = false;
                     break;
                 }
-                if (i > 0 && sampleFloor.vecPlaneNormal[2] > 0.95f &&
-                    previousDelta - delta > 5.0f &&
-                    previousDelta - delta <= 22.0f) {
-                    maxDiscreteRise = std::max(maxDiscreteRise, previousDelta - delta);
+
+                if (i > 0) {
+                    const float rise = previousDelta - delta;
+                    const float drop = delta - previousDelta;
+                    // 16-unit samples permit a continuous ramp or a normal
+                    // GoldSrc step (18 units), but reject walls and cliffs.
+                    if (rise > 24.0f || drop > 24.0f) {
+                        profileValid = false;
+                        break;
+                    }
+                    maxStepRise = std::max(maxStepRise, rise);
+                    maxStepDrop = std::max(maxStepDrop, drop);
+                } else {
+                    totalProfileChange = std::fabs(delta);
                 }
                 previousDelta = delta;
                 lastDelta = delta;
             }
-            if (samplesValid) {
+
+            totalProfileChange = std::max(totalProfileChange, std::fabs(lastDelta));
+            if (profileValid && totalProfileChange > 6.0f) {
                 blocked = false;
                 safeFloor = true;
                 if (stairRiseOut)
-                    *stairRiseOut = std::max(*stairRiseOut, maxDiscreteRise);
+                    *stairRiseOut = std::max(*stairRiseOut, maxStepRise);
                 if (floorDeltaOut)
                     *floorDeltaOut = lastDelta;
             }
