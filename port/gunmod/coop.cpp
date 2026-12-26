@@ -382,7 +382,10 @@ bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
 
 void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
 {
-    if (!player || !GunmodCoopCanShare() || !GunmodRules_CoopCheckpointsEnabled())
+    if (!player)
+        return;
+    GunmodLuaRuntime_EmitHook("OnPlayerDeath", player->edict(), nullptr, 0.0f);
+    if (!GunmodCoopCanShare() || !GunmodRules_CoopCheckpointsEnabled())
         return;
 
     GunmodCoopEnsureCheckpointMap();
