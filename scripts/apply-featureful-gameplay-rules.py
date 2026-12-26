@@ -74,7 +74,7 @@ void Gunmod_RestoreTransitionRules()
 #endif
 """
     state_block = "#ifdef GUNMOD_EXTENSION_BUILD\n" + state.rstrip() + "\n#endif"
-    source = once(source, state_block, state_block + "\\n\\n" + restore.rstrip(),
+    source = once(source, state_block, state_block + "\n\n" + restore.rstrip(),
                   "transition restore function insertion")
     before_signature = "void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)\n{"
     before_state = """#ifdef GUNMOD_EXTENSION_BUILD
