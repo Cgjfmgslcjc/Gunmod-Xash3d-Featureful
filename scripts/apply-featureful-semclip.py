@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Temporarily add server-authoritative Co-op Semiclip to Featureful CBaseEntity."""
+"""Apply Gunmod Co-op player collision filtering to Featureful SDK sources."""
 from __future__ import annotations
 import argparse
 from pathlib import Path
@@ -11,39 +11,40 @@ OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t}"""
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
-		if (pOther && gpGlobals->coop) {
-			if (IsPlayer() && pOther->IsPlayer() && GunmodRules_CoopPlayerNoCollisionEnabled())
-				return false;
-			if (GunmodCoop_IsSpawnCollisionProtected(this) ||
-				GunmodCoop_IsSpawnCollisionProtected(pOther)) {
-				// Keep collision with world geometry, doors and other BSP brushes.
-				if (!IsBSPModel() && !pOther->IsBSPModel() &&
-					pev->solid != SOLID_TRIGGER && pOther->pev->solid != SOLID_TRIGGER)
-					return false;
-			}
-			if (IsPlayer() && pOther->IsPlayer() && GunmodRules_SemClipEnabled())
-				return false;
-		}
+\t\tif (pOther && gpGlobals->coop) {
+\t\t\tif (IsPlayer() && pOther->IsPlayer() && GunmodRules_CoopPlayerNoCollisionEnabled())
+\t\t\t\treturn false;
+\t\t\tif (GunmodCoop_IsSpawnCollisionProtected(this) ||
+\t\t\t\tGunmodCoop_IsSpawnCollisionProtected(pOther)) {
+\t\t\t\t// Keep collision with world geometry, doors and other BSP brushes.
+\t\t\t\tif (!IsBSPModel() && !pOther->IsBSPModel() &&
+\t\t\t\t\tpev->solid != SOLID_TRIGGER && pOther->pev->solid != SOLID_TRIGGER)
+\t\t\t\t\treturn false;
+\t\t\t}
+\t\t\tif (IsPlayer() && pOther->IsPlayer() && GunmodRules_SemClipEnabled())
+\t\t\t\treturn false;
+\t\t}
 #endif
-		if (IsTinyCreature())
-			return pOther->ShouldCollideWithTinyCreatures();
-		return true;
-	}"""
+\t\tif (IsTinyCreature())
+\t\t\treturn pOther->ShouldCollideWithTinyCreatures();
+\t\treturn true;
+\t}"""
 DECL = "bool GunmodRules_SemClipEnabled();"
 COOP_PLAYER_DECL = "bool GunmodRules_CoopPlayerNoCollisionEnabled();"
 COOP_DECL = "class CBaseEntity;\nbool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
+PLAYER_FLAG = "0x40000000"
 
-def transform(source: str) -> str:
+def patch_cbase(source: str) -> str:
     if NEW not in source:
         if source.count(OLD) != 1:
             raise SystemExit("Could not uniquely locate Featureful ShouldCollide implementation")
         source = source.replace(OLD, NEW, 1)
+    anchor = '#include "extdll.h"'
     if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source:
-        anchor = '#include "extdll.h"'
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate CBaseEntity header declaration anchor")
-        declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n#endif"
         if DECL not in source:
+            declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n#endif"
             source = source.replace(anchor, anchor + declarations, 1)
         else:
             if COOP_DECL not in source:
@@ -52,18 +53,77 @@ def transform(source: str) -> str:
                 source = source.replace(DECL, DECL + "\n" + COOP_PLAYER_DECL, 1)
     return source
 
+def patch_player_cpp(source: str) -> str:
+    declaration = "extern bool GunmodRules_CoopPlayerNoCollisionEnabled();"
+    if declaration not in source:
+        anchor = '#include "extdll.h"'
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not locate player.cpp include anchor")
+        source = source.replace(anchor, anchor + "\n\n" + declaration, 1)
+    old = """void CBasePlayer::PreThink()
+{"""
+    new = """void CBasePlayer::PreThink()
+{
+    // Replicate the Co-op no-player-collision bit through playermove_t::iuser4.
+    // The shared PM_Ignore filter uses this bit on both server movement and
+    // client prediction, while preserving world and non-player collisions.
+    if (gpGlobals->coop && GunmodRules_CoopPlayerNoCollisionEnabled())
+        pev->iuser4 |= 0x40000000;
+    else
+        pev->iuser4 &= ~0x40000000;"""
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not uniquely locate CBasePlayer::PreThink")
+        source = source.replace(old, new, 1)
+    return source
+
+def patch_pm_shared(source: str) -> str:
+    old = """int PM_Ignore(physent_t *pe)
+{
+    if (pe->iuser3 == -1)
+        return 1;
+    return 0;
+}"""
+    new = """int PM_Ignore(physent_t *pe)
+{
+    // A server-replicated local-player flag disables collision against every
+    // other player for both authoritative movement and client prediction.
+    if (pe && pmove->iuser4 & 0x40000000 && pe->player)
+        return 1;
+    if (pe && pe->iuser3 == -1)
+        return 1;
+    return 0;
+}"""
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not uniquely locate Featureful PM_Ignore")
+        source = source.replace(old, new, 1)
+    return source
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("cbase_h", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    original = args.cbase_h.read_text(encoding="utf-8-sig")
-    updated = transform(original)
+    cbase = args.cbase_h
+    sdk_root = cbase.parent.parent
+    player_cpp = sdk_root / "dlls" / "player.cpp"
+    pm_shared_cpp = sdk_root / "pm_shared" / "pm_shared.cpp"
+    required = (player_cpp, pm_shared_cpp)
+    missing = [str(path) for path in required if not path.is_file()]
+    if missing:
+        raise SystemExit("Missing required Featureful source files: " + ", ".join(missing))
+
+    updated_cbase = patch_cbase(cbase.read_text(encoding="utf-8-sig"))
+    updated_player = patch_player_cpp(player_cpp.read_text(encoding="utf-8-sig"))
+    updated_pm = patch_pm_shared(pm_shared_cpp.read_text(encoding="utf-8-sig"))
     if args.check:
-        print("OK: Featureful server-side Semiclip hook can be applied")
+        print("OK: Co-op collision hooks can be applied to Featureful server and shared PM")
     else:
-        args.cbase_h.write_text(updated, encoding="utf-8")
-        print("Applied server-only Co-op Semiclip collision rule")
+        cbase.write_text(updated_cbase, encoding="utf-8")
+        player_cpp.write_text(updated_player, encoding="utf-8")
+        pm_shared_cpp.write_text(updated_pm, encoding="utf-8")
+        print("Applied Co-op player collision filtering to server and shared PM")
     return 0
 
 if __name__ == "__main__":
