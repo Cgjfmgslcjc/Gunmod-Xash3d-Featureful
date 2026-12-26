@@ -575,7 +575,7 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
             {BOT_HOBBY_HORNETGUN, 4}, {BOT_HOBBY_DISPLACER, 3},
             {BOT_HOBBY_HANDGRENADE, 3}, {BOT_HOBBY_SATCHEL, 2},
             {BOT_HOBBY_SNARK, 2}, {BOT_HOBBY_GRAVGUN, 2},
-            {BOT_HOBBY_GATEOFBABYLON, 1}, {BOT_HOBBY_PORTALGUN, 1},
+            {BOT_HOBBY_GATEOFBABYLON, 1}, {BOT_HOBBY_PORTALGUN, 6},
             {BOT_HOBBY_BIG_COCK, 2}
         };
         int totalWeight = 0;
@@ -597,8 +597,9 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
     // Hobbies influence preference, not free inventory grants. Only grant
     // the preferred weapon occasionally, preserving normal map pickup flow.
     const int spawnChance = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_hobby_spawn_chance")), 0, 100);
+    const bool guaranteedPortalKit = state.hobbyWeapon == BOT_HOBBY_PORTALGUN;
     if (state.hobbyWeapon != BOT_HOBBY_NONE &&
-        g_engfuncs.pfnRandomLong(1, 100) <= spawnChance) {
+        (guaranteedPortalKit || g_engfuncs.pfnRandomLong(1, 100) <= spawnChance)) {
         const char* classname = HobbyWeaponClass(state.hobbyWeapon);
         if (classname) {
             player->GiveNamedItem(classname);
@@ -2427,7 +2428,6 @@ float WeaponPickupTier(const char* classname) {
         return 1.0f;
     if (!std::strcmp(classname, "weapon_ar2") ||
         !std::strcmp(classname, "weapon_gravgun") ||
-        !std::strcmp(classname, "weapon_gateofbabylon") ||
         !std::strcmp(classname, "weapon_portalgun"))
         return 1.55f;
     if (!std::strcmp(classname, "weapon_gauss") ||
@@ -2499,6 +2499,10 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
         // Only portal specialists should value it as a combat mobility tool.
         // Non-specialists keep selecting conventional damage weapons.
         score = 0.35f;
+    } else if (!std::strcmp(classname, "weapon_gateofbabylon")) {
+        // Gate of Babylon is a situational specialty weapon, not a default
+        // best-in-slot choice. Keep its score below ordinary reliable weapons.
+        score *= 0.55f;
     }
 
     // JSON-backed priority and fire parameters are sampled on every pass,
