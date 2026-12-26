@@ -1365,7 +1365,6 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
             float previousDelta = 0.0f;
             float lastDelta = 0.0f;
             float maxStepRise = 0.0f;
-            float maxStepDrop = 0.0f;
             float totalProfileChange = 0.0f;
             bool profileValid = true;
 
@@ -1412,23 +1411,21 @@ void TraceForwardAndFloor(edict_t* bot, float yaw, bool& blocked, bool& safeFloo
 
                 if (i > 0) {
                     const float rise = previousDelta - delta;
-                    const float drop = delta - previousDelta;
-                    // 16-unit samples permit a continuous ramp or a normal
+                        // 16-unit samples permit a continuous ramp or a normal
                     // GoldSrc step (18 units), but reject walls and cliffs.
-                    if (rise > 24.0f || drop > 24.0f) {
+                    if (rise > 24.0f || -rise > 24.0f) {
                         profileValid = false;
                         break;
                     }
                     maxStepRise = std::max(maxStepRise, rise);
-                    maxStepDrop = std::max(maxStepDrop, drop);
                 } else {
                     totalProfileChange = std::fabs(delta);
                 }
+                totalProfileChange = std::max(totalProfileChange, std::fabs(delta));
                 previousDelta = delta;
                 lastDelta = delta;
             }
 
-            totalProfileChange = std::max(totalProfileChange, std::fabs(lastDelta));
             if (profileValid && totalProfileChange > 6.0f) {
                 blocked = false;
                 safeFloor = true;
