@@ -712,6 +712,7 @@ def main() -> int:
         "g_nextHookGeneration", "g_nextTimerGeneration", "it->second.generation != generation",
         "256", "512", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
         "IsBehaviorCallbackName", "dynamic behavior registry reached", "hook registry reached",
+        "IsKnownDefinitionField", "definition contains an unknown or non-string field name",
         "luaL_requiref(g_lua", "1024 * 1024", "512-file limit", "EntitySetSize", "EntitySetRenderColor",
         "EntityGetGroundEntity", "EntityFindAllByTargetname", "EntityFindInSphere",
         "PlayerGetHealth", "PlayerGetTeam", "WeaponFireBullets",
