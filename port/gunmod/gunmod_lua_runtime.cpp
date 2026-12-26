@@ -1746,6 +1746,29 @@ int WeaponSetClip(lua_State* L)
     return 0;
 }
 
+int WeaponSendAnimation(lua_State* L)
+{
+    CBasePlayerWeapon* weapon = CheckWeapon(L, 1);
+    const int animation = CheckInt32(L, 2);
+    if (lua_isnoneornil(L, 3))
+        weapon->SendWeaponAnim(animation);
+    else
+        weapon->SendWeaponAnim(animation, CheckInt32(L, 3));
+    return 0;
+}
+
+int WeaponGetTimeWeaponIdle(lua_State* L)
+{
+    lua_pushnumber(L, CheckWeapon(L, 1)->m_flTimeWeaponIdle);
+    return 1;
+}
+
+int WeaponSetTimeWeaponIdle(lua_State* L)
+{
+    CheckWeapon(L, 1)->m_flTimeWeaponIdle = CheckFiniteNumber(L, 2);
+    return 0;
+}
+
 int WeaponGetNextPrimaryAttack(lua_State* L)
 {
     lua_pushnumber(L, CheckWeapon(L, 1)->m_flNextPrimaryAttack);
@@ -2523,6 +2546,8 @@ void RegisterAPI(lua_State* L)
         {"GetSecondaryAmmoName", WeaponGetSecondaryAmmoName}, {"GetMaxClip", WeaponGetMaxClip},
         {"GetWeight", WeaponGetWeight}, {"GetSlot", WeaponGetSlot},
         {"GetClip", WeaponGetClip}, {"SetClip", WeaponSetClip},
+        {"SendAnimation", WeaponSendAnimation},
+        {"GetTimeWeaponIdle", WeaponGetTimeWeaponIdle}, {"SetTimeWeaponIdle", WeaponSetTimeWeaponIdle},
         {"GetNextPrimaryAttack", WeaponGetNextPrimaryAttack},
         {"SetNextPrimaryAttack", WeaponSetNextPrimaryAttack},
         {"GetNextSecondaryAttack", WeaponGetNextSecondaryAttack},
