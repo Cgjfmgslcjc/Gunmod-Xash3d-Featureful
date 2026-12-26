@@ -177,12 +177,12 @@ void R_CaptureFrame( void )
 }
 
 """
-    if "void R_CaptureFrame( void )\n{" not in gl_main:
+    gl_main_source = gl_main.read_text(encoding="utf-8")
+    if "void R_CaptureFrame( void )\n{" not in gl_main_source:
         anchor = "/*\n===============\nR_EndFrame\n"
-        if gl_main.read_text(encoding="utf-8").count(anchor) != 1:
+        if gl_main_source.count(anchor) != 1:
             raise SystemExit("gl_rmain.c: R_EndFrame insertion anchor is not unique")
-        source = gl_main.read_text(encoding="utf-8")
-        gl_main.write_text(source.replace(anchor, capture_function + anchor, 1), encoding="utf-8")
+        gl_main.write_text(gl_main_source.replace(anchor, capture_function + anchor, 1), encoding="utf-8")
 
     wscript = root / "engine/wscript"
     append_once(
