@@ -1,5 +1,6 @@
 #include "extdll.h"
 #include "physint.h"
+#include "gunmod_entity_registry.h"
 
 #include <cstring>
 
@@ -20,6 +21,11 @@ extern "C" EXPORT int Server_GetPhysicsInterface(
 
     if (version != SV_PHYSICS_INTERFACE_VERSION || !physicsApi)
         return 0;
+
+    // Map entity factories are invoked while the engine is still parsing the
+    // entity lump, before worldspawn::Precache can run. Load definitions here
+    // so arbitrary registered map classnames are already resolvable.
+    GunmodEntityRegistry::LoadDefaultFiles();
 
     std::memset(physicsApi, 0, sizeof(*physicsApi));
     physicsApi->version = version;
