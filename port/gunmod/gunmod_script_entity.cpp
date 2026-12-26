@@ -252,6 +252,15 @@ public:
         return baseInfo.pWeapon && baseInfo.pWeapon->GetItemInfo(info);
     }
 
+    void PrecacheDefaultModelSounds() override
+    {
+        if (m_weaponId > 0) {
+            const WeaponInfo& baseInfo = AccessWeaponInfo(m_weaponId);
+            if (baseInfo.pWeapon)
+                baseInfo.pWeapon->PrecacheDefaultModelSounds();
+        }
+    }
+
     WeaponParameters GetDefaultParameters() const override
     {
         if (m_weaponId <= 0)
