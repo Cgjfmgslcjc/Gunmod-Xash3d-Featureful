@@ -55,6 +55,7 @@ Supported behavior callback names:
 | `touch` | `self, other, 0, 0` | Dynamic prop/entity |
 | `use` | `self, activator, value, useType` | Dynamic prop/entity |
 | `remove` | `self, nil, 0, 0` | Dynamic prop/entity |
+| `killed` | `self, attacker, 0, gibMode` | Dynamic prop/entity and NPC |
 | `pickup` | `self, player, 0, 0` | Dynamic item, after a successful pickup |
 | `primary_attack` | `self, owner, 0, 0` | Dynamic configurable-weapon alias |
 | `secondary_attack` | `self, owner, 0, 0` | Dynamic configurable-weapon alias |
@@ -173,7 +174,7 @@ Event.Emit("my_custom_event", { message = "hello" })
 C++-emitted hooks currently include:
 
 - `OnMapPrecache`, `OnMapStart`, `OnMapEnd`
-- `OnEntitySpawn`, `OnEntityThink`, `OnEntityTouch`, `OnEntityUse`, `OnEntityRemoved`
+- `OnEntitySpawn`, `OnEntityThink`, `OnEntityTouch`, `OnEntityUse`, `OnEntityRemoved`, `OnEntityKilled`
 - `OnPlayerSpawn`, `OnPlayerDeath`
 - `OnPlayerPickup`, `OnItemPickup`, `OnWeaponPickup`, `OnAmmoPickup`
 - `OnWeaponFire`
