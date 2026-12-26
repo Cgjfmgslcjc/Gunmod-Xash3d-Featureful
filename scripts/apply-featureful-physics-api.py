@@ -19,8 +19,9 @@ extern "C" void GunmodReplay_RecordFrame();
 struct GunmodXashPhysicsInterfaceV6
 {
 	int version;
-	void (*reservedCallbacks[12])(void);
+	void (*callbacksBeforeEndFrame[12])(void);
 	void (*SV_EndFrame)(void);
+	void (*callbacksAfterEndFrame[11])(void);
 };
 
 int Server_GetPhysicsInterface( int version, server_physics_api_t *api, physics_interface_t *interface )
@@ -32,6 +33,7 @@ int Server_GetPhysicsInterface( int version, server_physics_api_t *api, physics_
 		return 0;
 	GunmodXashPhysicsInterfaceV6 *xashInterface =
 		reinterpret_cast<GunmodXashPhysicsInterfaceV6 *>(interface);
+	memset(xashInterface, 0, sizeof(*xashInterface));
 	xashInterface->version = version;
 	xashInterface->SV_EndFrame = GunmodReplay_RecordFrame;
 	return 1;
