@@ -61,6 +61,18 @@ public:
         GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
     }
 
+    TakeDamageResult TakeDamage(entvars_t* inflictor, entvars_t* attacker,
+                                  const DamageInfo& damageInfo) override
+    {
+        GunmodLuaRuntime_EmitHook("OnEntityTakeDamage", edict(),
+                                  attacker ? ENT(attacker) : nullptr, damageInfo.damage);
+        if (GunmodLuaRuntime_CallEntity(m_szDefinition, "take_damage", edict(),
+                                        attacker ? ENT(attacker) : nullptr,
+                                        damageInfo.damage, damageInfo.type))
+            return TakeDamageResult();
+        return CBaseEntity::TakeDamage(inflictor, attacker, damageInfo);
+    }
+
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
     {
         GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), attacker ? ENT(attacker) : nullptr, 0.0f, gib);
@@ -315,6 +327,18 @@ public:
             GunmodLuaRuntime_EmitHook("OnEntityThink", edict(), nullptr, 0.0f);
         }
         CBaseMonster::MonsterThink();
+    }
+
+    TakeDamageResult TakeDamage(entvars_t* inflictor, entvars_t* attacker,
+                                  const DamageInfo& damageInfo) override
+    {
+        GunmodLuaRuntime_EmitHook("OnEntityTakeDamage", edict(),
+                                  attacker ? ENT(attacker) : nullptr, damageInfo.damage);
+        if (GunmodLuaRuntime_CallEntity(m_szDefinition, "take_damage", edict(),
+                                        attacker ? ENT(attacker) : nullptr,
+                                        damageInfo.damage, damageInfo.type))
+            return TakeDamageResult();
+        return CBaseMonster::TakeDamage(inflictor, attacker, damageInfo);
     }
 
     void Touch(CBaseEntity* other) override
