@@ -167,6 +167,8 @@ State and activity values are the numeric Featureful/GoldSrc enum values. Not ev
 - `Weapon.GetPrimaryAmmoName(weapon)`, `Weapon.GetSecondaryAmmoName(weapon)`
 - `Weapon.GetMaxClip(weapon)`, `Weapon.GetWeight(weapon)`, `Weapon.GetSlot(weapon)`
 - `Weapon.GetClip(weapon)`, `Weapon.SetClip(weapon, amount)`
+- `Weapon.SendAnimation(weapon, animation, body?)`
+- `Weapon.GetTimeWeaponIdle(weapon)`, `Weapon.SetTimeWeaponIdle(weapon, gameTime)`
 - `Weapon.GetNextPrimaryAttack(weapon)`
 - `Weapon.SetNextPrimaryAttack(weapon, gameTime)`
 - `Weapon.GetNextSecondaryAttack(weapon)`, `Weapon.SetNextSecondaryAttack(weapon, gameTime)`
