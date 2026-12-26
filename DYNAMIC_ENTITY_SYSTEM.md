@@ -6,7 +6,7 @@ Allow a game-resource addon to define new entity classnames and runtime type IDs
 
 Initial supported definition formats:
 
-- CFG: compact key/value definitions for supported props, items and generic NPCs.
+- CFG: compact key/value definitions for supported props, items, generic NPCs and configurable weapon aliases.
 - JSON: flat scalar definitions suitable for tooling. Nested properties are not implemented yet.
 - Lua: optional executable behavior callbacks for entities that need custom logic.
 
@@ -62,7 +62,7 @@ The registry is initialized on server DLL startup and loads definitions before m
 
 ### Format responsibilities
 
-- CFG and JSON describe data: classname, type, model paths, bounds, solidity, health, ammo settings, weapon parameters, sounds, animation names, and named behavior hooks.
+- CFG and JSON describe data: classname, type, model paths, bounds, health, item effects, ammo settings and references to existing configurable weapon bases. Full weapon parameter authoring and named behavior hooks remain future work.
 - Lua describes behavior: event callbacks such as spawn, think, touch, use, primary attack, secondary attack, reload and removal.
 - Lua is optional. A data-only definition must work without a Lua runtime.
 - Lua must only access a deliberately exposed server API. It must not receive raw engine pointers or unrestricted native access.
@@ -144,7 +144,7 @@ The first server-only runtime slice is now present:
 - `base` inheritance is resolved at registration time, supports parents declared later in the same load, copies inherited type/model/script/health, bounds and item-effect defaults, and rejects missing parents or cycles.
 - The server VFS loader reads `cfg/gunmod/entities.cfg` and `cfg/gunmod/entities.json` during the world-precache path.
 - The generic adapter can now be instantiated for a registered dynamic classname through Xash3D's existing `SV_CreateEntity` callback. The original dynamic classname is retained in `pev->classname`; `gm_classname` remains an optional override for the legacy generic map classname.
-- The factory dispatches registered definitions to server-side adapters: physical BBOX/TOSS props, Featureful CItem pickups, and a generic CBaseMonster NPC. The dynamic ID is stored in the instance's `pev->iuser4`.
+- The factory dispatches registered definitions to server-side adapters: physical BBOX/TOSS props, Featureful CItem pickups, a generic CBaseMonster NPC, and aliases backed by existing parameter-driven CConfigurableWeapon implementations. The dynamic ID is stored in the instance's `pev->iuser4`.
 - Example CFG and JSON definitions are packaged from `port/gunmod/assets/cfg/gunmod/entities.cfg` and `entities.json`.
 
 Example map entity using the CFG definition directly:
@@ -217,7 +217,7 @@ entity gm_generic_scientist
 }
 ```
 
-The other supported pickup examples can be exercised with `give gm_armor_pickup`, `give gm_9mm_ammo`, or spawned in the world with `ent_create gm_armor_pickup` and `ent_create gm_9mm_ammo`. Generic NPCs are world entities and use `ent_create`, not `give`.
+The other supported examples can be exercised with `give gm_armor_pickup`, `give gm_9mm_ammo`, and `give gm_mp5_alias`, or spawned in the world with `ent_create gm_armor_pickup`, `ent_create gm_9mm_ammo`, and `ent_create gm_mp5_alias`. Generic NPCs are world entities and use `ent_create`, not `give`.
 
 The JSON example can be instantiated with the same generic classname and a different definition key:
 
@@ -245,7 +245,7 @@ Important current limitations:
 
 1. Audit the existing server DLL lifecycle, entity dispatch and Featureful weapon factory APIs. **Completed:** use Xash3D FWGS `Server_GetPhysicsInterface` / `SV_CreateEntity` for unknown dynamic classnames.
 2. Implement a standalone normalized definition model and registry, with parser unit tests for CFG and JSON.
-3. Add server-only generic entity dispatch for data-only definitions and route map creation, `give`, and `ent_create` through it. **Prop/entity, health/armor/ammo item effects, and a generic CBaseMonster NPC adapter are implemented; a dynamic weapon adapter remains.**
+3. Add server-only generic entity dispatch for data-only definitions and route map creation, `give`, and `ent_create` through it. **Prop/entity, health/armor/ammo item effects, a generic CBaseMonster NPC adapter, and parameter-driven configurable weapon aliases are implemented.**
 4. Integrate Lua as an optional behavior backend and expose a restricted API.
 5. Add generic weapon support only where it can reuse existing Featureful weapon behavior without changing client code or native weapon metadata. **Initial configurable-weapon alias adapter implemented; independent weapon IDs and custom NativeAttack behaviors remain out of scope.**
 6. Add test definitions and verify classname creation, pickup, weapon use, map transitions and missing/invalid script handling on ARM64.
