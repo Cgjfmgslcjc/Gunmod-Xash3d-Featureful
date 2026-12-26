@@ -8,6 +8,7 @@ DECL = """#ifdef GUNMOD_EXTENSION_BUILD
 void GunmodCoop_BeginTransitionObserver(CBasePlayer* player);
 bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
 void GunmodCoop_KeepTransitionObserverOrigins();
+namespace GunmodBot { void GunmodBot_CaptureCoopLoadouts(); }
 #endif
 """
 PENDING = """#ifdef GUNMOD_EXTENSION_BUILD
@@ -65,6 +66,8 @@ bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
 	if( FNullEnt( g_pGunmodCoopPendingChangeLevel ) ||
 		g_iGunmodCoopPendingChangeLevelSerial != edict()->serialnumber )
 	{
+		// Snapshot each Cbot inventory before the map transition disconnects FakeClients.
+		GunmodBot::GunmodBot_CaptureCoopLoadouts();
 		g_pGunmodCoopPendingChangeLevel = edict();
 		g_iGunmodCoopPendingChangeLevelSerial = edict()->serialnumber;
 		m_bGunmodCoopBarrierCommitted = false;
