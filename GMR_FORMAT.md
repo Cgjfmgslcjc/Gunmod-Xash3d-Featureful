@@ -102,6 +102,22 @@ transient sound/decal/light events. Those require explicit event capture and
 client presentation metadata in later format revisions. The format version
 and chunk model leave room for those additions without storing screen pixels.
 
+## Reader and validation
+
+`tools/gmr_reader.py` is a streaming reference reader for GMR v1. It parses the
+header, every complete frame and entity record, map-change chunks, and the clean
+end marker without loading the complete recording into memory. Run it with:
+
+```sh
+python3 tools/gmr_reader.py path/to/recording.gmr
+python3 tools/gmr_reader.py path/to/recording.gmr --json
+python3 -m unittest discover -s tools -p 'test_gmr_reader.py'
+```
+
+A recording interrupted before `END!` is reported as incomplete while all
+complete frames before the interruption remain readable. The Android native
+workflow runs the reader tests before building the ARM64 GameDLL.
+
 ## Planned follow-on modules
 
 1. Event capture: sound, playback events, decals, dynamic lights, particles,

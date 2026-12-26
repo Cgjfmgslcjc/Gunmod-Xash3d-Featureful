@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "port/gunmod/**"
+      - "tools/**"
       - "cmake/**"
       - "scripts/audit-gunmod-build-boundary.py"
       - "patches/featureful/**"
@@ -56,6 +57,9 @@ jobs:
         with:
           submodules: false
           fetch-depth: 0
+
+      - name: Validate GMR reader and format
+        run: python3 -m unittest discover -s tools -p "test_gmr_reader.py"
 
       - name: Initialize pinned upstream sources
         run: |
