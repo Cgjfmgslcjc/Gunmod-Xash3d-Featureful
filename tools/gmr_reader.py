@@ -132,6 +132,7 @@ def iter_recording(path: str | Path) -> Iterator[dict]:
         if endian != ENDIAN_MARKER:
             raise GMRFormatError(f"unexpected endian marker 0x{endian:08x}")
         initial_map = reader.string()
+        current_map = initial_map
         yield {
             "type": "header", "version": version, "flags": flags,
             "reserved": reserved, "map": initial_map,
@@ -156,10 +157,11 @@ def iter_recording(path: str | Path) -> Iterator[dict]:
                 yield {
                     "type": "frame", "index": frame_index, "offset": chunk_offset,
                     "server_time": server_time, "frame_time": frame_time,
-                    "entities": entities,
+                    "map": current_map, "entities": entities,
                 }
             elif tag == b"MAP ":
-                yield {"type": "map", "name": reader.string()}
+                current_map = reader.string()
+                yield {"type": "map", "name": current_map}
             elif tag == b"END!":
                 yield {"type": "end", "frames": reader.u64()}
                 if stream.read(1):
@@ -186,6 +188,7 @@ def build_index(path: str | Path) -> dict:
                 "index": record["index"], "offset": record["offset"],
                 "server_time": record["server_time"],
                 "frame_time": record["frame_time"],
+                "map": record["map"],
                 "entity_count": len(record["entities"]),
             })
         elif record["type"] == "map":
@@ -229,14 +232,28 @@ def validate(path: str | Path) -> dict:
                 summary["version"] = record["version"]
                 summary["initial_map"] = record["map"]
             elif record["type"] == "frame":
+                expected_index = summary["frames"]
+                if record["index"] != expected_index:
+                    summary["error"] = (
+                        f"non-contiguous frame index: expected {expected_index}, "
+                        f"got {record['index']}"
+                    )
+                if summary["last_frame"] is not None and record["server_time"] < summary.get("last_server_time", record["server_time"]):
+                    summary["error"] = "server time moves backwards"
                 summary["frames"] += 1
                 summary["entity_samples"] += len(record["entities"])
                 summary["last_frame"] = record["index"]
+                summary["last_server_time"] = record["server_time"]
             elif record["type"] == "map":
                 summary["map_changes"].append(record["name"])
             elif record["type"] == "end":
                 summary["clean_end"] = True
                 summary["declared_frames"] = record["frames"]
+                if record["frames"] != summary["frames"]:
+                    summary["error"] = (
+                        f"END! declares {record['frames']} frames, "
+                        f"but {summary['frames']} were read"
+                    )
     except EOFError as exc:
         summary["truncated"] = str(exc)
     except GMRFormatError as exc:
