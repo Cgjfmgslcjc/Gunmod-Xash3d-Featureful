@@ -699,6 +699,8 @@ def main() -> int:
         "g_instructionBudget = 200000",
         "lua_sethook(L, LuaInstructionHook",
         '"io", "os", "package", "require"',
+        '"pcall", "xpcall"',
+        "lua_pushboolean(L, 0)", "PhysicsIsAvailable",
         "LOAD_FILE_FOR_ME",
         "scripts/gunmod/",
         "Entity", "Player", "Item", "Prop", "NPC", "Weapon", "Trace", "Hook", "Event",
@@ -706,6 +708,7 @@ def main() -> int:
         "EntityRegisterDefinition", "ItemRegister", "PropRegister", "NPCRegister", "WeaponRegister",
         "ScriptLoad", "g_loadingScripts",
         "LuaDispatchEntity", "LuaDispatchHook", "g_behaviorHasThink",
+        "256", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
         "OnMapStart", "OnMapEnd",
     ):
         if token not in lua_runtime:
