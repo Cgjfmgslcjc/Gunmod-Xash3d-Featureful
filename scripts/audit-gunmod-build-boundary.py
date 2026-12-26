@@ -10,7 +10,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -163,6 +163,24 @@ def main() -> int:
     semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
     if "#ifndef CLIENT_DLL" not in semclip_patch or "GunmodRules_SemClipEnabled()" not in semclip_patch:
         failures.append("Semiclip collision hook is not server-only")
+
+    dynamic_registry = (GUNMOD / "gunmod_entity_registry.cpp").read_text(encoding="utf-8")
+    dynamic_header = (GUNMOD / "gunmod_entity_registry.h").read_text(encoding="utf-8")
+    dynamic_factory = (GUNMOD / "gunmod_script_entity.cpp").read_text(encoding="utf-8")
+    for token in ("LoadCFG", "LoadJSON", "FindById", "duplicate entity classname", "duplicate entity id", "LOAD_FILE_FOR_ME", "FREE_FILE"):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic entity registry/parser is missing: {token}")
+    for token in ("gunmod_script_entity", "gm_classname", "GunmodEntityRegistry::Find", "pev->iuser4 = definition->id"):
+        if token not in dynamic_factory:
+            failures.append(f"Generic server-side dynamic entity factory is missing: {token}")
+    if "LoadDefaultFiles" not in dynamic_header:
+        failures.append("Dynamic entity VFS loader declaration is missing")
+    if "GunmodEntityRegistry::LoadDefaultFiles();" not in rules:
+        failures.append("Dynamic entity definitions are not loaded during world precache")
+    if "gunmod_entity_registry.cpp" not in lists["server"] or "gunmod_script_entity.cpp" not in lists["server"]:
+        failures.append("Dynamic entity runtime must be compiled only into server DLL")
+    if "gunmod_entity_registry.cpp" in lists["client"] or "gunmod_script_entity.cpp" in lists["client"]:
+        failures.append("Dynamic entity runtime must not be compiled into client DLL")
 
     registry = (ROOT / "scripts" / "apply-featureful-weapon-registry.py").read_text(encoding="utf-8")
     for token in (
