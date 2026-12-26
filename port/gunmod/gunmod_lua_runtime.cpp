@@ -1243,7 +1243,7 @@ int PlayerGetDeaths(lua_State* L)
 int PlayerGetTeam(lua_State* L)
 {
     CBasePlayer* player = CheckPlayer(L, 1);
-    lua_pushstring(L, FStringNull(player->pev->team) ? "" : STRING(player->pev->team));
+    lua_pushstring(L, player->m_szTeamName);
     return 1;
 }
 
