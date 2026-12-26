@@ -189,3 +189,19 @@ Important current limitations:
 6. Add test definitions and verify classname creation, pickup, weapon use, map transitions and missing/invalid script handling on ARM64.
 
 Do not modify client sources, client CMake target sources, engine sources or upstream submodules during these phases.
+
+
+## Entity factory audit result (Featureful pinned revision)
+
+The server-DLL-only dispatch audit was performed against the pinned Featureful source revision `5809b709d8d5588a19d13d84e6e67a5d0c8063ca`.
+
+Relevant flow:
+
+1. `CBaseEntity::CreateNoSpawn()` in `dlls/cbase.cpp` calls the engine callback `CREATE_NAMED_ENTITY(MAKE_STRING(szName))`.
+2. The engine must resolve the requested classname and create the entity's private data before the server DLL can obtain a `CBaseEntity*`.
+3. `DispatchSpawn(edict_t*)` in the server DLL is called only after an entity instance already exists. It is a spawn lifecycle callback, not a fallback factory for unknown classnames.
+4. Therefore, the server DLL cannot use `DispatchSpawn` or the Gunmod registry to turn an arbitrary unknown map classname into a C++ entity after the engine has failed to resolve it.
+
+This confirms the generic-factory fallback as the supported no-engine-change route: register `gunmod_script_entity` at compile time, then select the dynamic definition through `gm_classname`. The same limitation applies to runtime calls that ultimately use `CREATE_NAMED_ENTITY`: they must request a classname known to the engine's entity factory.
+
+No Xash3D engine code, engine ABI, Featureful upstream source, or client target is modified by this design.
