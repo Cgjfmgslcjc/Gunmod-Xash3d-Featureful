@@ -201,14 +201,20 @@ public:
         pev->solid = SOLID_SLIDEBOX;
         pev->movetype = MOVETYPE_STEP;
         pev->takedamage = DAMAGE_YES;
-        if (definition->hasHealth) {
-            pev->health = definition->health;
-            pev->max_health = definition->health;
-        }
+        const float npcHealth = definition->hasHealth ? definition->health : 100.0f;
+        pev->health = npcHealth;
+        pev->max_health = npcHealth;
+        pev->deadflag = DEAD_NO;
+
+        Vector mins(-16.0f, -16.0f, 0.0f);
+        Vector maxs(16.0f, 16.0f, 72.0f);
         if (definition->hasMins && definition->hasMaxs) {
-            m_minHullSize = Vector(definition->mins[0], definition->mins[1], definition->mins[2]);
-            m_maxHullSize = Vector(definition->maxs[0], definition->maxs[1], definition->maxs[2]);
+            mins = Vector(definition->mins[0], definition->mins[1], definition->mins[2]);
+            maxs = Vector(definition->maxs[0], definition->maxs[1], definition->maxs[2]);
         }
+        m_minHullSize = mins;
+        m_maxHullSize = maxs;
+        UTIL_SetSize(pev, mins, maxs);
         MonsterInit();
     }
 
