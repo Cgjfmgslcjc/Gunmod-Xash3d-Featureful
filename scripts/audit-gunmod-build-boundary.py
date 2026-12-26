@@ -730,8 +730,8 @@ def main() -> int:
     npc_adapter = lua_factory.split("class CGunmodDynamicNPC", 1)[-1].split("class CGunmodDynamicWeapon", 1)[0]
     if script_adapter.count("void Think() override") != 1 or "CBaseMonster::Think()" in script_adapter:
         failures.append("Generic dynamic entity must have exactly one non-monster Think override")
-    if npc_adapter.count("void Think() override") != 1 or "CBaseMonster::Think()" not in npc_adapter:
-        failures.append("Dynamic NPC Lua Think must chain to native CBaseMonster::Think")
+    if npc_adapter.count("void MonsterThink() override") != 1 or "CBaseMonster::MonsterThink()" not in npc_adapter:
+        failures.append("Dynamic NPC Lua Think must chain to native CBaseMonster::MonsterThink")
     if "GunmodLuaRuntime_CallEntity(m_szDefinition, \"touch\"" not in npc_adapter or "GunmodLuaRuntime_CallEntity(m_szDefinition, \"use\"" not in npc_adapter:
         failures.append("Dynamic NPC Touch/Use Lua callbacks are missing")
     if 'GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think")' not in script_adapter:
