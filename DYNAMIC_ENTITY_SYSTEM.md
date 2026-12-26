@@ -138,9 +138,9 @@ The first server-only runtime slice is now present:
 - The server VFS loader reads `cfg/gunmod/entities.cfg` and `cfg/gunmod/entities.json` during the world-precache path.
 - `gunmod_script_entity` is the registered generic map entity factory. Maps specify the dynamic definition with the `gm_classname` key.
 - The factory currently applies a model, physical BBOX/TOSS behavior and optional health. Its dynamic ID is stored in the instance's `pev->iuser4`.
-- The example definition is packaged from `port/gunmod/assets/cfg/gunmod/entities.cfg`.
+- Example CFG and JSON definitions are packaged from `port/gunmod/assets/cfg/gunmod/entities.cfg` and `entities.json`.
 
-Example map entity:
+Example map entity using the CFG definition:
 
 ```
 {
@@ -158,6 +158,16 @@ entity gm_example_crate
     type prop
     model models/xash/barrel_brown.mdl
     health 0
+}
+```
+
+The JSON example can be instantiated with the same generic classname and a different definition key:
+
+```
+{
+    "classname" "gunmod_script_entity"
+    "gm_classname" "gm_example_crate_json"
+    "origin" "96 0 64"
 }
 ```
 
