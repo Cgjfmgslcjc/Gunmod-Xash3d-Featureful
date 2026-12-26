@@ -172,6 +172,8 @@ entity gm_example_crate
 {
     type prop
     model models/xash/barrel_brown.mdl
+    mins "-16 -16 0"
+    maxs "16 16 32"
     health 0
 }
 ```
@@ -190,7 +192,8 @@ The callback is attached to Featureful's existing `Server_GetPhysicsInterface` e
 
 Important current limitations:
 
-- CFG/JSON parsing currently recognizes `classname`, `type`, `base`, `model`/`model_world`, `script`, `id` and `health`. Unsupported properties fail instead of being silently ignored.
+- CFG/JSON parsing currently recognizes `classname`, `type`, `base`, `model`/`model_world`, `script`, `id`, `health`, `mins` and `maxs`. Bounds are three-component local-space vectors; both `mins` and `maxs` must be supplied together and each minimum must be smaller than its maximum. Unsupported properties fail instead of being silently ignored.
+- The prop adapter now applies explicit collision bounds after setting the model. If a definition omits bounds, it uses a default box from `(-16, -16, 0)` to `(16, 16, 32)`, avoiding zero-sized collision hulls for studio models.
 - The dynamic adapter currently implements `prop` and generic `entity` definitions. Dynamic aliases for `weapon`, `item` and `npc` still need their own behavior adapters. Existing native NPC classnames (for example `monster_scientist`) continue to work with the original `give` path; they do not need the dynamic registry.
 - Lua runtime, callbacks, hot reload, and automated parser/runtime tests are not implemented yet.
 - JSON currently supports flat scalar objects only; nested objects/arrays and `\\uXXXX` string escapes are intentionally rejected.
