@@ -38,8 +38,15 @@ public:
             pev->health = definition->health;
             pev->takedamage = definition->health > 0.0f ? DAMAGE_YES : DAMAGE_NO;
         }
-        if (pev->modelindex > 0)
-            UTIL_SetSize(pev, pev->mins, pev->maxs);
+        // Studio models do not reliably provide collision bounds through
+        // SET_MODEL. Use explicit configured bounds, or a safe prop default.
+        Vector mins(-16.0f, -16.0f, 0.0f);
+        Vector maxs(16.0f, 16.0f, 32.0f);
+        if (definition->hasMins && definition->hasMaxs) {
+            mins = Vector(definition->mins[0], definition->mins[1], definition->mins[2]);
+            maxs = Vector(definition->maxs[0], definition->maxs[1], definition->maxs[2]);
+        }
+        UTIL_SetSize(pev, mins, maxs);
     }
 
     bool SetDefinitionName(const char* classname)
