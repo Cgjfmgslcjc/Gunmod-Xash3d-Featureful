@@ -127,7 +127,7 @@ Entity userdata methods:
 - `Player.IsAlive(player)`, `Player.GetButtons(player)`, `Player.GetButtonsPressed(player)`, `Player.GetButtonsReleased(player)`
 - `Player.GetActiveWeapon(player)`
 - `Player.GetAmmo(player, ammoName)`
-- `Player.GetArmor(player)`, `Player.SetArmor(player, amount)`
+- `Player.GetArmor(player)`, `Player.SetArmor(player, amount)`, `Player.GetMaxArmor(player)`, `Player.SetMaxArmor(player, amount, clamp?)`
 - `Player.Give(player, classname)`
 - `Player.GiveAmmo(player, amount, ammoName)`
 - `Player.PrintMessage(player, text)`
