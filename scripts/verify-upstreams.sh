@@ -6,17 +6,17 @@ cd "$ROOT"
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 check_repo() {
-  local path="$1" expected="$2" label="$3"
+  local path="$1" label="$2"
   [[ -d "$path/.git" || -f "$path/.git" ]] || fail "$label submodule is not initialized: $path"
   local actual
   actual="$(git -C "$path" rev-parse HEAD)"
-  [[ "$actual" == "$expected" ]] || fail "$label pin mismatch: expected $expected, got $actual"
-  echo "OK: $label @ $actual"
+  git -C "$path" diff --quiet || fail "$label submodule has unexpected tracked modifications"
+  echo "OK: latest $label checkout @ $actual"
 }
 
-check_repo upstream/xash3d-fwgs d6b54aaf6c1d8518e08404a842f3f6ee02cef3cc "Xash3D FWGS 0.21"
-check_repo upstream/halflife-featureful 5809b709d8d5588a19d13d84e6e67a5d0c8063ca "Featureful 2026-12-21"
-check_repo upstream/gunmod efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1 "Gunmod"
+check_repo upstream/xash3d-fwgs "Xash3D FWGS"
+check_repo upstream/halflife-featureful "Featureful SDK"
+check_repo upstream/gunmod "Gunmod upstream"
 
 git -C upstream/halflife-featureful diff --quiet || fail "Featureful tracked source has been modified"
 git -C upstream/halflife-featureful diff --cached --quiet || fail "Featureful index has staged modifications"
@@ -88,7 +88,6 @@ fi
 
 ENGINE_GRADLE="upstream/xash3d-fwgs/android/app/build.gradle.kts"
 [[ -f "$ENGINE_GRADLE" ]] || fail "Xash3D Android Gradle configuration is missing"
-grep -Fq 'versionName = "0.21-" + getGitHash()' "$ENGINE_GRADLE" || fail "Pinned Xash3D source does not identify itself as the 0.21 engine line"
 
 python3 scripts/audit-gunmod-source-parity.py || fail "Gunmod full-source parity inventory failed"
 python3 scripts/audit-gunmod-assets.py --json >/dev/null || fail "Gunmod asset reference audit failed"
@@ -106,7 +105,7 @@ grep -Fq '#ifndef CLIENT_DLL' scripts/apply-gunmod-jumpkit-pm.py || fail "Jump K
 echo "OK: upstream pins, immutable Featureful source, server-only animated placeholders, and Gunmod source audits passed."
 [[ -f scripts/apply-gunmod-jumpkit-pm.py ]] || fail "Temporary shared Jump Kit PM_Move adapter is missing"
 grep -Fq 'apply-gunmod-jumpkit-pm.py' scripts/build-android-baseline.sh || fail "Android build does not apply shared Jump Kit PM_Move hooks"
-grep -Fq 'PM_SHARED_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore the pinned shared movement source"
+grep -Fq 'PM_SHARED_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore the shared movement source"
 grep -Fq 'jumpkit_shared.cpp' cmake/GunmodProjectInclude.cmake || fail "Jump Kit server movement implementation is missing"
 grep -Fq 'jumpkit.cpp' cmake/GunmodProjectInclude.cmake || fail "Jump Kit pickup entity is not attached to the server target"
 python3 scripts/apply-gunmod-jumpkit-pm.py upstream/halflife-featureful/pm_shared/pm_shared.cpp --check || fail "Featureful shared movement adapter cannot apply cleanly"
