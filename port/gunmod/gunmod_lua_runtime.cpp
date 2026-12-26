@@ -562,8 +562,18 @@ int EntityGetHealth(lua_State* L)
 
 int EntitySetHealth(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->health = static_cast<float>(luaL_checknumber(L, 2));
+    CheckEntity(L, 1)->pev->health = CheckFiniteNumber(L, 2);
     return 0;
+}
+
+int EntityTakeHealth(lua_State* L)
+{
+    CBaseEntity* target = CheckEntity(L, 1);
+    const float amount = CheckFiniteNumber(L, 2);
+    CBaseEntity* healer = lua_isnoneornil(L, 3) ? target : CheckEntity(L, 3);
+    const int healType = static_cast<int>(luaL_optinteger(L, 4, DMG_GENERIC));
+    lua_pushinteger(L, target->TakeHealth(healer, amount, healType));
+    return 1;
 }
 
 int EntityGetMaxHealth(lua_State* L)
@@ -1155,8 +1165,22 @@ int PlayerGetHealth(lua_State* L)
 
 int PlayerSetHealth(lua_State* L)
 {
-    CheckPlayer(L, 1)->pev->health = static_cast<float>(luaL_checknumber(L, 2));
+    CheckPlayer(L, 1)->pev->health = CheckFiniteNumber(L, 2);
     return 0;
+}
+
+int PlayerTakeHealth(lua_State* L)
+{
+    CBasePlayer* player = CheckPlayer(L, 1);
+    lua_pushinteger(L, player->TakeHealth(player, CheckFiniteNumber(L, 2), DMG_GENERIC));
+    return 1;
+}
+
+int PlayerTakeArmor(lua_State* L)
+{
+    CBasePlayer* player = CheckPlayer(L, 1);
+    lua_pushinteger(L, player->TakeArmor(player, CheckFiniteNumber(L, 2), 0));
+    return 1;
 }
 
 int PlayerGetFrags(lua_State* L)
@@ -1961,7 +1985,7 @@ void RegisterMetatables(lua_State* L)
             {"GetRenderMode", EntityGetRenderMode}, {"SetRenderMode", EntitySetRenderMode},
             {"GetRenderAmount", EntityGetRenderAmount}, {"SetRenderAmount", EntitySetRenderAmount},
             {"GetRenderColor", EntityGetRenderColor}, {"SetRenderColor", EntitySetRenderColor},
-            {"GetHealth", EntityGetHealth}, {"SetHealth", EntitySetHealth},
+            {"GetHealth", EntityGetHealth}, {"SetHealth", EntitySetHealth}, {"TakeHealth", EntityTakeHealth},
             {"GetMaxHealth", EntityGetMaxHealth}, {"SetMaxHealth", EntitySetMaxHealth},
             {"GetFlags", EntityGetFlags}, {"SetFlags", EntitySetFlags},
             {"GetNextThink", EntityGetNextThink}, {"SetNextThink", EntitySetNextThink},
@@ -2026,7 +2050,8 @@ void RegisterAPI(lua_State* L)
     static const luaL_Reg playerApi[] = {
         {"GetByIndex", PlayerGetByIndex}, {"GetAll", PlayerGetAll},
         {"GetName", PlayerGetName}, {"GetHealth", PlayerGetHealth},
-        {"SetHealth", PlayerSetHealth}, {"GetFrags", PlayerGetFrags},
+        {"SetHealth", PlayerSetHealth}, {"TakeHealth", PlayerTakeHealth}, {"TakeArmor", PlayerTakeArmor},
+        {"GetFrags", PlayerGetFrags},
         {"GetDeaths", PlayerGetDeaths}, {"GetTeam", PlayerGetTeam},
         {"GetArmor", PlayerGetArmor},
         {"GetEyePosition", PlayerGetEyePosition}, {"GetViewAngles", PlayerGetViewAngles},
