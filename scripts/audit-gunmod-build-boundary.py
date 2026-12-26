@@ -713,6 +713,7 @@ def main() -> int:
         "256", "512", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
         "IsBehaviorCallbackName", "dynamic behavior registry reached", "hook registry reached",
         "IsKnownDefinitionField", "definition contains an unknown or non-string field name",
+        "RemoveBehavior", "CommandRemove",
         "luaL_requiref(g_lua", 'luaL_loadbufferx(g_lua, source.c_str(), source.size(), path.c_str(), "t")', "1024 * 1024", "512-file limit", "EntitySetSize", "EntitySetRenderColor",
         "EntityGetGroundEntity", "EntityGetNextThink", "EntitySetNextThink",
         "EntityFindAllByTargetname", "EntityFindInSphere",
