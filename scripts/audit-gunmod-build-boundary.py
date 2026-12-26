@@ -10,7 +10,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "gunmod_physics_interface.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -92,6 +92,27 @@ def main() -> int:
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "#ifndef CLIENT_DLL" not in source or "#error" not in source:
             failures.append(f"{name} lacks a compile-time server-only guard")
+
+    # Dynamic classname creation is provided by Xash3D's existing server-DLL
+    # physics interface callback. It must never enter the client target.
+    dynamic_factory = (GUNMOD / "gunmod_physics_interface.cpp").read_text(encoding="utf-8")
+    dynamic_entity = (GUNMOD / "gunmod_script_entity.cpp").read_text(encoding="utf-8")
+    for token in (
+        "Server_GetPhysicsInterface",
+        "SV_PHYSICS_INTERFACE_VERSION",
+        "physicsApi->SV_CreateEntity = GunmodScriptEntity_CreateDynamic;",
+    ):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic entity server factory interface is missing: {token}")
+    for token in (
+        "GunmodEntityRegistry::Find(classname)",
+        'definition->type != "prop" && definition->type != "entity"',
+        "GetClassPtr((CGunmodScriptEntity*)&ent->v)",
+    ):
+        if token not in dynamic_entity:
+            failures.append(f"Dynamic entity classname adapter is missing: {token}")
+    if "gunmod_physics_interface.cpp" not in lists["server"] or "gunmod_physics_interface.cpp" in lists["client"]:
+        failures.append("Xash3D dynamic entity callback must be compiled only into the server DLL")
 
     for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp",
                  "big_cock.cpp", "big_cock_ammo.cpp", "jumpkit.cpp", "jumpkit_shared.cpp"):
