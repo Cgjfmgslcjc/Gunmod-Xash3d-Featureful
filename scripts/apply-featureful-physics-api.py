@@ -13,7 +13,7 @@ old = """int Server_GetPhysicsInterface( int version, server_physics_api_t *api,
 }"""
 new = """int GunmodScriptEntity_CreateDynamic( edict_t *ent, const char *classname );
 void GunmodEntityRegistry_LoadDefaultFiles( void );
-void Gunmod_StoreServerPhysicsAPI( int version, server_physics_api_t *api );
+extern "C" void Gunmod_StoreServerPhysicsAPI( int version, server_physics_api_t *api );
 
 // Featureful keeps this engine extension opaque as void*. Mirror only the
 // stable leading fields of Xash3D's physics_interface_t (physint.h).
