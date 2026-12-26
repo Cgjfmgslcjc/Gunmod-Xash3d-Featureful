@@ -218,7 +218,7 @@ python3 "$ROOT/scripts/apply-featureful-coop-ai.py" "$TALKMONSTER_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-autosave.py" "$TRIGGERS_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-transition-barrier.py" "$TRIGGERS_FILE"
 # Preserve coop/mp_allowmonsters across map transitions and expose npc_corpse_fade policy (0=off, 1=multiplayer, 2=all).
-python3 "$ROOT/scripts/apply-featureful-gameplay-rules.py" "$GAME_FILE" "$GAME_HEADER" "$MONSTERS_FILE" "$MULTIPLAY_FILE" "$GAMERULES_FILE"
+python3 "$ROOT/scripts/apply-featureful-gameplay-rules.py" "$GAME_FILE" "$GAME_HEADER" "$MONSTERS_FILE" "$MULTIPLAY_FILE" "$GAMERULES_FILE" "$CLIENT_FILE"
 
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
