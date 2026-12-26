@@ -3,6 +3,8 @@
     "classname": "gm_example_crate_json",
     "type": "prop",
     "model": "models/xash/barrel_blue.mdl",
+    "mins": "-16 -16 0",
+    "maxs": "16 16 32",
     "health": 0
   }
 ]
