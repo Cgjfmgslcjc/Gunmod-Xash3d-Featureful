@@ -111,6 +111,8 @@ Entity userdata methods:
 
 - `Player.GetByIndex(index)`, `Player.GetAll()`
 - `Player.GetName(player)`
+- `Player.GetActiveWeapon(player)`
+- `Player.GetAmmo(player, ammoName)`
 - `Player.GetArmor(player)`, `Player.SetArmor(player, amount)`
 - `Player.Give(player, classname)`
 - `Player.GiveAmmo(player, amount, ammoName)`
