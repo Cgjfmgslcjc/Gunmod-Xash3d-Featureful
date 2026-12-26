@@ -30,7 +30,7 @@ public:
     // Parsers accept UTF-8 text already read by the server DLL.
     // CFG format: entity <classname> { key value ... }
     static bool LoadCFG(const char* text, std::string* error = 0);
-    // JSON format: one object or an array of flat entity objects.
+    // JSON format: one object or an array of flat entity objects. Parsing is transactional.
     static bool LoadJSON(const char* text, std::string* error = 0);
     static void LoadDefaultFiles();
 };
