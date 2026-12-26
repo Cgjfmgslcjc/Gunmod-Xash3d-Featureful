@@ -42,6 +42,14 @@ public:
             UTIL_SetSize(pev, pev->mins, pev->maxs);
     }
 
+    bool SetDefinitionName(const char* classname)
+    {
+        if (!classname || !classname[0] || std::strlen(classname) >= sizeof(m_szDefinition))
+            return false;
+        std::strcpy(m_szDefinition, classname);
+        return true;
+    }
+
     int ObjectCaps() override
     {
         // Generic scripted entities do not cross map transitions until their
@@ -67,3 +75,29 @@ private:
 };
 
 LINK_ENTITY_TO_CLASS(gunmod_script_entity, CGunmodScriptEntity);
+
+/*
+ * Xash3D's existing Server_GetPhysicsInterface/SV_CreateEntity extension
+ * reaches this function when a classname has no compiled LINK_ENTITY_TO_CLASS
+ * export. This creates the one generic server-side private-data object while
+ * preserving the requested dynamic classname in pev->classname.
+ *
+ * Return -1 for names/types not owned by this adapter so native/custom entity
+ * resolution can continue unchanged.
+ */
+int GunmodScriptEntity_CreateDynamic(edict_t* ent, const char* classname)
+{
+    if (!ent || !classname || !classname[0])
+        return -1;
+
+    const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(classname);
+    if (!definition)
+        return -1;
+
+    if (definition->type != "prop" && definition->type != "entity")
+        return -1;
+
+    CGunmodScriptEntity* entity =
+        GetClassPtr((CGunmodScriptEntity*)&ent->v);
+    return entity && entity->SetDefinitionName(classname) ? 0 : -1;
+}
