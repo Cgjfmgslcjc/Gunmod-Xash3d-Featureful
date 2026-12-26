@@ -8,6 +8,7 @@
 #include "gamerules.h"
 #include "coop_checkpoint_state.h"
 #include "gunmod_rules.h"
+#include "gunmod_lua_runtime.h"
 
 #ifndef CLIENT_DLL
 
@@ -232,6 +233,7 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     if (!player)
         return;
 
+    GunmodLuaRuntime_EmitHook("OnPlayerSpawn", player->edict(), nullptr, 0.0f);
     GunmodCoop_EndTransitionObserver(player);
     if (!GunmodCoopCanShare())
         return;
@@ -286,8 +288,11 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
 // Gravity Gun alongside that first crowbar; later crowbar pickups do nothing.
 void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon)
 {
-    if (!player || !weapon || !weapon->pev || !weapon->pev->classname ||
-        !GunmodCoopCanShare() || g_bGunmodCoopDistributingPickup)
+    if (!player || !weapon || !weapon->pev || !weapon->pev->classname)
+        return;
+
+    GunmodLuaRuntime_EmitHook("OnWeaponPickup", player->edict(), weapon->edict(), 0.0f);
+    if (!GunmodCoopCanShare() || g_bGunmodCoopDistributingPickup)
         return;
 
     const char* classname = STRING(weapon->pev->classname);
@@ -312,8 +317,11 @@ void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon
 // player weapon bit, not a weapon entity, so set the bit directly on teammates.
 void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item)
 {
-    if (!player || !item || !item->pev || !item->pev->classname ||
-        !GunmodCoopCanShare() || g_bGunmodCoopSuitShared)
+    if (!player || !item || !item->pev || !item->pev->classname)
+        return;
+
+    GunmodLuaRuntime_EmitHook("OnItemPickup", player->edict(), item->edict(), 0.0f);
+    if (!GunmodCoopCanShare() || g_bGunmodCoopSuitShared)
         return;
 
     const char* classname = STRING(item->pev->classname);
@@ -330,9 +338,9 @@ void GunmodCoop_OnPlayerGotItem(CBasePlayer* player, CItem* item)
 // Weapon ammunition is intentionally personal in story Co-op.
 void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int amount)
 {
-    (void)player;
+    if (player)
+        GunmodLuaRuntime_EmitHook("OnAmmoPickup", player->edict(), nullptr, static_cast<float>(amount));
     (void)ammoName;
-    (void)amount;
 }
 
 
