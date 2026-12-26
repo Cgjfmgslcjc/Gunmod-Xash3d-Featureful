@@ -43,28 +43,28 @@ constexpr float JUMPKIT_SOUND_ATTENUATION = 0.8f;
 
 static const char* const g_doubleJumpSounds[] =
 {
-    "tf2/jumpjet_dj_1.wav",
-    "tf2/jumpjet_dj_2.wav",
-    "tf2/jumpjet_dj_3.wav"
+    "sound/tf2/jumpjet_dj_1.wav",
+    "sound/tf2/jumpjet_dj_2.wav",
+    "sound/tf2/jumpjet_dj_3.wav"
 };
 static const char* const g_wallRunSounds[] =
 {
-    "tf2/jumpjet_jumpstart_1.wav",
-    "tf2/jumpjet_jumpstart_2.wav",
-    "tf2/jumpjet_jumpstart_3.wav"
+    "sound/tf2/jumpjet_jumpstart_1.wav",
+    "sound/tf2/jumpjet_jumpstart_2.wav",
+    "sound/tf2/jumpjet_jumpstart_3.wav"
 };
 static const char* const g_rechargeSounds[] =
 {
-    "tf2/jumpjet_wallrunbody_1.wav",
-    "tf2/jumpjet_wallrunbody_2.wav",
-    "tf2/jumpjet_wallrunbody_3.wav"
+    "sound/tf2/jumpjet_wallrunbody_1.wav",
+    "sound/tf2/jumpjet_wallrunbody_2.wav",
+    "sound/tf2/jumpjet_wallrunbody_3.wav"
 };
 static const char* const g_wallLeaveSounds[] =
 {
-    "tf2/jumpjet_chuff_1.wav",
-    "tf2/jumpjet_chuff_2.wav",
-    "tf2/jumpjet_chuff_3.wav",
-    "tf2/jumpjet_chuff_4.wav"
+    "sound/tf2/jumpjet_chuff_1.wav",
+    "sound/tf2/jumpjet_chuff_2.wav",
+    "sound/tf2/jumpjet_chuff_3.wav",
+    "sound/tf2/jumpjet_chuff_4.wav"
 };
 
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
@@ -77,10 +77,9 @@ void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
     if (index < 0 || index >= count)
         return;
 
-    // This translation unit is server-only (the PM_Move hook is excluded
-    // from CLIENT_DLL), so runfuncs must not suppress a real server movement
-    // event for human players. PM_PlaySound expects a path relative to sound/.
-    // The names match PRECACHE_SOUND("tf2/...") in jumpkit.cpp.
+    // Pass the full game-relative sound path explicitly. Some Featureful/Xash3D
+    // sound request paths may not apply the default "sound/" prefix to PMove
+    // samples, so use the same on-disk path that the client filesystem loads.
     move->PM_PlaySound(channel, sounds[index],
                        1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
 }
@@ -95,7 +94,7 @@ void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
     if (index < 0 || index >= count || !available[index])
         return;
 
-    // PM_PlaySound expects a path relative to sound/.
+    // Keep the same explicit sound/ prefix for all PMove playback paths.
     move->PM_PlaySound(channel, sounds[index],
                        1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
 }
