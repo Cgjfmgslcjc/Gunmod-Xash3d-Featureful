@@ -6,5 +6,12 @@
     "mins": "-16 -16 0",
     "maxs": "16 16 32",
     "health": 0
+  },
+  {
+    "classname": "gm_healthkit_json",
+    "type": "item",
+    "item_effect": "health",
+    "model": "models/w_battery.mdl",
+    "pickup_health": 25
   }
 ]
