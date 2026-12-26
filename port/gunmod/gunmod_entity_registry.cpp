@@ -565,6 +565,8 @@ extern "C" void GunmodEntityRegistry_LoadDefaultFiles(void)
  */
 extern "C" int GunmodEntityRegistry_AllowGive(const char* classname)
 {
+    if (!classname || !classname[0])
+        return 1;
     const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(classname);
     if (!definition)
         return 1;
