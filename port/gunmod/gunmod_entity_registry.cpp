@@ -345,6 +345,10 @@ bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
             return false;
         }
     } else if (d.type == "weapon") {
+        if (!d.model.empty()) {
+            SetError(error, "dynamic weapon aliases inherit their world model from weapon_base");
+            return false;
+        }
         if (!IsSupportedDynamicWeapon(d)) {
             SetError(error, "weapon_base must name a registered parameter-driven configurable weapon");
             return false;
