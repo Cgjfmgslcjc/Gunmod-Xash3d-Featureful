@@ -306,6 +306,10 @@ def transform(src: str) -> str:
 \t\t// only a real client reaching the checkpoint may start the barrier.
 \t\tif( !GunmodCoop_IsHumanClient( static_cast<CBasePlayer*>(pOther) ) )
 \t\t\treturn;
+\t\t// Count the actual changelevel trigger touch as readiness. Do not
+\t\t// depend on a separate trigger_transition landmark volume, which may
+\t\t// not overlap the map's changelevel trigger.
+\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pOther) );
 \t\tif( BeginCoopBarrier( pOther ) )
 \t\t\treturn;
 \t}
