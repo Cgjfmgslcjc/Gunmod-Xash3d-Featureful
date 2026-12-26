@@ -243,6 +243,20 @@ float CheckFiniteNumber(lua_State* L, int index)
     return static_cast<float>(value);
 }
 
+int CheckInt32(lua_State* L, int index)
+{
+    const lua_Integer value = luaL_checkinteger(L, index);
+    if (value < INT_MIN || value > INT_MAX)
+        luaL_error(L, "integer value is outside the 32-bit range");
+    return static_cast<int>(value);
+}
+
+int CheckOptionalInt32(lua_State* L, int index, int fallback)
+{
+    if (lua_isnoneornil(L, index)) return fallback;
+    return CheckInt32(L, index);
+}
+
 void PushVector(lua_State* L, const Vector& value)
 {
     LuaVector* out = static_cast<LuaVector*>(lua_newuserdatauv(L, sizeof(LuaVector), 0));
@@ -536,7 +550,7 @@ int EntityGetRenderMode(lua_State* L)
 
 int EntitySetRenderMode(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->rendermode = static_cast<int>(luaL_checkinteger(L, 2));
+    CheckEntity(L, 1)->pev->rendermode = CheckInt32(L, 2);
     return 0;
 }
 
@@ -560,7 +574,7 @@ int EntityGetSequence(lua_State* L)
 
 int EntitySetSequence(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->sequence = static_cast<int>(luaL_checkinteger(L, 2));
+    CheckEntity(L, 1)->pev->sequence = CheckInt32(L, 2);
     return 0;
 }
 
@@ -584,7 +598,7 @@ int EntityGetSkin(lua_State* L)
 
 int EntitySetSkin(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->skin = static_cast<int>(luaL_checkinteger(L, 2));
+    CheckEntity(L, 1)->pev->skin = CheckInt32(L, 2);
     return 0;
 }
 
@@ -596,7 +610,7 @@ int EntityGetBody(lua_State* L)
 
 int EntitySetBody(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->body = static_cast<int>(luaL_checkinteger(L, 2));
+    CheckEntity(L, 1)->pev->body = CheckInt32(L, 2);
     return 0;
 }
 
@@ -608,7 +622,7 @@ int EntityGetEffects(lua_State* L)
 
 int EntitySetEffects(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->effects = static_cast<int>(luaL_checkinteger(L, 2));
+    CheckEntity(L, 1)->pev->effects = CheckInt32(L, 2);
     return 0;
 }
 
@@ -620,7 +634,7 @@ int EntityGetRenderFx(lua_State* L)
 
 int EntitySetRenderFx(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->renderfx = static_cast<int>(luaL_checkinteger(L, 2));
+    CheckEntity(L, 1)->pev->renderfx = CheckInt32(L, 2);
     return 0;
 }
 
@@ -671,7 +685,7 @@ int EntityTakeHealth(lua_State* L)
     CBaseEntity* target = CheckEntity(L, 1);
     const float amount = CheckFiniteNumber(L, 2);
     CBaseEntity* healer = lua_isnoneornil(L, 3) ? target : CheckEntity(L, 3);
-    const int healType = static_cast<int>(luaL_optinteger(L, 4, DMG_GENERIC));
+    const int healType = CheckOptionalInt32(L, 4, DMG_GENERIC);
     lua_pushinteger(L, target->TakeHealth(healer, amount, healType));
     return 1;
 }
@@ -740,7 +754,7 @@ int EntityTakeDamage(lua_State* L)
     const float amount = CheckFiniteNumber(L, 2);
     if (amount < 0.0f)
         return luaL_error(L, "damage amount cannot be negative");
-    const int damageType = static_cast<int>(luaL_optinteger(L, 3, DMG_GENERIC));
+    const int damageType = CheckOptionalInt32(L, 3, DMG_GENERIC);
     CBaseEntity* attacker = lua_isnoneornil(L, 4) ? target : CheckEntity(L, 4);
     CBaseEntity* inflictor = lua_isnoneornil(L, 5) ? attacker : CheckEntity(L, 5);
     DamageInfo damageInfo(amount, damageType);
@@ -815,7 +829,7 @@ int EntityGetFlags(lua_State* L)
 
 int EntitySetFlags(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->flags = static_cast<int>(luaL_checkinteger(L, 2));
+    CheckEntity(L, 1)->pev->flags = CheckInt32(L, 2);
     return 0;
 }
 
@@ -847,7 +861,7 @@ int EntityEmitSound(lua_State* L)
 {
     CBaseEntity* entity = CheckEntity(L, 1);
     const char* sample = luaL_checkstring(L, 2);
-    const int channel = static_cast<int>(luaL_optinteger(L, 3, CHAN_AUTO));
+    const int channel = CheckOptionalInt32(L, 3, CHAN_AUTO);
     const float volume = static_cast<float>(luaL_optnumber(L, 4, 1.0f));
     const float attenuation = static_cast<float>(luaL_optnumber(L, 5, ATTN_NORM));
     entity->EmitSound(channel, sample, volume, attenuation);
@@ -888,7 +902,7 @@ int EntityGetMoveType(lua_State* L)
 
 int EntitySetMoveType(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->movetype = static_cast<int>(luaL_checkinteger(L, 2));
+    CheckEntity(L, 1)->pev->movetype = CheckInt32(L, 2);
     return 0;
 }
 
@@ -900,7 +914,7 @@ int EntityGetSolid(lua_State* L)
 
 int EntitySetSolid(lua_State* L)
 {
-    CheckEntity(L, 1)->pev->solid = static_cast<int>(luaL_checkinteger(L, 2));
+    CheckEntity(L, 1)->pev->solid = CheckInt32(L, 2);
     return 0;
 }
 
@@ -952,7 +966,7 @@ int EntityCreate(lua_State* L)
 
 int EntityGetByIndex(lua_State* L)
 {
-    const int index = static_cast<int>(luaL_checkinteger(L, 1));
+    const int index = CheckInt32(L, 1);
     if (!gpGlobals || index <= 0 || index >= gpGlobals->maxEntities)
     {
         lua_pushnil(L);
@@ -1350,7 +1364,7 @@ int RemoveBehavior(lua_State* L)
 
 int PlayerGetByIndex(lua_State* L)
 {
-    const int index = static_cast<int>(luaL_checkinteger(L, 1));
+    const int index = CheckInt32(L, 1);
     if (!gpGlobals || index < 1 || index > gpGlobals->maxClients)
     {
         lua_pushnil(L);
@@ -1657,7 +1671,7 @@ int WeaponGetId(lua_State* L)
 
 int WeaponGetClassname(lua_State* L)
 {
-    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const int id = CheckInt32(L, 1);
     if (id <= 0 || id >= MAX_WEAPONS || !AccessWeaponInfo(id).classname)
         lua_pushnil(L);
     else
@@ -1797,7 +1811,7 @@ int TraceHull(lua_State* L)
 {
     const Vector start = ReadVector(L, 1);
     const Vector end = ReadVector(L, 2);
-    const int hull = static_cast<int>(luaL_checkinteger(L, 3));
+    const int hull = CheckInt32(L, 3);
     if (hull < 0 || hull > 3)
         return luaL_error(L, "hull number must be between 0 and 3");
     edict_t* ignore = lua_isnoneornil(L, 4) ? nullptr : CheckEntity(L, 4)->edict();
