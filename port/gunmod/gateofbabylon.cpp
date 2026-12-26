@@ -135,6 +135,12 @@ public:
         m_flTimeWeaponIdle = UTIL_WeaponTimeBase();
     }
     bool IsActiveForPlayer() const;
+    int GetSpawnerCountForBot()
+    {
+        EnsureRestoredSpawners();
+        CompactSpawnerList();
+        return m_iSpawnerCount;
+    }
 
 private:
     void RemoveAllSpawners();
@@ -878,6 +884,19 @@ int CGateOfBabylon::Restore(CRestore& restore)
     return result;
 }
 } // namespace
+
+int GunmodGateOfBabylon_GetBotSpawnerCount(CBasePlayer* player)
+{
+    if (!player)
+        return 0;
+    for (int i = 0; i < MAX_WEAPONS; ++i)
+    {
+        CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[i];
+        if (weapon && FClassnameIs(weapon->pev, "weapon_gateofbabylon"))
+            return static_cast<CGateOfBabylon*>(weapon)->GetSpawnerCountForBot();
+    }
+    return 0;
+}
 
 bool GunmodGateOfBabylon_GetBotAimAngles(CBasePlayer* player,
     const Vector& target, Vector& angles)
