@@ -385,10 +385,10 @@ def main() -> int:
     # precache list. The server must not gate playback on runfuncs or perform
     # COM_FileSize preflight checks against a potentially different filesystem.
     for token in (
-        '"tf2/jumpjet_dj_1.wav"',
-        '"tf2/jumpjet_jumpstart_1.wav"',
-        '"tf2/jumpjet_wallrunbody_1.wav"',
-        '"tf2/jumpjet_chuff_1.wav"',
+        '"sound/tf2/jumpjet_dj_1.wav"',
+        '"sound/tf2/jumpjet_jumpstart_1.wav"',
+        '"sound/tf2/jumpjet_wallrunbody_1.wav"',
+        '"sound/tf2/jumpjet_chuff_1.wav"',
         'move->PM_PlaySound(channel, sounds[index],',
         "if (!move || !move->PM_PlaySound || count <= 0)",
         "JUMPKIT_SOUND_CHANNEL_ITEM",
