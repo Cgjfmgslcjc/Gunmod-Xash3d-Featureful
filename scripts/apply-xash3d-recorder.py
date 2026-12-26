@@ -74,14 +74,14 @@ static void Android_RecorderSubmitTexture(unsigned int texture, int width, int h
     append_once(
         android_c,
         "#include <sys/prctl.h>",
-        "\n\nvoid Android_RecorderInit(void);",
+        "\n\n#if !XASH_DEDICATED\nvoid Android_RecorderInit(void);\n#endif",
         "Android_RecorderInit(void);",
         "android.c declaration",
     )
     replace_once(
         android_c,
         "\tmemset( &jni, 0, sizeof( jni ));",
-        "\tmemset( &jni, 0, sizeof( jni ));\n\tAndroid_RecorderInit();",
+        "\tmemset( &jni, 0, sizeof( jni ));\n#if !XASH_DEDICATED\n\tAndroid_RecorderInit();\n#endif",
         "Android_Init",
     )
 
