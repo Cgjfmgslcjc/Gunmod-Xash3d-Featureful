@@ -3862,8 +3862,12 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
                     state.yaw = desiredYaw;
                     bool blocked = false;
                     bool safeFloor = false;
-                    TraceForwardAndFloor(bot, desiredYaw, blocked, safeFloor);
-                    if (blocked || !safeFloor) {
+                    // Probe the approach while still some distance away. Once
+                    // close, do not treat the platform's own side as a wall:
+                    // the bot must be allowed to step onto its surface.
+                    if (distance > 120.0f)
+                        TraceForwardAndFloor(bot, desiredYaw, blocked, safeFloor);
+                    if (blocked || (distance > 120.0f && !safeFloor)) {
                         forwardMove = 0.0f;
                         sideMove = 0.0f;
                     } else {
