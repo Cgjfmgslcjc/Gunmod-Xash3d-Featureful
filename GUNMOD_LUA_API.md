@@ -90,7 +90,8 @@ Static functions:
 - `Entity.GetByIndex(index)`
 - `Entity.FindByClass(classname)`
 - `Entity.FindAllByClass(classname)`
-- `Entity.FindByTargetname(targetname)`
+- `Entity.FindByTargetname(targetname)`, `Entity.FindAllByTargetname(targetname)`
+- `Entity.FindInSphere(center, radius, classname?)` returns entities in the sphere, optionally filtered by classname.
 - `Entity.RegisterBehavior(classname, behaviorTable)`
 - `Entity.RegisterDefinition(definitionTable)` registers a validated runtime classname. It returns `true` or `false, errorMessage`.
 
