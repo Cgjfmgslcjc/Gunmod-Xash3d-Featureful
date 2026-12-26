@@ -50,15 +50,23 @@ class GMRReaderTests(unittest.TestCase):
         result = gmr.validate(self.write_temp(sample_file()))
         self.assertEqual(result["version"], 1)
         self.assertEqual(result["initial_map"], "crossfire")
-        self.assertEqual(result["frames"], 1)
-        self.assertEqual(result["entity_samples"], 1)
+        self.assertEqual(result["frames"], 2)
+        self.assertEqual(result["entity_samples"], 2)
         self.assertTrue(result["clean_end"])
-        self.assertEqual(result["declared_frames"], 1)
+        self.assertEqual(result["declared_frames"], 2)
 
     def test_incomplete_file_keeps_complete_frames(self):
         result = gmr.validate(self.write_temp(sample_file(clean=False)))
-        self.assertEqual(result["frames"], 1)
+        self.assertEqual(result["frames"], 2)
         self.assertFalse(result["clean_end"])
+
+    def test_build_index_and_seek_frame(self):
+        path = self.write_temp(sample_file())
+        index = gmr.build_index(path)
+        self.assertEqual(len(index["frames"]), 2)
+        second = gmr.read_frame_at(path, index["frames"][1]["offset"])
+        self.assertEqual(second["index"], 1)
+        self.assertEqual(second["entities"][0]["serial"], 7)
 
     def test_rejects_bad_magic(self):
         path = self.write_temp(b"NOPE" + sample_file()[4:])

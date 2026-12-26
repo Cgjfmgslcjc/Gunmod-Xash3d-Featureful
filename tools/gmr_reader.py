@@ -145,6 +145,7 @@ def iter_recording(path: str | Path) -> Iterator[dict]:
             if len(tag) != 4:
                 raise EOFError(f"truncated chunk tag at byte {reader.offset}")
             if tag == b"FRAM":
+                chunk_offset = reader.offset - 4
                 frame_index = reader.u64()
                 server_time = reader.f32()
                 frame_time = reader.f32()
@@ -153,7 +154,7 @@ def iter_recording(path: str | Path) -> Iterator[dict]:
                     raise GMRFormatError(f"implausible entity count {count}")
                 entities = [_read_entity(reader) for _ in range(count)]
                 yield {
-                    "type": "frame", "index": frame_index,
+                    "type": "frame", "index": frame_index, "offset": chunk_offset,
                     "server_time": server_time, "frame_time": frame_time,
                     "entities": entities,
                 }
@@ -168,6 +169,52 @@ def iter_recording(path: str | Path) -> Iterator[dict]:
                 raise GMRFormatError(
                     f"unknown chunk {tag!r} at byte {reader.offset - 4}"
                 )
+
+
+def build_index(path: str | Path) -> dict:
+    """Build a compact seek index without retaining entity snapshots in memory."""
+    result = {
+        "path": str(path), "version": None, "initial_map": "",
+        "frames": [], "map_changes": [], "clean_end": False,
+    }
+    for record in iter_recording(path):
+        if record["type"] == "header":
+            result["version"] = record["version"]
+            result["initial_map"] = record["map"]
+        elif record["type"] == "frame":
+            result["frames"].append({
+                "index": record["index"], "offset": record["offset"],
+                "server_time": record["server_time"],
+                "frame_time": record["frame_time"],
+                "entity_count": len(record["entities"]),
+            })
+        elif record["type"] == "map":
+            result["map_changes"].append(record["name"])
+        elif record["type"] == "end":
+            result["clean_end"] = True
+            result["declared_frames"] = record["frames"]
+    return result
+
+
+def read_frame_at(path: str | Path, offset: int) -> dict:
+    """Read one complete frame directly from its indexed byte offset."""
+    with Path(path).open("rb") as stream:
+        stream.seek(offset)
+        reader = _Reader(stream)
+        if reader.read(4) != b"FRAM":
+            raise GMRFormatError(f"no FRAM chunk at byte offset {offset}")
+        frame_index = reader.u64()
+        server_time = reader.f32()
+        frame_time = reader.f32()
+        count = reader.u32()
+        if count > 1_000_000:
+            raise GMRFormatError(f"implausible entity count {count}")
+        entities = [_read_entity(reader) for _ in range(count)]
+        return {
+            "type": "frame", "index": frame_index, "offset": offset,
+            "server_time": server_time, "frame_time": frame_time,
+            "entities": entities,
+        }
 
 
 def validate(path: str | Path) -> dict:
