@@ -231,6 +231,12 @@ def main() -> int:
             failures.append(f"Dynamic Featureful CItem adapter is missing: {token}")
     if "definition->type == \"item\"" not in dynamic_factory:
         failures.append("Dynamic classname factory does not dispatch item definitions to CItem adapter")
+    for token in ("class CGunmodDynamicNPC : public CBaseMonster", "MonsterInit();",
+                  "GetClassPtr((CGunmodDynamicNPC*)&ent->v)", 'definition->type == "npc"'):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic Featureful CBaseMonster adapter is missing: {token}")
+    if 'd.type == "npc"' not in dynamic_registry or "dynamic npc requires a monster model" not in dynamic_registry:
+        failures.append("Dynamic NPC definition validation is missing")
     if "apply-featureful-dynamic-give.py" not in build_script:
         failures.append("Android build must apply the temporary GiveNamedItem dynamic-type guard")
     for token in ("ParseVector3", 'key == "mins"', 'key == "maxs"', "entity bounds require both mins and maxs"):
