@@ -426,10 +426,54 @@ int BotSlot(edict_t* entity) {
     return slot >= 0 && slot < MAX_GUNMOD_BOTS ? slot : -1;
 }
 
+bool IsLiveFakeClient(const edict_t* entity) {
+    return entity && !entity->free &&
+        (entity->v.flags & FL_FAKECLIENT) != 0;
+}
+
+int CountHumanClients() {
+    if (!gpGlobals || !g_engfuncs.pfnPEntityOfEntIndex)
+        return 0;
+
+    int count = 0;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i) {
+        edict_t* entity = g_engfuncs.pfnPEntityOfEntIndex(i);
+        if (!entity || entity->free || (entity->v.flags & FL_FAKECLIENT) ||
+            !entity->pvPrivateData)
+            continue;
+        ++count;
+    }
+    return count;
+}
+
+int CountEngineFakeClients() {
+    if (!gpGlobals || !g_engfuncs.pfnPEntityOfEntIndex)
+        return 0;
+
+    int count = 0;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i) {
+        edict_t* entity = g_engfuncs.pfnPEntityOfEntIndex(i);
+        if (IsLiveFakeClient(entity))
+            ++count;
+    }
+    return count;
+}
+
+// Keep one client slot free for a human joining after the host. A requested
+// quota may be higher than the server can physically host alongside players.
+int BotQuotaCapacity() {
+    if (!gpGlobals || gpGlobals->maxClients <= 0)
+        return 0;
+    const int humans = CountHumanClients();
+    if (humans <= 0)
+        return 0; // Never let bots occupy the slots before the first player joins.
+    return ClampInt(gpGlobals->maxClients - humans - 1, 0, MAX_GUNMOD_BOTS);
+}
+
 int CountBots() {
     int count = 0;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
-        if (g_bots[i].entity && !g_bots[i].entity->free)
+        if (IsLiveFakeClient(g_bots[i].entity))
             ++count;
     }
     return count;
@@ -573,7 +617,9 @@ void RemoveBotAt(int slot) {
         return;
 
     edict_t* entity = g_bots[slot].entity;
-    if (!entity || entity->free) {
+    if (!IsLiveFakeClient(entity)) {
+        // Client edicts are reused across map transitions. Never neutralize or
+        // kick a human if an old bot state now points at a reused player slot.
         g_bots[slot] = BotState();
         return;
     }
@@ -619,6 +665,14 @@ void RemoveAllBots() {
 bool CreateBot(const char* requestedName) {
     if (!g_pGameRules || !g_pGameRules->IsMultiplayer()) {
         Print("[Gunmod Bot] Bots require a multiplayer game.\n");
+        return false;
+    }
+    if (CountHumanClients() <= 0) {
+        Debug("[Gunmod Bot] Waiting for a human client before creating bots.\n");
+        return false;
+    }
+    if (CountEngineFakeClients() >= BotQuotaCapacity()) {
+        Print("[Gunmod Bot] No client slot available for another bot; a human slot is reserved.\n");
         return false;
     }
 
@@ -3895,7 +3949,8 @@ bool UpdateNearbyLadderTraversal(BotState& state, float now,
 
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
-    if (!bot || bot->free || !bot->pvPrivateData) {
+    if (!IsLiveFakeClient(bot) || !bot->pvPrivateData) {
+        // Do not run player movement on a human edict reused after a map change.
         state = BotState();
         return;
     }
@@ -4526,7 +4581,7 @@ void BotStatusCommand() {
     char message[160];
     int superCount = 0;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
-        if (g_bots[i].entity && !g_bots[i].entity->free && g_bots[i].superMode)
+        if (IsLiveFakeClient(g_bots[i].entity) && g_bots[i].superMode)
             ++superCount;
     std::snprintf(message, sizeof(message), "[Gunmod Bot] active=%d quota=%d skill=%d super_bots=%d paused=%s\n",
         CountBots(), static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")),
@@ -4718,7 +4773,11 @@ void GunmodBot_Think() {
     if (g_lastGlobalTime >= 0.0f && now < g_lastGlobalTime) {
         g_nextBotQuotaRetry = now;
         for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
-            if (g_bots[i].entity && !g_bots[i].entity->free) {
+            if (!IsLiveFakeClient(g_bots[i].entity)) {
+                g_bots[i] = BotState();
+                continue;
+            }
+            {
                 BotState& state = g_bots[i];
                 state.enemy = nullptr;
                 state.pickupTarget = nullptr;
@@ -4773,12 +4832,23 @@ void GunmodBot_Think() {
     if (CVAR_GET_FLOAT("gm_bot_enabled") == 0.0f)
         return;
 
-    const int quota = ClampInt(static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")), 0, MAX_GUNMOD_BOTS);
-    if (now >= g_nextBotQuotaRetry) {
+    const int requestedQuota = ClampInt(
+        static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")), 0, MAX_GUNMOD_BOTS);
+    const int humanClients = CountHumanClients();
+    // A quota can be configured before entering the match, but fake clients
+    // must not be allocated until the first human has finished connecting.
+    // Keep one additional slot open so a full bot quota cannot lock out the
+    // next human who joins the room.
+    const int quota = humanClients > 0
+        ? std::min(requestedQuota, BotQuotaCapacity())
+        : CountBots();
+    if (humanClients <= 0 && requestedQuota > 0) {
+        g_nextBotQuotaRetry = now + 0.5f;
+    } else if (now >= g_nextBotQuotaRetry) {
         while (CountBots() < quota) {
             if (!CreateBot(nullptr)) {
-                // Avoid printing an allocation/game-mode error every frame
-                // when the server has no free client slots or is not multiplayer.
+                // Avoid retrying every frame when the server has no free
+                // client slots or the game mode is not ready.
                 g_nextBotQuotaRetry = now + 2.0f;
                 break;
             }
@@ -4798,8 +4868,10 @@ void GunmodBot_Think() {
 
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         BotState& state = g_bots[i];
-        if (!state.entity || state.entity->free)
+        if (!IsLiveFakeClient(state.entity)) {
+            state = BotState();
             continue;
+        }
         if (now < state.nextThink)
             continue;
         // Independent phases keep bots from firing and turning in lockstep.
