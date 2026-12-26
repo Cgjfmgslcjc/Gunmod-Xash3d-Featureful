@@ -31,7 +31,7 @@ int Server_GetPhysicsInterface( int version, server_physics_api_t *api, physics_
 	if (version != 6 || !interface)
 		return 0;
 	GunmodXashPhysicsInterfaceV6 *xashInterface =
-		static_cast<GunmodXashPhysicsInterfaceV6 *>(interface);
+		reinterpret_cast<GunmodXashPhysicsInterfaceV6 *>(interface);
 	xashInterface->version = version;
 	xashInterface->SV_EndFrame = GunmodReplay_RecordFrame;
 	return 1;
