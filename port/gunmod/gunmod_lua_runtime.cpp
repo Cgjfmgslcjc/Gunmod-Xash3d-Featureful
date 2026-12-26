@@ -578,7 +578,8 @@ int EntityFindAllByClass(lua_State* L)
 
 void ReadDefinitionString(lua_State* L, int tableIndex, const char* key, std::string& output)
 {
-    lua_getfield(L, tableIndex, key);
+    lua_pushstring(L, key);
+    lua_rawget(L, tableIndex);
     if (lua_isstring(L, -1)) output = lua_tostring(L, -1);
     lua_pop(L, 1);
 }
@@ -586,7 +587,8 @@ void ReadDefinitionString(lua_State* L, int tableIndex, const char* key, std::st
 void ReadDefinitionNumber(lua_State* L, int tableIndex, const char* key,
                           float& output, bool& hasValue)
 {
-    lua_getfield(L, tableIndex, key);
+    lua_pushstring(L, key);
+    lua_rawget(L, tableIndex);
     if (lua_isnumber(L, -1))
     {
         output = static_cast<float>(lua_tonumber(L, -1));
@@ -595,10 +597,9 @@ void ReadDefinitionNumber(lua_State* L, int tableIndex, const char* key,
     lua_pop(L, 1);
 }
 
-int RegisterDefinition(lua_State* L, const char* forcedType)
+bool BuildAndRegisterDefinition(lua_State* L, int table, const char* forcedType,
+                                 char* errorText, size_t errorTextSize)
 {
-    luaL_checktype(L, 1, LUA_TTABLE);
-    const int table = lua_absindex(L, 1);
     GunmodEntityDefinition definition;
     ReadDefinitionString(L, table, "classname", definition.classname);
     ReadDefinitionString(L, table, "type", definition.type);
@@ -613,14 +614,15 @@ int RegisterDefinition(lua_State* L, const char* forcedType)
     {
         if (!definition.type.empty() && definition.type != forcedType)
         {
-            lua_pushboolean(L, 0);
-            lua_pushstring(L, "definition type does not match registration module");
-            return 2;
+            std::snprintf(errorText, errorTextSize, "%s",
+                          "definition type does not match registration module");
+            return false;
         }
         definition.type = forcedType;
     }
 
-    lua_getfield(L, table, "id");
+    lua_pushstring(L, "id");
+    lua_rawget(L, table);
     if (lua_isnumber(L, -1)) definition.id = static_cast<int>(lua_tointeger(L, -1));
     lua_pop(L, 1);
 
@@ -628,7 +630,8 @@ int RegisterDefinition(lua_State* L, const char* forcedType)
     ReadDefinitionNumber(L, table, "pickup_health", definition.pickupHealth, definition.hasPickupHealth);
     ReadDefinitionNumber(L, table, "pickup_armor", definition.pickupArmor, definition.hasPickupArmor);
 
-    lua_getfield(L, table, "ammo_amount");
+    lua_pushstring(L, "ammo_amount");
+    lua_rawget(L, table);
     if (lua_isnumber(L, -1))
     {
         definition.pickupAmmoAmount = static_cast<int>(lua_tointeger(L, -1));
@@ -636,7 +639,8 @@ int RegisterDefinition(lua_State* L, const char* forcedType)
     }
     lua_pop(L, 1);
 
-    lua_getfield(L, table, "mins");
+    lua_pushstring(L, "mins");
+    lua_rawget(L, table);
     if (luaL_testudata(L, -1, VECTOR_META))
     {
         LuaVector* mins = CheckVector(L, -1);
@@ -644,7 +648,9 @@ int RegisterDefinition(lua_State* L, const char* forcedType)
         definition.hasMins = true;
     }
     lua_pop(L, 1);
-    lua_getfield(L, table, "maxs");
+
+    lua_pushstring(L, "maxs");
+    lua_rawget(L, table);
     if (luaL_testudata(L, -1, VECTOR_META))
     {
         LuaVector* maxs = CheckVector(L, -1);
@@ -656,8 +662,37 @@ int RegisterDefinition(lua_State* L, const char* forcedType)
     std::string error;
     if (!GunmodEntityRegistry::Register(definition, &error))
     {
+        std::snprintf(errorText, errorTextSize, "%s", error.c_str());
+        return false;
+    }
+    return true;
+}
+
+int RegisterDefinition(lua_State* L, const char* forcedType)
+{
+    luaL_checktype(L, 1, LUA_TTABLE);
+    if (!lua_checkstack(L, 8))
+        return luaL_error(L, "not enough Lua stack space to register entity definition");
+
+    // Intern field names before constructing C++ objects. The raw lookups
+    // below cannot invoke script metamethods or trigger a Lua longjmp.
+    static const char* fields[] = {
+        "classname", "type", "base", "model", "script", "item_effect",
+        "ammo_type", "weapon_base", "id", "health", "pickup_health",
+        "pickup_armor", "ammo_amount", "mins", "maxs", nullptr
+    };
+    for (int i = 0; fields[i]; ++i)
+    {
+        lua_pushstring(L, fields[i]);
+        lua_pop(L, 1);
+    }
+
+    char errorText[256] = {};
+    if (!BuildAndRegisterDefinition(L, lua_absindex(L, 1), forcedType,
+                                    errorText, sizeof(errorText)))
+    {
         lua_pushboolean(L, 0);
-        lua_pushstring(L, error.c_str());
+        lua_pushstring(L, errorText);
         return 2;
     }
     lua_pushboolean(L, 1);
