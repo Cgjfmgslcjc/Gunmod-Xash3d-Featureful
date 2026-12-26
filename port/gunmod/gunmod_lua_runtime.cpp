@@ -2390,7 +2390,7 @@ extern "C" int GunmodLuaRuntime_Initialize(void)
     lua_pushcfunction(g_lua, LuaInitializeState);
     if (ProtectedCall(g_lua, 0, 0) != LUA_OK)
     {
-        ALERT(at_console, "[Gunmod Lua] API initialization failed: %s\\n", lua_tostring(g_lua, -1));
+        ALERT(at_console, "[Gunmod Lua] API initialization failed: %s\n", lua_tostring(g_lua, -1));
         lua_pop(g_lua, 1);
         lua_close(g_lua);
         g_lua = nullptr;
