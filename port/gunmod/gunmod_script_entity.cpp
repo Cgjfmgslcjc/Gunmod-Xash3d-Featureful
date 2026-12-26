@@ -59,6 +59,13 @@ public:
         GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
     }
 
+    KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
+    {
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), ENT(attacker), 0.0f, gib);
+        GunmodLuaRuntime_EmitHook("OnEntityKilled", edict(), ENT(attacker), 0.0f);
+        return CBaseEntity::Killed(inflictor, attacker, gib);
+    }
+
     void Think() override
     {
         if (GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think"))
@@ -285,6 +292,13 @@ public:
         MonsterInit();
         GunmodLuaRuntime_CallEntity(m_szDefinition, "spawn", edict(), nullptr, 0.0f, 0);
         GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
+    }
+
+    KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
+    {
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "killed", edict(), ENT(attacker), 0.0f, gib);
+        GunmodLuaRuntime_EmitHook("OnEntityKilled", edict(), ENT(attacker), 0.0f);
+        return CBaseMonster::Killed(inflictor, attacker, gib);
     }
 
     bool SetDefinitionName(const char* classname)
