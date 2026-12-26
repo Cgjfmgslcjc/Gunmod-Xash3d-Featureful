@@ -4266,9 +4266,10 @@ void ThinkBot(BotState& state, float now) {
         }
     }
 
-    // Threat response overrides ordinary combat immediately. A rocket or
-    // fast-moving physics barrel is more urgent than dealing damage.
-    const bool hazardAction = !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder &&
+    // Threat response overrides combat, pickup pursuit, elevator approach,
+    // and ladder traversal immediately. A rocket or fast-moving physics
+    // barrel is more urgent than any planned movement or damage output.
+    const bool hazardAction =
         UpdateHazardResponse(state, player, now, forwardMove, sideMove, buttons, viewAngles);
     const bool crowbarAction = !state.portalStage && !pursuingPickup &&
         !pursuingElevator && !pursuingNearbyLadder && !hazardAction &&
