@@ -69,6 +69,11 @@ void Gunmod_RestoreTransitionRules()
     gpGlobals->coop = g_bGunmodTransitionCoop ? 1 : 0;
     CVAR_SET_STRING("coop", g_bGunmodTransitionCoop ? "1" : "0");
     CVAR_SET_STRING("mp_allowmonsters", g_bGunmodTransitionAllowMonsters ? "1" : "0");
+}
+
+void Gunmod_CompleteTransitionRulesRestore()
+{
+    Gunmod_RestoreTransitionRules();
     g_bGunmodTransitionRulesPending = false;
 }
 #endif
@@ -105,6 +110,20 @@ def patch_gamerules(source: str) -> str:
 \tif( !gpGlobals->deathmatch"""
     return once(source, old, new, "InstallGameRules transition restore hook")
 
+def patch_client(source: str) -> str:
+    old = """void ServerActivate( edict_t *pEdictList, int edictCount, int clientMax )
+{
+\tint\t\ti;"""
+    new = """void ServerActivate( edict_t *pEdictList, int edictCount, int clientMax )
+{
+#ifdef GUNMOD_EXTENSION_BUILD
+    extern void Gunmod_CompleteTransitionRulesRestore();
+    Gunmod_CompleteTransitionRulesRestore();
+#endif
+\tint\t\ti;"""
+    return once(source, old, new, "ServerActivate final transition-rule restore")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("game_cpp", type=Path)
@@ -112,18 +131,19 @@ def main() -> int:
     parser.add_argument("monsters_cpp", type=Path)
     parser.add_argument("multiplay_cpp", type=Path)
     parser.add_argument("gamerules_cpp", type=Path)
+    parser.add_argument("client_cpp", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    paths = [args.game_cpp, args.game_h, args.monsters_cpp, args.multiplay_cpp, args.gamerules_cpp]
-    transforms = [patch_game_cpp, patch_game_h, patch_monsters, patch_multiplay, patch_gamerules]
+    paths = [args.game_cpp, args.game_h, args.monsters_cpp, args.multiplay_cpp, args.gamerules_cpp, args.client_cpp]
+    transforms = [patch_game_cpp, patch_game_h, patch_monsters, patch_multiplay, patch_gamerules, patch_client]
     originals = [p.read_text(encoding="utf-8-sig") for p in paths]
     updated = [fn(text) for fn, text in zip(transforms, originals)]
     if args.check:
-        print("OK: pre-InstallGameRules transition restore and npc_corpse_fade hooks can be applied")
+        print("OK: pre-InstallGameRules and final ServerActivate transition restore hooks can be applied")
     else:
         for path, text in zip(paths, updated):
             path.write_text(text, encoding="utf-8")
-        print("Applied pre-InstallGameRules coop/mp_allowmonsters restore and npc_corpse_fade rules")
+        print("Applied pre-InstallGameRules and final ServerActivate coop/mp_allowmonsters restore plus npc_corpse_fade rules")
     return 0
 
 if __name__ == "__main__":
