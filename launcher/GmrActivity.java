@@ -37,6 +37,7 @@ public final class GmrActivity extends Activity {
     private double playhead, duration;
     private Runnable ticker;
     private String mapName = "";
+    private GmrPlayback playback;
 
     static final class Frame {
         final long index, byteOffset;
@@ -153,13 +154,19 @@ public final class GmrActivity extends Activity {
         timeline.setEnabled(false); playButton.setEnabled(false);
         new Thread(() -> {
             GmrSummary summary = null;
+            GmrPlayback parsedPlayback = null;
             Exception failure = null;
             try (InputStream in = getContentResolver().openInputStream(uri)) {
                 if (in == null) throw new IOException("无法读取所选文件");
                 summary = GmrParser.scan(in);
                 if (summary.frames.isEmpty()) throw new IOException("文件中没有完整的 FRAM 帧");
+                parsedPlayback = new GmrPlayback(getContentResolver(), uri, summary.frames);
+                GmrPlayback.Scene firstScene = parsedPlayback.sceneAt(0.0);
+                if (firstScene.entities.size() != summary.frames.get(0).entityCount)
+                    throw new IOException("首帧实体快照数量不一致");
             } catch (Exception e) { failure = e; }
             final GmrSummary parsed = summary;
+            final GmrPlayback parsedSceneReader = parsedPlayback;
             final Exception error = failure;
             runOnUiThread(() -> {
                 if (error != null) {
@@ -170,10 +177,11 @@ public final class GmrActivity extends Activity {
                     return;
                 }
                 frames.clear(); frames.addAll(parsed.frames);
+                playback = parsedSceneReader;
                 mapName = parsed.initialMap; duration = frames.get(frames.size()-1).time; playhead=0;
                 timeline.setEnabled(true); playButton.setEnabled(true);
                 status.setText("已载入：" + frames.size() + " 帧 · " + (parsed.cleanEnd ? "正常结束" : "未正常结束/可恢复"));
-                details.setText("地图：" + mapName + "   |   GMR v1   |   " + parsed.mapChanges + " 次地图切换");
+                details.setText("地图：" + mapName + "   |   GMR v1   |   " + parsed.mapChanges + " 次地图切换\n首帧实体快照已完成随机读取与解码");
                 updateClock();
             });
         }, "gmr-index").start();
