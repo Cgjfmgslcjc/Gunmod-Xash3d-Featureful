@@ -160,6 +160,13 @@ controls only: the Xash3D-source render-frame bridge, entity-state scene
 adapter, and FFmpeg encoder/mux pipeline still need to be connected before
 visual playback or MP4 export can be considered functional.
 
+The planned Android encoder dependency is
+[FFmpegKitNext](https://github.com/arthenica/ffmpeg-kit-next), the official
+continuation of FFmpegKit. It is source-only (no Maven Central binaries), so
+the ARM64 native libraries and local AAR must be built and pinned as part of
+the Android build; the retired `com.arthenica:ffmpeg-kit-*` packages must not
+be added. The final encoder configuration will be selected when the renderer
+frame transport is implemented.
 ## Fidelity boundary
 
 Version 1 records server edict state and the animation/render fields exposed
