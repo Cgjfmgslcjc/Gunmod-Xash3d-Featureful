@@ -11,7 +11,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "gunmod_lua_runtime.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -678,6 +678,59 @@ def main() -> int:
             failures.append(f"Featureful Bot AI lifecycle adapter is missing: {token}")
     if "apply-featureful-bot-ai.py" not in build_script or "GAME_BACKUP" not in build_script or "CLIENT_BACKUP" not in build_script:
         failures.append("Android build must apply and restore temporary Bot AI lifecycle hooks")
+
+    # Embedded Lua is a server-only runtime with bounded execution and VFS loading.
+    lua_runtime = (GUNMOD / "gunmod_lua_runtime.cpp").read_text(encoding="utf-8")
+    lua_header = (GUNMOD / "gunmod_lua_runtime.h").read_text(encoding="utf-8")
+    lua_registry = (GUNMOD / "gunmod_entity_registry.cpp").read_text(encoding="utf-8")
+    lua_factory = (GUNMOD / "gunmod_script_entity.cpp").read_text(encoding="utf-8")
+    lua_cmake = CMAKE.read_text(encoding="utf-8")
+    for token in (
+        "lua-5.4.9.tar.gz",
+        "URL_HASH SHA256=2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6",
+        "add_library(gunmod_lua STATIC",
+        "target_link_libraries(server PRIVATE gunmod_lua)",
+    ):
+        if token not in lua_cmake:
+            failures.append(f"Pinned server Lua dependency integration is missing: {token}")
+    for token in (
+        "lua_newstate(LuaAllocator, &g_luaMemory)",
+        "16u * 1024u * 1024u",
+        "g_instructionBudget = 200000",
+        "lua_sethook(L, LuaInstructionHook",
+        '"io", "os", "package", "require"',
+        "LOAD_FILE_FOR_ME",
+        "scripts/gunmod/",
+        "Entity", "Player", "NPC", "Weapon", "Trace", "Hook", "Event",
+        "Timer", "Config", "Resource", "Game", "Command", "Physics",
+        "OnMapStart", "OnMapEnd",
+    ):
+        if token not in lua_runtime:
+            failures.append(f"Lua runtime sandbox/API implementation is missing: {token}")
+    for token in ("GunmodLuaRuntime_Initialize", "GunmodLuaRuntime_LoadScript",
+                  'GunmodLuaRuntime_LoadScript("init.lua")', "it->script.c_str()"):
+        if token not in lua_registry:
+            failures.append(f"Lua startup/entity-script loading bridge is missing: {token}")
+    for token in ('"spawn"', '"touch"', '"use"', '"think"', '"remove"',
+                  '"pickup"', '"primary_attack"', '"secondary_attack"', '"reload"',
+                  "GunmodLuaRuntime_EmitHook"):
+        if token not in lua_factory:
+            failures.append(f"Dynamic entity Lua behavior dispatch is missing: {token}")
+    if "gunmod_lua_runtime.cpp" not in lists["server"] or "gunmod_lua_runtime.cpp" in lists["client"]:
+        failures.append("Lua runtime must be compiled into the server DLL only")
+    if "gunmod_lua" in text.split("set(_gunmod_client_sources", 1)[-1].split(")", 1)[0]:
+        failures.append("Lua runtime/library must not be attached to the client target")
+    if not (ROOT / "GUNMOD_LUA_API.md").is_file():
+        failures.append("Lua API reference document is missing")
+    if not (GUNMOD / "assets" / "scripts" / "gunmod" / "init.lua").is_file():
+        failures.append("Lua bootstrap script is missing from packaged integration assets")
+    if not (GUNMOD / "assets" / "scripts" / "gunmod" / "entities" / "gm_lua_crate.lua").is_file():
+        failures.append("Lua dynamic-entity behavior sample is missing")
+    lua_cfg = (GUNMOD / "assets" / "cfg" / "gunmod" / "entities.cfg").read_text(encoding="utf-8")
+    if 'entity gm_lua_crate' not in lua_cfg or 'script "entities/gm_lua_crate.lua"' not in lua_cfg:
+        failures.append("Lua-driven dynamic entity sample definition is missing")
+    if not (ROOT / "THIRD_PARTY_LICENSES" / "LUA-5.4.9.txt").is_file():
+        failures.append("Lua third-party license notice is missing")
 
     if failures:
         for failure in failures:
