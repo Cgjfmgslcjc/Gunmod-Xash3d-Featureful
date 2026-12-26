@@ -190,7 +190,7 @@ public:
     {
         const GunmodEntityDefinition* definition = GunmodEntityRegistry::Find(m_szDefinition);
         if (!definition || definition->type != "npc" || definition->model.empty()) {
-            ALERT(at_console, "Gunmod NPC: invalid definition '%s'\\n", m_szDefinition);
+            ALERT(at_console, "Gunmod NPC: invalid definition '%s'\n", m_szDefinition);
             UTIL_Remove(this);
             return;
         }
