@@ -33,10 +33,10 @@ def minimal_entity():
 def sample_file(clean=True):
     data = b"GMR\0" + u16(1) + u16(0) + u32(0x01020304) + u32(0) + string("crossfire")
     data += b"FRAM" + u64(0) + f32(1.0) + f32(0.01) + u32(1) + minimal_entity()
+    data += b"FRAM" + u64(1) + f32(1.01) + f32(0.01) + u32(1) + minimal_entity()
     if clean:
-        data += b"END!" + u64(1)
+        data += b"END!" + u64(2)
     return data
-
 
 class GMRReaderTests(unittest.TestCase):
     def write_temp(self, data):
