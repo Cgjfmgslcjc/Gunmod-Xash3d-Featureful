@@ -110,6 +110,19 @@ they do not allocate new client weapon IDs. See
 reference. A Lua-controlled crate and a Lua-implemented pulse weapon are included in the
 integration assets as packaged examples.
 
+The Lua scripts and CFG/JSON definitions are stored in
+`port/gunmod/assets` and must be present in the game's VFS. Build the runtime
+PAK with:
+
+```sh
+python3 scripts/package-gunmod-assets.py
+```
+
+This writes `extra.pak` into the Featureful Android build-worktree assets
+directory. The APK build deliberately keeps runtime game resources separate;
+install the generated PAK alongside the active game data before testing the
+Lua bootstrap or sample entities/weapons.
+
 The Lua Physics module is intentionally a placeholder:
 `Physics.IsAvailable()` returns false until the existing Gunmod pseudo-physics
 system is upgraded. No Source VPhysics clone or third-party physics engine is
