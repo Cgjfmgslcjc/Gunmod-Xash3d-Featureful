@@ -8,6 +8,7 @@
 #include "gunmod_rules.h"
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
+#include "gunmod_entity_registry.h"
 #include "flying_crowbar.h"
 #include "gateofbabylon.h"
 
@@ -419,6 +420,8 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 // weapons or ammunition to players and never changes their current ammo.
 bool GunmodRules_PrecacheWeapons()
 {
+    // Load data-driven definitions before map-authored generic entities spawn.
+    GunmodEntityRegistry::LoadDefaultFiles();
     // Register server rules for every game mode, including Co-op. The
     // non-Co-op spawn hook is intentionally bypassed by Featureful Co-op.
     GunmodRules_RegisterCVars();
