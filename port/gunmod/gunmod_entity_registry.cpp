@@ -246,3 +246,33 @@ bool GunmodEntityRegistry::LoadJSON(const char* text, std::string* error)
     if (!loaded) { SetError(error, "JSON contains no entity definitions"); return false; }
     return true;
 }
+
+void GunmodEntityRegistry::LoadDefaultFiles()
+{
+    Clear();
+    const char* files[] = { "cfg/gunmod/entities.cfg", "cfg/gunmod/entities.json" };
+    bool loadedAny = false;
+    for (int i = 0; i < 2; ++i) {
+        int length = 0;
+        byte* raw = LOAD_FILE_FOR_ME((char*)files[i], &length);
+        if (!raw || length <= 0) {
+            if (raw) FREE_FILE(raw);
+            continue;
+        }
+        std::string text((const char*)raw, (size_t)length);
+        FREE_FILE(raw);
+        text.push_back('\0');
+        std::string error;
+        const bool ok = (i == 0)
+            ? LoadCFG(text.c_str(), &error)
+            : LoadJSON(text.c_str(), &error);
+        if (!ok) {
+            ALERT(at_console, "Gunmod entity definitions: %s: %s\\n", files[i], error.c_str());
+            Clear();
+            return;
+        }
+        loadedAny = true;
+    }
+    ALERT(at_console, "Gunmod entity registry: %d definitions loaded%s\\n",
+          Count(), loadedAny ? "" : " (no definition files found)");
+}
