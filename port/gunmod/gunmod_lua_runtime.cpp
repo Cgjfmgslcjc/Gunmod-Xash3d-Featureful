@@ -524,6 +524,78 @@ int EntitySetRenderAmount(lua_State* L)
     return 0;
 }
 
+int EntityGetSequence(lua_State* L)
+{
+    lua_pushinteger(L, CheckEntity(L, 1)->pev->sequence);
+    return 1;
+}
+
+int EntitySetSequence(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->sequence = static_cast<int>(luaL_checkinteger(L, 2));
+    return 0;
+}
+
+int EntityGetFrame(lua_State* L)
+{
+    lua_pushnumber(L, CheckEntity(L, 1)->pev->frame);
+    return 1;
+}
+
+int EntitySetFrame(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->frame = CheckFiniteNumber(L, 2);
+    return 0;
+}
+
+int EntityGetSkin(lua_State* L)
+{
+    lua_pushinteger(L, CheckEntity(L, 1)->pev->skin);
+    return 1;
+}
+
+int EntitySetSkin(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->skin = static_cast<int>(luaL_checkinteger(L, 2));
+    return 0;
+}
+
+int EntityGetBody(lua_State* L)
+{
+    lua_pushinteger(L, CheckEntity(L, 1)->pev->body);
+    return 1;
+}
+
+int EntitySetBody(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->body = static_cast<int>(luaL_checkinteger(L, 2));
+    return 0;
+}
+
+int EntityGetEffects(lua_State* L)
+{
+    lua_pushinteger(L, CheckEntity(L, 1)->pev->effects);
+    return 1;
+}
+
+int EntitySetEffects(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->effects = static_cast<int>(luaL_checkinteger(L, 2));
+    return 0;
+}
+
+int EntityGetRenderFx(lua_State* L)
+{
+    lua_pushinteger(L, CheckEntity(L, 1)->pev->renderfx);
+    return 1;
+}
+
+int EntitySetRenderFx(lua_State* L)
+{
+    CheckEntity(L, 1)->pev->renderfx = static_cast<int>(luaL_checkinteger(L, 2));
+    return 0;
+}
+
 int EntityGetRenderColor(lua_State* L)
 {
     PushVector(L, CheckEntity(L, 1)->pev->rendercolor);
@@ -2134,6 +2206,12 @@ void RegisterMetatables(lua_State* L)
             {"GetRenderMode", EntityGetRenderMode}, {"SetRenderMode", EntitySetRenderMode},
             {"GetRenderAmount", EntityGetRenderAmount}, {"SetRenderAmount", EntitySetRenderAmount},
             {"GetRenderColor", EntityGetRenderColor}, {"SetRenderColor", EntitySetRenderColor},
+            {"GetSequence", EntityGetSequence}, {"SetSequence", EntitySetSequence},
+            {"GetFrame", EntityGetFrame}, {"SetFrame", EntitySetFrame},
+            {"GetSkin", EntityGetSkin}, {"SetSkin", EntitySetSkin},
+            {"GetBody", EntityGetBody}, {"SetBody", EntitySetBody},
+            {"GetEffects", EntityGetEffects}, {"SetEffects", EntitySetEffects},
+            {"GetRenderFx", EntityGetRenderFx}, {"SetRenderFx", EntitySetRenderFx},
             {"GetHealth", EntityGetHealth}, {"SetHealth", EntitySetHealth},
             {"TakeHealth", EntityTakeHealth}, {"TakeDamage", EntityTakeDamage},
             {"GetMaxHealth", EntityGetMaxHealth}, {"SetMaxHealth", EntitySetMaxHealth},
