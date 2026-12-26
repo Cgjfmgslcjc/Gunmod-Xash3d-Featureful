@@ -1604,7 +1604,7 @@ int NPCGetState(lua_State* L)
 int NPCSetState(lua_State* L)
 {
     CBaseMonster* monster = CheckMonster(L, 1);
-    const MONSTERSTATE state = static_cast<MONSTERSTATE>(luaL_checkinteger(L, 2));
+    const MONSTERSTATE state = static_cast<MONSTERSTATE>(CheckInt32(L, 2));
     monster->m_IdealMonsterState = state;
     return 0;
 }
@@ -1612,7 +1612,7 @@ int NPCSetState(lua_State* L)
 int NPCSetActivity(lua_State* L)
 {
     CBaseMonster* monster = CheckMonster(L, 1);
-    monster->m_IdealActivity = static_cast<Activity>(luaL_checkinteger(L, 2));
+    monster->m_IdealActivity = static_cast<Activity>(CheckInt32(L, 2));
     return 0;
 }
 
@@ -2019,7 +2019,7 @@ int TimerCreate(lua_State* L)
     luaL_checktype(L, 3, LUA_TNUMBER);
     luaL_checktype(L, 4, LUA_TFUNCTION);
     const float requestedDelay = static_cast<float>(lua_tonumber(L, 2));
-    const lua_Integer requestedRepetitions = lua_tointeger(L, 3);
+    const lua_Integer requestedRepetitions = luaL_checkinteger(L, 3);
     if (!std::isfinite(requestedDelay) || requestedDelay <= 0.0f)
     {
         lua_pushboolean(L, 0);
