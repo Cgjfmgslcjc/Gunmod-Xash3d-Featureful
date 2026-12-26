@@ -1285,7 +1285,8 @@ int TimerSimple(lua_State* L)
     timer.nextTime = gpGlobals ? gpGlobals->time + delay : delay;
     timer.remaining = 1;
     g_timers[name] = timer;
-    return 0;
+    lua_pushboolean(L, 1);
+    return 1;
 }
 
 int ConfigGet(lua_State* L)
