@@ -709,7 +709,8 @@ def main() -> int:
         "EntityRegisterDefinition", "ItemRegister", "PropRegister", "NPCRegister", "WeaponRegister",
         "ScriptLoad", "g_loadingScripts",
         "LuaDispatchEntity", "LuaDispatchHook", "g_behaviorHasThink",
-        "256", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
+        "256", "512", "ScriptLoad", "PlayerGetAimVector", "NPCSetSchedule",
+        "IsBehaviorCallbackName", "dynamic behavior registry reached", "hook registry reached",
         "luaL_requiref(g_lua", "1024 * 1024", "EntitySetSize", "EntitySetRenderColor",
         "EntityGetGroundEntity", "PlayerGetHealth", "PlayerGetTeam", "WeaponFireBullets",
         "OnMapStart", "OnMapEnd",
@@ -726,6 +727,8 @@ def main() -> int:
         failures.append("Generic dynamic entity must have exactly one non-monster Think override")
     if npc_adapter.count("void Think() override") != 1 or "CBaseMonster::Think()" not in npc_adapter:
         failures.append("Dynamic NPC Lua Think must chain to native CBaseMonster::Think")
+    if "GunmodLuaRuntime_CallEntity(m_szDefinition, \"touch\"" not in npc_adapter or "GunmodLuaRuntime_CallEntity(m_szDefinition, \"use\"" not in npc_adapter:
+        failures.append("Dynamic NPC Touch/Use Lua callbacks are missing")
     if 'GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think")' not in script_adapter:
         failures.append("Dynamic prop/entity Think callback scheduling is missing")
     for token in ('"spawn"', '"touch"', '"use"', '"think"', '"remove"',
