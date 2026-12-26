@@ -425,7 +425,7 @@ bool GunmodRules_PrecacheWeapons()
     // Load data-driven definitions before map-authored generic entities spawn.
     GunmodEntityRegistry_LoadDefaultFiles(); // Idempotent; preserves Lua-registered definitions.
     GunmodLuaRuntime_Initialize(); // Recreate the thinker after each map transition.
-    GunmodLuaRuntime_EmitHook("OnMapPrecache", nullptr, nullptr, 0.0f);
+    GunmodLuaRuntime_OnMapPrecache();
     // Register server rules for every game mode, including Co-op. The
     // non-Co-op spawn hook is intentionally bypassed by Featureful Co-op.
     GunmodRules_RegisterCVars();
