@@ -55,10 +55,10 @@ public:
             maxs = Vector(definition->maxs[0], definition->maxs[1], definition->maxs[2]);
         }
         UTIL_SetSize(pev, mins, maxs);
-        GunmodLuaRuntime_CallEntity(m_szDefinition, "spawn", edict(), nullptr, 0.0f, 0);
-        GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
         if (GunmodLuaRuntime_HasEntityCallback(m_szDefinition, "think"))
             pev->nextthink = gpGlobals->time + 0.05f;
+        GunmodLuaRuntime_CallEntity(m_szDefinition, "spawn", edict(), nullptr, 0.0f, 0);
+        GunmodLuaRuntime_EmitHook("OnEntitySpawn", edict(), nullptr, 0.0f);
     }
 
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker, int gib) override
@@ -74,7 +74,8 @@ public:
         {
             GunmodLuaRuntime_CallEntity(m_szDefinition, "think", edict(), nullptr, 0.0f, 0);
             GunmodLuaRuntime_EmitHook("OnEntityThink", edict(), nullptr, 0.0f);
-            pev->nextthink = gpGlobals->time + 0.05f;
+            if (pev->nextthink <= gpGlobals->time)
+                pev->nextthink = gpGlobals->time + 0.05f;
         }
     }
 
