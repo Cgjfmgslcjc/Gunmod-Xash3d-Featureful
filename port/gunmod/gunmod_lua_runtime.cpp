@@ -2255,25 +2255,6 @@ int LuaInitializeState(lua_State* L)
     return 0;
 }
 
-bool CallLuaFunction(int callbackRef, const char* label,
-                     edict_t* self, edict_t* other, float value, int mode)
-{
-    if (!g_lua) return false;
-    lua_rawgeti(g_lua, LUA_REGISTRYINDEX, callbackRef);
-    PushEntity(g_lua, self);
-    PushEntity(g_lua, other);
-    lua_pushnumber(g_lua, value);
-    lua_pushinteger(g_lua, mode);
-    if (ProtectedCall(g_lua, 4, 0) != LUA_OK)
-    {
-        ALERT(at_console, "[Gunmod Lua] %s: %s\n",
-              label ? label : "callback", lua_tostring(g_lua, -1));
-        lua_pop(g_lua, 1);
-        return false;
-    }
-    return true;
-}
-
 void EnsureThinker();
 
 class CGunmodLuaThinker : public CBaseEntity
