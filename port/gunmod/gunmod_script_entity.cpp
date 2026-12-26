@@ -462,6 +462,8 @@ public:
             return;
         }
         CConfigurableWeapon::PrimaryAttack();
+        GunmodLuaRuntime_EmitHook("OnWeaponFire", edict(),
+                                  m_pPlayer ? m_pPlayer->edict() : nullptr, 0.0f);
     }
 
     void SecondaryAttack() override
@@ -469,8 +471,14 @@ public:
         if (GunmodLuaRuntime_CallEntity(m_szDefinition, "secondary_attack",
                                         edict(), m_pPlayer ? m_pPlayer->edict() : nullptr,
                                         0.0f, 0))
+        {
+            GunmodLuaRuntime_EmitHook("OnWeaponFire", edict(),
+                                      m_pPlayer ? m_pPlayer->edict() : nullptr, 1.0f);
             return;
+        }
         CConfigurableWeapon::SecondaryAttack();
+        GunmodLuaRuntime_EmitHook("OnWeaponFire", edict(),
+                                  m_pPlayer ? m_pPlayer->edict() : nullptr, 1.0f);
     }
 
     void Reload() override
