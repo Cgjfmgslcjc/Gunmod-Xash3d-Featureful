@@ -13,9 +13,18 @@ struct GunmodEntityDefinition
     int id;
     float health;
     bool hasHealth;
+    float mins[3];
+    float maxs[3];
+    bool hasMins;
+    bool hasMaxs;
 
     GunmodEntityDefinition()
-        : id(0), health(0.0f), hasHealth(false) {}
+        : id(0), health(0.0f), hasHealth(false),
+          hasMins(false), hasMaxs(false)
+    {
+        mins[0] = mins[1] = mins[2] = 0.0f;
+        maxs[0] = maxs[1] = maxs[2] = 0.0f;
+    }
 };
 
 class GunmodEntityRegistry
