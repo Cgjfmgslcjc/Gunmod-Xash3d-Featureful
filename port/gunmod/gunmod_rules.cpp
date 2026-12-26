@@ -6,6 +6,7 @@
 #include "game.h"
 #include "ammoregistry.h"
 #include "gunmod_rules.h"
+#include "gunmod_replay.h"
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 #include "flying_crowbar.h"
@@ -354,6 +355,7 @@ void GunmodRules_RegisterCVars()
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
     g_engfuncs.pfnAddServerCommand("mp_lightstyle", GM_LightStyle);
     g_engfuncs.pfnAddServerCommand("ent_rungc", GM_RunGarbageCollector_f);
+    GunmodReplay_RegisterCommands();
 }
 
 bool GunmodRules_CustomWeaponsEnabled()
