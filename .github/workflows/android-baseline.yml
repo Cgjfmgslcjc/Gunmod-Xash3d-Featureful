@@ -13,6 +13,8 @@ on:
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
+      - 'launcher/**'
+      - 'GMR_FORMAT.md'
       - 'cmake/**'
       - 'upstream/**'
       - '.github/workflows/android-baseline.yml'
