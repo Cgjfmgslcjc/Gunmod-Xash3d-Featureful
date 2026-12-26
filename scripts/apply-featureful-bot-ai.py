@@ -9,7 +9,6 @@ GAME_INCLUDE_ANCHOR = '#include "ai_debug.h"'
 
 CLIENT_DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
 namespace GunmodBot { void GunmodBot_Think(); }
-void GunmodReplay_RecordFrame();
 #endif
 """
 GAME_DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
@@ -60,8 +59,7 @@ def hook_function(source: str, signature: str, call: str, label: str) -> str:
 def transform_client(source: str) -> str:
     source = insert_once(source, CLIENT_INCLUDE_ANCHOR, CLIENT_DECLARATION,
                          "GunmodBot_Think();", "client.cpp")
-    source = hook_function(source, "void StartFrame()", "GunmodBot::GunmodBot_Think();", "StartFrame")
-    return hook_function(source, "void StartFrame()", "GunmodReplay_RecordFrame();", "StartFrame")
+    return hook_function(source, "void StartFrame()", "GunmodBot::GunmodBot_Think();", "StartFrame")
 
 def transform_game(source: str) -> str:
     source = insert_once(source, GAME_INCLUDE_ANCHOR, GAME_DECLARATION,

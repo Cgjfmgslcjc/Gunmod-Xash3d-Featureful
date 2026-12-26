@@ -7,18 +7,23 @@ path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8")
 old = """int Server_GetPhysicsInterface( int version, server_physics_api_t *api, physics_interface_t *interface )
 {
-\tg_fIsXash3D = true;
-\tg_hasCorrectShouldCollide = true;
-\treturn 0; // do not tell engine to init physics interface, as we're not using it
+	g_fIsXash3D = true;
+	g_hasCorrectShouldCollide = true;
+	return 0; // do not tell engine to init physics interface, as we're not using it
 }"""
 new = """void Gunmod_StoreServerPhysicsAPI(int version, server_physics_api_t *api);
+void GunmodReplay_RecordFrame();
 
 int Server_GetPhysicsInterface( int version, server_physics_api_t *api, physics_interface_t *interface )
 {
-\tg_fIsXash3D = true;
-\tg_hasCorrectShouldCollide = true;
-\tGunmod_StoreServerPhysicsAPI(version, api);
-\treturn 0; // keep Featureful's physics initialization disabled; Gunmod only reads the VFS callback
+	g_fIsXash3D = true;
+	g_hasCorrectShouldCollide = true;
+	Gunmod_StoreServerPhysicsAPI(version, api);
+	if (version != SV_PHYSICS_INTERFACE_VERSION || !interface)
+		return 0;
+	interface->version = version;
+	interface->SV_EndFrame = GunmodReplay_RecordFrame;
+	return 1;
 }"""
 if new in source:
     print("Featureful PhysicsAPI hook already installed")

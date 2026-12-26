@@ -469,9 +469,12 @@ def main() -> int:
             failures.append(f"Server-authoritative HUD colorful implementation is missing: {token}")
 
     replay_hook = (ROOT / "scripts" / "apply-featureful-bot-ai.py").read_text(encoding="utf-8")
-    for token in ("GunmodReplay_RecordFrame();", "GunmodReplay_RegisterCommands();"):
-        if token not in replay_hook:
-            failures.append(f"GameDLL replay lifecycle hook is missing: {token}")
+    if "GunmodReplay_RegisterCommands();" not in replay_hook:
+        failures.append("GameDLL replay command registration hook is missing")
+    physics_hook = (ROOT / "scripts" / "apply-featureful-physics-api.py").read_text(encoding="utf-8")
+    for token in ("interface->SV_EndFrame = GunmodReplay_RecordFrame;", "SV_PHYSICS_INTERFACE_VERSION", "return 1;"):
+        if token not in physics_hook:
+            failures.append(f"Post-physics replay callback is missing: {token}")
     replay_source = (GUNMOD / "gunmod_replay.cpp").read_text(encoding="utf-8")
     for token in ('"GMR\\0"', '"FRAM"', '"MAP "', '"END!"', "pfnPEntityOfEntIndex", "serialnumber", "gpGlobals->time", "gpGlobals->frametime"):
         if token not in replay_source:

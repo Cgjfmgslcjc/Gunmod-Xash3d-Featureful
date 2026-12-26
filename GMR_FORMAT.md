@@ -9,9 +9,9 @@ Xash3D-derived replay renderer.
 
 The recorder is server-only. It does not add translation units, headers,
 definitions, or runtime hooks to libclient_android_arm64.so, and it does not
-modify either upstream submodule. The Android build's temporary Featureful
-adapter calls the recorder from the server GameDLL's existing StartFrame()
-lifecycle hook and restores the SDK worktree after compilation.
+modify either upstream submodule. The Android build's temporary Featureful PhysicsAPI adapter registers the
+recorder as SV_EndFrame, which Xash3D calls after processing the server frame's
+entity physics. The SDK worktree is restored after compilation.
 
 ## Current recorder controls
 
@@ -46,8 +46,8 @@ compiler padding never enter the file.
 
 ### Frame chunk
 
-Every server GameDLL StartFrame callback is recorded; there is no periodic
-sampling.
+Every Xash3D server SV_EndFrame callback is recorded after that frame's entity
+physics has completed; there is no periodic sampling.
 
 | Field | Type | Meaning |
 |---|---:|---|
