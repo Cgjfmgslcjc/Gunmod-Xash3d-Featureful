@@ -1046,7 +1046,7 @@ bool CreateBot(const char* requestedName) {
 
     int slot = -1;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
-        if (!g_bots[i].entity || g_bots[i].entity->free) {
+        if (!IsLiveBotEntity(g_bots[i].entity)) {
             slot = i;
             break;
         }
@@ -5691,7 +5691,7 @@ void GunmodBot_CaptureCoopLoadouts() {
         return;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         edict_t* bot = g_bots[i].entity;
-        if (!IsLiveBotEntity(bot))
+        if (!IsLiveBotEntity(bot) || !bot->pvPrivateData)
             continue;
         CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
         CaptureBotLoadout(i, player);
@@ -5720,7 +5720,7 @@ void GunmodBot_Think() {
         // Restore retained bots here, while CreateBot handles recreated slots.
         for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
             edict_t* bot = g_bots[i].entity;
-            if (IsLiveBotEntity(bot)) {
+            if (IsLiveBotEntity(bot) && bot->pvPrivateData) {
                 CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
                 RestoreBotLoadout(i, player);
             }
