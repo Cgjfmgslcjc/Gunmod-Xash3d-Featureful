@@ -1091,6 +1091,16 @@ bool CreateBot(const char* requestedName) {
     ClientPutInServer(entity);
     entity->v.flags |= FL_FAKECLIENT;
 
+    // Fake clients must retain the same server-side player collision and
+    // damage properties as human clients after the game DLL spawn callback.
+    // Some multiplayer spawn paths leave fake clients non-solid or immune.
+    entity->v.flags |= FL_CLIENT;
+    if (player) {
+        player->pev->solid = SOLID_SLIDEBOX;
+        player->pev->takedamage = DAMAGE_AIM;
+        player->pev->movetype = MOVETYPE_WALK;
+    }
+
     // ClientPutInServer can silently restore "player". Reapply the exact
     // model selected before connection, regardless of the current userinfo.
     info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
@@ -5825,6 +5835,22 @@ void GunmodBot_Think() {
             state = BotState();
             continue;
         }
+
+        // Keep living deathmatch bots damageable and physically collidable.
+        // Do not touch dead players or Co-op transition observers.
+        if (state.entity->pvPrivateData) {
+            CBasePlayer* botPlayer =
+                (CBasePlayer*)CBasePlayer::Instance(&state.entity->v);
+            if (botPlayer && botPlayer->IsFullyAlive() &&
+                !botPlayer->IsObserver()) {
+                state.entity->v.flags |= FL_CLIENT | FL_FAKECLIENT;
+                state.entity->v.flags &= ~FL_NOTARGET;
+                state.entity->v.solid = SOLID_SLIDEBOX;
+                state.entity->v.takedamage = DAMAGE_AIM;
+                state.entity->v.movetype = MOVETYPE_WALK;
+            }
+        }
+
         if (now < state.nextThink)
             continue;
         // Independent phases keep bots from firing and turning in lockstep.
