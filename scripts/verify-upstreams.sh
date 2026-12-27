@@ -132,3 +132,7 @@ for backup in HUD_UTIL_BACKUP HUD_RENDERER_BACKUP HUD_MSG_BACKUP; do
 done
 python3 scripts/apply-gunmod-hud-colorful.py upstream/halflife-featureful/cl_dll/cl_util.h upstream/halflife-featureful/cl_dll/hud_renderer.cpp upstream/halflife-featureful/cl_dll/hud_msg.cpp --check || fail "Featureful client HUD color receiver cannot apply cleanly"
 python3 scripts/apply-featureful-gameplay-rules.py upstream/halflife-featureful/dlls/game.cpp upstream/halflife-featureful/dlls/game.h upstream/halflife-featureful/dlls/monsters.cpp upstream/halflife-featureful/dlls/multiplay_gamerules.cpp upstream/halflife-featureful/dlls/gamerules.cpp --check upstream/halflife-featureful/dlls/client.cpp || fail "Featureful gameplay-rules adapter cannot apply cleanly"
+if grep -Fq 'CVAR_SET_STRING("coop", "1")' scripts/apply-featureful-gameplay-rules.py ||
+   grep -Fq 'gpGlobals->coop = 1;' scripts/apply-featureful-gameplay-rules.py; then
+  fail "Gameplay-rules adapter still forces Coop globally and can break Deathmatch damage rules"
+fi
