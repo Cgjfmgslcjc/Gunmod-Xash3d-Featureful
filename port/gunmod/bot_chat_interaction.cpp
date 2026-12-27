@@ -7,6 +7,8 @@
 #include "gamerules.h"
 #include "gunmod_rules.h"
 extern int gmsgSayText;
+extern bool GunmodBot_IsBotEntity(edict_t* entity);
+extern int GunmodBot_GetBotSlot(edict_t* entity);
 #endif
 #include <string.h>
 #include <cstring>
@@ -512,7 +514,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
 {
     if (!sender || !message || !message[0] || !gpGlobals)
         return;
-    if (sender->v.flags & FL_FAKECLIENT)
+    if (GunmodBot_IsBotEntity(sender))
         return;
 
     CBasePlayer* senderPlayer = (CBasePlayer*)CBasePlayer::Instance(&sender->v);
@@ -549,7 +551,8 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     while ((scan = UTIL_FindEntityByClassname(scan, "player")) != nullptr)
     {
         CBasePlayer* candidate = (CBasePlayer*)CBasePlayer::Instance(scan->pev);
-        if (!candidate || !candidate->pev || !(candidate->pev->flags & FL_FAKECLIENT))
+        if (!candidate || !candidate->pev ||
+            !GunmodBot_IsBotEntity(candidate->edict()))
             continue;
         const char* name = candidate->pev->netname ? STRING(candidate->pev->netname) : "";
         if (name[0] && ContainsAsciiInsensitive(message, name))
@@ -564,7 +567,8 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         candidateCount < MAX_BOT_CHAT_CLIENTS)
     {
         CBasePlayer* bot = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
-        if (!bot || !bot->pev || !(bot->pev->flags & FL_FAKECLIENT))
+        if (!bot || !bot->pev ||
+            !GunmodBot_IsBotEntity(bot->edict()))
             continue;
 
         if (teamOnly && g_pGameRules &&
@@ -655,7 +659,8 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
 
 void GunmodBotChat_OnPlayerJoin(edict_t* joined)
 {
-    if (!joined || joined->free || !gpGlobals || (joined->v.flags & FL_FAKECLIENT))
+    if (!joined || joined->free || !gpGlobals ||
+        GunmodBot_IsBotEntity(joined))
         return;
 
     CBasePlayer* joinedPlayer = (CBasePlayer*)CBasePlayer::Instance(&joined->v);
@@ -690,10 +695,11 @@ void GunmodBotChat_OnPlayerJoin(edict_t* joined)
     while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
     {
         CBasePlayer* bot = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
-        if (!bot || !bot->pev || !(bot->pev->flags & FL_FAKECLIENT))
+        if (!bot || !bot->pev ||
+            !GunmodBot_IsBotEntity(bot->edict()))
             continue;
 
-        const int slot = ENTINDEX(bot->edict()) - 1;
+        const int slot = GunmodBot_GetBotSlot(bot->edict());
         if (slot < 0 || slot >= MAX_BOT_CHAT_CLIENTS)
             continue;
 
@@ -745,7 +751,7 @@ static unsigned int BotChatRuntimeRandom()
 static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOnly)
 {
     if (!speakerEdict || speakerEdict->free || !line || !line[0] ||
-        !(speakerEdict->v.flags & FL_FAKECLIENT))
+        !GunmodBot_IsBotEntity(speakerEdict))
         return;
     CBasePlayer* speaker = (CBasePlayer*)CBasePlayer::Instance(&speakerEdict->v);
     if (!speaker || !speaker->pev)
@@ -761,13 +767,16 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
         // Listen-server hosts are real recipients even though IsNetClient()
         // is false for the local host. Skip only other fake clients.
         if (!recipient || !recipient->pev ||
-            (recipient->pev->flags & FL_FAKECLIENT))
+            (recipient->pev->flags & FL_FAKECLIENT) ||
+            ENTINDEX(recipient->edict()) < 1 ||
+            ENTINDEX(recipient->edict()) > gpGlobals->maxClients)
             continue;
         if (teamOnly && g_pGameRules &&
             g_pGameRules->PlayerRelationship(recipient, speaker) != GR_TEAMMATE)
             continue;
         MESSAGE_BEGIN(MSG_ONE, gmsgSayText, nullptr, recipient->pev);
-            WRITE_BYTE(ENTINDEX(speakerEdict));
+            WRITE_BYTE((speakerEdict->v.flags & FL_FAKECLIENT)
+                ? ENTINDEX(speakerEdict) : 0);
             WRITE_STRING(text);
         MESSAGE_END();
     }
@@ -777,7 +786,7 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
 void GunmodBotChat_QueueReply(edict_t* speaker, const char* line, float due, int teamOnly)
 {
     if (!speaker || speaker->free || !line || !line[0] ||
-        !(speaker->v.flags & FL_FAKECLIENT) || g_pendingBotChatCount >= 32)
+        !GunmodBot_IsBotEntity(speaker) || g_pendingBotChatCount >= 32)
         return;
     PendingBotChat& item = g_pendingBotChat[g_pendingBotChatCount++];
     item.speaker = speaker;
@@ -839,7 +848,7 @@ void GunmodBotChat_Think()
     unsigned int count = 0;
     CBaseEntity* entity = nullptr;
     while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr && count < 32)
-        if (entity->pev && (entity->pev->flags & FL_FAKECLIENT))
+        if (entity->pev && GunmodBot_IsBotEntity(entity->edict()))
             bots[count++] = entity->edict();
 
     const unsigned int random = BotChatRuntimeRandom();
