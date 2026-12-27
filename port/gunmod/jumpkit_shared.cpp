@@ -9,8 +9,8 @@ namespace
 {
 constexpr float JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f;
 constexpr float JUMPKIT_DOUBLE_JUMP_HORIZONTAL_SPEED = 250.0f;
-constexpr float JUMPKIT_SLIDE_MAXSPEED_RATIO = 0.70f;
-constexpr float JUMPKIT_SLIDE_MIN_SPEED = 250.0f;
+constexpr float JUMPKIT_SLIDE_START_SPEED = 170.0f;
+constexpr float JUMPKIT_SLIDE_END_SPEED = 80.0f;
 constexpr float JUMPKIT_SLIDE_FRICTION = 0.20f;
 constexpr float JUMPKIT_SLIDE_SPEED_BOOST = 1.15f;
 
@@ -497,22 +497,17 @@ void ApplyDoubleJump(playermove_s* move)
 }
 void ApplySlide(playermove_s* move)
 {
-    const bool grounded = IsGrounded(move);
     const bool duckHeld = (move->cmd.buttons & IN_DUCK) != 0;
     const float speed = Length2D(move->velocity);
+    const bool sliding = (move->iuser4 & GUNMOD_JUMPKIT_SLIDING) != 0;
 
-    const float slideTriggerSpeed = move->maxspeed > 0.0f
-        ? move->maxspeed * JUMPKIT_SLIDE_MAXSPEED_RATIO
-        : JUMPKIT_SLIDE_MIN_SPEED;
-    const bool duckPressed = duckHeld && !(move->oldbuttons & IN_DUCK);
-
-    if (!(move->iuser4 & GUNMOD_JUMPKIT_SLIDING) &&
-        grounded && duckHeld && duckPressed &&
-        speed >= slideTriggerSpeed)
+    // Sliding is a sustained crouch + momentum state, not a one-shot
+    // crouch-press action. It can begin while already crouched and airborne.
+    if (!sliding && duckHeld && speed > JUMPKIT_SLIDE_START_SPEED)
     {
         move->iuser4 |= GUNMOD_JUMPKIT_SLIDING;
 
-        // Give the slide a noticeable initial burst without changing its direction.
+        // Preserve the current travel direction and add a small entry burst.
         move->velocity.x *= JUMPKIT_SLIDE_SPEED_BOOST;
         move->velocity.y *= JUMPKIT_SLIDE_SPEED_BOOST;
     }
@@ -520,13 +515,16 @@ void ApplySlide(playermove_s* move)
     if (!(move->iuser4 & GUNMOD_JUMPKIT_SLIDING))
         return;
 
-    if (!grounded || !duckHeld || speed < 80.0f)
+    // Keep the state through airtime and landing. Only releasing crouch or
+    // losing too much horizontal momentum ends the slide.
+    if (!duckHeld || speed <= JUMPKIT_SLIDE_END_SPEED)
     {
         move->iuser4 &= ~GUNMOD_JUMPKIT_SLIDING;
         return;
     }
 
-    // Reduce ground friction instead of assigning a slide speed.
+    // Ground friction only takes effect while grounded; leaving the ground
+    // does not clear the slide flag, so it resumes on the next landing.
     move->friction = JUMPKIT_SLIDE_FRICTION;
 }
 }
@@ -634,13 +632,13 @@ void GunmodJumpKit_PostMove(playermove_s* move)
     }
 
     // Keep the slide flag across frames. End it only after movement has
-    // actually left the ground, the duck input was released, or momentum
-    // has fallen below the slide's minimum sustainable speed.
+    // released crouch or momentum has fallen to the slide's end threshold.
+    // Airborne frames deliberately retain the slide state.
     if (move->iuser4 & GUNMOD_JUMPKIT_SLIDING)
     {
         const bool duckHeld = (move->cmd.buttons & IN_DUCK) != 0;
         const float slideSpeed = Length2D(move->velocity);
-        if (!IsGrounded(move) || !duckHeld || slideSpeed < 80.0f)
+        if (!duckHeld || slideSpeed <= JUMPKIT_SLIDE_END_SPEED)
             move->iuser4 &= ~GUNMOD_JUMPKIT_SLIDING;
     }
 
