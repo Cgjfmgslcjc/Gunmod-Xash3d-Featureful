@@ -9,6 +9,8 @@
 #include "coop_checkpoint_state.h"
 #include "gunmod_rules.h"
 
+extern int gmsgShowMenu;
+
 #ifndef CLIENT_DLL
 
 namespace
@@ -821,7 +823,15 @@ void GunmodCoop_StartTransitionVote(const char*map)
     {
         CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if(GunmodCoopIsHuman(p))
-            ClientPrint(p->pev,HUD_PRINTTALK,UTIL_VarArgs("下一关投票：%s。输入 coop_vote yes 或 coop_vote no（20秒）。\n",g_GunmodCoopTransitionVote.mapName));
+        {
+            ClientPrint(p->pev,HUD_PRINTTALK,UTIL_VarArgs("下一关投票：%s（20秒）。请使用屏幕菜单选择。\\n",g_GunmodCoopTransitionVote.mapName));
+            MESSAGE_BEGIN(MSG_ONE, gmsgShowMenu, NULL, p->edict());
+            WRITE_SHORT((1 << 0) | (1 << 1));
+            WRITE_CHAR(20);
+            WRITE_BYTE(0);
+            WRITE_STRING("下一关投票\\n\\n1. 赞成\\n2. 反对\\n");
+            MESSAGE_END();
+        }
     }
 }
 bool GunmodCoop_TransitionVoteActive(){return g_GunmodCoopTransitionVote.active;}
@@ -1003,6 +1013,17 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         if(!g_pGameRules->FPlayerCanRespawn(player)||gpGlobals->time<g_pGameRules->FlPlayerSpawnTime(player)){ClientPrint(player->pev,HUD_PRINTTALK,"当前还不能复活，请稍后重试。\n");return true;}
         int pi=GunmodCoopPlayerIndex(player);if(!pi)return true;g_GunmodCoopQueuedSpawns[pi].active=true;g_GunmodCoopQueuedSpawns[pi].origin=spot;
         ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在队员 %s 附近复活。\n",STRING(t->pev->netname)));if(player->IsObserver())player->StopObserver();else player->Spawn();
+        return true;
+    }
+    if(strcmp(command,"menuselect")==0 && g_GunmodCoopTransitionVote.active)
+    {
+        if(!GunmodCoopIsHuman(player))
+            return true;
+        const char* selection = CMD_ARGC() > 1 ? CMD_ARGV(1) : "";
+        if(strcmp(selection,"1")==0)
+            return GunmodCoop_OnChatMessage(player, "赞成");
+        if(strcmp(selection,"2")==0)
+            return GunmodCoop_OnChatMessage(player, "反对");
         return true;
     }
     if(strcmp(command,"coop_vote")==0){
