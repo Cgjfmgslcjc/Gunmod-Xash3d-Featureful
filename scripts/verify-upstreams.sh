@@ -137,6 +137,6 @@ if grep -Fq 'CVAR_SET_STRING("coop", "1")' scripts/apply-featureful-gameplay-rul
   fail "Gameplay-rules adapter still forces Coop globally and can break Deathmatch damage rules"
 fi
 grep -Fq '!gpGlobals->deathmatch' scripts/apply-featureful-coop-rules.py || fail "Co-op friendly-fire adapter does not protect Deathmatch"
-grep -Fq 'IsDeathmatch()' scripts/apply-featureful-coop-pickups.py || fail "Co-op pickup hooks are not isolated from Deathmatch"
-grep -Fq 'IsDeathmatch()' scripts/apply-featureful-coop-transition-barrier.py || fail "Co-op transition hooks are not isolated from Deathmatch"
+grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-pickups.py || fail "Co-op pickup hooks are not isolated from Deathmatch"
+grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-transition-barrier.py || fail "Co-op transition hooks are not isolated from Deathmatch"
 grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-ai.py || fail "Co-op NPC behavior is not isolated from Deathmatch"
