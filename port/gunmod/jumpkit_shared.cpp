@@ -19,7 +19,7 @@ constexpr float JUMPKIT_SLIDE_END_SPEED = 80.0f;
 constexpr float JUMPKIT_SLIDE_FRICTION = 0.20f;
 constexpr float JUMPKIT_SLIDE_SPEED_BOOST = 1.25f;
 constexpr float JUMPKIT_SLIDE_ACCELERATION = 650.0f;
-constexpr float JUMPKIT_SLIDE_MAX_SPEED_SCALE = 1.60f;
+constexpr float JUMPKIT_SLIDE_ACCELERATION_STOP_SPEED = 400.0f;
 
 constexpr float JUMPKIT_WALL_TRACE_DISTANCE = 24.0f;
 constexpr float JUMPKIT_WALL_NORMAL_Z_LIMIT = 0.25f;
@@ -572,25 +572,19 @@ void ApplySlide(playermove_s* move)
     // does not clear the slide flag, so it resumes on the next landing.
     move->friction = JUMPKIT_SLIDE_FRICTION;
 
-    // Add a sustained forward impulse along the current travel direction.
-    // This makes the slide build speed instead of merely preserving momentum.
-    // The cap is based on the player's configured maxspeed, without reducing
-    // momentum if an existing movement mode already exceeds that cap.
+    // Apply active slide acceleration only below the configured threshold.
+    // This is not a velocity cap: momentum and external forces may carry the
+    // player beyond the threshold, and existing higher speeds are untouched.
     if (IsGrounded(move))
     {
         const float currentSpeed = Length2D(move->velocity);
-        const float configuredMax = move->maxspeed > 0.0f ? move->maxspeed : 250.0f;
-        const float slideMaxSpeed = configuredMax * JUMPKIT_SLIDE_MAX_SPEED_SCALE;
-        if (currentSpeed > 0.001f && currentSpeed < slideMaxSpeed)
+        if (currentSpeed > 0.001f &&
+            currentSpeed < JUMPKIT_SLIDE_ACCELERATION_STOP_SPEED)
         {
             const float frameTime = FrameDelta(move);
             const float acceleration = JUMPKIT_SLIDE_ACCELERATION * frameTime;
-            const float appliedAcceleration =
-                (slideMaxSpeed - currentSpeed) < acceleration
-                    ? (slideMaxSpeed - currentSpeed)
-                    : acceleration;
-            move->velocity.x += (move->velocity.x / currentSpeed) * appliedAcceleration;
-            move->velocity.y += (move->velocity.y / currentSpeed) * appliedAcceleration;
+            move->velocity.x += (move->velocity.x / currentSpeed) * acceleration;
+            move->velocity.y += (move->velocity.y / currentSpeed) * acceleration;
         }
     }
 }
