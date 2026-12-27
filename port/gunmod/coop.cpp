@@ -826,9 +826,18 @@ bool GunmodCoop_TransitionVoteActive(){return g_GunmodCoopTransitionVote.active;
 bool GunmodCoop_TransitionVotePassed()
 {
     if(!g_GunmodCoopTransitionVote.active||!gpGlobals)return false;
-    int humans = 0, yes = 0, no = 0;
-    GunmodCoop_CountTransitionVotes(humans, yes, no);
-    return humans>0&&yes>=(humans*3+4)/5;
+    int humans = 0, yes = 0;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* voter = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!GunmodCoopIsHuman(voter)) continue;
+        ++humans;
+        if (g_GunmodCoopTransitionVote.votes[i] > 0 &&
+            g_GunmodCoopTransitionVote.voterEdicts[i] == voter->edict() &&
+            g_GunmodCoopTransitionVote.voterSerials[i] == voter->edict()->serialnumber)
+            ++yes;
+    }
+    return humans > 0 && yes >= (humans * 3 + 4) / 5;
 }
 bool GunmodCoop_TransitionVoteExpired(){return g_GunmodCoopTransitionVote.active&&gpGlobals&&gpGlobals->time>=g_GunmodCoopTransitionVote.deadline;}
 void GunmodCoop_CancelTransitionVote()
