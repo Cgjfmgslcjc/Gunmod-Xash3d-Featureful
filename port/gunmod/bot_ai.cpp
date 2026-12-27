@@ -953,6 +953,8 @@ void RemoveBotAt(int slot) {
         // Client edicts are reused across map transitions. Never neutralize or
         // kick a human if an old bot state now points at a reused player slot.
         g_bots[slot] = BotState();
+        g_botPersistentNames[slot][0] = '\0';
+        g_botPersistentModels[slot][0] = '\0';
         return;
     }
 
@@ -979,6 +981,10 @@ void RemoveBotAt(int slot) {
     const int userId = g_engfuncs.pfnGetPlayerUserId
         ? g_engfuncs.pfnGetPlayerUserId(entity) : -1;
     g_bots[slot] = BotState();
+    // A manually removed bot no longer owns its old skin; the next bot in
+    // this slot receives a fresh shuffle-bag selection.
+    g_botPersistentNames[slot][0] = '\0';
+    g_botPersistentModels[slot][0] = '\0';
 
     if (userId < 0 || !g_engfuncs.pfnServerCommand) {
         Debug("[Gunmod Bot] Could not queue engine disconnect for fake client.\n");
