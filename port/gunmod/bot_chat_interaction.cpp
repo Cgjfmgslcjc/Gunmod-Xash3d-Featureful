@@ -784,7 +784,7 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
             STRING(speaker->pev->netname), line);
     }
     CBaseEntity* entity = nullptr;
-    while ((entity = FindNextBotEntity(entity)) != nullptr)
+    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
     {
         CBasePlayer* recipient = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
         // Listen-server hosts are real recipients even though IsNetClient()
@@ -870,7 +870,7 @@ void GunmodBotChat_Think()
     edict_t* bots[32];
     unsigned int count = 0;
     CBaseEntity* entity = nullptr;
-    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr && count < 32)
+    while ((entity = FindNextBotEntity(entity)) != nullptr && count < 32)
         if (entity->pev && GunmodBot_IsBotEntity(entity->edict()))
             bots[count++] = entity->edict();
 
