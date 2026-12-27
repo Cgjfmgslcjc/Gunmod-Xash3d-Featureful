@@ -4962,7 +4962,7 @@ enum class BotRuntimeMode {
     SinglePlayer
 };
 
-bool IsCoopModeActive() {
+bool IsCoopModeActiveImpl() {
     // IsCoOp() alone reads the coop cvar. Deathmatch must win if both flags
     // are set, so every Coop-only Bot path goes through this mode predicate.
     return gpGlobals && !gpGlobals->deathmatch &&
@@ -5797,6 +5797,10 @@ void BotStatusCommand() {
     Print(message);
 }
 } // namespace
+
+bool IsCoopModeActive() {
+    return IsCoopModeActiveImpl();
+}
 
 bool GunmodBot_IsBotEntity(edict_t* entity) {
     return IsLiveBotEntity(entity);
