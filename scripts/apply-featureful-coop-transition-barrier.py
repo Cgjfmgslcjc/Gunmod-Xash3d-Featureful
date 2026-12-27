@@ -337,6 +337,8 @@ def transform(src: str) -> str:
 \t\treturn;
 \t}
 #endif
+\tif( g_pGameRules && !g_pGameRules->IsMultiplayer() )
+\t\tGunmodBot::GunmodBot_CaptureCoopLoadouts();
 \tChangeLevelNow( pActivator );
 }"""
     src = once(src, use, use_new, "CChangeLevel::UseChangeLevel")
@@ -367,6 +369,8 @@ def transform(src: str) -> str:
 \t\treturn;
 \t}
 #endif
+\tif( g_pGameRules && !g_pGameRules->IsMultiplayer() )
+\t\tGunmodBot::GunmodBot_CaptureCoopLoadouts();
 \tChangeLevelNow( pOther );
 }"""
     src = once(src, touch, touch_new, "CChangeLevel::TouchChangeLevel")
