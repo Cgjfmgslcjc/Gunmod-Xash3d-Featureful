@@ -148,7 +148,7 @@ jobs:
           retention-days: 14
 
       - name: Publish direct APK download for the single-player bot branch
-        if: github.ref == 'refs/heads/feature/singleplayer-npc-bots'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/singleplayer-npc-bots'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: singleplayer-npc-bots-latest
