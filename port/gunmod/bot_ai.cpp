@@ -889,8 +889,8 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
             {BOT_HOBBY_TRIPMINE, 6}, {BOT_HOBBY_EGON, 4},
             {BOT_HOBBY_HORNETGUN, 4}, {BOT_HOBBY_DISPLACER, 3},
             {BOT_HOBBY_HANDGRENADE, 3}, {BOT_HOBBY_SATCHEL, 2},
-            {BOT_HOBBY_SNARK, 2}, {BOT_HOBBY_GRAVGUN, 2},
-            {BOT_HOBBY_GATEOFBABYLON, 4}, {BOT_HOBBY_PORTALGUN, 6},
+            {BOT_HOBBY_SNARK, 2},
+            {BOT_HOBBY_GATEOFBABYLON, 4},
             {BOT_HOBBY_BIG_COCK, 2}
         };
         int totalWeight = 0;
@@ -3147,9 +3147,10 @@ float EvaluateFireMode(const WeaponParameters& params, bool altMode) {
 float WeaponPickupTier(const char* classname) {
     if (!classname)
         return 1.0f;
-    if (!std::strcmp(classname, "weapon_ar2") ||
-        !std::strcmp(classname, "weapon_gravgun") ||
+    if (!std::strcmp(classname, "weapon_gravgun") ||
         !std::strcmp(classname, "weapon_portalgun"))
+        return 0.0f;
+    if (!std::strcmp(classname, "weapon_ar2"))
         return 1.55f;
     if (!std::strcmp(classname, "weapon_gauss") ||
         !std::strcmp(classname, "weapon_rpg") ||
@@ -3174,6 +3175,13 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
 
     const char* classname = weapon->pev && weapon->pev->classname
         ? STRING(weapon->pev->classname) : "";
+    // CBot has no reliable tactical controller for these utility weapons.
+    if (!std::strcmp(classname, "weapon_gravgun") ||
+        !std::strcmp(classname, "weapon_portalgun"))
+        return -1.0f;
+    // Keep the crowbar as a last-resort melee weapon, not a default choice.
+    if (!std::strcmp(classname, "weapon_crowbar"))
+        return 0.18f;
     // These native weapons calculate their actual damage in weapon code,
     // outside WeaponParameters. Use the same skill variables as those classes
     // when no JSON damage override is exposed.
@@ -3262,9 +3270,17 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
             continue;
         if (candidate->IsOutOfAmmo())
             continue;
+        const char* candidateClass = candidate->pev && candidate->pev->classname
+            ? STRING(candidate->pev->classname) : "";
+        if (!std::strcmp(candidateClass, "weapon_gravgun") ||
+            !std::strcmp(candidateClass, "weapon_portalgun"))
+            continue;
         float score = EvaluateWeapon(candidate, situation) *
             ((!state.superMode && IsPreferredWeapon(state, candidate))
                 ? (1.45f * state.hobbySkill) : 1.0f);
+        // Controlled randomness gives bots different loadout preferences
+        // without making weapon switching completely erratic.
+        score *= g_engfuncs.pfnRandomFloat(0.82f, 1.18f);
         if (candidate->pev && candidate->pev->classname &&
             !std::strcmp(STRING(candidate->pev->classname), "weapon_portalgun"))
             score = !state.superMode && state.hobbyWeapon == BOT_HOBBY_PORTALGUN &&
@@ -3293,13 +3309,13 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
         if (!worldWeapon || worldWeapon->m_pPlayer || !worldWeapon->CanShowObjectHint() ||
             worldWeapon->IsLockedByMaster())
             continue;
+        const char* worldClass = STRING(worldWeapon->pev->classname);
+        if (!std::strcmp(worldClass, "weapon_gravgun") ||
+            !std::strcmp(worldClass, "weapon_portalgun"))
+            continue;
         // Every bot may collect useful weapons. A matching specialty only
         // adds a preference bonus; it never blocks other weapon pickups.
         const float distance = std::sqrt(DistanceSquared(state.entity->v.origin, worldEntity->pev->origin));
-        const char* worldClass = STRING(worldWeapon->pev->classname);
-        if (!std::strcmp(worldClass, "weapon_portalgun") &&
-            state.hobbyWeapon != BOT_HOBBY_PORTALGUN)
-            continue;
         const float hobbyFactor = (!state.superMode && IsPreferredWeapon(state, worldWeapon))
             ? (2.05f * state.hobbySkill) : 1.0f;
         const float score = EvaluateWeapon(worldWeapon, situation) *
