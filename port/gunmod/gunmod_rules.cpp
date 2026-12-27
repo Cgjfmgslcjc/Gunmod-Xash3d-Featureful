@@ -462,6 +462,11 @@ bool GunmodRules_PrecacheWeapons()
 
     static const WeaponPrecacheEntry weapons[] =
     {
+        // Glock is a native Featureful weapon, but it is part of Gunmod's
+        // guaranteed deathmatch loadout. Verify its metadata alongside the
+        // extension weapons so a missing native registry entry is repaired
+        // through the same precache path.
+        {"weapon_9mmhandgun", WEAPON_GLOCK},
         {"weapon_gravgun", WEAPON_GRAVGUN},
         {"weapon_ar2", WEAPON_AR2},
         {"weapon_big_cock", WEAPON_BIG_COCK},
@@ -480,15 +485,34 @@ bool GunmodRules_PrecacheWeapons()
             continue;
         }
 
-        if (CBasePlayerWeapon::ItemInfoArray[weapon.weaponId].pszName)
-            continue;
-
-        if (!UTIL_PrecacheOtherWeapon(weapon.classname) ||
-            !CBasePlayerWeapon::ItemInfoArray[weapon.weaponId].pszName)
+        ItemInfo& item = CBasePlayerWeapon::ItemInfoArray[weapon.weaponId];
+        if (!item.pszName)
         {
-            ALERT(at_error, "Gunmod: failed to initialize %s during map precache\n",
-                weapon.classname);
+            if (!UTIL_PrecacheOtherWeapon(weapon.classname))
+            {
+                ALERT(at_error, "Gunmod: UTIL_PrecacheOtherWeapon rejected %s (ID %d)\n",
+                    weapon.classname, weapon.weaponId);
+                success = false;
+                continue;
+            }
+        }
+
+        // Do not silently accept a partially initialized slot. The WeaponList
+        // message is generated from this table, so a blank or mismatched entry
+        // here directly explains why the weapon is absent from the client's HUD.
+        const ItemInfo& verified = CBasePlayerWeapon::ItemInfoArray[weapon.weaponId];
+        if (!verified.pszName || verified.iId != weapon.weaponId)
+        {
+            ALERT(at_error, "Gunmod: invalid WeaponList metadata for %s (ID %d, name %s, stored ID %d)\n",
+                weapon.classname, weapon.weaponId,
+                verified.pszName ? verified.pszName : "<null>", verified.iId);
             success = false;
+        }
+        else
+        {
+            ALERT(at_notice, "Gunmod weapon metadata: %s -> %s (ID %d, slot %d, position %d)\n",
+                weapon.classname, verified.pszName, verified.iId,
+                verified.iSlot, verified.iPosition);
         }
     }
 
