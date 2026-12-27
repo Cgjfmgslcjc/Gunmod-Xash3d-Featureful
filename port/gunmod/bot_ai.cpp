@@ -608,9 +608,16 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     return true;
 }
 
+bool IsBotAllyMode() {
+    // Single-player companions share Co-op team behavior: follow the human
+    // and attack hostile world entities rather than targeting the player.
+    return g_pGameRules &&
+        (g_pGameRules->IsCoOp() || !g_pGameRules->IsMultiplayer());
+}
+
 void ApplyBotSeparation(BotState& state, float& forwardMove,
                         float& sideMove, const Vector& viewAngles) {
-    if (!g_pGameRules || !g_pGameRules->IsCoOp() ||
+    if (!IsBotAllyMode() ||
         CVAR_GET_FLOAT("gm_bot_separation") == 0.0f ||
         !state.entity || state.entity->free)
         return;
@@ -774,15 +781,19 @@ int CountEngineFakeClients() {
     return count;
 }
 
-// Keep one client slot free for a human joining after the host. A requested
-// quota may be higher than the server can physically host alongside players.
+// Multiplayer reserves one client slot for a human joining later. In
+// single-player there is no second human to reserve for, so each extra
+// maxplayers slot can be used by a companion bot.
 int BotQuotaCapacity() {
     if (!gpGlobals || gpGlobals->maxClients <= 0)
         return 0;
     const int humans = CountHumanClients();
     if (humans <= 0)
-        return 0; // Never let bots occupy the slots before the first player joins.
-    return ClampInt(gpGlobals->maxClients - humans - 1, 0, MAX_GUNMOD_BOTS);
+        return 0;
+    const bool multiplayer = g_pGameRules && g_pGameRules->IsMultiplayer();
+    const int reservedHumanSlots = multiplayer ? 1 : 0;
+    return ClampInt(gpGlobals->maxClients - humans - reservedHumanSlots,
+        0, MAX_GUNMOD_BOTS);
 }
 
 int CountBots() {
@@ -1001,8 +1012,12 @@ void RemoveAllBots() {
 }
 
 bool CreateBot(const char* requestedName) {
-    if (!g_pGameRules || !g_pGameRules->IsMultiplayer()) {
-        Print("[Gunmod Bot] Bots require a multiplayer game.\n");
+    if (!g_pGameRules || !gpGlobals) {
+        Print("[Gunmod Bot] Game rules are not ready.\n");
+        return false;
+    }
+    if (!g_pGameRules->IsMultiplayer() && gpGlobals->maxClients < 2) {
+        Print("[Gunmod Bot] Single-player bots need maxplayers 2 before the map starts.\n");
         return false;
     }
     if (CountHumanClients() <= 0) {
@@ -1010,7 +1025,9 @@ bool CreateBot(const char* requestedName) {
         return false;
     }
     if (CountEngineFakeClients() >= BotQuotaCapacity()) {
-        Print("[Gunmod Bot] No client slot available for another bot; a human slot is reserved.\n");
+        Print(g_pGameRules->IsMultiplayer()
+            ? "[Gunmod Bot] No client slot available; one human slot is reserved.\n"
+            : "[Gunmod Bot] No extra client slot available; start the map with maxplayers 2.\n");
         return false;
     }
 
@@ -1136,8 +1153,8 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
     edict_t* best = nullptr;
     float bestDistance = superMode ? 1.0e30f : BOT_MAX_SIGHT * BOT_MAX_SIGHT;
 
-    if (g_pGameRules->IsCoOp()) {
-        // In Co-op, target hostile server-side monsters rather than players.
+    if (IsBotAllyMode()) {
+        // In Co-op and single-player companion mode, target hostile server-side monsters rather than players.
         // The SDK relationship table keeps allied scientists and guards safe.
         CBaseEntity* candidate = nullptr;
         float bestCoopScore = 1.0e30f;
@@ -1262,7 +1279,7 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
     if (!observer)
         return situation;
 
-    if (g_pGameRules->IsCoOp()) {
+    if (IsBotAllyMode()) {
         CBaseEntity* candidate = nullptr;
         while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 1500.0f)) != nullptr) {
             if (candidate == observer || !candidate->pev || candidate->IsPlayer() ||
@@ -2669,7 +2686,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
             state.weaponTacticReleaseAt = 0.0f;
             state.weaponTacticNextFire = now + 2.8f;
         }
-        if (g_pGameRules && g_pGameRules->IsCoOp())
+        if (IsBotAllyMode())
             UpdateCoopFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
         else {
             UpdateWander(state, now, forwardMove, sideMove, buttons);
@@ -4413,7 +4430,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
 
             if (rideablePlatform) {
                 edict_t* destination = state.enemy;
-                if (g_pGameRules && g_pGameRules->IsCoOp()) {
+                if (IsBotAllyMode()) {
                     edict_t* leader = FindCoopLeader(state, now);
                     if (leader && leader->v.origin.z > bot->v.origin.z + 96.0f)
                         destination = leader;
@@ -4523,7 +4540,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
     // Find a hostile on a higher level even when walls or the lift shaft hide
     // it from ordinary combat visibility checks.
     edict_t* destinationEnemy = state.enemy;
-    if (g_pGameRules && g_pGameRules->IsCoOp()) {
+    if (IsBotAllyMode()) {
         edict_t* leader = FindCoopLeader(state, now);
         if (leader && leader->v.origin.z >= bot->v.origin.z + 96.0f)
             destinationEnemy = leader;
@@ -4533,7 +4550,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
         destinationEnemy = nullptr;
         float nearestHigher = 2048.0f * 2048.0f;
         CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
-        if (g_pGameRules && g_pGameRules->IsCoOp() && botPlayer) {
+        if (IsBotAllyMode() && botPlayer) {
             // In Co-op, vertical traversal should serve the human-follow goal
             // first. Treat the followed player as the destination so the
             // existing lift/button resolver can carry the bot to that player.
@@ -4963,7 +4980,7 @@ void ThinkBot(BotState& state, float now) {
     const bool enemyIsDistant = !state.enemy || state.enemy->free ||
         DistanceSquared(bot->v.origin, state.enemy->v.origin) > 650.0f * 650.0f;
     bool coopPickupAllowed = true;
-    if (g_pGameRules && g_pGameRules->IsCoOp()) {
+    if (IsBotAllyMode()) {
         edict_t* leader = FindCoopLeader(state, now);
         coopPickupAllowed = false;
         if (leader && state.pickupTarget && !state.pickupTarget->free) {
