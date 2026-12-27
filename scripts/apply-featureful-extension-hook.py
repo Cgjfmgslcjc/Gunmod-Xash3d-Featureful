@@ -15,10 +15,10 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player);
 """
 call_marker = """\tif( addDefault )
 \t{
-\t\tif (g_modFeatures.IsWeaponEnabled(WEAPON_MEDKIT) && IsCoOp())
+\t\tif (g_modFeatures.IsWeaponEnabled(WEAPON_MEDKIT) && (IsCoOp() && !IsDeathmatch()))
 """
 call = """#ifdef GUNMOD_EXTENSION_BUILD
-\tif (!IsCoOp())
+\tif (!(IsCoOp() && !IsDeathmatch()) || IsDeathmatch())
 \t{
 \t\tGameDLL_ExtensionPlayerSpawn(pPlayer);
 \t\taddDefault = false;
