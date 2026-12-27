@@ -659,7 +659,7 @@ def main() -> int:
         'ALLOC_STRING("gunmod_bot")',
         "DispatchSpawn(entity)",
         "CGunmodServerBotPlayer",
-        "IsNetClient(void) { return FALSE; }",
+        "bool IsNetClient() override { return false; }",
         "pfnWalkMove(bot",
         "pfnRunPlayerMove",
         "FindEnemy(bot)",
