@@ -15,6 +15,7 @@ on:
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
+      - 'docs/**'
       - 'cmake/**'
       - 'upstream/**'
       - '.github/workflows/android-baseline.yml'
