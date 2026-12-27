@@ -1,5 +1,6 @@
 name: Gunmod Android ARM64 APK packaging
 # Pushes to this workflow file also rebuild the current main branch APK.
+# Co-op vote menu changes are included in the ARM64 APK build.
 
 on:
   workflow_dispatch:
