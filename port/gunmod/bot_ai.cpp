@@ -5675,7 +5675,9 @@ void GunmodBot_RegisterCommands() {
 }
 
 void GunmodBot_CaptureCoopLoadouts() {
-    if (!g_pGameRules || !g_pGameRules->IsCoOp())
+    // Preserve companion inventory across map transitions in both Co-op and
+    // single-player. The exported function name is retained for SDK callers.
+    if (!IsBotAllyMode())
         return;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         edict_t* bot = g_bots[i].entity;
