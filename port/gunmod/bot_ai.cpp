@@ -30,6 +30,7 @@ void GunmodBot_SinglePlayerRunFrame(edict_t* bot, CBasePlayer* player,
     const Vector& viewAngles, float forwardMove, float sideMove,
     unsigned short buttons, unsigned char moveMsec);
 bool GunmodBot_CoopAllowsWeapon(const char* classname);
+void GunmodBot_CoopStripForbiddenWeapons(CBasePlayer* player);
 }
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
@@ -581,7 +582,8 @@ void CaptureBotLoadout(int slot, CBasePlayer* player) {
             snapshot.weaponCount >= MAX_WEAPONS)
             continue;
         const char* classname = STRING(weapon->pev->classname);
-        if (!classname || !classname[0])
+        if (!classname || !classname[0] ||
+            (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(classname)))
             continue;
         BotLoadoutWeaponSnapshot& saved = snapshot.weapons[snapshot.weaponCount++];
         std::snprintf(saved.classname, sizeof(saved.classname), "%s", classname);
@@ -608,7 +610,8 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     player->RemoveAllAmmo();
     for (int i = 0; i < snapshot.weaponCount; ++i) {
         const BotLoadoutWeaponSnapshot& saved = snapshot.weapons[i];
-        if (!saved.classname[0])
+        if (!saved.classname[0] ||
+            (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(saved.classname)))
             continue;
         player->GiveNamedItem(saved.classname);
         CBasePlayerWeapon* restored = player->GetWeaponByName(saved.classname);
@@ -621,6 +624,9 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     player->m_fLongJump = snapshot.longJump;
     player->m_iItemsBits = snapshot.itemBits;
     g_bots[slot].hobbyWeapon = snapshot.hobbyWeapon;
+    if (GunmodBot_ModeIsCoop() &&
+        !GunmodBot_CoopAllowsWeapon(HobbyWeaponClass(g_bots[slot].hobbyWeapon)))
+        g_bots[slot].hobbyWeapon = BOT_HOBBY_NONE;
     g_bots[slot].hobbySkill = snapshot.hobbySkill;
     g_bots[slot].superMode = snapshot.superMode;
     if (snapshot.activeWeapon[0] &&
@@ -1196,6 +1202,8 @@ bool CreateBot(const char* requestedName) {
         RestoreBotLoadout(slot, player);
     else
         g_botLoadouts[slot].valid = false;
+    if (GunmodBot_ModeIsCoop())
+        GunmodBot_CoopStripForbiddenWeapons(player);
 
     char message[112];
     std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d, %s).\n",
@@ -4889,6 +4897,8 @@ void ThinkBot(BotState& state, float now) {
     CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!player)
         return;
+    if (GunmodBot_ModeIsCoop())
+        GunmodBot_CoopStripForbiddenWeapons(player);
 
     // Edict slots are recycled. A stale target pointer may now refer to an
     // unrelated entity after an NPC/player dies or is removed; serialnumber
