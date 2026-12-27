@@ -84,7 +84,7 @@ BARRIER = r'''
 #ifdef GUNMOD_EXTENSION_BUILD
 void CChangeLevel::CoopTriggerWatchThink( void )
 {
-	if( !g_pGameRules || (!(g_pGameRules->IsCoOp() && !g_pGameRules->IsDeathmatch()) || g_pGameRules->IsDeathmatch()) )
+	if( !g_pGameRules || (!g_pGameRules->IsCoOp() || g_pGameRules->IsDeathmatch()) )
 	{
 		SetThink( NULL );
 		return;
@@ -116,7 +116,7 @@ void CChangeLevel::CoopTriggerWatchThink( void )
 
 bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
 {
-	if( !g_pGameRules || (!(g_pGameRules->IsCoOp() && !g_pGameRules->IsDeathmatch()) || g_pGameRules->IsDeathmatch()) )
+	if( !g_pGameRules || (!g_pGameRules->IsCoOp() || g_pGameRules->IsDeathmatch()) )
 		return false;
 	if( m_bGunmodCoopBarrierCommitted )
 		return true;
@@ -145,7 +145,7 @@ bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
 
 void CChangeLevel::CoopBarrierThink( void )
 {
-	if( !g_pGameRules || (!(g_pGameRules->IsCoOp() && !g_pGameRules->IsDeathmatch()) || g_pGameRules->IsDeathmatch()) ||
+	if( !g_pGameRules || (!g_pGameRules->IsCoOp() || g_pGameRules->IsDeathmatch()) ||
 		g_pGunmodCoopPendingChangeLevel != edict() ||
 		g_iGunmodCoopPendingChangeLevelSerial != edict()->serialnumber )
 	{
