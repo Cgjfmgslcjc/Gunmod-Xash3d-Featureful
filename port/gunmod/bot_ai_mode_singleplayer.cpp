@@ -37,7 +37,7 @@ edict_t* GunmodBot_SinglePlayerFindEnemy(edict_t* bot, bool superMode)
     if (!bot || bot->free || !gpGlobals || !g_pGameRules)
         return nullptr;
 
-    CBasePlayer* botPlayer = CBasePlayer::Instance(&bot->v);
+    CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!botPlayer)
         return nullptr;
 
