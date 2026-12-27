@@ -689,6 +689,7 @@ def main() -> int:
     if "if (GunmodBot_ModeIsCoop())" not in bot_ai[bot_ai.find("bool UpdatePortalAssault("):bot_ai.find("bool UpdatePortalAssault(") + 300]:
         failures.append("Co-op Bot portal-assault controller must remain disabled")
 
+    dm_mode = (GUNMOD / "bot_ai_mode_dm.cpp").read_text(encoding="utf-8")
     singleplayer_entity = (GUNMOD / "bot_ai_mode_singleplayer.cpp").read_text(encoding="utf-8")
     for token in (
         "class CGunmodServerBotNPC : public CBasePlayer",
@@ -727,7 +728,6 @@ def main() -> int:
         if name not in lists["server"] or name in lists["client"]:
             failures.append(f"Bot mode source must be server-only: {name}")
 
-    dm_mode = (GUNMOD / "bot_ai_mode_dm.cpp").read_text(encoding="utf-8")
     coop_mode = (GUNMOD / "bot_ai_mode_coop.cpp").read_text(encoding="utf-8")
     singleplayer_mode = (GUNMOD / "bot_ai_mode_singleplayer.cpp").read_text(encoding="utf-8")
     for token in ("gpGlobals->deathmatch != 0",):
