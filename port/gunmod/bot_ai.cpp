@@ -3247,16 +3247,16 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
     const CombatSituation situation = AnalyzeCombatSituation(state.entity, state.enemy);
     CBasePlayerWeapon* best = nullptr;
     float bestScore = -1.0f;
-    float activeScore = player->m_pActiveItem
+    const char* activeClass = player->m_pActiveItem && player->m_pActiveItem->pev &&
+        player->m_pActiveItem->pev->classname
+        ? STRING(player->m_pActiveItem->pev->classname) : "";
+    const bool activeForbidden = !std::strcmp(activeClass, "weapon_gravgun") ||
+        !std::strcmp(activeClass, "weapon_portalgun");
+    float activeScore = player->m_pActiveItem && !activeForbidden
         ? EvaluateWeapon(player->m_pActiveItem, situation) *
             ((!state.superMode && IsPreferredWeapon(state, player->m_pActiveItem))
                 ? (1.45f * state.hobbySkill) : 1.0f)
         : -1.0f;
-    if (player->m_pActiveItem && player->m_pActiveItem->pev &&
-        player->m_pActiveItem->pev->classname &&
-        !std::strcmp(STRING(player->m_pActiveItem->pev->classname), "weapon_portalgun"))
-        activeScore = !state.superMode && state.hobbyWeapon == BOT_HOBBY_PORTALGUN &&
-            situation.targetDistance > 520.0f ? 35.0f : 0.35f;
     if (player->m_pActiveItem && player->m_pActiveItem->pev &&
         FClassnameIs(player->m_pActiveItem->pev, "weapon_gateofbabylon"))
         activeScore = !state.superMode &&
@@ -3281,10 +3281,6 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
         // Controlled randomness gives bots different loadout preferences
         // without making weapon switching completely erratic.
         score *= g_engfuncs.pfnRandomFloat(0.82f, 1.18f);
-        if (candidate->pev && candidate->pev->classname &&
-            !std::strcmp(STRING(candidate->pev->classname), "weapon_portalgun"))
-            score = !state.superMode && state.hobbyWeapon == BOT_HOBBY_PORTALGUN &&
-                situation.targetDistance > 520.0f ? 35.0f : 0.35f;
         if (candidate->pev && FClassnameIs(candidate->pev, "weapon_gateofbabylon") &&
             !state.superMode && state.hobbyWeapon == BOT_HOBBY_GATEOFBABYLON &&
             situation.targetDistance > 220.0f &&
@@ -3701,12 +3697,11 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
     }
 
     // Crowbar is a last-resort melee switch, not a general pursuit weapon.
-    // Use full 3D origin distance so vertical separation is treated the same
-    // as horizontal separation; beyond 100 units normal weapon tactics remain in control.
+    // Crowbar is only a last-resort melee option, never a mid-range combat
+    // choice. Ranged weapons remain in control beyond immediate melee reach.
     const float distance = std::sqrt(
         DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
-    // Crowbar is a close-to-midrange thrown weapon as well as a melee tool.
-    if (distance > 440.0f) {
+    if (distance > 96.0f) {
         if (player->m_pActiveItem == crowbar) {
             player->SwitchToBestWeapon();
             if (player->m_pActiveItem != crowbar) {
@@ -5435,8 +5430,8 @@ void BotSuperCommand() {
                 "weapon_357", "weapon_crossbow", "weapon_rpg", "weapon_gauss",
                 "weapon_ar2", "weapon_tripmine", "weapon_egon",
                 "weapon_hornetgun", "weapon_displacer", "weapon_handgrenade",
-                "weapon_satchel", "weapon_snark", "weapon_gravgun",
-                "weapon_portalgun", "weapon_gateofbabylon", "weapon_big_cock"
+                "weapon_satchel", "weapon_snark", "weapon_gateofbabylon",
+                "weapon_big_cock"
             };
             CBasePlayer* superPlayer = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
             if (superPlayer) {
