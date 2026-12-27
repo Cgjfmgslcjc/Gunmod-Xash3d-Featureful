@@ -157,6 +157,9 @@ for source in bot_ai_mode_dm.cpp bot_ai_mode_coop.cpp bot_ai_mode_singleplayer.c
   [[ -f "port/gunmod/$source" ]] || fail "Bot mode source is missing: $source"
 done
 grep -Fq 'GunmodBot_ModeIsDeathmatch' port/gunmod/bot_ai_mode_dm.cpp || fail "Bot DM base mode implementation is missing"
+grep -Fq 'LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)' port/gunmod/bot_ai_mode_dm.cpp || fail "DM server-owned player entity is missing"
+grep -Fq 'GunmodBot_DMCreateEntity' port/gunmod/bot_ai.cpp || fail "DM server-owned entity creation path is missing"
+grep -Fq 'GunmodBot_DMRunFrame' port/gunmod/bot_ai.cpp || fail "DM server-owned movement path is missing"
 grep -Fq 'if (GunmodBot_ModeIsDeathmatch())' port/gunmod/bot_ai_mode_policy.cpp || fail "Deathmatch precedence is not enforced before ally-mode policy"
 grep -Fq 'GunmodBot_ModeUsesAllyCombat' port/gunmod/bot_ai.cpp || fail "Shared Bot AI is not routed through the isolated mode policy"
 grep -Fq 'LINK_ENTITY_TO_CLASS(monster_gunmod_bot, CGunmodServerBotNPC)' port/gunmod/bot_ai_mode_singleplayer.cpp || fail "Single-player NPC-edict Bot entity is missing"
