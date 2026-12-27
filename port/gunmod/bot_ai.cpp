@@ -5597,6 +5597,8 @@ void GunmodBot_RegisterCommands() {
     CVAR_REGISTER(&gm_bot_debug);
 
     g_engfuncs.pfnAddServerCommand("bot_add", BotAddCommand);
+    // Traditional Half-Life community bot command alias.
+    g_engfuncs.pfnAddServerCommand("addbot", BotAddCommand);
     g_engfuncs.pfnAddServerCommand("bot_super", BotSuperCommand);
     g_engfuncs.pfnAddServerCommand("bot_kick", BotKickCommand);
     g_engfuncs.pfnAddServerCommand("bot_remove", BotKickCommand);
