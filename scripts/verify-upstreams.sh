@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Co-op vote input uses the original console/chat commands.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
