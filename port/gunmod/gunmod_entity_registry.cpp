@@ -469,6 +469,7 @@ bool ParseHex4(const char*& p, unsigned int& value)
 {
     value = 0;
     for (int i = 0; i < 4; ++i) {
+        if (!*p) return false;
         const char c = *p++;
         unsigned int digit = 0;
         if (c >= '0' && c <= '9') digit = static_cast<unsigned int>(c - '0');
@@ -520,7 +521,7 @@ bool ParseJSONString(const char*& p, std::string& out)
             case 'u': {
                 ++p;
                 unsigned int codepoint = 0;
-                if (!ParseHex4(p, codepoint)) return false;
+                if (!ParseHex4(p, codepoint) || codepoint == 0) return false;
                 if (codepoint >= 0xD800 && codepoint <= 0xDBFF) {
                     if (p[0] != '\\' || p[1] != 'u') return false;
                     p += 2;
