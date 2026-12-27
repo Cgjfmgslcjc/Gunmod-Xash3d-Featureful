@@ -22,7 +22,7 @@ bool BotDMIsValidPlayer(edict_t* entity)
 {
     if (!entity || entity->free || !entity->pvPrivateData)
         return false;
-    CBasePlayer* player = CBasePlayer::Instance(&entity->v);
+    CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
     return player && player->IsFullyAlive() && !player->IsObserver();
 }
 
@@ -50,7 +50,7 @@ edict_t* GunmodBot_DMFindEnemy(edict_t* bot, bool superMode)
     if (!bot || bot->free || !gpGlobals || !g_pGameRules)
         return nullptr;
 
-    CBasePlayer* observer = CBasePlayer::Instance(&bot->v);
+    CBasePlayer* observer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!observer)
         return nullptr;
 
@@ -64,7 +64,7 @@ edict_t* GunmodBot_DMFindEnemy(edict_t* bot, bool superMode)
             (candidate->v.flags & FL_NOTARGET))
             continue;
 
-        CBasePlayer* candidatePlayer = CBasePlayer::Instance(&candidate->v);
+        CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
         if (!candidatePlayer)
             continue;
 
