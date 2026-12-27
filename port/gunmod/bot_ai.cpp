@@ -1066,6 +1066,46 @@ bool CreateBot(const char* requestedName) {
         return false;
     }
 
+    // Single-player maps commonly have only one info_player_start. Place the
+    // companion beside the human instead of stacking both player hulls there.
+    if (!g_pGameRules->IsMultiplayer()) {
+        edict_t* human = nullptr;
+        for (int clientIndex = 1; clientIndex <= gpGlobals->maxClients; ++clientIndex) {
+            edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(clientIndex);
+            if (!candidate || candidate == entity || candidate->free ||
+                !candidate->pvPrivateData || (candidate->v.flags & FL_FAKECLIENT))
+                continue;
+            CBasePlayer* humanPlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
+            if (humanPlayer && humanPlayer->IsFullyAlive()) {
+                human = candidate;
+                break;
+            }
+        }
+        if (human) {
+            const float yaw = human->v.angles.y * 0.017453292519943295f;
+            const Vector forward(std::cos(yaw), std::sin(yaw), 0.0f);
+            const Vector right(std::sin(yaw), -std::cos(yaw), 0.0f);
+            const Vector offsets[] = {
+                right * 72.0f, right * -72.0f,
+                forward * -88.0f, forward * 104.0f,
+                right * 112.0f + forward * -48.0f,
+                right * -112.0f + forward * -48.0f
+            };
+            for (unsigned int i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
+                const Vector candidateOrigin = human->v.origin + offsets[i];
+                TraceResult placement;
+                UTIL_TraceHull(candidateOrigin, candidateOrigin, dont_ignore_monsters,
+                    1, entity, &placement);
+                if (placement.fStartSolid || placement.fAllSolid)
+                    continue;
+                SET_ORIGIN(entity, candidateOrigin);
+                entity->v.groundentity = nullptr;
+                entity->v.flags &= ~FL_ONGROUND;
+                break;
+            }
+        }
+    }
+
     if (!g_botPersistentModels[slot][0]) {
         const char* chosenModel = ChooseBotPlayerModel();
         if (chosenModel && chosenModel[0])
