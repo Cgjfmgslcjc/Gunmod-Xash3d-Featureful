@@ -1039,11 +1039,6 @@ bool CreateBot(const char* requestedName) {
         Debug("[Gunmod Bot] Waiting for a human client before creating bots.\n");
         return false;
     }
-    if (CountEngineFakeClients() >= BotQuotaCapacity()) {
-        Print("[Gunmod Bot] No client slot available for another bot; a human slot is reserved.\n");
-        return false;
-    }
-
     int slot = -1;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         if (!IsLiveBotEntity(g_bots[i].entity)) {
@@ -1067,15 +1062,21 @@ bool CreateBot(const char* requestedName) {
     }
     name[sizeof(name) - 1] = '\0';
 
-    edict_t* entity = g_engfuncs.pfnCreateFakeClient(name);
-    if (!entity) {
-        Print("[Gunmod Bot] Engine could not allocate a fake client slot.\n");
+    // Allocate an ordinary server edict with the existing player class.
+    // This deliberately does not call CreateFakeClient/ClientPutInServer and
+    // therefore does not allocate or impersonate an sv_client_t.
+    edict_t* entity = g_engfuncs.pfnCreateNamedEntity
+        ? g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("player")) : nullptr;
+    if (!entity || entity->free) {
+        Print("[Gunmod Bot] Engine could not allocate a server Bot entity.\\n");
+        return false;
+    }
+    if (DispatchSpawn(entity) < 0) {
+        g_engfuncs.pfnRemoveEntity(entity);
+        Print("[Gunmod Bot] Player entity Spawn failed.\\n");
         return false;
     }
 
-    entity->v.flags |= FL_FAKECLIENT;
-    // Keep the selected model independently of userinfo: ClientPutInServer
-    // may replace the model key with the game's default player model.
     if (!g_botPersistentModels[slot][0]) {
         const char* chosenModel = ChooseBotPlayerModel();
         if (chosenModel && chosenModel[0])
@@ -1083,45 +1084,23 @@ bool CreateBot(const char* requestedName) {
     }
     char selectedModel[32] = {};
     std::snprintf(selectedModel, sizeof(selectedModel), "%s", g_botPersistentModels[slot]);
-    char* info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
-    if (info) {
-        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("name"), name);
-        if (selectedModel[0])
-            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("model"), selectedModel);
-        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("topcolor"), const_cast<char*>("0"));
-        g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1, info, const_cast<char*>("bottomcolor"), const_cast<char*>("0"));
+
+    entity->v.netname = ALLOC_STRING(name);
+    // Non-client player edicts are simulated as server step entities. FL_CLIENT
+    // is retained for player classification; FL_MONSTER enables server physics.
+    entity->v.movetype = MOVETYPE_STEP;
+    entity->v.flags |= FL_CLIENT | FL_MONSTER;
+    entity->v.flags &= ~FL_FAKECLIENT;
+    if (selectedModel[0]) {
+        char modelPath[96] = {};
+        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+            selectedModel, selectedModel);
+        SET_MODEL(entity, modelPath);
     }
-
-    char rejectReason[128] = {};
-    if (!ClientConnect(entity, name, "127.0.0.1", rejectReason)) {
-        Print("[Gunmod Bot] ClientConnect rejected bot: ");
-        Print(rejectReason);
-        Print("\n");
-        g_engfuncs.pfnRemoveEntity(entity);
-        return false;
-    }
-
-    ClientPutInServer(entity);
-    entity->v.flags |= FL_FAKECLIENT;
-
-    // ClientPutInServer can silently restore "player". Reapply the exact
-    // model selected before connection, regardless of the current userinfo.
-    info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
-    if (info) {
-        if (selectedModel[0])
-            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
-                info, const_cast<char*>("model"), selectedModel);
-        ClientUserInfoChanged(entity, info);
-    }
-
-    if (!entity->v.netname)
-        entity->v.netname = ALLOC_STRING(name);
 
     CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
     if (!player) {
-        Print("[Gunmod Bot] Fake client initialization did not create a player entity.\n");
-        if (entity->pvPrivateData)
-            ClientDisconnect(entity);
+        Print("[Gunmod Bot] Server player entity initialization failed.\\n");
         g_engfuncs.pfnRemoveEntity(entity);
         return false;
     }
@@ -5254,18 +5233,48 @@ void ThinkBot(BotState& state, float now) {
     if (movementOrder != 1)
         ApplyBotSeparation(state, forwardMove, sideMove, viewAngles);
 
+    const float clampedForward = ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
+    const float clampedSide = ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
-    g_engfuncs.pfnRunPlayerMove(bot, angles,
-        ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
-        ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED),
-        0.0f, buttons, 0, moveMsec);
 
-    // RunPlayerMove executes Featureful's normal player PreThink/PostThink
-    // path. Let that state machine own locomotion, jump, crouch and weapon
-    // activities; forcing PLAYER_IDLE/PLAYER_WALK here interrupts attack,
-    // reload and other one-shot sequences.
-    // Keep authoritative server view and body orientation synchronized after
-    // RunPlayerMove, which may update edict angles as part of movement.
+    if (bot->v.flags & FL_FAKECLIENT) {
+        // Compatibility path for any legacy FakeClient retained across a map
+        // transition. Newly-created Bots use the server-owned path below.
+        if (g_engfuncs.pfnRunPlayerMove)
+            g_engfuncs.pfnRunPlayerMove(bot, angles, clampedForward,
+                clampedSide, 0.0f, buttons, 0, moveMsec);
+    } else {
+        // Drive the normal CBasePlayer item/weapon frame without the engine's
+        // client command pipeline. MOVETYPE_STEP + FL_MONSTER lets the server
+        // physics frame handle gravity, floor contact and vertical velocity.
+        bot->v.v_angle = viewAngles;
+        bot->v.angles.x = 0.0f;
+        bot->v.angles.y = viewAngles.y;
+        bot->v.angles.z = 0.0f;
+        bot->v.button = buttons;
+        player->PreThink();
+
+        if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
+            !(bot->v.flags & FL_DUCKING)) {
+            bot->v.velocity.z = 270.0f;
+            bot->v.flags &= ~FL_ONGROUND;
+        }
+
+        const float yawRadians = viewAngles.y * 0.017453292519943295f;
+        const float forwardX = std::cos(yawRadians);
+        const float forwardY = std::sin(yawRadians);
+        const float moveX = forwardX * clampedForward - forwardY * clampedSide;
+        const float moveY = forwardY * clampedForward + forwardX * clampedSide;
+        const float moveDistance = std::sqrt(moveX * moveX + moveY * moveY) *
+            (static_cast<float>(moveMsec) * 0.001f);
+        if (moveDistance > 0.01f && g_engfuncs.pfnWalkMove) {
+            const float moveYaw = std::atan2(moveY, moveX) * 57.29577951308232f;
+            g_engfuncs.pfnWalkMove(bot, moveYaw, moveDistance, WALKMOVE_NORMAL);
+        }
+        player->PostThink();
+    }
+
+    // Keep authoritative server view and body orientation synchronized.
     bot->v.v_angle = viewAngles;
     bot->v.angles.x = 0.0f;
     bot->v.angles.y = viewAngles.y;
@@ -5699,7 +5708,7 @@ void GunmodBot_CaptureCoopLoadouts() {
 }
 
 void GunmodBot_Think() {
-    if (!gpGlobals || !g_engfuncs.pfnRunPlayerMove)
+    if (!gpGlobals)
         return;
 
     const float now = gpGlobals->time;
