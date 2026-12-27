@@ -4999,13 +4999,16 @@ void ThinkBot(BotState& state, float now) {
         state.weaponTacticSatchelPlaced = false;        state.weaponTacticClass = nullptr;
         // Let native player/game-rule respawn logic run. Do not teleport or
         // rewrite health/inventory from the bot controller.
-        if (bot->v.flags & FL_FAKECLIENT) {
+        if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer ||
+            (bot->v.flags & FL_FAKECLIENT)) {
+            // Preserve the established multiplayer/co-op respawn input path.
+            // Single-player NPCs are the only entities without a client
+            // command stream that use the dedicated native death thinker.
             const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
             if (g_engfuncs.pfnRunPlayerMove)
                 g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
                     respawnButtons, 0, moveMsec);
         } else {
-            // Server-owned NPC-slot Bots have no client command stream.
             bot->v.button = respawnButtons;
             player->PlayerDeathThink();
             bot->v.button = 0;
@@ -5017,9 +5020,12 @@ void ThinkBot(BotState& state, float now) {
     state.nextRespawnPulse = 0.0f;
     state.deathChatSent = false;
 
-    if (justRespawned && !(bot->v.flags & FL_FAKECLIENT)) {
-        // CBasePlayer::Spawn restores normal player movement flags. A
-        // server-owned Bot must return to the step-entity physics path.
+    if (justRespawned &&
+        GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
+        IsServerOwnedNpcBot(bot)) {
+        // Only single-player NPCs need their non-client physics identity
+        // restored after CBasePlayer::Spawn. Multiplayer keeps its original
+        // respawn lifecycle untouched.
         bot->v.movetype = MOVETYPE_STEP;
         bot->v.flags |= FL_CLIENT | FL_MONSTER;
         bot->v.flags &= ~FL_FAKECLIENT;
