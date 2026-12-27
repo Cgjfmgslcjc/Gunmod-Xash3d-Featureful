@@ -14,6 +14,8 @@ on:
       - "scripts/apply-ar2-ammo.py"
       - "scripts/apply-featureful-extension-hook.py"
       - "scripts/apply-featureful-coop-pickups.py"
+      - "scripts/apply-featureful-coop-transition-barrier.py"
+      - "scripts/apply-featureful-coop-chat-vote.py"
       - "scripts/apply-featureful-coop-rules.py"
       - "scripts/apply-featureful-coop-ai.py"
       - "scripts/apply-featureful-coop-autosave.py"
