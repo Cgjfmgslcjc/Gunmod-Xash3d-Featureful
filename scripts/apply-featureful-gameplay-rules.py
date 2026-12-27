@@ -14,11 +14,11 @@ def once(source: str, old: str, new: str, label: str) -> str:
 def patch_game_cpp(source: str) -> str:
     source = once(source,
         'cvar_t allowmonsters\t= { "mp_allowmonsters","0", FCVAR_SERVER };',
-        'cvar_t allowmonsters\t= { "mp_allowmonsters","0", FCVAR_SERVER };\ncvar_t npc_corpse_fade = { "npc_corpse_fade", "1", FCVAR_SERVER };\ncvar_t gunmod_protect_coop_rules = { "gunmod_protect_coop_rules", "1", FCVAR_SERVER };',
+        'cvar_t allowmonsters\t= { "mp_allowmonsters","0", FCVAR_SERVER };\ncvar_t npc_corpse_fade = { "npc_corpse_fade", "1", FCVAR_SERVER };',
         "mp_allowmonsters declaration")
     source = once(source,
         '\tCVAR_REGISTER( &allowmonsters );',
-        '\tCVAR_REGISTER( &allowmonsters );\n\tCVAR_REGISTER( &npc_corpse_fade );\n\tCVAR_REGISTER( &gunmod_protect_coop_rules );',
+        '\tCVAR_REGISTER( &allowmonsters );\n\tCVAR_REGISTER( &npc_corpse_fade );',
         "mp_allowmonsters registration")
     return source
 
@@ -102,17 +102,9 @@ def patch_gamerules(source: str) -> str:
 \tSERVER_EXECUTE();
 
 #ifdef GUNMOD_EXTENSION_BUILD
-\t// Restore the transition snapshot before selecting the game-rules implementation.
+\t// Restore the previous game mode only when a map transition snapshot exists.
 \textern void Gunmod_RestoreTransitionRules();
 \tGunmod_RestoreTransitionRules();
-
-\t// Keep Coop enabled before selecting the game-rules implementation.
-\tif (CVAR_GET_FLOAT("gunmod_protect_coop_rules") != 0.0f)
-\t{
-\t\tgpGlobals->coop = 1;
-\t\tCVAR_SET_STRING("coop", "1");
-\t\tCVAR_SET_STRING("mp_allowmonsters", "1");
-\t}
 #endif
 
 \tif( !gpGlobals->deathmatch"""
@@ -127,16 +119,6 @@ def patch_client(source: str) -> str:
     extern void Gunmod_CompleteTransitionRulesRestore();
     Gunmod_CompleteTransitionRulesRestore();
 
-    if (CVAR_GET_FLOAT("gunmod_protect_coop_rules") != 0.0f)
-    {
-        if (gpGlobals->coop != 1)
-        {
-            gpGlobals->coop = 1;
-            CVAR_SET_STRING("coop", "1");
-        }
-        if (CVAR_GET_FLOAT("mp_allowmonsters") != 1.0f)
-            CVAR_SET_STRING("mp_allowmonsters", "1");
-    }
 #endif
 """
     return once(source, "void StartFrame()\n{", hook,
@@ -158,11 +140,11 @@ def main() -> int:
     originals = [p.read_text(encoding="utf-8-sig") for p in paths]
     updated = [fn(text) for fn, text in zip(transforms, originals)]
     if args.check:
-        print("OK: pre-InstallGameRules and first-StartFrame transition restore hooks can be applied")
+        print("OK: transition-only coop/mp_allowmonsters restore hooks can be applied")
     else:
         for path, text in zip(paths, updated):
             path.write_text(text, encoding="utf-8")
-        print("Applied pre-InstallGameRules and first-StartFrame coop/mp_allowmonsters restore plus npc_corpse_fade rules")
+        print("Applied transition-only coop/mp_allowmonsters restore plus npc_corpse_fade rules")
     return 0
 
 if __name__ == "__main__":
