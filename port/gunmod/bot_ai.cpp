@@ -75,6 +75,16 @@ extern void ClientDisconnect(edict_t* entity);
 extern void ClientUserInfoChanged(edict_t* entity, char* infobuffer);
 extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon);
 
+// A server-owned Bot is still a real CBasePlayer for inventory, damage,
+// weapon and monster-relationship logic, but it must never receive client HUD
+// or network messages. Featureful explicitly defines IsNetClient() for this.
+class CGunmodServerBotPlayer : public CBasePlayer {
+public:
+    virtual BOOL IsNetClient(void) { return FALSE; }
+    virtual void UpdateClientData(void) {}
+};
+LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
+
 namespace GunmodBot {
 namespace {
 const int MAX_GUNMOD_BOTS = 32;
@@ -1042,7 +1052,7 @@ bool CreateBot(const char* requestedName) {
     // This deliberately does not call CreateFakeClient/ClientPutInServer and
     // therefore does not allocate or impersonate an sv_client_t.
     edict_t* entity = g_engfuncs.pfnCreateNamedEntity
-        ? g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("player")) : nullptr;
+        ? g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("gunmod_bot")) : nullptr;
     if (!entity || entity->free) {
         Print("[Gunmod Bot] Engine could not allocate a server Bot entity.\n");
         return false;
@@ -5228,13 +5238,20 @@ void ThinkBot(BotState& state, float now) {
         bot->v.angles.y = viewAngles.y;
         bot->v.angles.z = 0.0f;
         bot->v.button = buttons;
-        player->PreThink();
+        const int changedButtons = player->m_afButtonLast ^ buttons;
+        player->m_afButtonPressed = changedButtons & buttons;
+        player->m_afButtonReleased = changedButtons & (~buttons);
 
         if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
             !(bot->v.flags & FL_DUCKING)) {
             bot->v.velocity.z = 270.0f;
             bot->v.flags &= ~FL_ONGROUND;
         }
+
+        // Do not call CBasePlayer::PreThink/PostThink here: those methods
+        // assume a reserved client sound slot and perform client-only updates.
+        // Run the player weapon frame directly, with the same button edges.
+        player->ItemPreFrame();
 
         const float yawRadians = viewAngles.y * 0.017453292519943295f;
         const float forwardX = std::cos(yawRadians);
@@ -5247,7 +5264,18 @@ void ThinkBot(BotState& state, float now) {
             const float moveYaw = std::atan2(moveY, moveX) * 57.29577951308232f;
             g_engfuncs.pfnWalkMove(bot, moveYaw, moveDistance, WALKMOVE_NORMAL);
         }
-        player->PostThink();
+        player->ItemPostFrame();
+        player->m_afButtonLast = buttons;
+        if (player->IsAlive()) {
+            if (!(bot->v.velocity.x || bot->v.velocity.y))
+                player->SetAnimation(PLAYER_IDLE);
+            else if (bot->v.flags & FL_ONGROUND)
+                player->SetAnimation(PLAYER_WALK);
+            else
+                player->SetAnimation(PLAYER_JUMP);
+            player->StudioFrameAdvance();
+            player->DispatchAnimEvents();
+        }
     }
 
     // Keep authoritative server view and body orientation synchronized.
