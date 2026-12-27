@@ -7,8 +7,10 @@
 #include "gamerules.h"
 #include "gunmod_rules.h"
 extern int gmsgSayText;
-extern bool GunmodBot_IsBotEntity(edict_t* entity);
-extern int GunmodBot_GetBotSlot(edict_t* entity);
+namespace GunmodBot {
+bool GunmodBot_IsBotEntity(edict_t* entity);
+int GunmodBot_GetBotSlot(edict_t* entity);
+}
 #endif
 #include <string.h>
 #include <cstring>
@@ -591,7 +593,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         if (interaction == BotChatInteraction::None)
             continue;
 
-        const int slot = ENTINDEX(bot->edict()) - 1;
+        const int slot = GunmodBot_GetBotSlot(bot->edict());
         if (slot < 0 || slot >= MAX_BOT_CHAT_CLIENTS)
             continue;
 
