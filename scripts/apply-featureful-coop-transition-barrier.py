@@ -19,7 +19,7 @@ void GunmodCoop_CancelTransitionVote();
 void GunmodCoop_CompleteTransitionVote();
 bool GunmodCoop_GetForcedNextMap(char* output, int outputSize);
 bool GunmodCoop_TransitionVoteEnabled();
-namespace GunmodBot { void GunmodBot_CaptureCoopLoadouts(); }
+namespace GunmodBot { void GunmodBot_CaptureCoopLoadouts(); bool GunmodBot_IsBotEntity(edict_t* entity); }
 #endif
 """
 PENDING = """#ifdef GUNMOD_EXTENSION_BUILD
@@ -313,6 +313,9 @@ def transform(src: str) -> str:
     use_new = """void CChangeLevel::UseChangeLevel( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
 #ifdef GUNMOD_EXTENSION_BUILD
+	if( pActivator && pActivator->IsPlayer() &&
+		GunmodBot::GunmodBot_IsBotEntity( pActivator->edict() ) )
+		return;
 \tif( g_pGameRules && g_pGameRules->IsCoOp() )
 \t{
 \t\t// FakeClient Cbots may touch/use map transition entities, but must
@@ -355,6 +358,8 @@ def transform(src: str) -> str:
 \tif( !pOther->IsPlayer() )
 \t\treturn;
 #ifdef GUNMOD_EXTENSION_BUILD
+\tif( GunmodBot::GunmodBot_IsBotEntity( pOther->edict() ) )
+\t\treturn;
 \tif( g_pGameRules && g_pGameRules->IsCoOp() )
 \t{
 \t\t// Cbots are FakeClients. Ignore their trigger touches completely;
