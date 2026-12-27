@@ -631,9 +631,9 @@ void GunmodJumpKit_PostMove(playermove_s* move)
             return;
     }
 
-    // Keep the slide flag across frames. End it only after movement has
-    // released crouch or momentum has fallen to the slide's end threshold.
-    // Airborne frames deliberately retain the slide state.
+    // Keep the slide flag across frames. End it only when crouch is released
+    // or horizontal momentum reaches the end threshold. Airborne frames
+    // deliberately retain the slide state.
     if (move->iuser4 & GUNMOD_JUMPKIT_SLIDING)
     {
         const bool duckHeld = (move->cmd.buttons & IN_DUCK) != 0;
