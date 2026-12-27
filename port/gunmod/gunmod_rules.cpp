@@ -4,6 +4,7 @@
 #include "cbase.h"
 #include "player.h"
 #include "game.h"
+#include "gamerules.h"
 #include "ammoregistry.h"
 #include "gunmod_rules.h"
 #include "weapons.h"
