@@ -82,6 +82,22 @@ class CGunmodServerBotPlayer : public CBasePlayer {
 public:
     bool IsNetClient() override { return false; }
     void UpdateClientData() override {}
+
+    // A server-owned single-player companion is not a network player.
+    // CBasePlayer::TakeDamage/Killed emit MSG_ONE HUD updates and call
+    // GameRules::PlayerKilled; passing an NPC edict to those paths can route
+    // player-death state to the real local client. Keep damage/death on the
+    // monster lifecycle while retaining CBasePlayer's private inventory and
+    // weapon frame implementation for this NPC only.
+    TakeDamageResult TakeDamage(entvars_t* inflictor, entvars_t* attacker,
+        const DamageInfo& damageInfo) override {
+        return CBaseMonster::TakeDamage(inflictor, attacker, damageInfo);
+    }
+
+    KilledResult Killed(entvars_t* inflictor, entvars_t* attacker,
+        int gib) override {
+        return CBaseMonster::Killed(inflictor, attacker, gib);
+    }
 };
 LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
 
