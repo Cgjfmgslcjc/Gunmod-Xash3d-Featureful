@@ -1,3 +1,13 @@
+# Gunmod Bot mode architecture
+
+## Entity lifecycle by mode
+
+- **Deathmatch:** use the legacy server-owned `gunmod_bot` CBasePlayer entity. It has its own health and inventory, does not allocate a FakeClient slot, and runs the server-owned PreThink/WalkMove/PostThink frame.
+- **Co-op:** retain the FakeClient lifecycle for multiplayer participation. The Co-op policy strips Gravity Gun and Portal Gun from inventory, including restored loadouts, and rejects them during selection/pickup.
+- **Single-player:** use the `monster_gunmod_bot` NPC-classified entity. It is based on CBasePlayer only to retain an independent weapon/ammo inventory and health; it reports `IsPlayer() == false`, retains player-aligned classification for NPC relationships, and never enters ClientConnect/ClientPutInServer.
+
+The three modes must not share entity lifecycle or target-selection policy. Only low-level utilities and movement primitives may be reused. Native compilation and source audits do not replace in-game validation of spawning, damage, death/respawn, weapon policy, or map transitions.
+
 # Gunmod Bot Mode Architecture
 
 The three game modes have separate behavior and lifecycle modules. Shared code is
