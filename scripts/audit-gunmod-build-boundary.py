@@ -685,8 +685,6 @@ def main() -> int:
         failures.append("Co-op Bot weapon selection and world pickup must reject Gravity Gun and Portal Gun")
     if "if (GunmodBot_ModeIsCoop())" not in bot_ai[bot_ai.find("bool UpdatePortalAssault("):bot_ai.find("bool UpdatePortalAssault(") + 300]:
         failures.append("Co-op Bot portal-assault controller must remain disabled")
-    if "ClientConnect(" in singleplayer_entity or "ClientPutInServer(" in singleplayer_entity:
-        failures.append("Single-player companion entity must not enter the FakeClient/client-slot lifecycle")
 
     singleplayer_entity = (GUNMOD / "bot_ai_mode_singleplayer.cpp").read_text(encoding="utf-8")
     for token in (
@@ -702,6 +700,8 @@ def main() -> int:
     ):
         if token not in singleplayer_entity:
             failures.append(f"Single-player server-owned Bot lifecycle is missing: {token}")
+    if "ClientConnect(" in singleplayer_entity or "ClientPutInServer(" in singleplayer_entity:
+        failures.append("Single-player companion entity must not enter the FakeClient/client-slot lifecycle")
 
     mode_policy = (ROOT / "port" / "gunmod" / "bot_ai_mode_policy.cpp").read_text(encoding="utf-8")
     for token in (
