@@ -86,6 +86,35 @@ threshold, 0.95-second wallrun hang before descent, and 45-unit maximum descent.
 Wallrun contact and movement behavior remain subject to follow-up fixes and
 in-game testing.
 
+## Client-slot-free server Bot architecture
+
+The current migration branch creates Cbots as ordinary server-owned
+`CBasePlayer` entities using the extension-owned `gunmod_bot` classname.
+They do not call `CreateFakeClient`, `ClientConnect` or
+`ClientPutInServer`, and their quota is no longer limited by
+`gpGlobals->maxClients`. Each Bot still occupies a normal server edict and
+therefore remains subject to the engine edict limit.
+
+`CGunmodServerBotPlayer` keeps the existing player inventory, weapon,
+damage and relationship behavior while reporting `IsNetClient() == FALSE`
+and suppressing client HUD updates. The Bot controller drives horizontal
+movement with server `WalkMove`, uses server step physics for gravity and
+jump velocity, and advances the normal player weapon frame directly. Legacy
+FakeClients retained across an older map transition still have a compatibility
+movement/removal path.
+
+Bot identity and AI state are keyed by Gunmod's logical Bot slot and edict
+serial number, not by client index. Chat interaction uses these logical slots;
+server-owned Bot chat is broadcast with a neutral SayText sender index so the
+client HUD never indexes player-info arrays using an edict index outside the
+client range.
+
+This is an in-progress migration. Custom scoreboard rows, death/score message
+integration, full crouch/ladder/water movement parity, server-side player sound
+registration, and runtime verification remain outstanding. Do not treat this
+branch as a tested release until its Android build and in-game multiplayer
+tests pass.
+
 ## Co-op Cbot spacing and transition equipment
 
 In Co-op, Cbots apply a local separation steering force when they approach
