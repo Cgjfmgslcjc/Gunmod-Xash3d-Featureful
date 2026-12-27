@@ -102,17 +102,11 @@ def patch_gamerules(source: str) -> str:
 \tSERVER_EXECUTE();
 
 #ifdef GUNMOD_EXTENSION_BUILD
-\t// Restore the transition snapshot before selecting the game-rules implementation.
+\t// Restore only the mode snapshot captured before a map transition.
+\t// Never force Coop globally: doing so turns Deathmatch into the Coop
+\t// friendly-fire path and makes player damage get rejected.
 \textern void Gunmod_RestoreTransitionRules();
 \tGunmod_RestoreTransitionRules();
-
-\t// Keep Coop enabled before selecting the game-rules implementation.
-\tif (CVAR_GET_FLOAT("gunmod_protect_coop_rules") != 0.0f)
-\t{
-\t\tgpGlobals->coop = 1;
-\t\tCVAR_SET_STRING("coop", "1");
-\t\tCVAR_SET_STRING("mp_allowmonsters", "1");
-\t}
 #endif
 
 \tif( !gpGlobals->deathmatch"""
@@ -124,19 +118,10 @@ def patch_client(source: str) -> str:
     hook = """void StartFrame()
 {
 #ifdef GUNMOD_EXTENSION_BUILD
+    // Complete the one-shot transition restore. The snapshot preserves Coop
+    // when the previous map was Coop, while leaving Deathmatch as Deathmatch.
     extern void Gunmod_CompleteTransitionRulesRestore();
     Gunmod_CompleteTransitionRulesRestore();
-
-    if (CVAR_GET_FLOAT("gunmod_protect_coop_rules") != 0.0f)
-    {
-        if (gpGlobals->coop != 1)
-        {
-            gpGlobals->coop = 1;
-            CVAR_SET_STRING("coop", "1");
-        }
-        if (CVAR_GET_FLOAT("mp_allowmonsters") != 1.0f)
-            CVAR_SET_STRING("mp_allowmonsters", "1");
-    }
 #endif
 """
     return once(source, "void StartFrame()\n{", hook,
