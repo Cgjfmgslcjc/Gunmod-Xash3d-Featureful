@@ -4,6 +4,8 @@
 #include "player.h"
 #include "gamerules.h"
 
+#include <cmath>
+
 extern globalvars_t* gpGlobals;
 
 namespace GunmodBot {
