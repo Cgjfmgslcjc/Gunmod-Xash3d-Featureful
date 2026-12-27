@@ -52,13 +52,29 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 \t\tpev->rendercolor.z = 255;
 \t}
 #endif
-\tif (solid == SOLID_BSP)
+#ifdef GUNMOD_EXTENSION_BUILD
+\tif( g_pGameRules && g_pGameRules->IsCoOp() )
 \t{
-\t\tpev->solid = solid;
-\t\tpev->movetype = MOVETYPE_PUSH;
+\t\t// Featureful marks a changelevel that points back to the previous map
+\t\t// as SOLID_BSP to suppress it. In Co-op this also prevents Touch from
+\t\t// being registered, breaking valid exits on maps with return routes.
+\t\t// Keep the brush as a trigger so the Co-op barrier can handle it.
+\t\tpev->solid = SOLID_TRIGGER;
+\t\tpev->movetype = MOVETYPE_NONE;
+\t\tif( !( pev->spawnflags & SF_CHANGELEVEL_USEONLY ) )
+\t\t\tSetTouch( &CChangeLevel::TouchChangeLevel );
 \t}
-\tif( !( pev->spawnflags & SF_CHANGELEVEL_USEONLY ) && pev->solid != SOLID_BSP )
-\t\tSetTouch( &CChangeLevel::TouchChangeLevel );"""
+\telse
+#endif
+\t{
+\t\tif (solid == SOLID_BSP)
+\t\t{
+\t\t\tpev->solid = solid;
+\t\t\tpev->movetype = MOVETYPE_PUSH;
+\t\t}
+\t\tif( !( pev->spawnflags & SF_CHANGELEVEL_USEONLY ) && pev->solid != SOLID_BSP )
+\t\t\tSetTouch( &CChangeLevel::TouchChangeLevel );
+\t}"""
 BARRIER = r'''
 #ifdef GUNMOD_EXTENSION_BUILD
 bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
