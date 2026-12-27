@@ -2517,8 +2517,13 @@ void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
         float stairRise = 0.0f;
         float floorDelta = 0.0f;
         TraceForwardAndFloor(bot, viewAngles.y, blocked, safeFloor, &stairRise, &floorDelta);
-        const bool rail = CanVaultRail(bot, viewAngles.y);
-        const bool jumpable = CanKZJump(bot, viewAngles.y);
+        // GoldSrc's normal player movement already steps up ordinary
+        // stairs (up to 18 units). Do not classify a verified tread as a
+        // jump obstacle while following a higher co-op leader.
+        const bool ordinaryStep = safeFloor && stairRise > 0.5f &&
+            stairRise <= 18.0f;
+        const bool rail = !ordinaryStep && CanVaultRail(bot, viewAngles.y);
+        const bool jumpable = !ordinaryStep && CanKZJump(bot, viewAngles.y);
         bool issuedJump = false;
 
         if (now >= state.nextCoopJump && safeFloor &&
@@ -5008,27 +5013,9 @@ void ThinkBot(BotState& state, float now) {
     // Panic reaction is restricted to a fall the route planner misjudged.
     ApplyPanicFall(state, player, now, forwardMove, sideMove, buttons, viewAngles);
 
-    // Only jump when a grounded hull probe confirms a traversable stair step.
-    if ((bot->v.flags & FL_ONGROUND) && forwardMove > 40.0f && !(buttons & IN_JUMP)) {
-        const float yawRadians = viewAngles.y * 0.01745329252f;
-        const float moveX = std::cos(yawRadians) * forwardMove +
-            std::sin(yawRadians) * sideMove;
-        const float moveY = std::sin(yawRadians) * forwardMove -
-            std::cos(yawRadians) * sideMove;
-        if (moveX * moveX + moveY * moveY > 1600.0f) {
-            const float movementYaw = std::atan2(moveY, moveX) * 57.29577951f;
-            bool stairBlocked = false;
-            bool stairFloor = false;
-            float stairRise = 0.0f;
-            TraceForwardAndFloor(bot, movementYaw, stairBlocked, stairFloor, &stairRise);
-            if (!stairBlocked && stairFloor && stairRise > 5.0f &&
-                now >= state.nextObstacleJump) {
-                buttons |= IN_JUMP | IN_DUCK;
-                // Jump-crouch stair lips and release before the next edge.
-                state.nextObstacleJump = now + 0.24f;
-            }
-        }
-    }
+    // Ordinary stairs are traversed by GoldSrc's native 18-unit step
+    // movement. Never inject a jump merely because the next tread is higher;
+    // obstacle-jump decisions above are reserved for actual blocking geometry.
 
     // Explicit chat orders are applied after autonomous planning so their
     // movement intent wins, while independent actions (cease-fire/crouch) stack.
@@ -5109,8 +5096,10 @@ void ThinkBot(BotState& state, float now) {
             const bool targetRising = !(followTarget->v.flags & FL_ONGROUND) &&
                 followTarget->v.velocity.z > 70.0f;
             if (bot->v.flags & FL_ONGROUND) {
-                const bool rail = CanVaultRail(bot, state.yaw);
-                const bool jumpable = CanKZJump(bot, state.yaw);
+                const bool ordinaryStep = safeFloor && stairRise > 0.5f &&
+                    stairRise <= 18.0f;
+                const bool rail = !ordinaryStep && CanVaultRail(bot, state.yaw);
+                const bool jumpable = !ordinaryStep && CanKZJump(bot, state.yaw);
                 if (safeFloor && (targetRising || targetAbove) && (rail || jumpable)) {
                     buttons |= IN_JUMP;
                     if (rail)
@@ -5124,12 +5113,10 @@ void ThinkBot(BotState& state, float now) {
                     buttons |= IN_JUMP;
                     forwardMove = BOT_MOVE_SPEED * 0.68f;
                     blocked = false;
-                } else if (targetAbove && safeFloor &&
-                    (stairRise > 8.0f || floorDelta < -24.0f)) {
-                    // Jump only on discrete stair risers. Continuous ramps are
-                    // traversed by maintaining forward movement without hopping.
-                    if (stairRise > 8.0f)
-                        buttons |= IN_JUMP;
+                } else if (targetAbove && safeFloor) {
+                    // When the route is walkable but the leader is above us,
+                    // keep walking up the stairs/ramp. Only verified rails or
+                    // non-step obstacles may request a jump.
                     forwardMove = std::max(forwardMove, BOT_MOVE_SPEED * 0.78f);
                 }
             }
