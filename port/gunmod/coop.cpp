@@ -844,7 +844,6 @@ void GunmodCoop_CancelTransitionVote()
 }
 void GunmodCoop_CompleteTransitionVote()
 {
-    GunmodCoop_CloseTransitionVoteMenus();
     g_GunmodCoopTransitionVote.active=false;
     memset(g_GunmodCoopTransitionVote.votes,0,sizeof(g_GunmodCoopTransitionVote.votes));
 }
@@ -933,7 +932,6 @@ bool GunmodCoop_OnChatMessage(CBasePlayer* player, const char* message)
     g_GunmodCoopTransitionVote.votes[playerIndex] = vote;
     g_GunmodCoopTransitionVote.voterEdicts[playerIndex] = player->edict();
     g_GunmodCoopTransitionVote.voterSerials[playerIndex] = player->edict()->serialnumber;
-    GunmodCoop_RefreshTransitionVoteMenus();
 
     int humans = 0;
     int yes = 0;
