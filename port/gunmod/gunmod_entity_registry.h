@@ -13,6 +13,8 @@ struct GunmodEntityDefinition
     std::string itemEffect;
     std::string ammoType;
     std::string weaponBase;
+    std::string moveType;
+    std::string solidType;
     int id;
     float health;
     bool hasHealth;
@@ -20,6 +22,10 @@ struct GunmodEntityDefinition
     bool hasPickupHealth;
     float pickupArmor;
     bool hasPickupArmor;
+    float gravity;
+    bool hasGravity;
+    float friction;
+    bool hasFriction;
     int pickupAmmoAmount;
     bool hasPickupAmmoAmount;
     float mins[3];
@@ -31,6 +37,7 @@ struct GunmodEntityDefinition
         : id(0), health(0.0f), hasHealth(false),
           pickupHealth(0.0f), hasPickupHealth(false),
           pickupArmor(0.0f), hasPickupArmor(false),
+          gravity(1.0f), hasGravity(false), friction(1.0f), hasFriction(false),
           pickupAmmoAmount(0), hasPickupAmmoAmount(false),
           hasMins(false), hasMaxs(false)
     {
