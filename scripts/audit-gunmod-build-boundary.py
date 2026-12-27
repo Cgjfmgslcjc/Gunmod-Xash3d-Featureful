@@ -652,8 +652,10 @@ def main() -> int:
     if "bot_chat_interaction.cpp" not in lists["server"] or "bot_chat_interaction.cpp" in lists["client"]:
         failures.append("Bot chat interaction must be compiled into the server DLL only")
 
-    # The Bot runtime must remain server-only. New Bots are ordinary
-    # server-owned CBasePlayer entities and must not allocate client slots.
+    # The Bot runtime is server-only and mode-separated: single-player uses
+    # server-owned NPC-style player edicts; DM and Co-op retain FakeClient
+    # lifecycle so their normal multiplayer spawn and client-frame behavior
+    # cannot be replaced by the single-player implementation.
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in (
         "pfnCreateNamedEntity",
@@ -661,6 +663,11 @@ def main() -> int:
         "DispatchSpawn(entity)",
         "CGunmodServerBotPlayer",
         "bool IsNetClient() override { return false; }",
+        "pfnCreateFakeClient",
+        "ClientConnect(entity, name",
+        "ClientPutInServer(entity)",
+        "if (singlePlayerNpc)",
+        "if (!singlePlayerNpc)",
         "pfnWalkMove(bot",
         "pfnRunPlayerMove",
         "FindEnemy(bot)",
@@ -672,11 +679,9 @@ def main() -> int:
         "bot_resume",
     ):
         if token not in bot_ai:
-            failures.append(f"Server-side Bot AI runtime is missing: {token}")
-    for forbidden in ("pfnCreateFakeClient(name)", "ClientConnect(entity, name",
-                      "ClientPutInServer(entity)"):
-        if forbidden in bot_ai:
-            failures.append(f"Server-owned Bot creation still depends on client slots: {forbidden}")
+            failures.append(f"Mode-separated server Bot AI runtime is missing: {token}")
+    if "const bool singlePlayerNpc = !g_pGameRules->IsMultiplayer();" not in bot_ai:
+        failures.append("Single-player NPC creation is not explicitly isolated from multiplayer")
     if "bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"]:
         failures.append("Bot AI runtime must be compiled into the server DLL only")
     bot_sound_patch = (ROOT / "scripts" / "apply-featureful-server-bot-sound.py").read_text(encoding="utf-8")
