@@ -203,6 +203,7 @@ def main() -> int:
     for classname in ("gm_healthkit", "gm_armor_pickup", "gm_9mm_ammo", "gm_mp5_alias", "gm_generic_scientist", "gm_bouncy_crate"):
         if f"entity {classname}" not in cfg_examples:
             failures.append(f"CFG dynamic entity example is missing: {classname}")
+    json_by_name = {}
     try:
         json_examples = json.loads((GUNMOD / "assets/cfg/gunmod/entities.json").read_text(encoding="utf-8"))
         json_by_name = {item.get("classname"): item for item in json_examples}
