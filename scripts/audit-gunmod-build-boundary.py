@@ -659,12 +659,9 @@ def main() -> int:
         "pfnCreateFakeClient(name)",
         "ClientConnect(entity, name",
         "ClientPutInServer(entity)",
-        "pfnCreateNamedEntity",
-        'ALLOC_STRING("gunmod_bot")',
-        "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
         "IsLiveBotEntity",
-        "RunSinglePlayerNpcBotFrame",
-        "PlayerDeathThink()",
+        "GunmodBot_SinglePlayerCreateEntity",
+        "GunmodBot_SinglePlayerRunFrame",
         "GunmodBot_ModeIsSinglePlayer()",
         "pfnRunPlayerMove",
         "FindEnemy(bot)",
@@ -682,6 +679,21 @@ def main() -> int:
             failures.append(f"Mode-aware Bot foundation is missing: {token}")
     if "bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"]:
         failures.append("Bot AI runtime must be compiled into the server DLL only")
+
+    singleplayer_entity = (GUNMOD / "bot_ai_mode_singleplayer.cpp").read_text(encoding="utf-8")
+    for token in (
+        "class CGunmodServerBotPlayer : public CBasePlayer",
+        "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
+        'ALLOC_STRING("gunmod_bot")',
+        "pfnCreateNamedEntity",
+        "GunmodBot_SinglePlayerCreateEntity",
+        "GunmodBot_SinglePlayerRunFrame",
+        "GunmodBot_SinglePlayerDeathThink",
+        "PlayerDeathThink()",
+        "GunmodBot_SinglePlayerRestoreRespawnState",
+    ):
+        if token not in singleplayer_entity:
+            failures.append(f"Single-player server-owned Bot lifecycle is missing: {token}")
 
     mode_policy = (ROOT / "port" / "gunmod" / "bot_ai_mode_policy.cpp").read_text(encoding="utf-8")
     for token in (
