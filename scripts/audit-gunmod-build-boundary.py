@@ -697,6 +697,8 @@ def main() -> int:
         'ALLOC_STRING("monster_gunmod_bot")',
         "bool IsPlayer() override { return false; }",
         "int Classify() override { return CLASS_PLAYER; }",
+        "pev->flags &= ~FL_CLIENT;",
+        "entity->v.flags &= ~(FL_CLIENT | FL_FAKECLIENT);",
         "pfnCreateNamedEntity",
         "GunmodBot_SinglePlayerCreateEntity",
         "GunmodBot_SinglePlayerRunFrame",
