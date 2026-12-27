@@ -465,6 +465,39 @@ bool CommitDefinitions(const std::vector<GunmodEntityDefinition>& incoming, std:
     return true;
 }
 
+bool ParseHex4(const char*& p, unsigned int& value)
+{
+    value = 0;
+    for (int i = 0; i < 4; ++i) {
+        const char c = *p++;
+        unsigned int digit = 0;
+        if (c >= '0' && c <= '9') digit = static_cast<unsigned int>(c - '0');
+        else if (c >= 'a' && c <= 'f') digit = static_cast<unsigned int>(c - 'a' + 10);
+        else if (c >= 'A' && c <= 'F') digit = static_cast<unsigned int>(c - 'A' + 10);
+        else return false;
+        value = (value << 4) | digit;
+    }
+    return true;
+}
+
+void AppendUTF8(std::string& out, unsigned int codepoint)
+{
+    if (codepoint <= 0x7F) out.push_back(static_cast<char>(codepoint));
+    else if (codepoint <= 0x7FF) {
+        out.push_back(static_cast<char>(0xC0 | (codepoint >> 6)));
+        out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    } else if (codepoint <= 0xFFFF) {
+        out.push_back(static_cast<char>(0xE0 | (codepoint >> 12)));
+        out.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    } else {
+        out.push_back(static_cast<char>(0xF0 | (codepoint >> 18)));
+        out.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+        out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    }
+}
+
 bool ParseJSONString(const char*& p, std::string& out)
 {
     if (*p != '"') return false;
@@ -484,7 +517,23 @@ bool ParseJSONString(const char*& p, std::string& out)
             case 'n': out.push_back('\n'); break;
             case 'r': out.push_back('\r'); break;
             case 't': out.push_back('\t'); break;
-            default: return false; // Unicode escapes are not accepted by this first flat parser.
+            case 'u': {
+                ++p;
+                unsigned int codepoint = 0;
+                if (!ParseHex4(p, codepoint)) return false;
+                if (codepoint >= 0xD800 && codepoint <= 0xDBFF) {
+                    if (p[0] != '\\' || p[1] != 'u') return false;
+                    p += 2;
+                    unsigned int low = 0;
+                    if (!ParseHex4(p, low) || low < 0xDC00 || low > 0xDFFF) return false;
+                    codepoint = 0x10000 + ((codepoint - 0xD800) << 10) + (low - 0xDC00);
+                } else if (codepoint >= 0xDC00 && codepoint <= 0xDFFF) {
+                    return false;
+                }
+                AppendUTF8(out, codepoint);
+                continue;
+            }
+            default: return false;
             }
             ++p;
         } else {
