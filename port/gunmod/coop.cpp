@@ -91,7 +91,11 @@ void GunmodCoopRememberWeapon(const char* classname)
 
 bool GunmodCoopCanShare()
 {
-    return g_pGameRules && g_pGameRules->IsCoOp();
+    // Deathmatch always wins over a stale coop cvar/rules flag. This single
+    // gate protects every Co-op subsystem (sharing, transitions, observers,
+    // collision helpers and map-local state) from running in DM.
+    return gpGlobals && !gpGlobals->deathmatch &&
+        g_pGameRules && g_pGameRules->IsCoOp();
 }
 
 template <typename GivePickup>
