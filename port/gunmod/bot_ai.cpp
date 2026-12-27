@@ -5531,6 +5531,14 @@ void BotStatusCommand() {
 }
 } // namespace
 
+bool GunmodBot_IsBotEntity(edict_t* entity) {
+    return IsLiveBotEntity(entity);
+}
+
+int GunmodBot_GetBotSlot(edict_t* entity) {
+    return BotSlot(entity);
+}
+
 bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
     if (!sender || sender->free || !message || !message[0] || !gpGlobals)
         return false;
