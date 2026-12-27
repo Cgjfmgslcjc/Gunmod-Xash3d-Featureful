@@ -22,6 +22,7 @@ bool GunmodBot_ModeIsSinglePlayer();
 edict_t* GunmodBot_DMFindEnemy(edict_t* bot, bool superMode);
 edict_t* GunmodBot_CoopFindEnemy(edict_t* bot, bool superMode);
 edict_t* GunmodBot_SinglePlayerFindEnemy(edict_t* bot, bool superMode);
+bool GunmodBot_CoopAllowsWeapon(const char* classname);
 }
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
@@ -3344,7 +3345,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
         player->m_pActiveItem->pev->classname
         ? STRING(player->m_pActiveItem->pev->classname) : "";
     const bool activeForbidden = !std::strcmp(activeClass, "weapon_gravgun") ||
-        !std::strcmp(activeClass, "weapon_portalgun");
+        !std::strcmp(activeClass, "weapon_portalgun") ||
+        (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(activeClass));
     float activeScore = player->m_pActiveItem && !activeForbidden
         ? EvaluateWeapon(player->m_pActiveItem, situation) *
             ((!state.superMode && IsPreferredWeapon(state, player->m_pActiveItem))
@@ -3366,7 +3368,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
         const char* candidateClass = candidate->pev && candidate->pev->classname
             ? STRING(candidate->pev->classname) : "";
         if (!std::strcmp(candidateClass, "weapon_gravgun") ||
-            !std::strcmp(candidateClass, "weapon_portalgun"))
+            !std::strcmp(candidateClass, "weapon_portalgun") ||
+            (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(candidateClass)))
             continue;
         float score = EvaluateWeapon(candidate, situation) *
             ((!state.superMode && IsPreferredWeapon(state, candidate))
@@ -3400,7 +3403,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
             continue;
         const char* worldClass = STRING(worldWeapon->pev->classname);
         if (!std::strcmp(worldClass, "weapon_gravgun") ||
-            !std::strcmp(worldClass, "weapon_portalgun"))
+            !std::strcmp(worldClass, "weapon_portalgun") ||
+            (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(worldClass)))
             continue;
         // Every bot may collect useful weapons. A matching specialty only
         // adds a preference bonus; it never blocks other weapon pickups.
@@ -3983,6 +3987,9 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
                          float& forwardMove, float& sideMove,
                          unsigned short& buttons, Vector& viewAngles)
 {
+    if (GunmodBot_ModeIsCoop())
+        return false;
+
     edict_t* bot = state.entity;
     edict_t* enemy = state.enemy;
     if (!bot || !player || !enemy || enemy->free ||
@@ -5182,6 +5189,11 @@ void ThinkBot(BotState& state, float now) {
                 DistanceSquared(bot->v.origin, state.enemy->v.origin));
             UpdateWeaponTactics(state, player, now, targetDistance, buttons, forwardMove);
         }
+    }
+    if (GunmodBot_ModeIsCoop() && player->m_pActiveItem &&
+        player->m_pActiveItem->pev && player->m_pActiveItem->pev->classname &&
+        !GunmodBot_CoopAllowsWeapon(STRING(player->m_pActiveItem->pev->classname))) {
+        buttons &= static_cast<unsigned short>(~(IN_ATTACK | IN_ATTACK2));
     }
 
     // Threat response overrides combat, pickup pursuit, elevator approach,
