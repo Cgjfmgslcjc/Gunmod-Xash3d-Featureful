@@ -779,30 +779,6 @@ int CountHumanClients() {
     return count;
 }
 
-int CountEngineFakeClients() {
-    if (!gpGlobals || !g_engfuncs.pfnPEntityOfEntIndex)
-        return 0;
-
-    int count = 0;
-    for (int i = 1; i <= gpGlobals->maxClients; ++i) {
-        edict_t* entity = g_engfuncs.pfnPEntityOfEntIndex(i);
-        if (IsLiveFakeClient(entity))
-            ++count;
-    }
-    return count;
-}
-
-// Keep one client slot free for a human joining after the host. A requested
-// quota may be higher than the server can physically host alongside players.
-int BotQuotaCapacity() {
-    if (!gpGlobals || gpGlobals->maxClients <= 0)
-        return 0;
-    const int humans = CountHumanClients();
-    if (humans <= 0)
-        return 0; // Never let bots occupy the slots before the first player joins.
-    return ClampInt(gpGlobals->maxClients - humans - 1, 0, MAX_GUNMOD_BOTS);
-}
-
 int CountBots() {
     int count = 0;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
@@ -1068,12 +1044,12 @@ bool CreateBot(const char* requestedName) {
     edict_t* entity = g_engfuncs.pfnCreateNamedEntity
         ? g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("player")) : nullptr;
     if (!entity || entity->free) {
-        Print("[Gunmod Bot] Engine could not allocate a server Bot entity.\\n");
+        Print("[Gunmod Bot] Engine could not allocate a server Bot entity.\n");
         return false;
     }
     if (DispatchSpawn(entity) < 0) {
         g_engfuncs.pfnRemoveEntity(entity);
-        Print("[Gunmod Bot] Player entity Spawn failed.\\n");
+        Print("[Gunmod Bot] Player entity Spawn failed.\n");
         return false;
     }
 
@@ -1100,7 +1076,7 @@ bool CreateBot(const char* requestedName) {
 
     CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
     if (!player) {
-        Print("[Gunmod Bot] Server player entity initialization failed.\\n");
+        Print("[Gunmod Bot] Server player entity initialization failed.\n");
         g_engfuncs.pfnRemoveEntity(entity);
         return false;
     }
@@ -5811,16 +5787,15 @@ void GunmodBot_Think() {
     // must not be allocated until the first human has finished connecting.
     // Keep one additional slot open so a full bot quota cannot lock out the
     // next human who joins the room.
-    const int quota = humanClients > 0
-        ? std::min(requestedQuota, BotQuotaCapacity())
-        : CountBots();
+    // Server-owned Bots consume ordinary edicts, not player client slots.
+    // Keep the existing first-human gate, but do not cap quota by maxClients.
+    const int quota = requestedQuota;
     if (humanClients <= 0 && requestedQuota > 0) {
         g_nextBotQuotaRetry = now + 0.5f;
     } else if (now >= g_nextBotQuotaRetry) {
         while (CountBots() < quota) {
             if (!CreateBot(nullptr)) {
-                // Avoid retrying every frame when the server has no free
-                // client slots or the game mode is not ready.
+                // Retry later if the edict pool or game mode is not ready.
                 g_nextBotQuotaRetry = now + 2.0f;
                 break;
             }
