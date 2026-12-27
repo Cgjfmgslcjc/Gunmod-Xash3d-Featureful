@@ -11,6 +11,7 @@ on:
       - rewrite/gunmod-runtime-layer
       - integrate/jumpkit-into-main
       - fix/server-authoritative-hud-colorful
+      - feature/singleplayer-npc-bots
       - feature/dynamic-entity-formats
     paths:
       - 'port/gunmod/**'
