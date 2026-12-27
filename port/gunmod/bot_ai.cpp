@@ -621,7 +621,7 @@ void ApplyBotSeparation(BotState& state, float& forwardMove,
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         const edict_t* other = g_bots[i].entity;
         if (!other || other == state.entity || other->free ||
-            !other->pvPrivateData || !(other->v.flags & FL_FAKECLIENT) ||
+            !IsLiveBotEntity(other) ||
             other->v.deadflag != DEAD_NO || other->v.health <= 0.0f ||
             std::fabs(other->v.origin.z - state.entity->v.origin.z) > 64.0f)
             continue;
@@ -753,6 +753,14 @@ bool IsLiveFakeClient(const edict_t* entity) {
         (entity->v.flags & FL_FAKECLIENT) != 0;
 }
 
+// A live Bot is identified by Gunmod's own entity registry, not by the
+// engine's FakeClient flag. This allows server-owned Bot edicts to share
+// the AI state manager without consuming an engine client slot.
+bool IsLiveBotEntity(const edict_t* entity) {
+    return entity && !entity->free && entity->pvPrivateData &&
+        BotSlot(const_cast<edict_t*>(entity)) >= 0;
+}
+
 int CountHumanClients() {
     if (!gpGlobals || !g_engfuncs.pfnPEntityOfEntIndex)
         return 0;
@@ -795,7 +803,7 @@ int BotQuotaCapacity() {
 int CountBots() {
     int count = 0;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
-        if (IsLiveFakeClient(g_bots[i].entity))
+        if (IsLiveBotEntity(g_bots[i].entity))
             ++count;
     }
     return count;
@@ -948,7 +956,7 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
 
 bool IsTrackedBot(edict_t* entity) {
     const int slot = BotSlot(entity);
-    return slot >= 0 && g_bots[slot].entity == entity;
+    return slot >= 0 && IsLiveBotEntity(entity) && g_bots[slot].entity == entity;
 }
 
 void RemoveBotAt(int slot) {
@@ -956,12 +964,23 @@ void RemoveBotAt(int slot) {
         return;
 
     edict_t* entity = g_bots[slot].entity;
-    if (!IsLiveFakeClient(entity)) {
+    if (!IsLiveBotEntity(entity)) {
         // Client edicts are reused across map transitions. Never neutralize or
         // kick a human if an old bot state now points at a reused player slot.
         g_bots[slot] = BotState();
         g_botPersistentNames[slot][0] = '\0';
         g_botPersistentModels[slot][0] = '\0';
+        return;
+    }
+
+    // A server-owned Bot has no sv_client_t to disconnect. Remove its
+    // ordinary server edict directly; FakeClients still use the kick path.
+    if (!(entity->v.flags & FL_FAKECLIENT)) {
+        g_bots[slot] = BotState();
+        g_botPersistentNames[slot][0] = '\0';
+        g_botPersistentModels[slot][0] = '\0';
+        if (g_engfuncs.pfnRemoveEntity)
+            g_engfuncs.pfnRemoveEntity(entity);
         return;
     }
 
@@ -4816,8 +4835,8 @@ bool UpdateNearbyLadderTraversal(BotState& state, float now,
 
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
-    if (!IsLiveFakeClient(bot)) {
-        // Do not run player movement on a human edict reused after a map change.
+    if (!IsLiveBotEntity(bot)) {
+        // Do not run AI on an entity no longer owned by this Bot slot.
         state = BotState();
         return;
     }
@@ -5485,7 +5504,7 @@ void BotStatusCommand() {
     char message[160];
     int superCount = 0;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
-        if (IsLiveFakeClient(g_bots[i].entity) && g_bots[i].superMode)
+        if (IsLiveBotEntity(g_bots[i].entity) && g_bots[i].superMode)
             ++superCount;
     std::snprintf(message, sizeof(message), "[Gunmod Bot] active=%d quota=%d skill=%d super_bots=%d paused=%s\n",
         CountBots(), static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")),
@@ -5589,8 +5608,7 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         BotState& state = g_bots[i];
         edict_t* bot = state.entity;
-        if (!bot || bot->free || !bot->pvPrivateData ||
-            !(bot->v.flags & FL_FAKECLIENT))
+        if (!IsLiveBotEntity(bot))
             continue;
 
         bool selected = allBots;
@@ -5669,7 +5687,7 @@ void GunmodBot_CaptureCoopLoadouts() {
         return;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         edict_t* bot = g_bots[i].entity;
-        if (!IsLiveFakeClient(bot) || !bot->pvPrivateData)
+        if (!IsLiveBotEntity(bot))
             continue;
         CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
         CaptureBotLoadout(i, player);
@@ -5698,7 +5716,7 @@ void GunmodBot_Think() {
         // Restore retained bots here, while CreateBot handles recreated slots.
         for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
             edict_t* bot = g_bots[i].entity;
-            if (IsLiveFakeClient(bot) && bot->pvPrivateData) {
+            if (IsLiveBotEntity(bot)) {
                 CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
                 RestoreBotLoadout(i, player);
             }
@@ -5713,7 +5731,7 @@ void GunmodBot_Think() {
     if (g_lastGlobalTime >= 0.0f && now < g_lastGlobalTime) {
         g_nextBotQuotaRetry = now;
         for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
-            if (!IsLiveFakeClient(g_bots[i].entity)) {
+            if (!IsLiveBotEntity(g_bots[i].entity)) {
                 g_bots[i] = BotState();
                 continue;
             }
@@ -5809,7 +5827,7 @@ void GunmodBot_Think() {
 
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         BotState& state = g_bots[i];
-        if (!IsLiveFakeClient(state.entity)) {
+        if (!IsLiveBotEntity(state.entity)) {
             state = BotState();
             continue;
         }
