@@ -734,11 +734,18 @@ float DistanceSquared(const Vector& a, const Vector& b) {
     return x*x + y*y + z*z;
 }
 
+// BotState slots are logical Gunmod identities, not engine client slots.
+// Keep this lookup independent of ENTINDEX()/pfnIndexOfEdict so the AI state
+// manager can later own ordinary server edicts that are not FakeClients.
 int BotSlot(edict_t* entity) {
-    if (!entity || !g_engfuncs.pfnIndexOfEdict)
+    if (!entity)
         return -1;
-    const int slot = g_engfuncs.pfnIndexOfEdict(entity) - 1;
-    return slot >= 0 && slot < MAX_GUNMOD_BOTS ? slot : -1;
+
+    for (int slot = 0; slot < MAX_GUNMOD_BOTS; ++slot) {
+        if (g_bots[slot].entity == entity)
+            return slot;
+    }
+    return -1;
 }
 
 bool IsLiveFakeClient(const edict_t* entity) {
