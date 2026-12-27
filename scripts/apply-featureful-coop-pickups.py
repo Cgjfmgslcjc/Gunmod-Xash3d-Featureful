@@ -54,7 +54,7 @@ for original, replacement in hooks:
 # Story Co-op starts without an HEV suit or the multiplayer default pistol,
 # crowbar and ammunition. Map-authored game_player_equip entities still run.
 coop_default_loadout = """#ifdef GUNMOD_EXTENSION_BUILD
-	if (IsCoOp() && !IsDeathmatch())
+	if (IsCoOp() && !gpGlobals->deathmatch)
 	{
 		addDefault = false;
 	}
@@ -106,9 +106,9 @@ if client_command_replacement not in source:
     source = source.replace(client_command_original, client_command_replacement, 1)
 
 
-spawn_restore_original = """\tif (IsCoOp() && !IsDeathmatch() && keepinventory.value && RestorePlayerState(pPlayer))
+spawn_restore_original = """\tif (IsCoOp() && !gpGlobals->deathmatch && keepinventory.value && RestorePlayerState(pPlayer))
 \t\treturn;"""
-spawn_restore_replacement = """\tif (IsCoOp() && !IsDeathmatch() && keepinventory.value && RestorePlayerState(pPlayer))
+spawn_restore_replacement = """\tif (IsCoOp() && !gpGlobals->deathmatch && keepinventory.value && RestorePlayerState(pPlayer))
 \t{
 #ifdef GUNMOD_EXTENSION_BUILD
 \t\tGunmodCoop_OnPlayerSpawn(pPlayer);
