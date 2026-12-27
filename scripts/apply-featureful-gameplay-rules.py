@@ -83,7 +83,7 @@ void Gunmod_CompleteTransitionRulesRestore()
                   "transition restore function insertion")
     before_signature = "void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)\n{"
     before_state = """#ifdef GUNMOD_EXTENSION_BUILD
-    g_bGunmodTransitionCoop = gpGlobals->coop != 0;
+    g_bGunmodTransitionCoop = !gpGlobals->deathmatch && gpGlobals->coop != 0;
     g_bGunmodTransitionAllowMonsters = allowmonsters.value != 0.0f;
     g_bGunmodTransitionRulesPending = true;
 #endif
