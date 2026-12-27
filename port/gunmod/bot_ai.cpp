@@ -1214,6 +1214,11 @@ bool CreateBot(const char* requestedName) {
         }
     }
 
+    // Strip any utility weapon inherited from the map/player spawn before
+    // choosing the first visible weapon. The post-restore pass below covers
+    // stale Co-op snapshots as well.
+    if (GunmodBot_ModeIsCoop())
+        GunmodBot_CoopStripForbiddenWeapons(player);
     player->SwitchToBestWeapon();
     ResetState(g_bots[slot], entity);
     AssignBotHobby(g_bots[slot], player);
