@@ -61,8 +61,9 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 \t\t// Keep the brush as a trigger so the Co-op barrier can handle it.
 \t\tpev->solid = SOLID_TRIGGER;
 \t\tpev->movetype = MOVETYPE_NONE;
-\t\tif( !( pev->spawnflags & SF_CHANGELEVEL_USEONLY ) )
-\t\t\tSetTouch( &CChangeLevel::TouchChangeLevel );
+\t\t// In Co-op every changelevel brush must remain touch-activatable.
+\t\t// Some maps mark exits USEONLY but provide no usable target/button path.
+\t\tSetTouch( &CChangeLevel::TouchChangeLevel );
 \t}
 \telse
 #endif
