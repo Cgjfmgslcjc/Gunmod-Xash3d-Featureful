@@ -15,7 +15,7 @@ EXPECTED = {
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
-        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai_mode_policy.cpp", "bot_ai.cpp",
+        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai_mode_dm.cpp", "bot_ai_mode_coop.cpp", "bot_ai_mode_singleplayer.cpp", "bot_ai_mode_policy.cpp", "bot_ai.cpp",
     },
     "client": {"gunmod_client_weapons.cpp"},
 }
@@ -691,6 +691,20 @@ def main() -> int:
             failures.append(f"Isolated Bot mode policy is missing: {token}")
     if "bot_ai_mode_policy.cpp" not in lists["server"] or "bot_ai_mode_policy.cpp" in lists["client"]:
         failures.append("Bot mode policy must be compiled into the server DLL only")
+    for name in ("bot_ai_mode_dm.cpp", "bot_ai_mode_coop.cpp", "bot_ai_mode_singleplayer.cpp", "bot_ai_mode_policy.cpp"):
+        if name not in lists["server"] or name in lists["client"]:
+            failures.append(f"Bot mode source must be server-only: {name}")
+
+    dm_mode = (GUNMOD / "bot_ai_mode_dm.cpp").read_text(encoding="utf-8")
+    coop_mode = (GUNMOD / "bot_ai_mode_coop.cpp").read_text(encoding="utf-8")
+    singleplayer_mode = (GUNMOD / "bot_ai_mode_singleplayer.cpp").read_text(encoding="utf-8")
+    for token in ("gpGlobals->deathmatch != 0",):
+        if token not in dm_mode:
+            failures.append(f"DM base mode check is missing: {token}")
+    if "gpGlobals->deathmatch == 0" not in coop_mode or "IsCoOp()" not in coop_mode:
+        failures.append("Co-op AI overlay must be explicitly isolated from Deathmatch")
+    if "gpGlobals->deathmatch == 0" not in singleplayer_mode or "!g_pGameRules->IsMultiplayer()" not in singleplayer_mode:
+        failures.append("Single-player AI overlay must be explicitly isolated from multiplayer")
     if "apply-featureful-server-bot-sound.py" in build_script or "apply-featureful-server-bot-player.py" in build_script:
         failures.append("Server-owned Bot-only Featureful hooks must not be applied to the restored FakeClient foundation")
     bot_ai_patch = (ROOT / "scripts" / "apply-featureful-bot-ai.py").read_text(encoding="utf-8")
