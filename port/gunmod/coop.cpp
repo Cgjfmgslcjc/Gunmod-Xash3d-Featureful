@@ -806,28 +806,129 @@ void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
 // Map-local checkpoints are deliberately separate from Featureful's
 // keepinventory transition save/restore system.
 bool GunmodCoop_IsHumanClient(CBasePlayer*p){return GunmodCoopIsHuman(p);}
+
+namespace {
+int g_iGunmodCoopShowMenuMessage = 0;
+
+void GunmodCoop_CountTransitionVotes(int& humans, int& yes, int& no)
+{
+    humans = yes = no = 0;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* voter = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!GunmodCoopIsHuman(voter)) continue;
+        ++humans;
+        if (g_GunmodCoopTransitionVote.voterEdicts[i] != voter->edict() ||
+            g_GunmodCoopTransitionVote.voterSerials[i] != voter->edict()->serialnumber)
+            continue;
+        if (g_GunmodCoopTransitionVote.votes[i] > 0) ++yes;
+        else if (g_GunmodCoopTransitionVote.votes[i] < 0) ++no;
+    }
+}
+
+void GunmodCoop_SendTransitionVoteMenu(CBasePlayer* player)
+{
+    if (!player || !player->pev || !GunmodCoopIsHuman(player) ||
+        !g_GunmodCoopTransitionVote.active)
+        return;
+
+    if (!g_iGunmodCoopShowMenuMessage)
+        g_iGunmodCoopShowMenuMessage = g_engfuncs.pfnRegUserMsg("ShowMenu", -1);
+    if (!g_iGunmodCoopShowMenuMessage)
+        return;
+
+    int humans = 0, yes = 0, no = 0;
+    GunmodCoop_CountTransitionVotes(humans, yes, no);
+    const int remaining = MAX(0, (int)(g_GunmodCoopTransitionVote.deadline - gpGlobals->time + 0.99f));
+    const int index = GunmodCoopPlayerIndex(player);
+    const int currentVote = index > 0 ? g_GunmodCoopTransitionVote.votes[index] : 0;
+    const char* choice = currentVote > 0 ? "你目前选择：赞成" :
+        (currentVote < 0 ? "你目前选择：反对" : "你尚未投票");
+    char menu[512];
+    snprintf(menu, sizeof(menu),
+        "\\y下一关投票\\w\n目标地图：%s\n剩余时间：%d 秒\n\n赞成：%d   反对：%d   未投票：%d\n\n%s\n\n\\r1. 赞成\n\\r2. 反对\n\\r0. 关闭菜单\n",
+        g_GunmodCoopTransitionVote.mapName, remaining, yes, no,
+        MAX(0, humans - yes - no), choice);
+
+    MESSAGE_BEGIN(MSG_ONE, g_iGunmodCoopShowMenuMessage, NULL, player->edict());
+        WRITE_SHORT((1 << 0) | (1 << 1) | (1 << 9));
+        WRITE_CHAR(remaining > 0 ? remaining : 1);
+        WRITE_BYTE(0);
+        WRITE_STRING(menu);
+    MESSAGE_END();
+}
+
+void GunmodCoop_RefreshTransitionVoteMenus()
+{
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (GunmodCoopIsHuman(player))
+            GunmodCoop_SendTransitionVoteMenu(player);
+    }
+}
+
+void GunmodCoop_CloseTransitionVoteMenus()
+{
+    if (!g_iGunmodCoopShowMenuMessage)
+        g_iGunmodCoopShowMenuMessage = g_engfuncs.pfnRegUserMsg("ShowMenu", -1);
+    if (!g_iGunmodCoopShowMenuMessage) return;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!GunmodCoopIsHuman(player)) continue;
+        MESSAGE_BEGIN(MSG_ONE, g_iGunmodCoopShowMenuMessage, NULL, player->edict());
+            WRITE_SHORT(0);
+            WRITE_CHAR(0);
+            WRITE_BYTE(0);
+            WRITE_STRING("");
+        MESSAGE_END();
+    }
+}
+}
+
 void GunmodCoop_StartTransitionVote(const char*map)
 {
     if(!GunmodCoopCanShare()||!map||!map[0]||g_GunmodCoopTransitionVote.active)return;
-    g_GunmodCoopTransitionVote={};g_GunmodCoopTransitionVote.active=true;g_GunmodCoopTransitionVote.deadline=gpGlobals->time+20.0f;
+    g_GunmodCoopTransitionVote={};
+    g_GunmodCoopTransitionVote.active=true;
+    g_GunmodCoopTransitionVote.deadline=gpGlobals->time+20.0f;
     strncpy(g_GunmodCoopTransitionVote.mapName,map,sizeof(g_GunmodCoopTransitionVote.mapName)-1);
-    for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(GunmodCoopIsHuman(p))
-        ClientPrint(p->pev,HUD_PRINTTALK,UTIL_VarArgs("下一关投票：%s。输入 coop_vote yes 或 coop_vote no（20秒）。\n",g_GunmodCoopTransitionVote.mapName));}
+    for(int i=1;i<=gpGlobals->maxClients;++i)
+    {
+        CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if(GunmodCoopIsHuman(p))
+            ClientPrint(p->pev,HUD_PRINTTALK,UTIL_VarArgs("正在投票决定是否前往下一关：%s。请在屏幕菜单中选择。\n",g_GunmodCoopTransitionVote.mapName));
+    }
+    GunmodCoop_RefreshTransitionVoteMenus();
 }
 bool GunmodCoop_TransitionVoteActive(){return g_GunmodCoopTransitionVote.active;}
 bool GunmodCoop_TransitionVotePassed()
 {
-    if(!g_GunmodCoopTransitionVote.active||!gpGlobals)return false;int humans=0,yes=0;
-    for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(!GunmodCoopIsHuman(p))continue;++humans;if(g_GunmodCoopTransitionVote.votes[i]>0&&g_GunmodCoopTransitionVote.voterEdicts[i]==p->edict()&&g_GunmodCoopTransitionVote.voterSerials[i]==p->edict()->serialnumber)++yes;}
+    if(!g_GunmodCoopTransitionVote.active||!gpGlobals)return false;
+    int humans = 0, yes = 0, no = 0;
+    GunmodCoop_CountTransitionVotes(humans, yes, no);
     return humans>0&&yes>=(humans*3+4)/5;
 }
 bool GunmodCoop_TransitionVoteExpired(){return g_GunmodCoopTransitionVote.active&&gpGlobals&&gpGlobals->time>=g_GunmodCoopTransitionVote.deadline;}
 void GunmodCoop_CancelTransitionVote()
 {
-    g_GunmodCoopTransitionVote.active=false;memset(g_GunmodCoopTransitionVote.votes,0,sizeof(g_GunmodCoopTransitionVote.votes));
-    for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(p&&GunmodCoop_IsTransitionObserver(p))GunmodCoop_EndTransitionObserver(p);}
+    GunmodCoop_CloseTransitionVoteMenus();
+    for(int i=1;i<=gpGlobals->maxClients;++i)
+    {
+        CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if(p&&GunmodCoop_IsTransitionObserver(p))
+            GunmodCoop_EndTransitionObserver(p);
+    }
+    g_GunmodCoopTransitionVote.active=false;
+    memset(g_GunmodCoopTransitionVote.votes,0,sizeof(g_GunmodCoopTransitionVote.votes));
 }
-void GunmodCoop_CompleteTransitionVote(){g_GunmodCoopTransitionVote.active=false;memset(g_GunmodCoopTransitionVote.votes,0,sizeof(g_GunmodCoopTransitionVote.votes));}
+void GunmodCoop_CompleteTransitionVote()
+{
+    GunmodCoop_CloseTransitionVoteMenus();
+    g_GunmodCoopTransitionVote.active=false;
+    memset(g_GunmodCoopTransitionVote.votes,0,sizeof(g_GunmodCoopTransitionVote.votes));
+}
 bool GunmodCoop_GetForcedNextMap(char*out,int size)
 {
     if(!out||size<=1||!g_szGunmodCoopForcedNextMap[0])return false;
