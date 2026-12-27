@@ -132,6 +132,7 @@ struct GunmodCoopTransitionObserverState
     edict_t* playerEdict;
     int serialNumber;
     Vector origin;
+    float enteredAt;
     Vector viewOffset;
     int solid;
     int takeDamage;
@@ -191,6 +192,7 @@ void GunmodCoop_BeginTransitionObserver(CBasePlayer* player)
     state.playerEdict = player->edict();
     state.serialNumber = player->edict()->serialnumber;
     state.origin = player->pev->origin;
+    state.enteredAt = gpGlobals ? gpGlobals->time : 0.0f;
     state.viewOffset = player->pev->view_ofs;
     state.solid = player->pev->solid;
     state.takeDamage = player->pev->takedamage;
@@ -315,17 +317,41 @@ void GunmodCoop_CaptureTransitionPositions(const char* landmarkName)
     memset(g_GunmodCoopTransitionPositions, 0, sizeof(g_GunmodCoopTransitionPositions));
     strncpy(g_szGunmodCoopTransitionLandmark, landmarkName, sizeof(g_szGunmodCoopTransitionLandmark) - 1);
     const Vector landmarkOrigin = landmark->v.origin;
+
+    // The first human to reach the exit determines the shared destination
+    // position. Keep the offset relative to the paired landmark so it maps
+    // correctly into the next level's coordinate space.
+    bool hasFirstFinisher = false;
+    float firstFinisherTime = 0.0f;
+    Vector sharedLandmarkOffset = g_vecZero;
+    for (int i = 1; i <= gpGlobals->maxClients && i < (int)ARRAYSIZE(g_GunmodCoopTransitionObservers); ++i)
+    {
+        const GunmodCoopTransitionObserverState& observer = g_GunmodCoopTransitionObservers[i];
+        CBasePlayer* candidate = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!candidate || !GunmodCoopIsHuman(candidate) ||
+            !GunmodCoopTransitionStateMatches(candidate, observer))
+            continue;
+        if (!hasFirstFinisher || observer.enteredAt < firstFinisherTime)
+        {
+            hasFirstFinisher = true;
+            firstFinisherTime = observer.enteredAt;
+            sharedLandmarkOffset = observer.origin - landmarkOrigin;
+        }
+    }
+
     for (int i = 1; i <= gpGlobals->maxClients && i < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions); ++i)
     {
         CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-        if (!player || !player->pev || ((player->pev->deadflag != DEAD_NO || !player->IsAlive()) && !GunmodCoop_IsTransitionObserver(player)))
+        if (!player || !player->pev)
             continue;
         GunmodCoopTransitionPosition& state = g_GunmodCoopTransitionPositions[i];
         state.active = true;
         const char* playerName = STRING(player->pev->netname);
         if (playerName)
             strncpy(state.playerName, playerName, sizeof(state.playerName) - 1);
-        state.landmarkOffset = player->pev->origin - landmarkOrigin;
+        state.landmarkOffset = hasFirstFinisher
+            ? sharedLandmarkOffset
+            : player->pev->origin - landmarkOrigin;
         state.angles = player->pev->angles;
         state.viewAngles = player->pev->v_angle;
         state.velocity = player->pev->velocity;
