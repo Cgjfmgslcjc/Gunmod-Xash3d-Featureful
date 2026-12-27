@@ -180,6 +180,7 @@ struct BotState {
     Vector lastOrigin;
     int stuckCount;
     unsigned int serial;
+    int entitySerialNumber;
     bool wasGrounded;
     bool dropTracking;
     bool dropMisjudged;
@@ -757,8 +758,10 @@ bool IsLiveFakeClient(const edict_t* entity) {
 // engine's FakeClient flag. This allows server-owned Bot edicts to share
 // the AI state manager without consuming an engine client slot.
 bool IsLiveBotEntity(const edict_t* entity) {
-    return entity && !entity->free && entity->pvPrivateData &&
-        BotSlot(const_cast<edict_t*>(entity)) >= 0;
+    if (!entity || entity->free)
+        return false;
+    const int slot = BotSlot(const_cast<edict_t*>(entity));
+    return slot >= 0 && g_bots[slot].entitySerialNumber == entity->serialnumber;
 }
 
 int CountHumanClients() {
@@ -812,6 +815,7 @@ int CountBots() {
 void ResetState(BotState& state, edict_t* entity) {
     state = BotState();
     state.entity = entity;
+    state.entitySerialNumber = entity ? entity->serialnumber : -1;
     state.nextThink = (gpGlobals ? gpGlobals->time : 0.0f) +
         g_engfuncs.pfnRandomFloat(0.0f, BOT_THINK_INTERVAL);
     state.lastThinkTime = gpGlobals ? gpGlobals->time : 0.0f;
