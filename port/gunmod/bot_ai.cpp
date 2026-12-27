@@ -20,6 +20,11 @@ bool GunmodBot_ModeIsDeathmatch();
 bool GunmodBot_ModeIsCoop();
 bool GunmodBot_ModeIsSinglePlayer();
 edict_t* GunmodBot_DMFindEnemy(edict_t* bot, bool superMode);
+edict_t* GunmodBot_DMCreateEntity(const char* name, const char* selectedModel);
+void GunmodBot_DMDeathThink(edict_t* bot, CBasePlayer* player, unsigned short buttons);
+void GunmodBot_DMRunFrame(edict_t* bot, CBasePlayer* player,
+    const Vector& viewAngles, float forwardMove, float sideMove,
+    unsigned short buttons, unsigned char moveMsec);
 edict_t* GunmodBot_CoopFindEnemy(edict_t* bot, bool superMode);
 edict_t* GunmodBot_SinglePlayerFindEnemy(edict_t* bot, bool superMode);
 edict_t* GunmodBot_SinglePlayerFindHuman();
@@ -826,8 +831,9 @@ int CountEngineFakeClients() {
 int BotQuotaCapacity() {
     if (!gpGlobals)
         return 0;
-    // Server-owned single-player companions do not consume engine client slots.
-    if (GunmodBot_ModeIsSinglePlayer())
+    // Deathmatch server-owned Bots and single-player NPC companions do not
+    // consume engine client slots. Co-op FakeClients still reserve one slot.
+    if (GunmodBot_ModeIsSinglePlayer() || GunmodBot_ModeIsDeathmatch())
         return MAX_GUNMOD_BOTS;
     if (gpGlobals->maxClients <= 0)
         return 0;
@@ -1085,7 +1091,8 @@ bool CreateBot(const char* requestedName) {
         return false;
     }
 
-    if (!singlePlayer && CountEngineFakeClients() >= BotQuotaCapacity()) {
+    if (!singlePlayer && !GunmodBot_ModeIsDeathmatch() &&
+        CountEngineFakeClients() >= BotQuotaCapacity()) {
         Print("[Gunmod Bot] No client slot available; one human slot is reserved.\n");
         return false;
     }
@@ -1137,8 +1144,22 @@ bool CreateBot(const char* requestedName) {
             g_engfuncs.pfnRemoveEntity(entity);
             return false;
         }
+    } else if (GunmodBot_ModeIsDeathmatch()) {
+        // DM uses the stable server-owned player entity path. It does not
+        // allocate a FakeClient slot or enter ClientConnect/ClientPutInServer.
+        entity = GunmodBot_DMCreateEntity(name, selectedModel);
+        if (!entity) {
+            Print("[Gunmod Bot] Deathmatch server entity creation failed.\n");
+            return false;
+        }
+        player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
+        if (!player) {
+            Print("[Gunmod Bot] Deathmatch server player initialization failed.\n");
+            g_engfuncs.pfnRemoveEntity(entity);
+            return false;
+        }
     } else {
-        // DM and Co-op retain the established FakeClient lifecycle.
+        // Co-op retains its established FakeClient lifecycle.
         entity = g_engfuncs.pfnCreateFakeClient(name);
         if (!entity) {
             Print("[Gunmod Bot] Engine could not allocate a fake client slot.\n");
@@ -4977,6 +4998,8 @@ void ThinkBot(BotState& state, float now) {
         // rewrite health/inventory from the bot controller.
         if (GunmodBot_ModeIsSinglePlayer() && !(bot->v.flags & FL_FAKECLIENT)) {
             GunmodBot_SinglePlayerDeathThink(bot, player, respawnButtons);
+        } else if (GunmodBot_ModeIsDeathmatch() && !(bot->v.flags & FL_FAKECLIENT)) {
+            GunmodBot_DMDeathThink(bot, player, respawnButtons);
         } else if (g_engfuncs.pfnRunPlayerMove) {
             const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
             g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
@@ -5344,6 +5367,9 @@ void ThinkBot(BotState& state, float now) {
     } else if (GunmodBot_ModeIsSinglePlayer()) {
         GunmodBot_SinglePlayerRunFrame(bot, player, viewAngles,
             clampedForward, clampedSide, buttons, moveMsec);
+    } else if (GunmodBot_ModeIsDeathmatch()) {
+        GunmodBot_DMRunFrame(bot, player, viewAngles,
+            clampedForward, clampedSide, buttons, moveMsec);
     }
 
     // Both paths synchronize the server-side view after movement.
@@ -5589,7 +5615,7 @@ void BotStatusCommand() {
     char message[160];
     int superCount = 0;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
-        if (IsLiveFakeClient(g_bots[i].entity) && g_bots[i].superMode)
+        if (IsLiveBotEntity(g_bots[i].entity) && g_bots[i].superMode)
             ++superCount;
     std::snprintf(message, sizeof(message), "[Gunmod Bot] active=%d quota=%d skill=%d super_bots=%d paused=%s\n",
         CountBots(), static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")),
@@ -5693,8 +5719,7 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         BotState& state = g_bots[i];
         edict_t* bot = state.entity;
-        if (!bot || bot->free || !bot->pvPrivateData ||
-            !(bot->v.flags & FL_FAKECLIENT))
+        if (!IsLiveBotEntity(bot))
             continue;
 
         bool selected = allBots;
@@ -5945,7 +5970,8 @@ void GunmodBot_Think() {
                 if (state.entity->v.flags & FL_FAKECLIENT) {
                     state.entity->v.flags |= FL_CLIENT | FL_FAKECLIENT;
                     state.entity->v.movetype = MOVETYPE_WALK;
-                } else if (GunmodBot_ModeIsSinglePlayer()) {
+                } else if (GunmodBot_ModeIsSinglePlayer() ||
+                           GunmodBot_ModeIsDeathmatch()) {
                     state.entity->v.flags |= FL_CLIENT | FL_MONSTER;
                     state.entity->v.flags &= ~FL_FAKECLIENT;
                     state.entity->v.movetype = MOVETYPE_STEP;
