@@ -69,6 +69,9 @@ extern "C" void Gunmod_StoreServerPhysicsAPI(
 #include <dirent.h>
 #include <sys/stat.h>
 
+extern qboolean ClientConnect(edict_t* entity, const char* name, const char* address, char rejectReason[128]);
+extern void ClientPutInServer(edict_t* entity);
+extern void ClientDisconnect(edict_t* entity);
 extern void ClientUserInfoChanged(edict_t* entity, char* infobuffer);
 extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon);
 
@@ -564,7 +567,10 @@ void CaptureBotLoadout(int slot, CBasePlayer* player) {
             snapshot.weaponCount >= MAX_WEAPONS)
             continue;
         const char* classname = STRING(weapon->pev->classname);
-        if (!classname || !classname[0])
+        if (!classname || !classname[0] ||
+            (IsCoopModeActive() &&
+             (!std::strcmp(classname, "weapon_gravgun") ||
+              !std::strcmp(classname, "weapon_portalgun"))))
             continue;
         BotLoadoutWeaponSnapshot& saved = snapshot.weapons[snapshot.weaponCount++];
         std::snprintf(saved.classname, sizeof(saved.classname), "%s", classname);
@@ -591,7 +597,10 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     player->RemoveAllAmmo();
     for (int i = 0; i < snapshot.weaponCount; ++i) {
         const BotLoadoutWeaponSnapshot& saved = snapshot.weapons[i];
-        if (!saved.classname[0])
+        if (!saved.classname[0] ||
+            (IsCoopModeActive() &&
+             (!std::strcmp(saved.classname, "weapon_gravgun") ||
+              !std::strcmp(saved.classname, "weapon_portalgun"))))
             continue;
         player->GiveNamedItem(saved.classname);
         CBasePlayerWeapon* restored = player->GetWeaponByName(saved.classname);
@@ -603,10 +612,16 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     std::memcpy(player->m_rgAmmo, snapshot.ammo, sizeof(snapshot.ammo));
     player->m_fLongJump = snapshot.longJump;
     player->m_iItemsBits = snapshot.itemBits;
-    g_bots[slot].hobbyWeapon = snapshot.hobbyWeapon;
+    g_bots[slot].hobbyWeapon = IsCoopModeActive() &&
+        (snapshot.hobbyWeapon == BOT_HOBBY_GRAVGUN ||
+         snapshot.hobbyWeapon == BOT_HOBBY_PORTALGUN)
+        ? BOT_HOBBY_NONE : snapshot.hobbyWeapon;
     g_bots[slot].hobbySkill = snapshot.hobbySkill;
     g_bots[slot].superMode = snapshot.superMode;
     if (snapshot.activeWeapon[0] &&
+        !(IsCoopModeActive() &&
+          (!std::strcmp(snapshot.activeWeapon, "weapon_gravgun") ||
+           !std::strcmp(snapshot.activeWeapon, "weapon_portalgun"))) &&
         player->HasNamedPlayerItem(snapshot.activeWeapon))
         player->SelectItem(snapshot.activeWeapon);
     else
@@ -1038,14 +1053,17 @@ void RemoveAllBots() {
 }
 
 bool CreateBot(const char* requestedName) {
-    if (!g_pGameRules) {
-        Print("[Gunmod Bot] Game rules are not ready.\n");
+    if (!g_pGameRules || !gpGlobals) {
+        Print("[Gunmod Bot] Game rules are not ready.\\n");
         return false;
     }
     if (CountHumanClients() <= 0) {
-        Debug("[Gunmod Bot] Waiting for a human client before creating bots.\n");
+        Debug("[Gunmod Bot] Waiting for a human client before creating bots.\\n");
         return false;
     }
+
+    const BotRuntimeMode mode = GetBotRuntimeMode();
+    const bool singlePlayerNpc = mode == BotRuntimeMode::SinglePlayer;
     int slot = -1;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         if (!IsLiveBotEntity(g_bots[i].entity)) {
@@ -1054,7 +1072,7 @@ bool CreateBot(const char* requestedName) {
         }
     }
     if (slot < 0) {
-        Print("[Gunmod Bot] Bot tracking capacity reached.\n");
+        Print("[Gunmod Bot] Bot tracking capacity reached.\\n");
         return false;
     }
 
@@ -1069,24 +1087,33 @@ bool CreateBot(const char* requestedName) {
     }
     name[sizeof(name) - 1] = '\0';
 
-    // Allocate an ordinary server edict with the existing player class.
-    // This deliberately does not call CreateFakeClient/ClientPutInServer and
-    // therefore does not allocate or impersonate an sv_client_t.
-    edict_t* entity = g_engfuncs.pfnCreateNamedEntity
-        ? g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("gunmod_bot")) : nullptr;
-    if (!entity || entity->free) {
-        Print("[Gunmod Bot] Engine could not allocate a server Bot entity.\n");
-        return false;
+    if (!g_botPersistentModels[slot][0]) {
+        const char* chosenModel = ChooseBotPlayerModel();
+        if (chosenModel && chosenModel[0])
+            std::snprintf(g_botPersistentModels[slot], sizeof(g_botPersistentModels[slot]), "%s", chosenModel);
     }
-    if (DispatchSpawn(entity) < 0) {
-        g_engfuncs.pfnRemoveEntity(entity);
-        Print("[Gunmod Bot] Player entity Spawn failed.\n");
-        return false;
-    }
+    char selectedModel[32] = {};
+    std::snprintf(selectedModel, sizeof(selectedModel), "%s", g_botPersistentModels[slot]);
 
-    // Single-player maps commonly have only one info_player_start. Place the
-    // companion beside the human instead of stacking both player hulls there.
-    if (!g_pGameRules->IsMultiplayer()) {
+    edict_t* entity = nullptr;
+    if (singlePlayerNpc) {
+        // Single-player companions are ordinary server-owned NPC-style player
+        // entities. They do not consume a client slot and have independent
+        // CBasePlayer inventory/health state.
+        entity = g_engfuncs.pfnCreateNamedEntity
+            ? g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("gunmod_bot")) : nullptr;
+        if (!entity || entity->free) {
+            Print("[Gunmod Bot] Engine could not allocate a single-player Bot entity.\\n");
+            return false;
+        }
+        if (DispatchSpawn(entity) < 0) {
+            g_engfuncs.pfnRemoveEntity(entity);
+            Print("[Gunmod Bot] Single-player Bot entity Spawn failed.\\n");
+            return false;
+        }
+
+        // Single-player maps often have only one info_player_start. Spawn the
+        // companion beside the human instead of stacking both player hulls.
         edict_t* human = nullptr;
         for (int clientIndex = 1; clientIndex <= gpGlobals->maxClients; ++clientIndex) {
             edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(clientIndex);
@@ -1122,52 +1149,100 @@ bool CreateBot(const char* requestedName) {
                 break;
             }
         }
-    }
 
-    if (!g_botPersistentModels[slot][0]) {
-        const char* chosenModel = ChooseBotPlayerModel();
-        if (chosenModel && chosenModel[0])
-            std::snprintf(g_botPersistentModels[slot], sizeof(g_botPersistentModels[slot]), "%s", chosenModel);
-    }
-    char selectedModel[32] = {};
-    std::snprintf(selectedModel, sizeof(selectedModel), "%s", g_botPersistentModels[slot]);
+        entity->v.netname = ALLOC_STRING(name);
+        entity->v.movetype = MOVETYPE_STEP;
+        entity->v.flags |= FL_CLIENT | FL_MONSTER;
+        entity->v.flags &= ~FL_FAKECLIENT;
+        entity->v.solid = SOLID_SLIDEBOX;
+        entity->v.takedamage = DAMAGE_AIM;
+        if (selectedModel[0]) {
+            char modelPath[96] = {};
+            std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+                selectedModel, selectedModel);
+            SET_MODEL(entity, modelPath);
+        }
+    } else {
+        // Deathmatch and Co-op retain the original engine FakeClient lifecycle.
+        // This keeps normal multiplayer spawn, damage, equipment and client
+        // frame handling isolated from the single-player NPC implementation.
+        entity = g_engfuncs.pfnCreateFakeClient
+            ? g_engfuncs.pfnCreateFakeClient(name) : nullptr;
+        if (!entity) {
+            Print("[Gunmod Bot] Engine could not allocate a multiplayer FakeClient slot.\\n");
+            return false;
+        }
+        entity->v.flags |= FL_FAKECLIENT;
+        char* info = g_engfuncs.pfnGetInfoKeyBuffer
+            ? g_engfuncs.pfnGetInfoKeyBuffer(entity) : nullptr;
+        if (info && g_engfuncs.pfnSetClientKeyValue && g_engfuncs.pfnIndexOfEdict) {
+            const int clientIndex = g_engfuncs.pfnIndexOfEdict(entity) - 1;
+            g_engfuncs.pfnSetClientKeyValue(clientIndex, info, const_cast<char*>("name"), name);
+            if (selectedModel[0])
+                g_engfuncs.pfnSetClientKeyValue(clientIndex, info,
+                    const_cast<char*>("model"), selectedModel);
+            g_engfuncs.pfnSetClientKeyValue(clientIndex, info,
+                const_cast<char*>("topcolor"), const_cast<char*>("0"));
+            g_engfuncs.pfnSetClientKeyValue(clientIndex, info,
+                const_cast<char*>("bottomcolor"), const_cast<char*>("0"));
+        }
 
-    entity->v.netname = ALLOC_STRING(name);
-    // Non-client player edicts are simulated as server step entities. FL_CLIENT
-    // is retained for player classification; FL_MONSTER enables server physics.
-    entity->v.movetype = MOVETYPE_STEP;
-    entity->v.flags |= FL_CLIENT | FL_MONSTER;
-    entity->v.flags &= ~FL_FAKECLIENT;
-    // Explicitly preserve Deathmatch collision and damageability for server-owned Bots.
-    entity->v.solid = SOLID_SLIDEBOX;
-    entity->v.takedamage = DAMAGE_AIM;
-    if (selectedModel[0]) {
-        char modelPath[96] = {};
-        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
-            selectedModel, selectedModel);
-        SET_MODEL(entity, modelPath);
+        char rejectReason[128] = {};
+        if (!ClientConnect(entity, name, "127.0.0.1", rejectReason)) {
+            Print("[Gunmod Bot] ClientConnect rejected bot: ");
+            Print(rejectReason);
+            Print("\\n");
+            g_engfuncs.pfnRemoveEntity(entity);
+            return false;
+        }
+        ClientPutInServer(entity);
+        entity->v.flags |= FL_FAKECLIENT | FL_CLIENT;
+        entity->v.solid = SOLID_SLIDEBOX;
+        entity->v.takedamage = DAMAGE_AIM;
+        entity->v.movetype = MOVETYPE_WALK;
+
+        info = g_engfuncs.pfnGetInfoKeyBuffer
+            ? g_engfuncs.pfnGetInfoKeyBuffer(entity) : nullptr;
+        if (info) {
+            if (selectedModel[0] && g_engfuncs.pfnSetClientKeyValue &&
+                g_engfuncs.pfnIndexOfEdict) {
+                g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
+                    info, const_cast<char*>("model"), selectedModel);
+            }
+            ClientUserInfoChanged(entity, info);
+        }
+        if (!entity->v.netname)
+            entity->v.netname = ALLOC_STRING(name);
     }
 
     CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
     if (!player) {
-        Print("[Gunmod Bot] Server player entity initialization failed.\n");
+        Print(singlePlayerNpc
+            ? "[Gunmod Bot] Single-player NPC player initialization failed.\\n"
+            : "[Gunmod Bot] FakeClient player initialization failed.\\n");
+        if (!singlePlayerNpc && entity->pvPrivateData)
+            ClientDisconnect(entity);
         g_engfuncs.pfnRemoveEntity(entity);
         return false;
     }
-    player->SwitchToBestWeapon();
 
+    player->SwitchToBestWeapon();
     ResetState(g_bots[slot], entity);
     AssignBotHobby(g_bots[slot], player);
-    // If this FakeClient was recreated after a Co-op level transition,
-    // restore its previous inventory instead of keeping a newly assigned hobby loadout.
-    // Only Co-op owns persistent Bot loadouts. Single-player companions
-    // must never inherit a snapshot captured by a previous Co-op session.
-    if (IsCoopModeActive())
+
+    // Only Co-op persists FakeClient loadouts across map transitions. Filter
+    // forbidden utility weapons at the persistence boundary as well.
+    if (mode == BotRuntimeMode::Coop)
         RestoreBotLoadout(slot, player);
     else
         g_botLoadouts[slot].valid = false;
-    char message[96];
-    std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d).\n", name, slot + 1);
+
+    char message[112];
+    std::snprintf(message, sizeof(message),
+        "[Gunmod Bot] Added %s (%s, slot %d).\\n", name,
+        singlePlayerNpc ? "single-player NPC" :
+            (mode == BotRuntimeMode::Coop ? "Co-op FakeClient" : "DM FakeClient"),
+        slot + 1);
     Print(message);
     return true;
 }
