@@ -1062,12 +1062,15 @@ bool CreateBot(const char* requestedName) {
         Print("[Gunmod Bot] Game rules are not ready.\\n");
         return false;
     }
-    if (CountHumanClients() <= 0) {
-        Debug("[Gunmod Bot] Waiting for a human client before creating bots.\\n");
-        return false;
-    }
 
     const bool singlePlayerNpc = !g_pGameRules->IsMultiplayer();
+    // NPC companions do not occupy player slots. In single-player, the
+    // local player can be absent from the client list during early map init;
+    // do not apply the multiplayer FakeClient first-human gate to NPCs.
+    if (!singlePlayerNpc && CountHumanClients() <= 0) {
+        Debug("[Gunmod Bot] Waiting for a human client before creating multiplayer bots.\\n");
+        return false;
+    }
     const bool coopMode = IsCoopModeActive();
     int slot = -1;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
@@ -6100,15 +6103,14 @@ void GunmodBot_Think() {
 
     const int requestedQuota = ClampInt(
         static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")), 0, MAX_GUNMOD_BOTS);
+    const bool singlePlayerMode = g_pGameRules &&
+        !g_pGameRules->IsMultiplayer();
     const int humanClients = CountHumanClients();
-    // A quota can be configured before entering the match, but fake clients
-    // must not be allocated until the first human has finished connecting.
-    // Keep one additional slot open so a full bot quota cannot lock out the
-    // next human who joins the room.
-    // Server-owned Bots consume ordinary edicts, not player client slots.
-    // Keep the existing first-human gate, but do not cap quota by maxClients.
+    // Multiplayer FakeClients wait for the first connected human. Single-
+    // player NPC companions are server-owned edicts and must not be blocked
+    // by a client-slot count that can be zero during map initialization.
     const int quota = requestedQuota;
-    if (humanClients <= 0 && requestedQuota > 0) {
+    if (!singlePlayerMode && humanClients <= 0 && requestedQuota > 0) {
         g_nextBotQuotaRetry = now + 0.5f;
     } else if (now >= g_nextBotQuotaRetry) {
         while (CountBots() < quota) {
