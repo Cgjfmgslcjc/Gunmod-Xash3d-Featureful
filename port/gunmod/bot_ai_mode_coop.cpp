@@ -51,12 +51,17 @@ edict_t* GunmodBot_CoopFindEnemy(edict_t* bot, bool superMode)
             (candidate->pev->flags & FL_NOTARGET))
             continue;
 
+        const float botDistance = std::sqrt(
+            BotCoopDistanceSquared(bot->v.origin, candidate->pev->origin));
+        // The human-pressure term is non-negative. Candidates already farther
+        // from the bot than the best complete score cannot win, so avoid an
+        // expensive relationship/visibility trace for them.
+        if (botDistance >= bestScore)
+            continue;
         if (botPlayer->IRelationship(candidate) < R_DL ||
             !botPlayer->FVisible(candidate))
             continue;
 
-        const float botDistance = std::sqrt(
-            BotCoopDistanceSquared(bot->v.origin, candidate->pev->origin));
         float nearestHumanDistance = 1.0e30f;
         for (int i = 1; i <= gpGlobals->maxClients; ++i) {
             edict_t* human = g_engfuncs.pfnPEntityOfEntIndex(i);
