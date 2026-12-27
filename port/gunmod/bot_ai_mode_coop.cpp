@@ -1,14 +1,82 @@
 #include "extdll.h"
-
-extern globalvars_t* gpGlobals;
+#include "util.h"
+#include "cbase.h"
+#include "player.h"
 #include "gamerules.h"
 
+extern globalvars_t* gpGlobals;
+
 namespace GunmodBot {
+namespace {
+constexpr float BOT_COOP_MAX_SIGHT = 2048.0f;
+
+float BotCoopDistanceSquared(const Vector& a, const Vector& b)
+{
+    const float x = a.x - b.x;
+    const float y = a.y - b.y;
+    const float z = a.z - b.z;
+    return x * x + y * y + z * z;
+}
+} // namespace
 
 // Co-op is an overlay, never allowed to override active Deathmatch.
 bool GunmodBot_ModeIsCoop()
 {
     return gpGlobals && gpGlobals->deathmatch == 0 &&
         gpGlobals->coop != 0 && g_pGameRules && g_pGameRules->IsCoOp();
+}
+
+// Co-op bots prioritize hostile NPCs near the human team, rather than
+// competing with the humans for a player target.
+edict_t* GunmodBot_CoopFindEnemy(edict_t* bot, bool superMode)
+{
+    (void)superMode;
+    if (!bot || bot->free || !gpGlobals || !g_pGameRules)
+        return nullptr;
+
+    CBasePlayer* botPlayer = CBasePlayer::Instance(&bot->v);
+    if (!botPlayer)
+        return nullptr;
+
+    edict_t* best = nullptr;
+    float bestScore = 1.0e30f;
+    CBaseEntity* candidate = nullptr;
+    while ((candidate = UTIL_FindEntityInSphere(
+            candidate, bot->v.origin, BOT_COOP_MAX_SIGHT)) != nullptr) {
+        if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
+            candidate->Classify() == CLASS_NONE || !candidate->IsFullyAlive() ||
+            (candidate->pev->flags & FL_NOTARGET))
+            continue;
+
+        if (botPlayer->IRelationship(candidate) < R_DL ||
+            !botPlayer->FVisible(candidate))
+            continue;
+
+        const float botDistance = std::sqrt(
+            BotCoopDistanceSquared(bot->v.origin, candidate->pev->origin));
+        float nearestHumanDistance = 1.0e30f;
+        for (int i = 1; i <= gpGlobals->maxClients; ++i) {
+            edict_t* human = g_engfuncs.pfnPEntityOfEntIndex(i);
+            if (!human || human == bot || (human->v.flags & FL_FAKECLIENT) ||
+                !human->pvPrivateData)
+                continue;
+            CBasePlayer* humanPlayer = CBasePlayer::Instance(&human->v);
+            if (!humanPlayer || !humanPlayer->IsFullyAlive() || humanPlayer->IsObserver())
+                continue;
+            const float distance = std::sqrt(
+                BotCoopDistanceSquared(human->v.origin, candidate->pev->origin));
+            if (distance < nearestHumanDistance)
+                nearestHumanDistance = distance;
+        }
+
+        const float score = botDistance +
+            (nearestHumanDistance < 900.0f
+                ? nearestHumanDistance * 0.42f : 380.0f);
+        if (score < bestScore) {
+            bestScore = score;
+            best = candidate->edict();
+        }
+    }
+    return best;
 }
 } // namespace GunmodBot
