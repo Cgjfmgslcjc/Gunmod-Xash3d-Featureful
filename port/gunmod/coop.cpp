@@ -839,7 +839,7 @@ void GunmodCoop_SendTransitionVoteMenu(CBasePlayer* player)
 
     int humans = 0, yes = 0, no = 0;
     GunmodCoop_CountTransitionVotes(humans, yes, no);
-    const int remaining = MAX(0, (int)(g_GunmodCoopTransitionVote.deadline - gpGlobals->time + 0.99f));
+    const int remaining = ((int)(g_GunmodCoopTransitionVote.deadline - gpGlobals->time + 0.99f) > 0 ? (int)(g_GunmodCoopTransitionVote.deadline - gpGlobals->time + 0.99f) : 0);
     const int index = GunmodCoopPlayerIndex(player);
     const int currentVote = index > 0 ? g_GunmodCoopTransitionVote.votes[index] : 0;
     const char* choice = currentVote > 0 ? "你目前选择：赞成" :
@@ -848,7 +848,7 @@ void GunmodCoop_SendTransitionVoteMenu(CBasePlayer* player)
     snprintf(menu, sizeof(menu),
         "\\y下一关投票\\w\n目标地图：%s\n剩余时间：%d 秒\n\n赞成：%d   反对：%d   未投票：%d\n\n%s\n\n\\r1. 赞成\n\\r2. 反对\n\\r0. 关闭菜单\n",
         g_GunmodCoopTransitionVote.mapName, remaining, yes, no,
-        MAX(0, humans - yes - no), choice);
+        (humans - yes - no > 0 ? humans - yes - no : 0), choice);
 
     MESSAGE_BEGIN(MSG_ONE, g_iGunmodCoopShowMenuMessage, NULL, player->edict());
         WRITE_SHORT((1 << 0) | (1 << 1) | (1 << 9));
@@ -1106,7 +1106,7 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         ClientPrint(player->pev, HUD_PRINTTALK,
             UTIL_VarArgs("已记录你的%s票。当前赞成 %d，反对 %d，未投票 %d；需要 %d 票赞成。\\n",
                 selection == 1 ? "赞成" : "反对", yes, no,
-                MAX(0, humans - yes - no), required));
+                (humans - yes - no > 0 ? humans - yes - no : 0), required));
         GunmodCoop_RefreshTransitionVoteMenus();
         return true;
     }
