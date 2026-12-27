@@ -1073,6 +1073,43 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在队员 %s 附近复活。\n",STRING(t->pev->netname)));if(player->IsObserver())player->StopObserver();else player->Spawn();
         return true;
     }
+    if(strcmp(command,"menuselect")==0 && g_GunmodCoopTransitionVote.active)
+    {
+        if(!GunmodCoopIsHuman(player))
+            return true;
+        const int selection = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0;
+        if(selection == 0)
+        {
+            if(g_iGunmodCoopShowMenuMessage)
+            {
+                MESSAGE_BEGIN(MSG_ONE, g_iGunmodCoopShowMenuMessage, NULL, player->edict());
+                    WRITE_SHORT(0);
+                    WRITE_CHAR(0);
+                    WRITE_BYTE(0);
+                    WRITE_STRING("");
+                MESSAGE_END();
+            }
+            return true;
+        }
+        if(selection != 1 && selection != 2)
+            return true;
+        const int pi = GunmodCoopPlayerIndex(player);
+        if(pi <= 0 || pi >= (int)ARRAYSIZE(g_GunmodCoopTransitionVote.votes))
+            return true;
+        g_GunmodCoopTransitionVote.votes[pi] = selection == 1 ? 1 : -1;
+        g_GunmodCoopTransitionVote.voterEdicts[pi] = player->edict();
+        g_GunmodCoopTransitionVote.voterSerials[pi] = player->edict()->serialnumber;
+        int humans = 0, yes = 0, no = 0;
+        GunmodCoop_CountTransitionVotes(humans, yes, no);
+        const int required = (humans * 3 + 4) / 5;
+        ClientPrint(player->pev, HUD_PRINTTALK,
+            UTIL_VarArgs("已记录你的%s票。当前赞成 %d，反对 %d，未投票 %d；需要 %d 票赞成。\\n",
+                selection == 1 ? "赞成" : "反对", yes, no,
+                MAX(0, humans - yes - no), required));
+        GunmodCoop_RefreshTransitionVoteMenus();
+        return true;
+    }
+
     if(strcmp(command,"coop_vote")==0){
         if(!g_GunmodCoopTransitionVote.active){ClientPrint(player->pev,HUD_PRINTTALK,"当前没有进行中的下一关投票。\n");return true;}
         if(!GunmodCoopIsHuman(player)){ClientPrint(player->pev,HUD_PRINTTALK,"Bot 不能参与投票。\n");return true;}
