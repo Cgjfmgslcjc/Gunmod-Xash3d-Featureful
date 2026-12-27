@@ -17,7 +17,7 @@ EXPECTED = {
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
         "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai.cpp",
     },
-    "client": {"gunmod_client_weapons.cpp", "jumpkit_shared.cpp"},
+    "client": {"gunmod_client_weapons.cpp"},
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
@@ -365,7 +365,7 @@ def main() -> int:
     ):
         if token not in portal:
             failures.append(f"Portal Gun implementation is missing: {token}")
-    allowed_client_sources = {"gunmod_client_weapons.cpp", "jumpkit_shared.cpp"}
+    allowed_client_sources = {"gunmod_client_weapons.cpp"}
     if lists["client"] != allowed_client_sources:
         failures.append(f"Featureful client may compile only weapon metadata/shared prediction sources; got {sorted(lists['client'])}")
     if "portalgun.cpp" not in lists["server"]:
@@ -469,15 +469,15 @@ def main() -> int:
     jumpkit_shared = (GUNMOD / "jumpkit_shared.cpp").read_text(encoding="utf-8")
     for token in (
         "JUMPKIT_DOUBLE_JUMP_SPEED = 350.0f",
-        "JUMPKIT_SLIDE_MIN_SPEED = 250.0f",
+        "JUMPKIT_SLIDE_START_SPEED = 170.0f", "JUMPKIT_SLIDE_END_SPEED = 80.0f",
         "JUMPKIT_WALL_RUN_ACCEL",
         "GunmodJumpKit_PreMove",
         "GunmodJumpKit_PostMove",
     ):
         if token not in jumpkit_shared:
             failures.append(f"Jump Kit shared movement implementation is missing: {token}")
-    if "jumpkit_shared.cpp" not in lists["server"] or "jumpkit_shared.cpp" not in lists["client"]:
-        failures.append("Jump Kit shared movement implementation must be compiled into both DLLs")
+    if "jumpkit_shared.cpp" not in lists["server"] or "jumpkit_shared.cpp" in lists["client"]:
+        failures.append("Jump Kit shared movement implementation must be compiled into the server only")
     if "jumpkit.cpp" not in lists["server"] or "jumpkit.cpp" in lists["client"]:
         failures.append("Jump Kit pickup entity must be server-only")
 
@@ -539,8 +539,9 @@ def main() -> int:
         '"sound/tf2/jumpjet_jumpstart_1.wav"',
         '"sound/tf2/jumpjet_wallrunbody_1.wav"',
         '"sound/tf2/jumpjet_chuff_1.wav"',
-        'move->PM_PlaySound(channel, sounds[index],',
-        "if (!move || !move->PM_PlaySound || count <= 0)",
+        'EMIT_SOUND_DYN(player, channel, sample,',
+        "INDEXENT(move->player_index + 1)",
+        "if (!player || player->free)",
         "JUMPKIT_SOUND_CHANNEL_ITEM",
         "g_rechargeSounds, 3, JUMPKIT_SOUND_CHANNEL_ITEM",
         "PlayWallRunSound(move);",
