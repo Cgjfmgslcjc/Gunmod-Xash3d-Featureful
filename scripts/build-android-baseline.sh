@@ -198,7 +198,7 @@ python3 "$ROOT/scripts/apply-featureful-coop-chat-vote.py" "$CLIENT_FILE"
 python3 "$ROOT/scripts/apply-featureful-physics-api.py" "$CBASE_CPP"
 # Prevent inventory give paths from spawning dynamic props/entities.
 python3 "$ROOT/scripts/apply-featureful-dynamic-give.py" "$PLAYER_FILE"
-# Add native FakeClient creation and the server-only Bot AI think loop.
+# Add server-owned player entities and the server-only Bot AI think loop.
 python3 "$ROOT/scripts/apply-featureful-bot-ai.py" "$CLIENT_FILE" "$GAME_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-rules.py" "$MULTIPLAY_FILE"
