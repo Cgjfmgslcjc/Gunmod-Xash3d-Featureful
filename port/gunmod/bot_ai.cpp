@@ -569,6 +569,7 @@ struct BotLoadoutSnapshot {
 BotLoadoutSnapshot g_botLoadouts[MAX_GUNMOD_BOTS] = {};
 
 float ClampFloat(float value, float low, float high);
+const char* HobbyWeaponClass(int hobby);
 
 void CaptureBotLoadout(int slot, CBasePlayer* player) {
     if (slot < 0 || slot >= MAX_GUNMOD_BOTS || !player)
