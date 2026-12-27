@@ -111,17 +111,17 @@ def patch_gamerules(source: str) -> str:
     return once(source, old, new, "InstallGameRules transition restore hook")
 
 def patch_client(source: str) -> str:
-    # Restore after every map entity has completed Activate(). Restoring at
-    # the beginning of ServerActivate allowed world/map entities to overwrite
-    # coop and mp_allowmonsters immediately afterwards.
-    restore = """#ifdef GUNMOD_EXTENSION_BUILD
+    # The engine may finish applying server cvars after ServerActivate.
+    # Restore on the first game frame, then clear the one-shot transition snapshot.
+    hook = """void StartFrame()
+{
+#ifdef GUNMOD_EXTENSION_BUILD
     extern void Gunmod_CompleteTransitionRulesRestore();
     Gunmod_CompleteTransitionRulesRestore();
 #endif
 """
-    anchor = "\n}\n\n/*\n================\nPlayerPreThink"
-    return once(source, anchor, "\n" + restore + "\n}\n\n/*\n================\nPlayerPreThink",
-                "ServerActivate end-of-activation transition-rule restore")
+    return once(source, "void StartFrame()\n{", hook,
+                "first-frame transition-rule restore")
 
 
 def main() -> int:
@@ -139,11 +139,11 @@ def main() -> int:
     originals = [p.read_text(encoding="utf-8-sig") for p in paths]
     updated = [fn(text) for fn, text in zip(transforms, originals)]
     if args.check:
-        print("OK: pre-InstallGameRules and final ServerActivate transition restore hooks can be applied")
+        print("OK: pre-InstallGameRules and first-StartFrame transition restore hooks can be applied")
     else:
         for path, text in zip(paths, updated):
             path.write_text(text, encoding="utf-8")
-        print("Applied pre-InstallGameRules and final ServerActivate coop/mp_allowmonsters restore plus npc_corpse_fade rules")
+        print("Applied pre-InstallGameRules and first-StartFrame coop/mp_allowmonsters restore plus npc_corpse_fade rules")
     return 0
 
 if __name__ == "__main__":
