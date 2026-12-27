@@ -744,16 +744,25 @@ static unsigned int BotChatRuntimeRandom()
 
 static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOnly)
 {
-    if (!speakerEdict || speakerEdict->free || !line || !line[0] ||
-        !(speakerEdict->v.flags & FL_FAKECLIENT))
+    if (!speakerEdict || speakerEdict->free || !line || !line[0])
         return;
-    CBasePlayer* speaker = (CBasePlayer*)CBasePlayer::Instance(&speakerEdict->v);
+    CBaseEntity* speaker = CBaseEntity::Instance(&speakerEdict->v);
     if (!speaker || !speaker->pev)
         return;
 
+    const char* speakerName = speaker->pev->netname
+        ? STRING(speaker->pev->netname) : STRING(speaker->pev->classname);
+    if (!speakerName || !speakerName[0])
+        speakerName = "Bot";
+
+    // Player-backed bots retain the original team-only filtering. NPC-backed
+    // companions have no client identity, so their lines are broadcast to
+    // the local human recipients instead of being silently discarded.
+    CBasePlayer* playerSpeaker = (speakerEdict->v.flags & FL_CLIENT)
+        ? (CBasePlayer*)CBasePlayer::Instance(&speakerEdict->v) : nullptr;
+
     char text[192];
-    safe_snprintf(text, sizeof(text), "%c%s: %s\n", 2,
-        STRING(speaker->pev->netname), line);
+    safe_snprintf(text, sizeof(text), "%c%s: %s\n", 2, speakerName, line);
     CBaseEntity* entity = nullptr;
     while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
     {
@@ -763,8 +772,8 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
         if (!recipient || !recipient->pev ||
             (recipient->pev->flags & FL_FAKECLIENT))
             continue;
-        if (teamOnly && g_pGameRules &&
-            g_pGameRules->PlayerRelationship(recipient, speaker) != GR_TEAMMATE)
+        if (teamOnly && playerSpeaker && g_pGameRules &&
+            g_pGameRules->PlayerRelationship(recipient, playerSpeaker) != GR_TEAMMATE)
             continue;
         MESSAGE_BEGIN(MSG_ONE, gmsgSayText, nullptr, recipient->pev);
             WRITE_BYTE(ENTINDEX(speakerEdict));
@@ -777,7 +786,7 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
 void GunmodBotChat_QueueReply(edict_t* speaker, const char* line, float due, int teamOnly)
 {
     if (!speaker || speaker->free || !line || !line[0] ||
-        !(speaker->v.flags & FL_FAKECLIENT) || g_pendingBotChatCount >= 32)
+        g_pendingBotChatCount >= 32)
         return;
     PendingBotChat& item = g_pendingBotChat[g_pendingBotChatCount++];
     item.speaker = speaker;
