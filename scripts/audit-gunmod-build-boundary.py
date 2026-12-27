@@ -200,18 +200,26 @@ def main() -> int:
         if not (GUNMOD / relative).is_file():
             failures.append(f"Packaged dynamic entity sample definition is missing: {relative}")
     cfg_examples = (GUNMOD / "assets/cfg/gunmod/entities.cfg").read_text(encoding="utf-8")
-    for classname in ("gm_healthkit", "gm_armor_pickup", "gm_9mm_ammo", "gm_mp5_alias", "gm_generic_scientist"):
+    for classname in ("gm_healthkit", "gm_armor_pickup", "gm_9mm_ammo", "gm_mp5_alias", "gm_generic_scientist", "gm_bouncy_crate"):
         if f"entity {classname}" not in cfg_examples:
             failures.append(f"CFG dynamic entity example is missing: {classname}")
     try:
         json_examples = json.loads((GUNMOD / "assets/cfg/gunmod/entities.json").read_text(encoding="utf-8"))
         json_by_name = {item.get("classname"): item for item in json_examples}
         for classname in ("gm_healthkit_json", "gm_armor_pickup_json", "gm_9mm_ammo_json",
-                          "gm_mp5_alias_json", "gm_generic_scientist_json"):
+                          "gm_mp5_alias_json", "gm_generic_scientist_json", "gm_bouncy_crate_json"):
             if classname not in json_by_name:
                 failures.append(f"JSON dynamic entity example is missing: {classname}")
     except (ValueError, TypeError):
         failures.append("Packaged dynamic entity JSON examples are not valid JSON")
+    if "gm_bouncy_crate" in cfg_examples and not all(token in cfg_examples for token in
+            ("move_type bounce", "solid bbox", "gravity 0.8", "friction 0.6")):
+        failures.append("CFG bouncy prop example must include movement, solidity, gravity and friction")
+    if "gm_bouncy_crate_json" in json_by_name:
+        physics_example = json_by_name["gm_bouncy_crate_json"]
+        if physics_example.get("move_type") != "bounce" or physics_example.get("solid") != "bbox" or \
+           physics_example.get("gravity") != 0.8 or physics_example.get("friction") != 0.6:
+            failures.append("JSON bouncy prop example must include movement, solidity, gravity and friction")
     packager = (ROOT / "scripts" / "package-gunmod-assets.py").read_text(encoding="utf-8")
     if "INTEGRATION_ASSETS.rglob" not in packager:
         failures.append("Android asset packager does not include integration-owned dynamic entity configs")
