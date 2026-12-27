@@ -81,6 +81,7 @@ extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon*
 class CGunmodServerBotPlayer : public CBasePlayer {
 public:
     bool IsNetClient() override { return false; }
+    bool IsPlayer() override { return false; }
     void UpdateClientData() override {}
 
     // A server-owned single-player companion is not a network player.
@@ -1191,8 +1192,11 @@ bool CreateBot(const char* requestedName) {
         entity->v.classname = ALLOC_STRING("gunmod_bot");
         entity->v.netname = ALLOC_STRING(name);
         entity->v.movetype = MOVETYPE_STEP;
-        entity->v.flags |= FL_MONSTER;
-        entity->v.flags &= ~(FL_CLIENT | FL_FAKECLIENT);
+        // Keep FL_CLIENT so Xash3D uses the player hull and player-sized
+        // movement bounds, but IsNetClient/IsPlayer remain false at the game
+        // DLL level: this entity has no client slot or player identity.
+        entity->v.flags |= FL_CLIENT | FL_MONSTER;
+        entity->v.flags &= ~FL_FAKECLIENT;
         entity->v.solid = SOLID_SLIDEBOX;
         entity->v.takedamage = DAMAGE_AIM;
         if (selectedModel[0]) {
