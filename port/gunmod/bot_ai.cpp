@@ -5267,12 +5267,16 @@ void ThinkBot(BotState& state, float now) {
         player->ItemPostFrame();
         player->m_afButtonLast = buttons;
         if (player->IsAlive()) {
-            if (!(bot->v.velocity.x || bot->v.velocity.y))
-                player->SetAnimation(PLAYER_IDLE);
-            else if (bot->v.flags & FL_ONGROUND)
-                player->SetAnimation(PLAYER_WALK);
-            else
-                player->SetAnimation(PLAYER_JUMP);
+            // Preserve weapon attack/reload animations while their player
+            // attack timer is active; otherwise update locomotion activity.
+            if (gpGlobals->time >= player->m_flNextAttack) {
+                if (!(bot->v.velocity.x || bot->v.velocity.y))
+                    player->SetAnimation(PLAYER_IDLE);
+                else if (bot->v.flags & FL_ONGROUND)
+                    player->SetAnimation(PLAYER_WALK);
+                else
+                    player->SetAnimation(PLAYER_JUMP);
+            }
             player->StudioFrameAdvance();
             player->DispatchAnimEvents();
         }
