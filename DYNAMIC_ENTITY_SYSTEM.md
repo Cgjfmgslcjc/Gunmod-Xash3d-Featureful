@@ -1,5 +1,7 @@
 # Gunmod Dynamic Entity Framework
 
+> **使用指南：** CFG / JSON 的完整配置语法、字段参考、继承方式、地图实体示例、控制台命令和限制说明，请阅读 [DYNAMIC_ENTITY_GUIDE.md](DYNAMIC_ENTITY_GUIDE.md)。本文主要记录系统架构、实现边界和开发状态。
+
 ## Goal
 
 Allow a game-resource addon to define new entity classnames and runtime type IDs without adding one C++ class or one static `LINK_ENTITY_TO_CLASS` registration per addon entity.
