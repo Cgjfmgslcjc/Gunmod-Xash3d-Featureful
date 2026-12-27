@@ -32,10 +32,6 @@ extern bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
 #include <cstring>
 #include <cstdlib>
 
-// Forward declaration: loadout and portal helpers precede the mode helpers.
-bool IsCoopModeActive();
-bool IsCoopModeActive();
-
 // Xash3D PhysicsAPI v6 prefix through pfnGetFilesList.
 // The API pointer passed by Server_GetPhysicsInterface points directly to
 // the structure; it is NOT a pointer-to-pointer.
@@ -91,6 +87,7 @@ LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
 
 namespace GunmodBot {
 namespace {
+bool IsCoopModeActive();
 const int MAX_GUNMOD_BOTS = 32;
 const float BOT_THINK_INTERVAL = 0.05f;
 const float BOT_MOVE_SPEED = 260.0f;
