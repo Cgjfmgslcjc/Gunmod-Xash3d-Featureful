@@ -102,15 +102,16 @@ def patch_gamerules(source: str) -> str:
 \tSERVER_EXECUTE();
 
 #ifdef GUNMOD_EXTENSION_BUILD
-\t// Keep Coop enabled before selecting the game-rules implementation.
+\t// Restore transition rules before InstallGameRules selects single/multiplayer rules.
+\textern void Gunmod_RestoreTransitionRules();
+	// Keep Coop enabled before selecting the game-rules implementation.
 \tif (CVAR_GET_FLOAT("gunmod_protect_coop_rules") != 0.0f)
 \t{
 \t\tgpGlobals->coop = 1;
 \t\tCVAR_SET_STRING("coop", "1");
 \t\tCVAR_SET_STRING("mp_allowmonsters", "1");
 \t}
-\t// Restore transition rules before InstallGameRules selects single/multiplayer rules.
-\textern void Gunmod_RestoreTransitionRules();
+\t
 \tGunmod_RestoreTransitionRules();
 #endif
 
