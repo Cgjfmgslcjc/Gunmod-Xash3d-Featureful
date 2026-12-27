@@ -136,6 +136,16 @@ bool AssignField(GunmodEntityDefinition& d, const std::string& key, const std::s
     else if (key == "item_effect") d.itemEffect = value;
     else if (key == "ammo_type") d.ammoType = value;
     else if (key == "weapon_base") d.weaponBase = value;
+    else if (key == "move_type") d.moveType = value;
+    else if (key == "solid") d.solidType = value;
+    else if (key == "gravity") {
+        if (!ParseFloat(value, d.gravity)) return false;
+        d.hasGravity = true;
+    }
+    else if (key == "friction") {
+        if (!ParseFloat(value, d.friction)) return false;
+        d.hasFriction = true;
+    }
     else if (key == "pickup_armor") {
         if (!ParseFloat(value, d.pickupArmor)) return false;
         d.hasPickupArmor = true;
@@ -191,6 +201,14 @@ bool ValidIdentityAndValues(const GunmodEntityDefinition& d, std::string* error)
         SetError(error, "ammo_amount must be greater than zero");
         return false;
     }
+    if (d.hasGravity && (!std::isfinite(d.gravity) || d.gravity < 0.0f || d.gravity > 10.0f)) {
+        SetError(error, "gravity must be between 0 and 10");
+        return false;
+    }
+    if (d.hasFriction && (!std::isfinite(d.friction) || d.friction < 0.0f || d.friction > 10.0f)) {
+        SetError(error, "friction must be between 0 and 10");
+        return false;
+    }
     if (d.hasMins != d.hasMaxs) {
         SetError(error, "entity bounds require both mins and maxs");
         return false;
@@ -234,6 +252,16 @@ bool ResolveOne(const std::string& classname,
         const GunmodEntityDefinition& parent = *parentIt->second;
         if (child.type.empty()) child.type = parent.type;
         if (child.model.empty()) child.model = parent.model;
+        if (child.moveType.empty()) child.moveType = parent.moveType;
+        if (child.solidType.empty()) child.solidType = parent.solidType;
+        if (!child.hasGravity && parent.hasGravity) {
+            child.gravity = parent.gravity;
+            child.hasGravity = true;
+        }
+        if (!child.hasFriction && parent.hasFriction) {
+            child.friction = parent.friction;
+            child.hasFriction = true;
+        }
         if (child.script.empty()) child.script = parent.script;
         if (child.itemEffect.empty()) child.itemEffect = parent.itemEffect;
         if (child.ammoType.empty()) child.ammoType = parent.ammoType;
@@ -313,6 +341,26 @@ bool ValidDefinition(const GunmodEntityDefinition& d, std::string* error)
     if (d.type.empty()) { SetError(error, "entity type is required"); return false; }
     // Type-specific checks run after inheritance resolution so item effects
     // and configurable weapon bases may be supplied by a parent definition.
+    if (d.type == "prop" || d.type == "entity") {
+        if (!d.moveType.empty() && d.moveType != "none" && d.moveType != "toss" &&
+            d.moveType != "bounce" && d.moveType != "fly" && d.moveType != "noclip") {
+            SetError(error, "move_type must be none, toss, bounce, fly or noclip");
+            return false;
+        }
+        if (!d.solidType.empty() && d.solidType != "not" && d.solidType != "bbox") {
+            SetError(error, "solid must be not or bbox for dynamic props/entities");
+            return false;
+        }
+        if (d.type == "entity" && (!d.moveType.empty() || !d.solidType.empty() || d.hasGravity || d.hasFriction)) {
+            SetError(error, "physics properties are currently supported only by prop definitions");
+            return false;
+        }
+    } else if (d.type == "item" || d.type == "npc" || d.type == "weapon") {
+        if (!d.moveType.empty() || !d.solidType.empty() || d.hasGravity || d.hasFriction) {
+            SetError(error, "physics properties are supported only by prop definitions");
+            return false;
+        }
+    }
     if (d.type == "item") {
         if (d.model.empty()) {
             SetError(error, "dynamic item requires a model");
