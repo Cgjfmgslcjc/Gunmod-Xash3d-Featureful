@@ -632,7 +632,8 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     return true;
 }
 
-// Forward declarations: separation logic appears before the shared entity helpers.
+// Forward declarations: separation logic appears before the shared ally/entity helpers.
+bool UsesAllyCombatBehavior();
 bool IsLiveBotEntity(const edict_t* entity);
 int BotSlot(edict_t* entity);
 
