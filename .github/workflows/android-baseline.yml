@@ -2,6 +2,7 @@ name: Gunmod Android ARM64 APK
 # Co-op transition vote restored to console input; compile fix 21ab4fe
 # Pushes to this workflow file also rebuild the current main branch APK.
 # Immediate 3/5 real-player co-op transition restored; rebuild ARM64 APK.
+# Moderate DEFLATE level 6 APK packaging enabled.
 
 on:
   workflow_dispatch:
