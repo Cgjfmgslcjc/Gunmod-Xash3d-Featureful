@@ -37,7 +37,7 @@ edict_t* GunmodBot_CoopFindEnemy(edict_t* bot, bool superMode)
     if (!bot || bot->free || !gpGlobals || !g_pGameRules)
         return nullptr;
 
-    CBasePlayer* botPlayer = CBasePlayer::Instance(&bot->v);
+    CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!botPlayer)
         return nullptr;
 
@@ -68,7 +68,7 @@ edict_t* GunmodBot_CoopFindEnemy(edict_t* bot, bool superMode)
             if (!human || human == bot || (human->v.flags & FL_FAKECLIENT) ||
                 !human->pvPrivateData)
                 continue;
-            CBasePlayer* humanPlayer = CBasePlayer::Instance(&human->v);
+            CBasePlayer* humanPlayer = (CBasePlayer*)CBasePlayer::Instance(&human->v);
             if (!humanPlayer || !humanPlayer->IsFullyAlive() || humanPlayer->IsObserver())
                 continue;
             const float distance = std::sqrt(
