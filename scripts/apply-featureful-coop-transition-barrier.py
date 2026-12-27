@@ -36,6 +36,18 @@ METHODS = """\tvoid ChangeLevelNow( CBaseEntity *pActivator );
 TRANSITION_RENDER = """\tpev->model = 0;
 \tpev->modelindex = 0;"""
 CHANGELEVEL_RENDER = """\tInitTrigger();
+#ifdef GUNMOD_EXTENSION_BUILD
+\t// Keep the changelevel brush visible in Co-op without changing its
+\t// collision, movement type, or native touch callback.
+\tif( g_pGameRules && g_pGameRules->IsCoOp() )
+\t{
+\t\tpev->rendermode = kRenderTransTexture;
+\t\tpev->renderamt = 128;
+\t\tpev->rendercolor.x = 255;
+\t\tpev->rendercolor.y = 255;
+\t\tpev->rendercolor.z = 255;
+\t}
+#endif
 \tif (solid == SOLID_BSP)
 \t\tpev->solid = solid;
 \tif( !( pev->spawnflags & SF_CHANGELEVEL_USEONLY ) && pev->solid != SOLID_BSP )
