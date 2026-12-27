@@ -51,16 +51,16 @@ edict_t* GunmodBot_SinglePlayerFindEnemy(edict_t* bot, bool superMode)
             (candidate->pev->flags & FL_NOTARGET))
             continue;
 
+        const float distance = BotSPDistanceSquared(
+            bot->v.origin, candidate->pev->origin);
+        if (distance >= bestDistance)
+            continue;
         if (botPlayer->IRelationship(candidate) < R_DL ||
             !botPlayer->FVisible(candidate))
             continue;
 
-        const float distance = BotSPDistanceSquared(
-            bot->v.origin, candidate->pev->origin);
-        if (distance < bestDistance) {
-            bestDistance = distance;
-            best = candidate->edict();
-        }
+        bestDistance = distance;
+        best = candidate->edict();
     }
     return best;
 }
