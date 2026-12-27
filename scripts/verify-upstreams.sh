@@ -173,6 +173,8 @@ grep -Fq 'const bool singlePlayerMode = GunmodBot_ModeIsSinglePlayer();' port/gu
 grep -Fq '? requestedQuota' port/gunmod/bot_ai.cpp || fail "Single-player Bot quota still depends on FakeClient count"
 grep -Fq 'GunmodBot_CoopAllowsWeapon(candidateClass)' port/gunmod/bot_ai.cpp || fail "Co-op weapon selection does not enforce the utility-weapon ban"
 grep -Fq 'GunmodBot_CoopStripForbiddenWeapons(player)' port/gunmod/bot_ai.cpp || fail "Co-op inventory does not hard-remove forbidden utility weapons"
+grep -Fq 'if (GunmodCoopIsHuman(player) &&' port/gunmod/coop.cpp || fail "Co-op spawn must not grant Gravity Gun to Bots"
+grep -Fq 'if (GunmodCoopIsHuman(teammate) &&' port/gunmod/coop.cpp || fail "Co-op shared crowbar unlock must not grant Gravity Gun to Bots"
 grep -Fq 'GunmodBot_CoopAllowsWeapon(worldClass)' port/gunmod/bot_ai.cpp || fail "Co-op world pickup selection does not enforce the utility-weapon ban"
 grep -Fq 'if (GunmodBot_ModeIsCoop())' port/gunmod/bot_ai.cpp || fail "Co-op portal assault restriction is missing"
 grep -Fq 'apply-featureful-server-bot-player.py' scripts/build-android-baseline.sh || fail "Non-networked player sound guard is not applied"
