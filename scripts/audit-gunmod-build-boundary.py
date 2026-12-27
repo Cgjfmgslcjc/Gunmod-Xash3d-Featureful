@@ -152,6 +152,8 @@ def main() -> int:
             failures.append(f"{name} does not register its server weapon class")
 
     coop = (GUNMOD / "coop.cpp").read_text(encoding="utf-8")
+    if "if (GunmodCoopIsHuman(player) &&" not in coop or "if (GunmodCoopIsHuman(teammate) &&" not in coop:
+        failures.append("Co-op Gravity Gun unlock must exclude Bot recipients")
     for token in ("GunmodCoop_OnPlayerSpawn", "GunmodCoop_OnPlayerGotWeapon", "GunmodCoop_OnPlayerGotItem", "GunmodCoop_OnPlayerGotAmmo", "GunmodCoop_ClientCommand", "GunmodCoop_OnPlayerKilled", "GunmodCoop_OnAutosave", "coop_checkpoint", "coop_loadcheckpoint", "coop_checkpoint_list", "MAX_GUNMOD_COOP_SHARED_WEAPONS", "GunmodCoopCheckpoint_Push", "GunmodCoopCheckpoint_Read", "GunmodCoop_OnBeforeChangeLevel"):
         if token not in coop:
             failures.append(f"Co-op pickup-sharing implementation is missing: {token}")
