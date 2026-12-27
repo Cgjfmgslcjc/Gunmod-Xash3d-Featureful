@@ -406,7 +406,7 @@ bool GunmodRules_CoopPlayerNoCollisionEnabled()
 {
     // Co-op player separation must never leak into Deathmatch, even if the
     // engine's coop cvar remains set after a map/mode transition.
-    return gpGlobals && !gpGlobals->deathmatch &&
+    return gpGlobals && gpGlobals->coop && !gpGlobals->deathmatch &&
         g_pGameRules && g_pGameRules->IsCoOp() &&
         mp_coop_player_nocollision.value != 0;
 }
