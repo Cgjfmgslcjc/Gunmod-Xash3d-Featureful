@@ -313,7 +313,10 @@ def transform(src: str) -> str:
     use_new = """void CChangeLevel::UseChangeLevel( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
 #ifdef GUNMOD_EXTENSION_BUILD
-	if( pActivator && pActivator->IsPlayer() &&
+	// This extra guard is for server-owned single-player companions only.
+	// Multiplayer keeps the original changelevel activation behavior below.
+	if( g_pGameRules && !g_pGameRules->IsMultiplayer() &&
+		pActivator && pActivator->IsPlayer() &&
 		GunmodBot::GunmodBot_IsBotEntity( pActivator->edict() ) )
 		return;
 \tif( g_pGameRules && g_pGameRules->IsCoOp() )
@@ -358,7 +361,10 @@ def transform(src: str) -> str:
 \tif( !pOther->IsPlayer() )
 \t\treturn;
 #ifdef GUNMOD_EXTENSION_BUILD
-\tif( GunmodBot::GunmodBot_IsBotEntity( pOther->edict() ) )
+\t// Single-player companions must not activate exits themselves.
+\t// Leave the original multiplayer touch behavior untouched.
+\tif( g_pGameRules && !g_pGameRules->IsMultiplayer() &&
+\t\tGunmodBot::GunmodBot_IsBotEntity( pOther->edict() ) )
 \t\treturn;
 \tif( g_pGameRules && g_pGameRules->IsCoOp() )
 \t{
