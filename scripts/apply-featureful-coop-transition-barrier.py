@@ -87,7 +87,7 @@ bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
 	if( !FNullEnt( g_pGunmodCoopPendingChangeLevel ) &&
 		( g_pGunmodCoopPendingChangeLevel != edict() ||
 		  g_iGunmodCoopPendingChangeLevelSerial != edict()->serialnumber ) )
-		return true;
+		return false;
 
 	if( FNullEnt( g_pGunmodCoopPendingChangeLevel ) ||
 		g_iGunmodCoopPendingChangeLevelSerial != edict()->serialnumber )
@@ -136,11 +136,6 @@ void CChangeLevel::CoopBarrierThink( void )
 			++readyPlayers;
 			continue;
 		}
-		if( InTransitionVolume( pPlayer, m_szLandmarkName ) )
-		{
-			GunmodCoop_BeginTransitionObserver( pPlayer );
-			++readyPlayers;
-		}
 	}
 
 	GunmodCoop_KeepTransitionObserverOrigins();
@@ -160,8 +155,8 @@ void CChangeLevel::CoopBarrierThink( void )
 		m_flGunmodCoopNextUpdate = gpGlobals->time + 0.5f;
 	}
 
-	// Only three fifths of connected human players must reach the
-	// transition volume (or already be in the transition observer state).
+	// Only three fifths of connected human players must actually touch this
+	// changelevel trigger (or already be in its transition observer state).
 	// FakeClients are excluded by GunmodCoop_IsHumanClient above.
 	const int requiredPlayers = (totalPlayers * 3 + 4) / 5;
 	if( totalPlayers > 0 && readyPlayers >= requiredPlayers )
@@ -301,10 +296,8 @@ def transform(src: str) -> str:
 \t\t\t}
 \t\t}
 \t\tif( pBarrierActivator && BeginCoopBarrier( pBarrierActivator ) )
-\t\t{
 \t\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pBarrierActivator) );
-\t\t\treturn;
-\t\t}
+\t\treturn;
 \t}
 #endif
 \tChangeLevelNow( pActivator );
@@ -333,10 +326,8 @@ def transform(src: str) -> str:
 \t\t// depend on a separate trigger_transition landmark volume, which may
 \t\t// not overlap the map's changelevel trigger.
 \t\tif( BeginCoopBarrier( pOther ) )
-\t\t{
 \t\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pOther) );
-\t\t\treturn;
-\t\t}
+\t\treturn;
 \t}
 #endif
 \tChangeLevelNow( pOther );
