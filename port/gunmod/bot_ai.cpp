@@ -746,12 +746,6 @@ float DistanceSquared(const Vector& a, const Vector& b) {
     return x*x + y*y + z*z;
 }
 
-// Single-player companions and Co-op bots share ally behavior.
-bool IsBotAllyMode() {
-    return g_pGameRules &&
-        (!g_pGameRules->IsMultiplayer() || g_pGameRules->IsCoOp());
-}
-
 // BotState slots are logical Gunmod identities, not engine client slots.
 // Keep this lookup independent of ENTINDEX()/pfnIndexOfEdict so the AI state
 // manager can later own ordinary server edicts that are not FakeClients.
@@ -4849,6 +4843,81 @@ bool UpdateNearbyLadderTraversal(BotState& state, float now,
     return true;
 }
 
+// Bot runtime modes are deliberately explicit. Co-op and single-player may
+// share ally decisions, but their entity lifecycle and movement backends stay
+// independent from the multiplayer FakeClient controller.
+enum class BotRuntimeMode {
+    Multiplayer,
+    Coop,
+    SinglePlayer
+};
+
+BotRuntimeMode GetBotRuntimeMode() {
+    if (!g_pGameRules)
+        return BotRuntimeMode::Multiplayer;
+    if (!g_pGameRules->IsMultiplayer())
+        return BotRuntimeMode::SinglePlayer;
+    return g_pGameRules->IsCoOp()
+        ? BotRuntimeMode::Coop : BotRuntimeMode::Multiplayer;
+}
+
+bool IsBotAllyMode() {
+    const BotRuntimeMode mode = GetBotRuntimeMode();
+    return mode == BotRuntimeMode::Coop ||
+        mode == BotRuntimeMode::SinglePlayer;
+}
+
+bool IsServerOwnedNpcBot(const edict_t* bot) {
+    return bot && !(bot->v.flags & FL_FAKECLIENT);
+}
+
+// Multiplayer keeps the engine's complete FakeClient command pipeline.
+// Do not emulate this path with WalkMove: weapon input, movement prediction,
+// animation and player physics depend on RunPlayerMove's normal lifecycle.
+void RunFakeClientBotFrame(edict_t* bot, const float angles[3],
+    float forwardMove, float sideMove, unsigned short buttons,
+    unsigned char moveMsec) {
+    if (!bot || !g_engfuncs.pfnRunPlayerMove)
+        return;
+    g_engfuncs.pfnRunPlayerMove(bot, angles, forwardMove,
+        sideMove, 0.0f, buttons, 0, moveMsec);
+}
+
+// Single-player companions are server-owned edicts, not clients. Their frame
+// is intentionally separate: no client command stream or client slot is used.
+void RunServerOwnedNpcBotFrame(edict_t* bot, CBasePlayer* player,
+    const Vector& viewAngles, float forwardMove, float sideMove,
+    unsigned short buttons, unsigned char moveMsec) {
+    if (!bot || !player)
+        return;
+
+    bot->v.v_angle = viewAngles;
+    bot->v.angles.x = 0.0f;
+    bot->v.angles.y = viewAngles.y;
+    bot->v.angles.z = 0.0f;
+    bot->v.button = buttons;
+    player->PreThink();
+
+    if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
+        !(bot->v.flags & FL_DUCKING)) {
+        bot->v.velocity.z = 270.0f;
+        bot->v.flags &= ~FL_ONGROUND;
+    }
+
+    const float yawRadians = viewAngles.y * 0.017453292519943295f;
+    const float forwardX = std::cos(yawRadians);
+    const float forwardY = std::sin(yawRadians);
+    const float moveX = forwardX * forwardMove - forwardY * sideMove;
+    const float moveY = forwardY * forwardMove + forwardX * sideMove;
+    const float moveDistance = std::sqrt(moveX * moveX + moveY * moveY) *
+        (static_cast<float>(moveMsec) * 0.001f);
+    if (moveDistance > 0.01f && g_engfuncs.pfnWalkMove) {
+        const float moveYaw = std::atan2(moveY, moveX) * 57.29577951308232f;
+        g_engfuncs.pfnWalkMove(bot, moveYaw, moveDistance, WALKMOVE_NORMAL);
+    }
+    player->PostThink();
+}
+
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
     if (!IsLiveBotEntity(bot)) {
@@ -5295,43 +5364,11 @@ void ThinkBot(BotState& state, float now) {
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
 
     if (bot->v.flags & FL_FAKECLIENT) {
-        // Compatibility path for any legacy FakeClient retained across a map
-        // transition. Newly-created Bots use the server-owned path below.
-        if (g_engfuncs.pfnRunPlayerMove)
-            g_engfuncs.pfnRunPlayerMove(bot, angles, clampedForward,
-                clampedSide, 0.0f, buttons, 0, moveMsec);
-    } else {
-        // Drive the normal CBasePlayer item/weapon frame without the engine's
-        // client command pipeline. MOVETYPE_STEP + FL_MONSTER lets the server
-        // physics frame handle gravity, floor contact and vertical velocity.
-        bot->v.v_angle = viewAngles;
-        bot->v.angles.x = 0.0f;
-        bot->v.angles.y = viewAngles.y;
-        bot->v.angles.z = 0.0f;
-        bot->v.button = buttons;
-        // The server Bot subclass suppresses client HUD updates, and the
-        // temporary Featureful sound guard skips reserved client sound slots.
-        // We can therefore use the complete native player frame lifecycle.
-        player->PreThink();
-
-        if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
-            !(bot->v.flags & FL_DUCKING)) {
-            bot->v.velocity.z = 270.0f;
-            bot->v.flags &= ~FL_ONGROUND;
-        }
-
-        const float yawRadians = viewAngles.y * 0.017453292519943295f;
-        const float forwardX = std::cos(yawRadians);
-        const float forwardY = std::sin(yawRadians);
-        const float moveX = forwardX * clampedForward - forwardY * clampedSide;
-        const float moveY = forwardY * clampedForward + forwardX * clampedSide;
-        const float moveDistance = std::sqrt(moveX * moveX + moveY * moveY) *
-            (static_cast<float>(moveMsec) * 0.001f);
-        if (moveDistance > 0.01f && g_engfuncs.pfnWalkMove) {
-            const float moveYaw = std::atan2(moveY, moveX) * 57.29577951308232f;
-            g_engfuncs.pfnWalkMove(bot, moveYaw, moveDistance, WALKMOVE_NORMAL);
-        }
-        player->PostThink();
+        RunFakeClientBotFrame(bot, angles, clampedForward,
+            clampedSide, buttons, moveMsec);
+    } else if (IsServerOwnedNpcBot(bot)) {
+        RunServerOwnedNpcBotFrame(bot, player, viewAngles,
+            clampedForward, clampedSide, buttons, moveMsec);
     }
 
     // Keep authoritative server view and body orientation synchronized.
