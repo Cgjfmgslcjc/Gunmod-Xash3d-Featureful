@@ -632,15 +632,15 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     return true;
 }
 
-// Forward declarations: separation logic appears before the shared ally/entity helpers.
-bool UsesAllyCombatBehavior();
+// Forward declarations: separation logic appears before the shared entity helpers.
 bool IsLiveBotEntity(const edict_t* entity);
+int BotSlot(edict_t* entity);
 
 void ApplyBotSeparation(BotState& state, float& forwardMove,
                         float& sideMove, const Vector& viewAngles) {
     // Separation is a Co-op formation rule. Keep it out of DM and the
     // independent single-player companion controller.
-    if (GetBotRuntimeMode() != BotRuntimeMode::Coop ||
+    if (!IsCoopModeActive() ||
         CVAR_GET_FLOAT("gm_bot_separation") == 0.0f ||
         !state.entity || state.entity->free)
         return;
