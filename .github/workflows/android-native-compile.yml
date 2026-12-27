@@ -21,6 +21,7 @@ on:
       - "scripts/apply-featureful-coop-autosave.py"
       - "scripts/apply-featureful-semclip.py"
       - "scripts/apply-featureful-world-precache.py"
+      - "scripts/apply-featureful-bodyqueue-guard.py"
       - "scripts/apply-featureful-player-transition.py"
       - "scripts/apply-featureful-bot-chat.py"
       - "scripts/apply-featureful-server-bot-sound.py"
