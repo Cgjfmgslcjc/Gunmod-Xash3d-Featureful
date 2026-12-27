@@ -120,6 +120,7 @@ GunmodCoopJoinedPlayer g_GunmodCoopJoinedPlayers[33] = {};
 GunmodCoopQueuedSpawn g_GunmodCoopQueuedSpawns[33] = {};
 GunmodCoopOverlapState g_GunmodCoopOverlap[33] = {};
 GunmodCoopTransitionVoteState g_GunmodCoopTransitionVote = {};
+bool g_bGunmodCoopTransitionVoteEnabled = false;
 char g_szGunmodCoopSessionMap[32] = {};
 float g_flGunmodCoopMapStartTime = -1.0f;
 float g_flGunmodCoopNextSpawnUpdate = 0.0f;
@@ -809,7 +810,29 @@ void GunmodCoop_ForceNextMapCommand()
     ALERT(at_console,"Co-op next map forced to %s; used after all humans are ready.\n",g_szGunmodCoopForcedNextMap);
 }
 }
-void GunmodCoop_RegisterCommands(){static bool done=false;if(done)return;done=true;g_engfuncs.pfnAddServerCommand("coop_nextmap",GunmodCoop_ForceNextMapCommand);}
+void GunmodCoop_EnableTransitionVoteCommand()
+{
+    g_bGunmodCoopTransitionVoteEnabled = true;
+    ALERT(at_console, "Co-op transition voting enabled. It will be used at the next 3/5 readiness checkpoint.\n");
+}
+void GunmodCoop_DisableTransitionVoteCommand()
+{
+    g_bGunmodCoopTransitionVoteEnabled = false;
+    ALERT(at_console, "Co-op transition voting disabled; 3/5 readiness will transition immediately.\n");
+}
+void GunmodCoop_RegisterCommands()
+{
+    static bool done=false;
+    if(done)return;
+    done=true;
+    g_engfuncs.pfnAddServerCommand("coop_nextmap",GunmodCoop_ForceNextMapCommand);
+    g_engfuncs.pfnAddServerCommand("coop_vote_enable",GunmodCoop_EnableTransitionVoteCommand);
+    g_engfuncs.pfnAddServerCommand("coop_vote_disable",GunmodCoop_DisableTransitionVoteCommand);
+}
+bool GunmodCoop_TransitionVoteEnabled()
+{
+    return g_bGunmodCoopTransitionVoteEnabled;
+}
 
 bool GunmodCoop_OnChatMessage(CBasePlayer* player, const char* message)
 {
