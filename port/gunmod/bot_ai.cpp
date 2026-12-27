@@ -69,9 +69,6 @@ extern "C" void Gunmod_StoreServerPhysicsAPI(
 #include <dirent.h>
 #include <sys/stat.h>
 
-extern qboolean ClientConnect(edict_t* entity, const char* name, const char* address, char rejectReason[128]);
-extern void ClientPutInServer(edict_t* entity);
-extern void ClientDisconnect(edict_t* entity);
 extern void ClientUserInfoChanged(edict_t* entity, char* infobuffer);
 extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon);
 
