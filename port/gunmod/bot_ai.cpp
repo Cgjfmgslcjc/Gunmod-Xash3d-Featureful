@@ -14,7 +14,15 @@
 #include "bot_chat_interaction.h"
 #include "gunmod_rules.h"
 
-namespace GunmodBot { bool GunmodBot_ModeUsesAllyCombat(); }
+namespace GunmodBot {
+bool GunmodBot_ModeUsesAllyCombat();
+bool GunmodBot_ModeIsDeathmatch();
+bool GunmodBot_ModeIsCoop();
+bool GunmodBot_ModeIsSinglePlayer();
+edict_t* GunmodBot_DMFindEnemy(edict_t* bot, bool superMode);
+edict_t* GunmodBot_CoopFindEnemy(edict_t* bot, bool superMode);
+edict_t* GunmodBot_SinglePlayerFindEnemy(edict_t* bot, bool superMode);
+}
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
@@ -127,6 +135,11 @@ struct BotState {
     float nextThink;
     float lastThinkTime;
     float nextEnemyScan;
+    float nextHazardScan;
+    float nextCrowbarRecoveryScan;
+    float nextMeleeDecision;
+    edict_t* meleeDecisionTarget;
+    bool meleeCommitted;
     float nextWander;
     float nextStrafe;
     float nextAimJitter;
@@ -789,11 +802,15 @@ int BotQuotaCapacity() {
     if (!gpGlobals || gpGlobals->maxClients <= 0)
         return 0;
     const int humans = CountHumanClients();
-    if (humans <= 0)
-        return 0;
     const bool multiplayer = g_pGameRules && g_pGameRules->IsMultiplayer();
+    if (multiplayer && humans <= 0)
+        return 0;
+
+    // A single-player map can issue bot_add while its local player edict is
+    // still being initialized. Always reserve one slot for that player.
+    const int effectiveHumans = multiplayer ? humans : std::max(1, humans);
     const int reservedHumanSlots = multiplayer ? 1 : 0;
-    return ClampInt(gpGlobals->maxClients - humans - reservedHumanSlots,
+    return ClampInt(gpGlobals->maxClients - effectiveHumans - reservedHumanSlots,
         0, MAX_GUNMOD_BOTS);
 }
 
@@ -813,6 +830,11 @@ void ResetState(BotState& state, edict_t* entity) {
         g_engfuncs.pfnRandomFloat(0.0f, BOT_THINK_INTERVAL);
     state.lastThinkTime = gpGlobals ? gpGlobals->time : 0.0f;
     state.nextEnemyScan = state.nextThink + 0.2f;
+    state.nextHazardScan = state.nextThink;
+    state.nextCrowbarRecoveryScan = state.nextThink;
+    state.nextMeleeDecision = state.nextThink;
+    state.meleeDecisionTarget = nullptr;
+    state.meleeCommitted = false;
     state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
     state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
     state.nextKZStrafe = state.nextThink;
@@ -1021,7 +1043,8 @@ bool CreateBot(const char* requestedName) {
         Print("[Gunmod Bot] Single-player bots need maxplayers 2 before the map starts.\n");
         return false;
     }
-    if (CountHumanClients() <= 0) {
+    const bool multiplayer = g_pGameRules->IsMultiplayer();
+    if (multiplayer && CountHumanClients() <= 0) {
         Debug("[Gunmod Bot] Waiting for a human client before creating bots.\n");
         return false;
     }
@@ -1152,83 +1175,19 @@ bool HasLineOfSight(edict_t* observer, edict_t* target) {
 }
 
 edict_t* FindEnemy(edict_t* bot, bool superMode) {
-    if (!bot || !g_pGameRules || !gpGlobals)
+    if (!bot || bot->free || !gpGlobals || !g_pGameRules)
         return nullptr;
 
-    CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
-    if (!botPlayer)
-        return nullptr;
-
-    edict_t* best = nullptr;
-    float bestDistance = superMode ? 1.0e30f : BOT_MAX_SIGHT * BOT_MAX_SIGHT;
-
-    if (IsBotAllyMode()) {
-        // In Co-op and single-player companion mode, target hostile server-side monsters rather than players.
-        // The SDK relationship table keeps allied scientists and guards safe.
-        CBaseEntity* candidate = nullptr;
-        float bestCoopScore = 1.0e30f;
-        while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, BOT_MAX_SIGHT)) != nullptr) {
-            if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
-                candidate->Classify() == CLASS_NONE || !candidate->IsFullyAlive() ||
-                (candidate->pev->flags & FL_NOTARGET))
-                continue;
-
-            const int relation = botPlayer->IRelationship(candidate);
-            if (relation < R_DL || !botPlayer->FVisible(candidate))
-                continue;
-
-            const float distance = DistanceSquared(bot->v.origin, candidate->pev->origin);
-
-            // In Co-op, help the human who is actually under pressure instead
-            // of selecting only the monster nearest to the bot itself.
-            float humanThreatDistance = 1.0e30f;
-            for (int i = 1; i <= gpGlobals->maxClients; ++i) {
-                edict_t* human = g_engfuncs.pfnPEntityOfEntIndex(i);
-                if (!human || human == bot || (human->v.flags & FL_FAKECLIENT) ||
-                    !IsValidPlayer(human))
-                    continue;
-                const float threatDistance =
-                    DistanceSquared(human->v.origin, candidate->pev->origin);
-                if (threatDistance < humanThreatDistance)
-                    humanThreatDistance = threatDistance;
-            }
-
-            const float botDistance = std::sqrt(distance);
-            const float humanDistance = std::sqrt(humanThreatDistance);
-            const float score = botDistance +
-                (humanDistance < 900.0f ? humanDistance * 0.42f : 380.0f);
-            if (score >= bestCoopScore)
-                continue;
-            bestCoopScore = score;
-            best = candidate->edict();
-            bestDistance = distance;
-        }
-        return best;
-    }
-
-    for (int i = 1; i <= gpGlobals->maxClients; ++i) {
-        edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
-        if (!candidate || candidate == bot || !IsValidPlayer(candidate) ||
-            (candidate->v.flags & FL_NOTARGET))
-            continue;
-
-        CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
-        if (!candidatePlayer)
-            continue;
-
-        const int relation = g_pGameRules->PlayerRelationship(botPlayer, candidatePlayer);
-        // In free-for-all modes Xash may report GR_NEUTRAL for opponents.
-        // Only explicit teammates/allies should be excluded from targeting.
-        if (relation == GR_TEAMMATE || relation == GR_ALLY)
-            continue;
-
-        const float distance = DistanceSquared(bot->v.origin, candidate->v.origin);
-        if (distance >= bestDistance || (!superMode && !HasLineOfSight(bot, candidate)))
-            continue;
-        best = candidate;
-        bestDistance = distance;
-    }
-    return best;
+    // Each mode owns its target rules. DM only hunts hostile players; Co-op
+    // prioritizes NPCs threatening humans; single-player companions select
+    // hostile NPCs independently of Co-op teammate-pressure scoring.
+    if (GunmodBot_ModeIsDeathmatch())
+        return GunmodBot_DMFindEnemy(bot, superMode);
+    if (GunmodBot_ModeIsCoop())
+        return GunmodBot_CoopFindEnemy(bot, superMode);
+    if (GunmodBot_ModeIsSinglePlayer())
+        return GunmodBot_SinglePlayerFindEnemy(bot, superMode);
+    return nullptr;
 }
 
 // Compatibility entry point retained for the build-boundary audit. Ordinary
@@ -3205,9 +3164,14 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
     if (!std::strcmp(classname, "weapon_gravgun") ||
         !std::strcmp(classname, "weapon_portalgun"))
         return -1.0f;
-    // Keep the crowbar as a last-resort melee weapon, not a default choice.
-    if (!std::strcmp(classname, "weapon_crowbar"))
+    // Give the crowbar a real close-range role. It remains a poor choice
+    // outside melee reach, but becomes competitive when the target closes in.
+    if (!std::strcmp(classname, "weapon_crowbar")) {
+        if (situation.targetDistance <= 96.0f) return 8.0f;
+        if (situation.targetDistance <= 150.0f) return 3.2f;
+        if (situation.targetDistance <= 220.0f) return 1.15f;
         return 0.18f;
+    }
     // These native weapons calculate their actual damage in weapon code,
     // outside WeaponParameters. Use the same skill variables as those classes
     // when no JSON damage override is exposed.
@@ -3711,8 +3675,10 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
         return false;
 
     CBasePlayerWeapon* crowbar = FindBotWeapon(player, "weapon_crowbar");
-    // Do not switch to the crowbar merely because an enemy is nearby when
-    // any usable firearm or other combat weapon is available.
+    const float distance = std::sqrt(
+        DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
+
+    bool hasRangedAlternative = false;
     for (int i = 0; i < MAX_WEAPONS; ++i) {
         CBasePlayerWeapon* alternative = player->m_rgpPlayerWeapons[i];
         if (!alternative || alternative == crowbar || !alternative->CanDeploy() ||
@@ -3721,25 +3687,36 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
             continue;
         const char* alternativeClass = STRING(alternative->pev->classname);
         if (std::strcmp(alternativeClass, "weapon_gravgun") != 0 &&
-            std::strcmp(alternativeClass, "weapon_portalgun") != 0)
-            return false;
-    }
-    CBaseEntity* projectile = nullptr;
-    bool crowbarInFlight = false;
-    while ((projectile = UTIL_FindEntityInSphere(projectile, state.entity->v.origin, 900.0f)) != nullptr) {
-        if (projectile->pev && projectile->pev->classname &&
-            !std::strcmp(STRING(projectile->pev->classname), "flying_crowbar") &&
-            projectile->pev->owner == state.entity) {
-            crowbarInFlight = true;
+            std::strcmp(alternativeClass, "weapon_portalgun") != 0) {
+            hasRangedAlternative = true;
             break;
         }
     }
 
-    // Crowbar is a last-resort melee switch, not a general pursuit weapon.
-    // Crowbar is only a last-resort melee option, never a mid-range combat
-    // choice. Ranged weapons remain in control beyond immediate melee reach.
-    const float distance = std::sqrt(
-        DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
+    if (state.meleeDecisionTarget != state.enemy || now >= state.nextMeleeDecision) {
+        state.meleeDecisionTarget = state.enemy;
+        const float chance = distance <= 96.0f ? 0.62f :
+            (distance <= 150.0f ? 0.32f : 0.14f);
+        state.meleeCommitted = g_engfuncs.pfnRandomFloat(0.0f, 1.0f) < chance;
+        state.nextMeleeDecision = now + g_engfuncs.pfnRandomFloat(0.55f, 0.95f);
+    }
+    if (hasRangedAlternative &&
+        (distance > 220.0f || !state.meleeCommitted))
+        return false;
+
+    bool crowbarInFlight = false;
+    if (!crowbar) {
+        CBaseEntity* projectile = nullptr;
+        while ((projectile = UTIL_FindEntityInSphere(projectile,
+                state.entity->v.origin, 900.0f)) != nullptr) {
+            if (projectile->pev && projectile->pev->classname &&
+                !std::strcmp(STRING(projectile->pev->classname), "flying_crowbar") &&
+                projectile->pev->owner == state.entity) {
+                crowbarInFlight = true;
+                break;
+            }
+        }
+    }
     if (distance > 96.0f) {
         if (player->m_pActiveItem == crowbar) {
             player->SwitchToBestWeapon();
@@ -3766,7 +3743,10 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
     if (!crowbar) {
         // Throwing removes the inventory weapon. Wait for its flying entity
         // to hit something and create the recoverable weapon_crowbar pickup.
-        TryRecoverThrownCrowbar(player, state.entity);
+        if (now >= state.nextCrowbarRecoveryScan) {
+            TryRecoverThrownCrowbar(player, state.entity);
+            state.nextCrowbarRecoveryScan = now + 0.15f;
+        }
         if (FindBotWeapon(player, "weapon_crowbar"))
             return true;
         if (crowbarInFlight) {
@@ -5033,8 +5013,12 @@ void ThinkBot(BotState& state, float now) {
     // Threat response overrides combat, pickup pursuit, elevator approach,
     // and ladder traversal immediately. A rocket or fast-moving physics
     // barrel is more urgent than any planned movement or damage output.
-    const bool hazardAction =
-        UpdateHazardResponse(state, player, now, forwardMove, sideMove, buttons, viewAngles);
+    bool hazardAction = false;
+    if (now >= state.nextHazardScan) {
+        state.nextHazardScan = now + 0.10f;
+        hazardAction = UpdateHazardResponse(
+            state, player, now, forwardMove, sideMove, buttons, viewAngles);
+    }
     const bool crowbarAction = !state.portalStage && !pursuingPickup &&
         !pursuingElevator && !pursuingNearbyLadder && !hazardAction &&
         UpdateCrowbarCombat(state, player, now, forwardMove, sideMove, buttons, viewAngles);
@@ -5782,6 +5766,11 @@ void GunmodBot_Think() {
                 state.nextThink = now;
                 state.lastThinkTime = now;
                 state.nextEnemyScan = now;
+                state.nextHazardScan = now;
+                state.nextCrowbarRecoveryScan = now;
+                state.nextMeleeDecision = now;
+                state.meleeDecisionTarget = nullptr;
+                state.meleeCommitted = false;
                 state.nextWander = now + 1.0f;
                 state.lastProgressCheck = now;
                 state.lastOrigin = state.entity->v.origin;
