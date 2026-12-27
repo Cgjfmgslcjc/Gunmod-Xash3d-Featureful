@@ -24,6 +24,7 @@ on:
       - "scripts/apply-featureful-player-transition.py"
       - "scripts/apply-featureful-bot-chat.py"
       - "scripts/apply-featureful-server-bot-sound.py"
+      - "scripts/apply-featureful-server-bot-player.py"
       - "scripts/apply-featureful-physics-api.py"
       - "scripts/apply-featureful-dynamic-give.py"
       - "scripts/apply-featureful-hud-colorful.py"
