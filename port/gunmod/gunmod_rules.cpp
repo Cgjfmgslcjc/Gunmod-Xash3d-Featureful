@@ -5,6 +5,8 @@
 #include "player.h"
 #include "game.h"
 #include "gamerules.h"
+// The server build uses this global game-rules pointer for mode-gated Co-op CVars.
+extern DLL_GLOBAL CGameRules *g_pGameRules;
 #include "ammoregistry.h"
 #include "gunmod_rules.h"
 #include "weapons.h"
