@@ -86,8 +86,8 @@ public:
 LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
 
 namespace GunmodBot {
-namespace {
 bool IsCoopModeActive();
+namespace {
 const int MAX_GUNMOD_BOTS = 32;
 const float BOT_THINK_INTERVAL = 0.05f;
 const float BOT_MOVE_SPEED = 260.0f;
@@ -634,7 +634,6 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
 
 // Forward declarations: separation logic appears before the shared ally/entity helpers.
 bool UsesAllyCombatBehavior();
-bool IsCoopModeActive();
 bool IsLiveBotEntity(const edict_t* entity);
 
 void ApplyBotSeparation(BotState& state, float& forwardMove,
@@ -891,8 +890,6 @@ bool IsPreferredWeapon(const BotState& state, const CBasePlayerWeapon* weapon) {
     const char* preferred = HobbyWeaponClass(state.hobbyWeapon);
     return preferred && !std::strcmp(STRING(weapon->pev->classname), preferred);
 }
-
-bool IsCoopModeActive();
 
 void AssignBotHobby(BotState& state, CBasePlayer* player) {
     if (!player)
