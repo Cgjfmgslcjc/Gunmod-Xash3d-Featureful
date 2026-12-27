@@ -681,6 +681,9 @@ def main() -> int:
     bot_sound_patch = (ROOT / "scripts" / "apply-featureful-server-bot-sound.py").read_text(encoding="utf-8")
     if "apply-featureful-server-bot-sound.py" not in build_script or "SOUNDENT_BACKUP" not in build_script or "ClientSoundIndex" not in bot_sound_patch:
         failures.append("Server-owned Bot sound-slot guard must be applied and restored by the Android build")
+    bot_player_patch = (ROOT / "scripts" / "apply-featureful-server-bot-player.py").read_text(encoding="utf-8")
+    if "apply-featureful-server-bot-player.py" not in build_script or "PLAYER_BACKUP" not in build_script or "IsNetClient()" not in bot_player_patch:
+        failures.append("Server-owned Bot player-frame sound guard must be applied and restored by the Android build")
     bot_ai_patch = (ROOT / "scripts" / "apply-featureful-bot-ai.py").read_text(encoding="utf-8")
     for token in ("GunmodBot::GunmodBot_Think();", "GunmodBot::GunmodBot_RegisterCommands();",
                   "void StartFrame()", "void GameDLLInit()"):
