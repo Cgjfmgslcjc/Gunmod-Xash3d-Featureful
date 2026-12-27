@@ -11,14 +11,16 @@
 
 extern globalvars_t* gpGlobals;
 
-namespace GunmodBot {
-
+// Must remain in global namespace so LINK_ENTITY_TO_CLASS exports the
+// engine-visible gunmod_bot classname factory with the expected symbol.
 class CGunmodServerBotPlayer : public CBasePlayer {
 public:
     bool IsNetClient() override { return false; }
     void UpdateClientData() override {}
 };
 LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
+
+namespace GunmodBot {
 
 // Find the actual local player. The companion itself is not a client and
 // therefore never appears in the engine's maxClients range.
