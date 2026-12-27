@@ -20,6 +20,11 @@ public:
     bool IsPlayer() override { return false; }
     int Classify() override { return CLASS_PLAYER; }
     void UpdateClientData() override {}
+    void Spawn() override {
+        CBasePlayer::Spawn();
+        pev->flags &= ~FL_CLIENT;
+        pev->flags |= FL_MONSTER;
+    }
 };
 LINK_ENTITY_TO_CLASS(monster_gunmod_bot, CGunmodServerBotNPC)
 
@@ -83,8 +88,8 @@ edict_t* GunmodBot_SinglePlayerCreateEntity(
 
     entity->v.netname = ALLOC_STRING(name);
     entity->v.movetype = MOVETYPE_STEP;
-    entity->v.flags |= FL_CLIENT | FL_MONSTER;
-    entity->v.flags &= ~FL_FAKECLIENT;
+    entity->v.flags |= FL_MONSTER;
+    entity->v.flags &= ~(FL_CLIENT | FL_FAKECLIENT);
     entity->v.solid = SOLID_SLIDEBOX;
     entity->v.takedamage = DAMAGE_AIM;
     if (selectedModel && selectedModel[0]) {
@@ -112,8 +117,8 @@ void GunmodBot_SinglePlayerRestoreRespawnState(
     if (!bot || bot->free)
         return;
     bot->v.movetype = MOVETYPE_STEP;
-    bot->v.flags |= FL_CLIENT | FL_MONSTER;
-    bot->v.flags &= ~FL_FAKECLIENT;
+    bot->v.flags |= FL_MONSTER;
+    bot->v.flags &= ~(FL_CLIENT | FL_FAKECLIENT);
     bot->v.solid = SOLID_SLIDEBOX;
     bot->v.takedamage = DAMAGE_AIM;
     if (selectedModel && selectedModel[0]) {
