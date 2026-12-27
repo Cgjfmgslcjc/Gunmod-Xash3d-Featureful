@@ -1062,8 +1062,8 @@ bool CreateBot(const char* requestedName) {
         return false;
     }
 
-    const BotRuntimeMode mode = GetBotRuntimeMode();
-    const bool singlePlayerNpc = mode == BotRuntimeMode::SinglePlayer;
+    const bool singlePlayerNpc = !g_pGameRules->IsMultiplayer();
+    const bool coopMode = IsCoopModeActive();
     int slot = -1;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         if (!IsLiveBotEntity(g_bots[i].entity)) {
@@ -1232,7 +1232,7 @@ bool CreateBot(const char* requestedName) {
 
     // Only Co-op persists FakeClient loadouts across map transitions. Filter
     // forbidden utility weapons at the persistence boundary as well.
-    if (mode == BotRuntimeMode::Coop)
+    if (coopMode)
         RestoreBotLoadout(slot, player);
     else
         g_botLoadouts[slot].valid = false;
@@ -1241,7 +1241,7 @@ bool CreateBot(const char* requestedName) {
     std::snprintf(message, sizeof(message),
         "[Gunmod Bot] Added %s (%s, slot %d).\\n", name,
         singlePlayerNpc ? "single-player NPC" :
-            (mode == BotRuntimeMode::Coop ? "Co-op FakeClient" : "DM FakeClient"),
+            (coopMode ? "Co-op FakeClient" : "DM FakeClient"),
         slot + 1);
     Print(message);
     return true;
