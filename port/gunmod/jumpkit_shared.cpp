@@ -1,4 +1,9 @@
 #include <cmath>
+#ifndef CLIENT_DLL
+#include <cstring>
+#include "extdll.h"
+#include "util.h"
+#endif
 #include "pm_defs.h"
 #include "pm_movevars.h"
 #include "pm_shared.h"
@@ -70,33 +75,61 @@ static const char* const g_wallLeaveSounds[] =
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
                             int count, int channel)
 {
-    if (!move || !move->PM_PlaySound || count <= 0)
+    if (!move || count <= 0)
         return;
 
     const int index = move->RandomLong ? move->RandomLong(0, count - 1) : 0;
     if (index < 0 || index >= count)
         return;
 
-    // Pass the full game-relative sound path explicitly. Some Featureful/Xash3D
-    // sound request paths may not apply the default "sound/" prefix to PMove
-    // samples, so use the same on-disk path that the client filesystem loads.
+#ifndef CLIENT_DLL
+    // PM_PlaySound is filtered from the player whose PMove is being simulated.
+    // Emit from the authoritative server player entity so the owner also hears it.
+    edict_t* player = INDEXENT(move->player_index + 1);
+    if (!player || player->free)
+        return;
+
+    const char* sample = sounds[index];
+    if (std::strncmp(sample, "sound/", 6) == 0)
+        sample += 6; // EMIT_SOUND_DYN paths are relative to sound/.
+    EMIT_SOUND_DYN(player, channel, sample,
+                   1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
+#else
+    // Keep the existing client-side implementation unchanged. The Jump Kit
+    // PM_Move hooks are injected server-side only, so this path is not used.
+    if (!move->PM_PlaySound)
+        return;
     move->PM_PlaySound(channel, sounds[index],
                        1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
+#endif
 }
 
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
                             const bool* available, int count, int channel)
 {
-    if (!move || !move->PM_PlaySound || count <= 0)
+    if (!move || count <= 0)
         return;
 
     int index = move->RandomLong ? move->RandomLong(0, count - 1) : 0;
     if (index < 0 || index >= count || !available[index])
         return;
 
-    // Keep the same explicit sound/ prefix for all PMove playback paths.
+#ifndef CLIENT_DLL
+    edict_t* player = INDEXENT(move->player_index + 1);
+    if (!player || player->free)
+        return;
+
+    const char* sample = sounds[index];
+    if (std::strncmp(sample, "sound/", 6) == 0)
+        sample += 6;
+    EMIT_SOUND_DYN(player, channel, sample,
+                   1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
+#else
+    if (!move->PM_PlaySound)
+        return;
     move->PM_PlaySound(channel, sounds[index],
                        1.0f, JUMPKIT_SOUND_ATTENUATION, 0, 100);
+#endif
 }
 
 void PlayDoubleJumpSound(playermove_s* move)
