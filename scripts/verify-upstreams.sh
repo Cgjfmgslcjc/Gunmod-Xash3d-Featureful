@@ -53,9 +53,8 @@ python3 scripts/apply-featureful-semclip.py upstream/halflife-featureful/dlls/cb
 grep -Fq 'apply-featureful-coop-autosave.py' scripts/build-android-baseline.sh || fail "Android build does not apply the Co-op autosave adapter"
 grep -Fq 'TRIGGERS_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore Featureful triggers.cpp"
 python3 scripts/apply-featureful-coop-autosave.py upstream/halflife-featureful/dlls/triggers.cpp --check || fail "Featureful Co-op autosave adapter cannot apply cleanly"
-[[ -f scripts/apply-featureful-coop-chat-vote.py ]] || fail "Co-op vote menu command adapter is missing"
-grep -Fq 'apply-featureful-coop-chat-vote.py' scripts/build-android-baseline.sh || fail "Android build does not apply the Co-op vote menu command adapter"
-grep -Fq 'GunmodCoop_ClientCommand(pPlayer, pcmd)' scripts/apply-featureful-coop-chat-vote.py || fail "Featureful client menu selections are not routed to Gunmod"
+[[ -f scripts/apply-featureful-coop-chat-vote.py ]] || fail "Co-op chat vote adapter is missing"
+grep -Fq 'apply-featureful-coop-chat-vote.py' scripts/build-android-baseline.sh || fail "Android build does not apply the Co-op chat vote adapter"
 
 [[ -f scripts/apply-featureful-coop-transition-barrier.py ]] || fail "Co-op all-player transition barrier adapter is missing"
 grep -Fq 'apply-featureful-coop-transition-barrier.py' scripts/build-android-baseline.sh || fail "Android build does not apply the Co-op transition barrier"
