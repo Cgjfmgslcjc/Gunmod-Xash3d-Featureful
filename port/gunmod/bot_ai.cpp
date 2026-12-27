@@ -4883,9 +4883,10 @@ void RunFakeClientBotFrame(edict_t* bot, const float angles[3],
         sideMove, 0.0f, buttons, 0, moveMsec);
 }
 
-// Single-player companions are server-owned edicts, not clients. Their frame
-// is intentionally separate: no client command stream or client slot is used.
-void RunServerOwnedNpcBotFrame(edict_t* bot, CBasePlayer* player,
+// Shared server-owned Bot frame. This preserves the original multiplayer
+// server-owned movement lifecycle; single-player companions reuse the same
+// engine-side player frame without allocating a client slot.
+void RunServerOwnedBotFrame(edict_t* bot, CBasePlayer* player,
     const Vector& viewAngles, float forwardMove, float sideMove,
     unsigned short buttons, unsigned char moveMsec) {
     if (!bot || !player)
@@ -5373,7 +5374,7 @@ void ThinkBot(BotState& state, float now) {
         RunFakeClientBotFrame(bot, angles, clampedForward,
             clampedSide, buttons, moveMsec);
     } else if (IsServerOwnedNpcBot(bot)) {
-        RunServerOwnedNpcBotFrame(bot, player, viewAngles,
+        RunServerOwnedBotFrame(bot, player, viewAngles,
             clampedForward, clampedSide, buttons, moveMsec);
     }
 
