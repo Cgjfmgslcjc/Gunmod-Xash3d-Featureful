@@ -3685,6 +3685,19 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
         return false;
 
     CBasePlayerWeapon* crowbar = FindBotWeapon(player, "weapon_crowbar");
+    // Do not switch to the crowbar merely because an enemy is nearby when
+    // any usable firearm or other combat weapon is available.
+    for (int i = 0; i < MAX_WEAPONS; ++i) {
+        CBasePlayerWeapon* alternative = player->m_rgpPlayerWeapons[i];
+        if (!alternative || alternative == crowbar || !alternative->CanDeploy() ||
+            !alternative->IsUseable() || alternative->IsOutOfAmmo() ||
+            !alternative->pev || !alternative->pev->classname)
+            continue;
+        const char* alternativeClass = STRING(alternative->pev->classname);
+        if (std::strcmp(alternativeClass, "weapon_gravgun") != 0 &&
+            std::strcmp(alternativeClass, "weapon_portalgun") != 0)
+            return false;
+    }
     CBaseEntity* projectile = nullptr;
     bool crowbarInFlight = false;
     while ((projectile = UTIL_FindEntityInSphere(projectile, state.entity->v.origin, 900.0f)) != nullptr) {
