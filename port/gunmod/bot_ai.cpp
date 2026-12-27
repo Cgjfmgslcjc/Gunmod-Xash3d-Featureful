@@ -1160,24 +1160,39 @@ bool CreateBot(const char* requestedName) {
                 right * 112.0f + forward * -48.0f,
                 right * -112.0f + forward * -48.0f
             };
+            bool placedBesideHuman = false;
             for (unsigned int i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
                 const Vector candidateOrigin = human->v.origin + offsets[i];
                 TraceResult placement;
                 UTIL_TraceHull(candidateOrigin, candidateOrigin, dont_ignore_monsters,
                     1, entity, &placement);
-                if (placement.fStartSolid || placement.fAllSolid)
+                if (placement.fStartSolid || placement.fAllSolid ||
+                    placement.flFraction < 1.0f)
                     continue;
                 SET_ORIGIN(entity, candidateOrigin);
                 entity->v.groundentity = nullptr;
                 entity->v.flags &= ~FL_ONGROUND;
+                placedBesideHuman = true;
                 break;
+            }
+            // Never leave a newly-created companion at the human's origin.
+            // That makes the two entities touch the same pickups and can
+            // route player-facing effects through the overlapping hulls.
+            if (!placedBesideHuman) {
+                g_engfuncs.pfnRemoveEntity(entity);
+                Print("[Gunmod Bot] No collision-free single-player spawn position was found.\\n");
+                return false;
             }
         }
 
+        // CBasePlayer::Spawn assigns classname "player" and FL_CLIENT.
+        // This entity is an NPC, not a second client: keep it out of engine
+        // client/player-slot enumeration while retaining monster collision.
+        entity->v.classname = ALLOC_STRING("gunmod_bot");
         entity->v.netname = ALLOC_STRING(name);
         entity->v.movetype = MOVETYPE_STEP;
-        entity->v.flags |= FL_CLIENT | FL_MONSTER;
-        entity->v.flags &= ~FL_FAKECLIENT;
+        entity->v.flags |= FL_MONSTER;
+        entity->v.flags &= ~(FL_CLIENT | FL_FAKECLIENT);
         entity->v.solid = SOLID_SLIDEBOX;
         entity->v.takedamage = DAMAGE_AIM;
         if (selectedModel[0]) {
