@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inject the server-side Co-op transition barrier and visible transition volumes."""
+"""Inject the server-side Co-op transition barrier while keeping transition brushes invisible and interactive."""
 from __future__ import annotations
 import argparse
 from pathlib import Path
@@ -33,39 +33,13 @@ METHODS = """\tvoid ChangeLevelNow( CBaseEntity *pActivator );
 \tvoid EXPORT CoopBarrierThink( void );
 #endif
 """
-TRANSITION_RENDER = """#ifdef GUNMOD_EXTENSION_BUILD
-\tif (g_pGameRules && g_pGameRules->IsCoOp())
-\t{
-\t\tpev->rendermode = kRenderTransColor;
-\t\tpev->renderamt = 88;
-\t\tpev->rendercolor = Vector(255, 255, 255);
-\t\tpev->renderfx = kRenderFxNone;
-\t\tpev->effects &= ~EF_NODRAW;
-\t}
-\telse
-#endif
-\t{
-\t\tpev->model = 0;
-\t\tpev->modelindex = 0;
-\t}"""
+TRANSITION_RENDER = """\tpev->model = 0;
+\tpev->modelindex = 0;"""
 CHANGELEVEL_RENDER = """\tInitTrigger();
-#ifdef GUNMOD_EXTENSION_BUILD
-\tif (g_pGameRules && g_pGameRules->IsCoOp())
-\t{
-\t\tpev->rendermode = kRenderTransColor;
-\t\tpev->renderamt = 88;
-\t\tpev->rendercolor = Vector(255, 255, 255);
-\t\tpev->renderfx = kRenderFxNone;
-\t\tpev->effects &= ~EF_NODRAW;
-\t}
-#endif
 \tif (solid == SOLID_BSP)
-\t{
 \t\tpev->solid = solid;
-\t\t// Featureful disables a repeated co-op transition by restoring SOLID_BSP
-\t\t// after InitTrigger(). A BSP solid must use a push movement type.
-\t\tpev->movetype = MOVETYPE_PUSH;
-\t}"""
+\tif( !( pev->spawnflags & SF_CHANGELEVEL_USEONLY ) && pev->solid != SOLID_BSP )
+\t\tSetTouch( &CChangeLevel::TouchChangeLevel );"""
 BARRIER = r'''
 #ifdef GUNMOD_EXTENSION_BUILD
 bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
