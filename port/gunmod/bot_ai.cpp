@@ -3829,29 +3829,9 @@ bool UpdateHazardResponse(BotState& state, CBasePlayer* player, float now,
         return false;
     }
 
-    CBasePlayerWeapon* gravgun = FindBotWeapon(player, "weapon_gravgun");
-    const bool canPush = gravgun && gravgun->CanDeploy() && gravgun->IsUseable() &&
-        !gravgun->IsOutOfAmmo() && distance < 650.0f;
-    if (canPush) {
-        if (player->m_pActiveItem != gravgun) {
-            player->SwitchWeapon(gravgun);
-            forwardMove = 0.0f;
-            sideMove = 0.0f;
-            buttons = 0;
-            return true;
-        }
-        const Vector aimDelta = hazard->v.origin - (state.entity->v.origin + state.entity->v.view_ofs);
-        g_engfuncs.pfnVecToAngles(&aimDelta.x, &viewAngles.x);
-        viewAngles.x = -viewAngles.x;
-        viewAngles.z = 0.0f;
-        state.yaw = viewAngles.y;
-        forwardMove = 0.0f;
-        sideMove = 0.0f;
-        buttons = IN_ATTACK; // Gravity Gun primary attack launches/pushes.
-        return true;
-    }
-
-    // No usable Gravity Gun: make an immediate lateral escape, biased away
+    // CBot deliberately does not operate the Gravity Gun. Evade the
+    // incoming threat with movement instead of switching to a utility weapon.
+    // Make an immediate lateral escape, biased away
     // from the incoming trajectory rather than continuing the current duel.
     Vector escape(-velocity.y, velocity.x, 0.0f);
     if (escape.Length() < 1.0f)
@@ -5027,9 +5007,7 @@ void ThinkBot(BotState& state, float now) {
 
     // Super bots prioritize direct combat. Portal planning is deliberately
     // reserved for ordinary portal specialists so it cannot stall a super bot.
-    const bool portalAssaultAction = !superMode && !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder &&
-        !hazardAction && !crowbarAction &&
-        UpdatePortalAssault(state, player, now, forwardMove, sideMove, buttons, viewAngles);
+    const bool portalAssaultAction = false; // CBot does not operate the Portal Gun.
     const bool gaussJumpAction = !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder && !hazardAction && !crowbarAction && !portalAssaultAction &&
         UpdateGaussJump(state, player, now, buttons, viewAngles, forwardMove, sideMove);
     if (superMode && !pursuingPickup && !pursuingElevator && !pursuingNearbyLadder && !hazardAction && !crowbarAction && !portalAssaultAction && !gaussJumpAction) {
