@@ -54,6 +54,7 @@ MULTIPLAY_FILE="$FEATUREFUL/dlls/multiplay_gamerules.cpp"
 GAMERULES_FILE="$FEATUREFUL/dlls/gamerules.cpp"
 WORLD_FILE="$FEATUREFUL/dlls/world.cpp"
 PLAYER_FILE="$FEATUREFUL/dlls/player.cpp"
+SOUNDENT_FILE="$FEATUREFUL/dlls/soundent.cpp"
 CROWBAR_FILE="$FEATUREFUL/dlls/crowbar.cpp"
 CBASE_HEADER="$FEATUREFUL/dlls/cbase.h"
 CBASE_CPP="$FEATUREFUL/dlls/cbase.cpp"
@@ -198,9 +199,11 @@ python3 "$ROOT/scripts/apply-featureful-coop-chat-vote.py" "$CLIENT_FILE"
 python3 "$ROOT/scripts/apply-featureful-physics-api.py" "$CBASE_CPP"
 # Prevent inventory give paths from spawning dynamic props/entities.
 python3 "$ROOT/scripts/apply-featureful-dynamic-give.py" "$PLAYER_FILE"
-# Keep the legacy FakeClient Bot foundation and server-only AI think loop.
+# Multiplayer Bots use FakeClients; single-player companions are server-owned
+# CBasePlayer entities and must not allocate client slots or client sound state.
 python3 "$ROOT/scripts/apply-featureful-bot-ai.py" "$CLIENT_FILE" "$GAME_FILE"
-# Server-owned CBasePlayer Bots must not index reserved client sound slots.
+python3 "$ROOT/scripts/apply-featureful-server-bot-sound.py" "$SOUNDENT_FILE"
+python3 "$ROOT/scripts/apply-featureful-server-bot-player.py" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-rules.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
