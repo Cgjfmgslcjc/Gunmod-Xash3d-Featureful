@@ -4013,6 +4013,14 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
                          float& forwardMove, float& sideMove,
                          unsigned short& buttons, Vector& viewAngles)
 {
+    // Portal assault is intentionally unavailable to Co-op Bots, even if a
+    // stale inventory or state snapshot still contains a portal specialist.
+    if (IsCoopModeActive()) {
+        if (state.portalStage)
+            ResetPortalAssault(state);
+        return false;
+    }
+
     edict_t* bot = state.entity;
     edict_t* enemy = state.enemy;
     if (!bot || !player || !enemy || enemy->free ||
