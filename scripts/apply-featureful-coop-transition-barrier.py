@@ -31,6 +31,7 @@ METHODS = """\tvoid ChangeLevelNow( CBaseEntity *pActivator );
 #ifdef GUNMOD_EXTENSION_BUILD
 \tbool BeginCoopBarrier( CBaseEntity *pActivator );
 \tvoid EXPORT CoopBarrierThink( void );
+\tvoid EXPORT CoopTriggerWatchThink( void );
 #endif
 """
 TRANSITION_RENDER = """\tpev->model = 0;
@@ -64,6 +65,9 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 \t\t// In Co-op every changelevel brush must remain touch-activatable.
 \t\t// Some maps mark exits USEONLY but provide no usable target/button path.
 \t\tSetTouch( &CChangeLevel::TouchChangeLevel );
+\t\t// Supplement engine touch callbacks with an exact BSP-hull overlap check.
+\t\tSetThink( &CChangeLevel::CoopTriggerWatchThink );
+\t\tpev->nextthink = gpGlobals->time + 0.1f;
 \t}
 \telse
 #endif
@@ -78,6 +82,38 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 \t}"""
 BARRIER = r'''
 #ifdef GUNMOD_EXTENSION_BUILD
+void CChangeLevel::CoopTriggerWatchThink( void )
+{
+	if( !g_pGameRules || !g_pGameRules->IsCoOp() )
+	{
+		SetThink( NULL );
+		return;
+	}
+
+	// Engine touch callbacks can be missed on some brush/linking paths.
+	// Trace the player's standard human hull against this exact BSP model,
+	// rather than treating the trigger's axis-aligned bounds as a hit.
+	for( int i = 1; i <= gpGlobals->maxClients; ++i )
+	{
+		CBasePlayer *pPlayer = static_cast<CBasePlayer*>( UTIL_PlayerByIndex( i ) );
+		if( !pPlayer || !pPlayer->IsAlive() ||
+			!GunmodCoop_IsHumanClient( pPlayer ) ||
+			pPlayer->pev->solid == SOLID_NOT )
+			continue;
+
+		TraceResult trace;
+		UTIL_TraceModel( pPlayer->pev->origin, pPlayer->pev->origin,
+			1, edict(), &trace ); // 1 = standard human hull
+		if( trace.fStartSolid && BeginCoopBarrier( pPlayer ) )
+		{
+			GunmodCoop_BeginTransitionObserver( pPlayer );
+			return; // BeginCoopBarrier replaces this Think with CoopBarrierThink.
+		}
+	}
+
+	pev->nextthink = gpGlobals->time + 0.1f;
+}
+
 bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
 {
 	if( !g_pGameRules || !g_pGameRules->IsCoOp() )
