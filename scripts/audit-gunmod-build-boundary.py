@@ -305,6 +305,23 @@ def main() -> int:
     for token in ("ParseVector3", 'key == "mins"', 'key == "maxs"', "entity bounds require both mins and maxs"):
         if token not in dynamic_registry:
             failures.append(f"Dynamic entity collision-bounds parser is missing: {token}")
+
+    for token in (
+        'key == "move_type"', 'key == "solid"', 'key == "gravity"', 'key == "friction"',
+        '"gravity must be between 0 and 10"', '"friction must be between 0 and 10"',
+        'child.moveType = parent.moveType', 'child.gravity = parent.gravity',
+        'bool ParseHex4(', 'void AppendUTF8(', "case 'u':",
+    ):
+        if token not in dynamic_registry:
+            failures.append(f"Dynamic entity physics/JSON enhancement is missing: {token}")
+    for token in (
+        'definition->moveType == "bounce"', 'definition->moveType == "fly"',
+        'definition->moveType == "noclip"', 'definition->solidType == "not"',
+        'if (definition->hasGravity) pev->gravity = definition->gravity;',
+        'if (definition->hasFriction) pev->friction = definition->friction;',
+    ):
+        if token not in dynamic_factory:
+            failures.append(f"Dynamic prop physics adapter is missing: {token}")
     if "definition->hasMins && definition->hasMaxs" not in dynamic_factory or "Vector mins(-16.0f, -16.0f, 0.0f)" not in dynamic_factory:
         failures.append("Dynamic prop factory must apply configured bounds or safe default collision bounds")
     if "GunmodEntityRegistry::LoadDefaultFiles();" not in rules:
