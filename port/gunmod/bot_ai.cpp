@@ -618,7 +618,7 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
 
 void ApplyBotSeparation(BotState& state, float& forwardMove,
                         float& sideMove, const Vector& viewAngles) {
-    if (!g_pGameRules || !g_pGameRules->IsCoOp() ||
+    if (!IsBotAllyMode() ||
         CVAR_GET_FLOAT("gm_bot_separation") == 0.0f ||
         !state.entity || state.entity->free)
         return;
@@ -740,6 +740,12 @@ float DistanceSquared(const Vector& a, const Vector& b) {
     const float y = a.y - b.y;
     const float z = a.z - b.z;
     return x*x + y*y + z*z;
+}
+
+// Single-player companions and Co-op bots share ally behavior.
+bool IsBotAllyMode() {
+    return g_pGameRules &&
+        (!g_pGameRules->IsMultiplayer() || g_pGameRules->IsCoOp());
 }
 
 // BotState slots are logical Gunmod identities, not engine client slots.
@@ -1014,8 +1020,8 @@ void RemoveAllBots() {
 }
 
 bool CreateBot(const char* requestedName) {
-    if (!g_pGameRules || !g_pGameRules->IsMultiplayer()) {
-        Print("[Gunmod Bot] Bots require a multiplayer game.\n");
+    if (!g_pGameRules) {
+        Print("[Gunmod Bot] Game rules are not ready.\n");
         return false;
     }
     if (CountHumanClients() <= 0) {
@@ -1128,8 +1134,8 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
     edict_t* best = nullptr;
     float bestDistance = superMode ? 1.0e30f : BOT_MAX_SIGHT * BOT_MAX_SIGHT;
 
-    if (g_pGameRules->IsCoOp()) {
-        // In Co-op, target hostile server-side monsters rather than players.
+    if (IsBotAllyMode()) {
+        // In Co-op and single-player, target hostile server-side monsters rather than players.
         // The SDK relationship table keeps allied scientists and guards safe.
         CBaseEntity* candidate = nullptr;
         float bestCoopScore = 1.0e30f;
@@ -1254,7 +1260,7 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
     if (!observer)
         return situation;
 
-    if (g_pGameRules->IsCoOp()) {
+    if (IsBotAllyMode()) {
         CBaseEntity* candidate = nullptr;
         while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 1500.0f)) != nullptr) {
             if (candidate == observer || !candidate->pev || candidate->IsPlayer() ||
@@ -2661,7 +2667,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
             state.weaponTacticReleaseAt = 0.0f;
             state.weaponTacticNextFire = now + 2.8f;
         }
-        if (g_pGameRules && g_pGameRules->IsCoOp())
+        if (IsBotAllyMode())
             UpdateCoopFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
         else {
             UpdateWander(state, now, forwardMove, sideMove, buttons);
@@ -4405,7 +4411,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
 
             if (rideablePlatform) {
                 edict_t* destination = state.enemy;
-                if (g_pGameRules && g_pGameRules->IsCoOp()) {
+                if (IsBotAllyMode()) {
                     edict_t* leader = FindCoopLeader(state, now);
                     if (leader && leader->v.origin.z > bot->v.origin.z + 96.0f)
                         destination = leader;
@@ -4515,7 +4521,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
     // Find a hostile on a higher level even when walls or the lift shaft hide
     // it from ordinary combat visibility checks.
     edict_t* destinationEnemy = state.enemy;
-    if (g_pGameRules && g_pGameRules->IsCoOp()) {
+    if (IsBotAllyMode()) {
         edict_t* leader = FindCoopLeader(state, now);
         if (leader && leader->v.origin.z >= bot->v.origin.z + 96.0f)
             destinationEnemy = leader;
@@ -4880,9 +4886,17 @@ void ThinkBot(BotState& state, float now) {
         state.weaponTacticSatchelPlaced = false;        state.weaponTacticClass = nullptr;
         // Let native player/game-rule respawn logic run. Do not teleport or
         // rewrite health/inventory from the bot controller.
-        const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
-        g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
-            respawnButtons, 0, moveMsec);
+        if (bot->v.flags & FL_FAKECLIENT) {
+            const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
+            if (g_engfuncs.pfnRunPlayerMove)
+                g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
+                    respawnButtons, 0, moveMsec);
+        } else {
+            // Server-owned NPC-slot Bots have no client command stream.
+            bot->v.button = respawnButtons;
+            player->PlayerDeathThink();
+            bot->v.button = 0;
+        }
         return;
     }
     state.respawnPending = false;
@@ -4955,7 +4969,7 @@ void ThinkBot(BotState& state, float now) {
     const bool enemyIsDistant = !state.enemy || state.enemy->free ||
         DistanceSquared(bot->v.origin, state.enemy->v.origin) > 650.0f * 650.0f;
     bool coopPickupAllowed = true;
-    if (g_pGameRules && g_pGameRules->IsCoOp()) {
+    if (IsBotAllyMode()) {
         edict_t* leader = FindCoopLeader(state, now);
         coopPickupAllowed = false;
         if (leader && state.pickupTarget && !state.pickupTarget->free) {
@@ -5690,7 +5704,7 @@ void GunmodBot_RegisterCommands() {
 }
 
 void GunmodBot_CaptureCoopLoadouts() {
-    if (!g_pGameRules || !g_pGameRules->IsCoOp())
+    if (!IsBotAllyMode())
         return;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         edict_t* bot = g_bots[i].entity;
