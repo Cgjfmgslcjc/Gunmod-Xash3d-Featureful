@@ -617,12 +617,12 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
 }
 
 // Forward declarations: separation logic appears before the shared ally/entity helpers.
-bool IsBotAllyMode();
+bool UsesAllyCombatBehavior();
 bool IsLiveBotEntity(const edict_t* entity);
 
 void ApplyBotSeparation(BotState& state, float& forwardMove,
                         float& sideMove, const Vector& viewAngles) {
-    if (!IsBotAllyMode() ||
+    if (!UsesAllyCombatBehavior() ||
         CVAR_GET_FLOAT("gm_bot_separation") == 0.0f ||
         !state.entity || state.entity->free)
         return;
@@ -1172,7 +1172,7 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
     edict_t* best = nullptr;
     float bestDistance = superMode ? 1.0e30f : BOT_MAX_SIGHT * BOT_MAX_SIGHT;
 
-    if (IsBotAllyMode()) {
+    if (UsesAllyCombatBehavior()) {
         // In Co-op and single-player, target hostile server-side monsters rather than players.
         // The SDK relationship table keeps allied scientists and guards safe.
         CBaseEntity* candidate = nullptr;
@@ -1298,7 +1298,7 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
     if (!observer)
         return situation;
 
-    if (IsBotAllyMode()) {
+    if (UsesAllyCombatBehavior()) {
         CBaseEntity* candidate = nullptr;
         while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 1500.0f)) != nullptr) {
             if (candidate == observer || !candidate->pev || candidate->IsPlayer() ||
@@ -2280,7 +2280,7 @@ bool UpdateCoopTrailReplay(BotState& state, edict_t* bot, edict_t* leader,
     return true;
 }
 
-void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
+void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
                       float& sideMove, unsigned short& buttons, Vector& viewAngles) {
     edict_t* bot = state.entity;
     edict_t* leader = FindCoopLeader(state, now);
@@ -2705,8 +2705,8 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
             state.weaponTacticReleaseAt = 0.0f;
             state.weaponTacticNextFire = now + 2.8f;
         }
-        if (IsBotAllyMode())
-            UpdateCoopFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
+        if (UsesAllyCombatBehavior())
+            UpdateAllyFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
         else {
             UpdateWander(state, now, forwardMove, sideMove, buttons);
             viewAngles.x = 0.0f;
@@ -4449,7 +4449,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
 
             if (rideablePlatform) {
                 edict_t* destination = state.enemy;
-                if (IsBotAllyMode()) {
+                if (UsesAllyCombatBehavior()) {
                     edict_t* leader = FindCoopLeader(state, now);
                     if (leader && leader->v.origin.z > bot->v.origin.z + 96.0f)
                         destination = leader;
@@ -4559,7 +4559,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
     // Find a hostile on a higher level even when walls or the lift shaft hide
     // it from ordinary combat visibility checks.
     edict_t* destinationEnemy = state.enemy;
-    if (IsBotAllyMode()) {
+    if (UsesAllyCombatBehavior()) {
         edict_t* leader = FindCoopLeader(state, now);
         if (leader && leader->v.origin.z >= bot->v.origin.z + 96.0f)
             destinationEnemy = leader;
@@ -4569,7 +4569,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
         destinationEnemy = nullptr;
         float nearestHigher = 2048.0f * 2048.0f;
         CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
-        if (IsBotAllyMode() && botPlayer) {
+        if (UsesAllyCombatBehavior() && botPlayer) {
             // In Co-op, vertical traversal should serve the human-follow goal
             // first. Treat the followed player as the destination so the
             // existing lift/button resolver can carry the bot to that player.
@@ -4843,9 +4843,10 @@ bool UpdateNearbyLadderTraversal(BotState& state, float now,
     return true;
 }
 
-// Bot runtime modes are deliberately explicit. Co-op and single-player may
-// share ally decisions, but their entity lifecycle and movement backends stay
-// independent from the multiplayer FakeClient controller.
+// Bot runtime modes are deliberately explicit. Deathmatch retains its own
+// hostile-player combat policy. Co-op and single-player share only ally tactics
+// (enemy selection, leader following and navigation); mode-specific lifecycle,
+// transitions and respawn handling remain behind explicit mode checks.
 enum class BotRuntimeMode {
     Multiplayer,
     Coop,
@@ -4861,10 +4862,10 @@ BotRuntimeMode GetBotRuntimeMode() {
         ? BotRuntimeMode::Coop : BotRuntimeMode::Multiplayer;
 }
 
-bool IsBotAllyMode() {
-    const BotRuntimeMode mode = GetBotRuntimeMode();
-    return mode == BotRuntimeMode::Coop ||
-        mode == BotRuntimeMode::SinglePlayer;
+bool UsesAllyCombatBehavior() {
+    // Shared tactical policy only; this does not change the active game mode.
+    return GetBotRuntimeMode() == BotRuntimeMode::Coop ||
+        GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer;
 }
 
 bool IsServerOwnedNpcBot(const edict_t* bot) {
@@ -5105,7 +5106,7 @@ void ThinkBot(BotState& state, float now) {
     const bool enemyIsDistant = !state.enemy || state.enemy->free ||
         DistanceSquared(bot->v.origin, state.enemy->v.origin) > 650.0f * 650.0f;
     bool coopPickupAllowed = true;
-    if (IsBotAllyMode()) {
+    if (UsesAllyCombatBehavior()) {
         edict_t* leader = FindCoopLeader(state, now);
         coopPickupAllowed = false;
         if (leader && state.pickupTarget && !state.pickupTarget->free) {
@@ -5123,7 +5124,7 @@ void ThinkBot(BotState& state, float now) {
     const bool pursuingTransition = g_pGameRules && g_pGameRules->IsCoOp() &&
         IsCoopTransitionTarget(FindCoopLeader(state, now));
     if (pursuingTransition)
-        UpdateCoopFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
+        UpdateAllyFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
 
     const bool pursuingPickup = !pursuingTransition && coopPickupAllowed &&
         (!state.enemy || (pickupIsNearby && enemyIsDistant)) &&
@@ -5808,7 +5809,7 @@ void GunmodBot_RegisterCommands() {
 }
 
 void GunmodBot_CaptureCoopLoadouts() {
-    if (!IsBotAllyMode())
+    if (!UsesAllyCombatBehavior())
         return;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         edict_t* bot = g_bots[i].entity;
