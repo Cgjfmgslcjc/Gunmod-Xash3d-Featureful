@@ -19,6 +19,7 @@ public:
 };
 LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
 
+namespace GunmodBot {
 edict_t* GunmodBot_DMCreateEntity(const char* name, const char* selectedModel)
 {
     if (!name || !g_engfuncs.pfnCreateNamedEntity)
@@ -93,6 +94,7 @@ void GunmodBot_DMRunFrame(
     }
     player->PostThink();
 }
+} // namespace GunmodBot
 
 namespace GunmodBot {
 namespace {
