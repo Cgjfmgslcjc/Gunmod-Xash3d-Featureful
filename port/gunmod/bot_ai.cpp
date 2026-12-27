@@ -1228,8 +1228,10 @@ bool CreateBot(const char* requestedName) {
         GunmodBot_CoopStripForbiddenWeapons(player);
 
     char message[112];
+    const char* entityKind = singlePlayer ? "single-player NPC" :
+        (GunmodBot_ModeIsDeathmatch() ? "Deathmatch server entity" : "Co-op FakeClient");
     std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d, %s).\n",
-        name, slot + 1, singlePlayer ? "single-player entity" : "FakeClient");
+        name, slot + 1, entityKind);
     Print(message);
     return true;
 }
@@ -5922,7 +5924,8 @@ void GunmodBot_Think() {
     // Server-owned single-player companions are not FakeClients and do not
     // occupy a player slot. The local player may therefore be absent from
     // CountHumanClients() during map startup without blocking Bot creation.
-    // DM and Co-op still wait for a real client and reserve one slot for joins.
+    // Co-op waits for a real client and reserves one slot for later joins.
+    // DM and single-player use server-owned entities outside the client slots.
     const int quota = singlePlayerMode
         ? requestedQuota
         : (humanClients > 0
@@ -5987,7 +5990,8 @@ void GunmodBot_Think() {
     }
 }
 // Compatibility exports used by Featureful's patched player lifecycle and
-// chat code. In the restored legacy foundation, Gunmod Bots are FakeClients.
+// chat code. Entity identity is mode-specific: DM server entity, Co-op FakeClient,
+// single-player NPC edict.
 bool GunmodBot_IsBotEntity(edict_t* entity)
 {
     return IsLiveBotEntity(entity);
