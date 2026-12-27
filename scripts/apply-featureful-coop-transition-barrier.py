@@ -37,8 +37,8 @@ TRANSITION_RENDER = """\tpev->model = 0;
 \tpev->modelindex = 0;"""
 CHANGELEVEL_RENDER = """\tInitTrigger();
 #ifdef GUNMOD_EXTENSION_BUILD
-\t// Keep the changelevel brush visible in Co-op without changing its
-\t// collision, movement type, or native touch callback.
+\t// Keep the changelevel brush visible in Co-op. BSP solids must retain
+\t// MOVETYPE_PUSH or the engine rejects the entity during map loading.
 \tif( g_pGameRules && g_pGameRules->IsCoOp() )
 \t{
 \t\tpev->rendermode = kRenderTransTexture;
@@ -49,7 +49,10 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 \t}
 #endif
 \tif (solid == SOLID_BSP)
+\t{
 \t\tpev->solid = solid;
+\t\tpev->movetype = MOVETYPE_PUSH;
+\t}
 \tif( !( pev->spawnflags & SF_CHANGELEVEL_USEONLY ) && pev->solid != SOLID_BSP )
 \t\tSetTouch( &CChangeLevel::TouchChangeLevel );"""
 BARRIER = r'''
