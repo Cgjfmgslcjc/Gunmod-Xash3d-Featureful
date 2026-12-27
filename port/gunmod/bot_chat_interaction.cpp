@@ -760,8 +760,14 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
         return;
 
     char text[192];
-    safe_snprintf(text, sizeof(text), "%c%s: %s\n", 2,
-        STRING(speaker->pev->netname), line);
+    if (speakerEdict->v.flags & FL_FAKECLIENT) {
+        safe_snprintf(text, sizeof(text), "%c%s: %s\n", 2,
+            STRING(speaker->pev->netname), line);
+    } else {
+        // Sender index 0 avoids client player-info lookups for a server Bot.
+        safe_snprintf(text, sizeof(text), "%s: %s\n",
+            STRING(speaker->pev->netname), line);
+    }
     CBaseEntity* entity = nullptr;
     while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
     {
