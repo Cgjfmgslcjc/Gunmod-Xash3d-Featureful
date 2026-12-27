@@ -532,7 +532,7 @@ cvar_t gm_bot_panic_fall = {"gm_bot_panic_fall", "1", FCVAR_SERVER};
 cvar_t gm_bot_panic_chance = {"gm_bot_panic_chance", "0.18", FCVAR_SERVER};
 cvar_t gm_bot_chat_language = {"gm_bot_chat_language", "0", FCVAR_SERVER};
 cvar_t gm_bot_separation = {"gm_bot_separation", "1", FCVAR_SERVER};
-cvar_t gm_bot_separation_distance = {"gm_bot_separation_distance", "104", FCVAR_SERVER};
+cvar_t gm_bot_separation_distance = {"gm_bot_separation_distance", "160", FCVAR_SERVER};
 
 struct BotLoadoutWeaponSnapshot {
     char classname[64];
@@ -638,13 +638,15 @@ bool IsLiveBotEntity(const edict_t* entity);
 
 void ApplyBotSeparation(BotState& state, float& forwardMove,
                         float& sideMove, const Vector& viewAngles) {
-    if (!UsesAllyCombatBehavior() ||
+    // Separation is a Co-op formation rule. Keep it out of DM and the
+    // independent single-player companion controller.
+    if (GetBotRuntimeMode() != BotRuntimeMode::Coop ||
         CVAR_GET_FLOAT("gm_bot_separation") == 0.0f ||
         !state.entity || state.entity->free)
         return;
 
     const float radius = ClampFloat(
-        CVAR_GET_FLOAT("gm_bot_separation_distance"), 48.0f, 192.0f);
+        CVAR_GET_FLOAT("gm_bot_separation_distance"), 64.0f, 256.0f);
     Vector separation = g_vecZero;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         const edict_t* other = g_bots[i].entity;
@@ -661,12 +663,14 @@ void ApplyBotSeparation(BotState& state, float& forwardMove,
             continue;
 
         if (distance < 0.5f) {
-            const int selfIndex = g_engfuncs.pfnIndexOfEdict
-                ? g_engfuncs.pfnIndexOfEdict(state.entity) : 1;
-            const int otherIndex = g_engfuncs.pfnIndexOfEdict
-                ? g_engfuncs.pfnIndexOfEdict(const_cast<edict_t*>(other)) : 2;
-            const float sign = selfIndex < otherIndex ? 1.0f : -1.0f;
-            away = Vector(sign, (selfIndex & 1) ? 0.35f : -0.35f, 0.0f);
+            // Use the logical Bot slot rather than client-edict numbering.
+            // This produces stable, distinct escape directions even when
+            // three or more Bots occupy exactly the same origin.
+            const int selfSlot = BotSlot(state.entity);
+            const float angle = static_cast<float>(
+                (selfSlot >= 0 ? selfSlot : i) * 137.507764f);
+            const float radians = angle * 0.01745329252f;
+            away = Vector(std::cos(radians), std::sin(radians), 0.0f);
         } else {
             away = away * (1.0f / distance);
         }
@@ -681,7 +685,9 @@ void ApplyBotSeparation(BotState& state, float& forwardMove,
         return;
 
     separation = separation * (1.0f / magnitude);
-    const float force = ClampFloat(magnitude, 0.0f, 1.0f) * 150.0f;
+    // Strong enough to create lateral clearance instead of merely nudging
+    // Bots along the same leader path. Final movement remains speed-clamped.
+    const float force = ClampFloat(magnitude, 0.0f, 1.0f) * 320.0f;
     const float yaw = viewAngles.y * 0.01745329252f;
     const float forwardSeparation =
         std::cos(yaw) * separation.x + std::sin(yaw) * separation.y;
