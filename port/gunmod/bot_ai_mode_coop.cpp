@@ -99,4 +99,29 @@ bool GunmodBot_CoopAllowsWeapon(const char* classname)
         std::strcmp(classname, "weapon_portalgun") != 0;
 }
 
+// A selection score is not a hard ban: stale Co-op snapshots or map pickups
+// can leave a forbidden weapon in inventory. Remove it before the Bot acts.
+void GunmodBot_CoopStripForbiddenWeapons(CBasePlayer* player)
+{
+    if (!player)
+        return;
+
+    bool removedActiveWeapon = false;
+    for (int i = 0; i < MAX_WEAPONS; ++i) {
+        CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[i];
+        if (!weapon || !weapon->pev || !weapon->pev->classname ||
+            GunmodBot_CoopAllowsWeapon(STRING(weapon->pev->classname)))
+            continue;
+
+        const bool wasActive = player->m_pActiveItem == weapon;
+        if (player->RemovePlayerItem(weapon, false)) {
+            weapon->Kill();
+            removedActiveWeapon = removedActiveWeapon || wasActive;
+        }
+    }
+
+    if (removedActiveWeapon || !player->m_pActiveItem)
+        player->SwitchToBestWeapon();
+}
+
 } // namespace GunmodBot
