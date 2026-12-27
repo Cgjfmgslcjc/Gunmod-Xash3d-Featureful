@@ -15,15 +15,14 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player);
 """
 call_marker = """\tif( addDefault )
 \t{
-\t\tif (g_modFeatures.IsWeaponEnabled(WEAPON_MEDKIT) && IsCoOp())
+\t\tif (g_modFeatures.IsWeaponEnabled(WEAPON_MEDKIT) && (IsCoOp() && !gpGlobals->deathmatch))
 """
 call = """#ifdef GUNMOD_EXTENSION_BUILD
-	if (!IsCoOp())
-	{
-		// Add Gunmod's configured weapons, then keep Featureful's native
-		// multiplayer defaults (crowbar, 9mm handgun and starting ammo).
-		GameDLL_ExtensionPlayerSpawn(pPlayer);
-	}
+\tif (!IsCoOp() || gpGlobals->deathmatch)
+\t{
+\t\tGameDLL_ExtensionPlayerSpawn(pPlayer);
+\t\taddDefault = false;
+\t}
 #endif
 """
 source = path.read_text(encoding="utf-8")

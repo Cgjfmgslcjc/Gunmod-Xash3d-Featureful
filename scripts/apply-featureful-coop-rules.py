@@ -13,7 +13,7 @@ NEW = """bool CHalfLifeMultiplay::FPlayerCanTakeDamage( CBasePlayer *pPlayer, CB
 {
 #ifdef GUNMOD_EXTENSION_BUILD
 \t// Co-op friendly fire is independent from deathmatch/teamplay settings.
-\tif (IsCoOp() && pPlayer && pAttacker && pAttacker != pPlayer &&
+\t// Deathmatch has priority if both global mode flags are accidentally set.\n\tif (IsCoOp() && !gpGlobals->deathmatch && pPlayer && pAttacker && pAttacker != pPlayer &&
 \t\tpAttacker->IsPlayer() && !GunmodRules_CoopFriendlyFireEnabled())
 \t\treturn false;
 #endif

@@ -54,7 +54,7 @@ for original, replacement in hooks:
 # Story Co-op starts without an HEV suit or the multiplayer default pistol,
 # crowbar and ammunition. Map-authored game_player_equip entities still run.
 coop_default_loadout = """#ifdef GUNMOD_EXTENSION_BUILD
-	if (IsCoOp())
+	if (IsCoOp() && !gpGlobals->deathmatch)
 	{
 		addDefault = false;
 	}
@@ -106,9 +106,13 @@ if client_command_replacement not in source:
     source = source.replace(client_command_original, client_command_replacement, 1)
 
 
+# Featureful's pinned upstream does not include Gunmod's deathmatch guard.
+# Accept both pristine and guarded forms for deterministic repeated builds.
 spawn_restore_original = """\tif (IsCoOp() && keepinventory.value && RestorePlayerState(pPlayer))
 \t\treturn;"""
-spawn_restore_replacement = """\tif (IsCoOp() && keepinventory.value && RestorePlayerState(pPlayer))
+spawn_restore_guarded = """\tif (IsCoOp() && !gpGlobals->deathmatch && keepinventory.value && RestorePlayerState(pPlayer))
+\t\treturn;"""
+spawn_restore_replacement = """\tif (IsCoOp() && !gpGlobals->deathmatch && keepinventory.value && RestorePlayerState(pPlayer))
 \t{
 #ifdef GUNMOD_EXTENSION_BUILD
 \t\tGunmodCoop_OnPlayerSpawn(pPlayer);
@@ -123,15 +127,16 @@ spawn_end_replacement = """\tpPlayer->m_iAutoWepSwitch = iOldAutoWepSwitch;
 #endif
 }"""
 
-for original, replacement, label in (
-    (spawn_restore_original, spawn_restore_replacement, "Co-op keepinventory spawn path"),
-    (spawn_end_original, spawn_end_replacement, "Co-op normal spawn path"),
+for originals, replacement, label in (
+    ((spawn_restore_original, spawn_restore_guarded), spawn_restore_replacement, "Co-op keepinventory spawn path"),
+    ((spawn_end_original,), spawn_end_replacement, "Co-op normal spawn path"),
 ):
     if replacement in source:
         continue
-    if source.count(original) != 1:
+    matches = [original for original in originals if original in source]
+    if len(matches) != 1 or source.count(matches[0]) != 1:
         raise SystemExit("Could not uniquely locate " + label)
-    source = source.replace(original, replacement, 1)
+    source = source.replace(matches[0], replacement, 1)
 
 before_changelevel_original = """void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)
 {"""

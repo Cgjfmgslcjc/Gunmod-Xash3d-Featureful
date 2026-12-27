@@ -12,6 +12,7 @@ on:
       - rewrite/gunmod-runtime-layer
       - integrate/jumpkit-into-main
       - fix/server-authoritative-hud-colorful
+      - feature/singleplayer-npc-bots
       - feature/dynamic-entity-formats
     paths:
       - 'port/gunmod/**'
@@ -22,7 +23,7 @@ on:
       - '.github/workflows/android-baseline.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android-apk:
@@ -145,3 +146,15 @@ jobs:
             dist/apk-entries.txt
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish direct APK download for the single-player bot branch
+        if: github.ref == 'refs/heads/feature/singleplayer-npc-bots'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: singleplayer-npc-bots-latest
+          name: Gunmod Single-player Bot Test Build
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: dist/gunmod-featureful-arm64-debug.apk
+          fail_on_unmatched_files: true
