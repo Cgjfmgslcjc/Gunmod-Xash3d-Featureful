@@ -14,6 +14,7 @@ on:
       - fix/server-authoritative-hud-colorful
       - feature/singleplayer-npc-bots
       - feature/dynamic-entity-formats
+      - fix/rollback-bot-foundation-and-mode-split
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'

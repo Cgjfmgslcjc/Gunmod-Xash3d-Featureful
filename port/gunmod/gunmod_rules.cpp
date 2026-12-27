@@ -82,7 +82,7 @@ cvar_t mp_coop_noangry = {"mp_coop_noangry", "0", FCVAR_SERVER};
 cvar_t mp_coop_checkpoints = {"mp_coop_checkpoints", "1", FCVAR_SERVER};
 cvar_t mp_coop_friendlyfire = {"mp_coop_friendlyfire", "0", FCVAR_SERVER};
 cvar_t mp_coop_spawn_nocollision = {"mp_coop_spawn_nocollision", "0", FCVAR_SERVER};
-cvar_t mp_coop_player_nocollision = {"mp_coop_player_nocollision", "0", FCVAR_SERVER};
+cvar_t mp_coop_player_nocollision = {"mp_coop_player_nocollision", "1", FCVAR_SERVER};
 cvar_t mp_unduck = {"mp_unduck", "0", FCVAR_SERVER};
 cvar_t mp_ar2_mp5 = {"mp_ar2_mp5", "0", FCVAR_SERVER};
 cvar_t hud_colorful = {"hud_colorful", "0", FCVAR_SERVER};
@@ -404,7 +404,10 @@ bool GunmodRules_CoopSpawnNoCollisionEnabled()
 
 bool GunmodRules_CoopPlayerNoCollisionEnabled()
 {
-    return g_pGameRules && g_pGameRules->IsCoOp() &&
+    // Co-op player separation must never leak into Deathmatch, even if the
+    // engine's coop cvar remains set after a map/mode transition.
+    return gpGlobals && gpGlobals->coop && !gpGlobals->deathmatch &&
+        g_pGameRules && g_pGameRules->IsCoOp() &&
         mp_coop_player_nocollision.value != 0;
 }
 

@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     private static final String KEY_ARGV = "launch_args";
     private static final String ENGINE_PACKAGE = "su.xash.engine";
     private static final String TEST_ENGINE_PACKAGE = "su.xash.engine.test";
-    private static final String DEFAULT_ARGS = "-console -log +deathmatch 1 +mp_friendlyfire 0";
+    private static final String DEFAULT_ARGS = "-console -log -maxplayers 4 +deathmatch 1 +mp_friendlyfire 0";
     private SharedPreferences prefs;
     private TextView engineStatus;
 
@@ -114,7 +114,11 @@ public class MainActivity extends Activity {
     private String sanitizeArguments(String argv) {
         String[] parts = argv.trim().split("\\s+");
         StringBuilder clean = new StringBuilder();
+        boolean hasMaxPlayers = false;
         for (int i = 0; i < parts.length; ++i) {
+            if (parts[i].equals("-maxplayers") || parts[i].equals("+maxplayers")) {
+                hasMaxPlayers = true;
+            }
             if (parts[i].equals("+coop") && i + 1 < parts.length && parts[i + 1].equals("1")) {
                 ++i;
                 continue;
@@ -122,6 +126,12 @@ public class MainActivity extends Activity {
             if (parts[i].isEmpty()) continue;
             if (clean.length() > 0) clean.append(' ');
             clean.append(parts[i]);
+        }
+        // FakeClient-based single-player companions need at least one client
+        // slot in addition to the local player. Respect an explicit override.
+        if (!hasMaxPlayers) {
+            if (clean.length() > 0) clean.append(' ');
+            clean.append("-maxplayers 4");
         }
         return clean.toString();
     }

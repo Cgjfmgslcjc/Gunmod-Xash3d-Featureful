@@ -14,6 +14,30 @@
 #include "bot_chat_interaction.h"
 #include "gunmod_rules.h"
 
+namespace GunmodBot {
+bool GunmodBot_ModeUsesAllyCombat();
+bool GunmodBot_ModeIsDeathmatch();
+bool GunmodBot_ModeIsCoop();
+bool GunmodBot_ModeIsSinglePlayer();
+edict_t* GunmodBot_DMFindEnemy(edict_t* bot, bool superMode);
+edict_t* GunmodBot_DMCreateEntity(const char* name, const char* selectedModel);
+void GunmodBot_DMDeathThink(edict_t* bot, CBasePlayer* player, unsigned short buttons);
+void GunmodBot_DMRunFrame(edict_t* bot, CBasePlayer* player,
+    const Vector& viewAngles, float forwardMove, float sideMove,
+    unsigned short buttons, unsigned char moveMsec);
+edict_t* GunmodBot_CoopFindEnemy(edict_t* bot, bool superMode);
+edict_t* GunmodBot_SinglePlayerFindEnemy(edict_t* bot, bool superMode);
+edict_t* GunmodBot_SinglePlayerFindHuman();
+edict_t* GunmodBot_SinglePlayerCreateEntity(const char* name, const char* selectedModel, edict_t* human);
+void GunmodBot_SinglePlayerDeathThink(edict_t* bot, CBasePlayer* player, unsigned short buttons);
+void GunmodBot_SinglePlayerRestoreRespawnState(edict_t* bot, const char* selectedModel);
+void GunmodBot_SinglePlayerRunFrame(edict_t* bot, CBasePlayer* player,
+    const Vector& viewAngles, float forwardMove, float sideMove,
+    unsigned short buttons, unsigned char moveMsec);
+bool GunmodBot_CoopAllowsWeapon(const char* classname);
+void GunmodBot_CoopStripForbiddenWeapons(CBasePlayer* player);
+}
+
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
 extern void GunmodPortalGun_ClearBotPortals(CBasePlayer* player);
@@ -69,18 +93,11 @@ extern "C" void Gunmod_StoreServerPhysicsAPI(
 #include <dirent.h>
 #include <sys/stat.h>
 
+extern qboolean ClientConnect(edict_t* entity, const char* name, const char* address, char rejectReason[128]);
+extern void ClientPutInServer(edict_t* entity);
+extern void ClientDisconnect(edict_t* entity);
 extern void ClientUserInfoChanged(edict_t* entity, char* infobuffer);
 extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon);
-
-// A server-owned Bot is still a real CBasePlayer for inventory, damage,
-// weapon and monster-relationship logic, but it must never receive client HUD
-// or network messages. Featureful explicitly defines IsNetClient() for this.
-class CGunmodServerBotPlayer : public CBasePlayer {
-public:
-    bool IsNetClient() override { return false; }
-    void UpdateClientData() override {}
-};
-LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
 
 namespace GunmodBot {
 namespace {
@@ -114,7 +131,9 @@ enum BotHobby {
 
 struct BotState {
     edict_t* entity;
+    int entitySerialNumber;
     edict_t* enemy;
+    int enemySerial;
     edict_t* pickupTarget;
     edict_t* coopLeader;
     float nextCoopLeaderScan;
@@ -132,6 +151,11 @@ struct BotState {
     float nextThink;
     float lastThinkTime;
     float nextEnemyScan;
+    float nextHazardScan;
+    float nextCrowbarRecoveryScan;
+    float nextMeleeDecision;
+    edict_t* meleeDecisionTarget;
+    bool meleeCommitted;
     float nextWander;
     float nextStrafe;
     float nextAimJitter;
@@ -187,7 +211,6 @@ struct BotState {
     Vector lastOrigin;
     int stuckCount;
     unsigned int serial;
-    int entitySerialNumber;
     bool wasGrounded;
     bool dropTracking;
     bool dropMisjudged;
@@ -551,6 +574,7 @@ struct BotLoadoutSnapshot {
 BotLoadoutSnapshot g_botLoadouts[MAX_GUNMOD_BOTS] = {};
 
 float ClampFloat(float value, float low, float high);
+const char* HobbyWeaponClass(int hobby);
 
 void CaptureBotLoadout(int slot, CBasePlayer* player) {
     if (slot < 0 || slot >= MAX_GUNMOD_BOTS || !player)
@@ -564,7 +588,8 @@ void CaptureBotLoadout(int slot, CBasePlayer* player) {
             snapshot.weaponCount >= MAX_WEAPONS)
             continue;
         const char* classname = STRING(weapon->pev->classname);
-        if (!classname || !classname[0])
+        if (!classname || !classname[0] ||
+            (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(classname)))
             continue;
         BotLoadoutWeaponSnapshot& saved = snapshot.weapons[snapshot.weaponCount++];
         std::snprintf(saved.classname, sizeof(saved.classname), "%s", classname);
@@ -591,7 +616,8 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     player->RemoveAllAmmo();
     for (int i = 0; i < snapshot.weaponCount; ++i) {
         const BotLoadoutWeaponSnapshot& saved = snapshot.weapons[i];
-        if (!saved.classname[0])
+        if (!saved.classname[0] ||
+            (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(saved.classname)))
             continue;
         player->GiveNamedItem(saved.classname);
         CBasePlayerWeapon* restored = player->GetWeaponByName(saved.classname);
@@ -604,6 +630,9 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     player->m_fLongJump = snapshot.longJump;
     player->m_iItemsBits = snapshot.itemBits;
     g_bots[slot].hobbyWeapon = snapshot.hobbyWeapon;
+    if (GunmodBot_ModeIsCoop() &&
+        !GunmodBot_CoopAllowsWeapon(HobbyWeaponClass(g_bots[slot].hobbyWeapon)))
+        g_bots[slot].hobbyWeapon = BOT_HOBBY_NONE;
     g_bots[slot].hobbySkill = snapshot.hobbySkill;
     g_bots[slot].superMode = snapshot.superMode;
     if (snapshot.activeWeapon[0] &&
@@ -616,14 +645,15 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
     return true;
 }
 
-// Forward declarations: separation logic appears before the shared ally/entity helpers.
-bool UsesAllyCombatBehavior();
-bool IsCoopModeActive();
-bool IsLiveBotEntity(const edict_t* entity);
+bool IsBotAllyMode() {
+    // Mode policy lives outside the shared AI. Deathmatch is always the
+    // multiplayer foundation; Co-op and single-player add ally behavior.
+    return GunmodBot_ModeUsesAllyCombat();
+}
 
 void ApplyBotSeparation(BotState& state, float& forwardMove,
                         float& sideMove, const Vector& viewAngles) {
-    if (!UsesAllyCombatBehavior() ||
+    if (!IsBotAllyMode() ||
         CVAR_GET_FLOAT("gm_bot_separation") == 0.0f ||
         !state.entity || state.entity->free)
         return;
@@ -634,7 +664,7 @@ void ApplyBotSeparation(BotState& state, float& forwardMove,
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         const edict_t* other = g_bots[i].entity;
         if (!other || other == state.entity || other->free ||
-            !IsLiveBotEntity(other) ||
+            !other->pvPrivateData || !(other->v.flags & FL_FAKECLIENT) ||
             other->v.deadflag != DEAD_NO || other->v.health <= 0.0f ||
             std::fabs(other->v.origin.z - state.entity->v.origin.z) > 64.0f)
             continue;
@@ -747,15 +777,12 @@ float DistanceSquared(const Vector& a, const Vector& b) {
     return x*x + y*y + z*z;
 }
 
-// BotState slots are logical Gunmod identities, not engine client slots.
-// Keep this lookup independent of ENTINDEX()/pfnIndexOfEdict so the AI state
-// manager can later own ordinary server edicts that are not FakeClients.
 int BotSlot(edict_t* entity) {
-    if (!entity)
+    if (!entity || entity->free)
         return -1;
-
     for (int slot = 0; slot < MAX_GUNMOD_BOTS; ++slot) {
-        if (g_bots[slot].entity == entity)
+        if (g_bots[slot].entity == entity &&
+            g_bots[slot].entitySerialNumber == entity->serialnumber)
             return slot;
     }
     return -1;
@@ -766,14 +793,8 @@ bool IsLiveFakeClient(const edict_t* entity) {
         (entity->v.flags & FL_FAKECLIENT) != 0;
 }
 
-// A live Bot is identified by Gunmod's own entity registry, not by the
-// engine's FakeClient flag. This allows server-owned Bot edicts to share
-// the AI state manager without consuming an engine client slot.
 bool IsLiveBotEntity(const edict_t* entity) {
-    if (!entity || entity->free)
-        return false;
-    const int slot = BotSlot(const_cast<edict_t*>(entity));
-    return slot >= 0 && g_bots[slot].entitySerialNumber == entity->serialnumber;
+    return entity && !entity->free && BotSlot(const_cast<edict_t*>(entity)) >= 0;
 }
 
 int CountHumanClients() {
@@ -789,6 +810,37 @@ int CountHumanClients() {
         ++count;
     }
     return count;
+}
+
+int CountEngineFakeClients() {
+    if (!gpGlobals || !g_engfuncs.pfnPEntityOfEntIndex)
+        return 0;
+
+    int count = 0;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i) {
+        edict_t* entity = g_engfuncs.pfnPEntityOfEntIndex(i);
+        if (IsLiveFakeClient(entity))
+            ++count;
+    }
+    return count;
+}
+
+// Multiplayer reserves one client slot for a human joining later. In
+// single-player there is no second human to reserve for, so each extra
+// maxplayers slot can be used by a companion bot.
+int BotQuotaCapacity() {
+    if (!gpGlobals)
+        return 0;
+    // Deathmatch server-owned Bots and single-player NPC companions do not
+    // consume engine client slots. Co-op FakeClients still reserve one slot.
+    if (GunmodBot_ModeIsSinglePlayer() || GunmodBot_ModeIsDeathmatch())
+        return MAX_GUNMOD_BOTS;
+    if (gpGlobals->maxClients <= 0)
+        return 0;
+    const int humans = CountHumanClients();
+    if (humans <= 0)
+        return 0;
+    return ClampInt(gpGlobals->maxClients - humans - 1, 0, MAX_GUNMOD_BOTS);
 }
 
 int CountBots() {
@@ -808,6 +860,11 @@ void ResetState(BotState& state, edict_t* entity) {
         g_engfuncs.pfnRandomFloat(0.0f, BOT_THINK_INTERVAL);
     state.lastThinkTime = gpGlobals ? gpGlobals->time : 0.0f;
     state.nextEnemyScan = state.nextThink + 0.2f;
+    state.nextHazardScan = state.nextThink;
+    state.nextCrowbarRecoveryScan = state.nextThink;
+    state.nextMeleeDecision = state.nextThink;
+    state.meleeDecisionTarget = nullptr;
+    state.meleeCommitted = false;
     state.nextWander = state.nextThink + g_engfuncs.pfnRandomFloat(0.2f, 1.0f);
     state.nextStrafe = state.nextThink + g_engfuncs.pfnRandomFloat(0.4f, 1.2f);
     state.nextKZStrafe = state.nextThink;
@@ -876,8 +933,6 @@ bool IsPreferredWeapon(const BotState& state, const CBasePlayerWeapon* weapon) {
     return preferred && !std::strcmp(STRING(weapon->pev->classname), preferred);
 }
 
-bool IsCoopModeActive();
-
 void AssignBotHobby(BotState& state, CBasePlayer* player) {
     if (!player)
         return;
@@ -889,8 +944,7 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
     state.hobbyWeapon = BOT_HOBBY_NONE;
     if (CVAR_GET_FLOAT("gm_bot_hobby_enabled") != 0.0f) {
         struct HobbyChoice { int hobby; int weight; };
-        // Independent mode pools: same initial balance, separate future tuning.
-        static const HobbyChoice deathmatchChoices[] = {
+        static const HobbyChoice choices[] = {
             {BOT_HOBBY_NONE, 20},
             {BOT_HOBBY_SHOTGUN, 9}, {BOT_HOBBY_MP5, 10},
             {BOT_HOBBY_PISTOL, 7}, {BOT_HOBBY_MAGNUM, 5},
@@ -899,31 +953,15 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
             {BOT_HOBBY_TRIPMINE, 6}, {BOT_HOBBY_EGON, 4},
             {BOT_HOBBY_HORNETGUN, 4}, {BOT_HOBBY_DISPLACER, 3},
             {BOT_HOBBY_HANDGRENADE, 3}, {BOT_HOBBY_SATCHEL, 2},
-            {BOT_HOBBY_SNARK, 2}, {BOT_HOBBY_GATEOFBABYLON, 4},
+            {BOT_HOBBY_SNARK, 2},
+            {BOT_HOBBY_GATEOFBABYLON, 4},
             {BOT_HOBBY_BIG_COCK, 2}
         };
-        static const HobbyChoice coopChoices[] = {
-            {BOT_HOBBY_NONE, 20},
-            {BOT_HOBBY_SHOTGUN, 9}, {BOT_HOBBY_MP5, 10},
-            {BOT_HOBBY_PISTOL, 7}, {BOT_HOBBY_MAGNUM, 5},
-            {BOT_HOBBY_CROSSBOW, 6}, {BOT_HOBBY_RPG, 7},
-            {BOT_HOBBY_GAUSS, 5}, {BOT_HOBBY_AR2, 8},
-            {BOT_HOBBY_TRIPMINE, 6}, {BOT_HOBBY_EGON, 4},
-            {BOT_HOBBY_HORNETGUN, 4}, {BOT_HOBBY_DISPLACER, 3},
-            {BOT_HOBBY_HANDGRENADE, 3}, {BOT_HOBBY_SATCHEL, 2},
-            {BOT_HOBBY_SNARK, 2}, {BOT_HOBBY_GATEOFBABYLON, 4},
-            {BOT_HOBBY_BIG_COCK, 2}
-        };
-        const HobbyChoice* choices = IsCoopModeActive()
-            ? coopChoices : deathmatchChoices;
-        const unsigned int choiceCount = IsCoopModeActive()
-            ? sizeof(coopChoices) / sizeof(coopChoices[0])
-            : sizeof(deathmatchChoices) / sizeof(deathmatchChoices[0]);
         int totalWeight = 0;
-        for (unsigned int i = 0; i < choiceCount; ++i)
+        for (unsigned int i = 0; i < sizeof(choices) / sizeof(choices[0]); ++i)
             totalWeight += choices[i].weight;
         int roll = g_engfuncs.pfnRandomLong(1, totalWeight);
-        for (unsigned int i = 0; i < choiceCount; ++i) {
+        for (unsigned int i = 0; i < sizeof(choices) / sizeof(choices[0]); ++i) {
             roll -= choices[i].weight;
             if (roll <= 0) {
                 state.hobbyWeapon = choices[i].hobby;
@@ -967,7 +1005,7 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
 
 bool IsTrackedBot(edict_t* entity) {
     const int slot = BotSlot(entity);
-    return slot >= 0 && IsLiveBotEntity(entity) && g_bots[slot].entity == entity;
+    return slot >= 0 && g_bots[slot].entity == entity;
 }
 
 void RemoveBotAt(int slot) {
@@ -976,17 +1014,23 @@ void RemoveBotAt(int slot) {
 
     edict_t* entity = g_bots[slot].entity;
     if (!IsLiveBotEntity(entity)) {
-        // Client edicts are reused across map transitions. Never neutralize or
-        // kick a human if an old bot state now points at a reused player slot.
         g_bots[slot] = BotState();
         g_botPersistentNames[slot][0] = '\0';
         g_botPersistentModels[slot][0] = '\0';
         return;
     }
 
-    // A server-owned Bot has no sv_client_t to disconnect. Remove its
-    // ordinary server edict directly; FakeClients still use the kick path.
+    // Server-owned single-player companions have no sv_client_t to kick.
     if (!(entity->v.flags & FL_FAKECLIENT)) {
+        entity->v.flags |= FL_NOTARGET;
+        entity->v.takedamage = DAMAGE_NO;
+        entity->v.solid = SOLID_NOT;
+        entity->v.movetype = MOVETYPE_NONE;
+        entity->v.health = 0.0f;
+        entity->v.deadflag = DEAD_DEAD;
+        entity->v.velocity = g_vecZero;
+        entity->v.modelindex = 0;
+        entity->v.model = 0;
         g_bots[slot] = BotState();
         g_botPersistentNames[slot][0] = '\0';
         g_botPersistentModels[slot][0] = '\0';
@@ -995,10 +1039,6 @@ void RemoveBotAt(int slot) {
         return;
     }
 
-    // Xash3D keeps client edicts allocated after disconnect. Neutralize the
-    // game entity immediately so other bots cannot acquire it as a live
-    // target and its old player model cannot remain visible while the engine
-    // processes the disconnect command.
     entity->v.flags |= FL_NOTARGET;
     entity->v.takedamage = DAMAGE_NO;
     entity->v.solid = SOLID_NOT;
@@ -1009,17 +1049,9 @@ void RemoveBotAt(int slot) {
     entity->v.modelindex = 0;
     entity->v.model = 0;
 
-    // A fake client occupies both a game edict and an engine sv_client_t
-    // slot. Removing only the edict does not release the engine client slot.
-    // Queue Xash3D's kick command so SV_DropClient performs the real client
-    // disconnect, broadcasts the empty userinfo record and frees the slot.
-    // Do not call ServerExecute here: this function can run from a game-DLL
-    // callback, and recursively executing the command buffer is unsafe.
     const int userId = g_engfuncs.pfnGetPlayerUserId
         ? g_engfuncs.pfnGetPlayerUserId(entity) : -1;
     g_bots[slot] = BotState();
-    // A manually removed bot no longer owns its old skin; the next bot in
-    // this slot receives a fresh shuffle-bag selection.
     g_botPersistentNames[slot][0] = '\0';
     g_botPersistentModels[slot][0] = '\0';
 
@@ -1032,20 +1064,39 @@ void RemoveBotAt(int slot) {
     std::snprintf(command, sizeof(command), "kick #%d\n", userId);
     g_engfuncs.pfnServerCommand(command);
 }
+
 void RemoveAllBots() {
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
         RemoveBotAt(i);
 }
 
 bool CreateBot(const char* requestedName) {
-    if (!g_pGameRules) {
+    if (!g_pGameRules || !gpGlobals) {
         Print("[Gunmod Bot] Game rules are not ready.\n");
         return false;
     }
-    if (CountHumanClients() <= 0) {
+
+    const bool singlePlayer = GunmodBot_ModeIsSinglePlayer();
+    edict_t* singlePlayerHuman = nullptr;
+    if (singlePlayer) {
+        // Find the local player directly. Single-player companions are regular
+        // server edicts and must not require a second maxplayers client slot.
+        singlePlayerHuman = GunmodBot_SinglePlayerFindHuman();
+        if (!singlePlayerHuman) {
+            Print("[Gunmod Bot] Waiting for the single-player entity to finish spawning.\n");
+            return false;
+        }
+    } else if (CountHumanClients() <= 0) {
         Debug("[Gunmod Bot] Waiting for a human client before creating bots.\n");
         return false;
     }
+
+    if (!singlePlayer && !GunmodBot_ModeIsDeathmatch() &&
+        CountEngineFakeClients() >= BotQuotaCapacity()) {
+        Print("[Gunmod Bot] No client slot available; one human slot is reserved.\n");
+        return false;
+    }
+
     int slot = -1;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         if (!IsLiveBotEntity(g_bots[i].entity)) {
@@ -1069,61 +1120,6 @@ bool CreateBot(const char* requestedName) {
     }
     name[sizeof(name) - 1] = '\0';
 
-    // Allocate an ordinary server edict with the existing player class.
-    // This deliberately does not call CreateFakeClient/ClientPutInServer and
-    // therefore does not allocate or impersonate an sv_client_t.
-    edict_t* entity = g_engfuncs.pfnCreateNamedEntity
-        ? g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("gunmod_bot")) : nullptr;
-    if (!entity || entity->free) {
-        Print("[Gunmod Bot] Engine could not allocate a server Bot entity.\n");
-        return false;
-    }
-    if (DispatchSpawn(entity) < 0) {
-        g_engfuncs.pfnRemoveEntity(entity);
-        Print("[Gunmod Bot] Player entity Spawn failed.\n");
-        return false;
-    }
-
-    // Single-player maps commonly have only one info_player_start. Place the
-    // companion beside the human instead of stacking both player hulls there.
-    if (!g_pGameRules->IsMultiplayer()) {
-        edict_t* human = nullptr;
-        for (int clientIndex = 1; clientIndex <= gpGlobals->maxClients; ++clientIndex) {
-            edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(clientIndex);
-            if (!candidate || candidate == entity || candidate->free ||
-                !candidate->pvPrivateData || (candidate->v.flags & FL_FAKECLIENT))
-                continue;
-            CBasePlayer* humanPlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
-            if (humanPlayer && humanPlayer->IsFullyAlive()) {
-                human = candidate;
-                break;
-            }
-        }
-        if (human) {
-            const float yaw = human->v.angles.y * 0.017453292519943295f;
-            const Vector forward(std::cos(yaw), std::sin(yaw), 0.0f);
-            const Vector right(std::sin(yaw), -std::cos(yaw), 0.0f);
-            const Vector offsets[] = {
-                right * 72.0f, right * -72.0f,
-                forward * -88.0f, forward * 104.0f,
-                right * 112.0f + forward * -48.0f,
-                right * -112.0f + forward * -48.0f
-            };
-            for (unsigned int i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
-                const Vector candidateOrigin = human->v.origin + offsets[i];
-                TraceResult placement;
-                UTIL_TraceHull(candidateOrigin, candidateOrigin, dont_ignore_monsters,
-                    1, entity, &placement);
-                if (placement.fStartSolid || placement.fAllSolid)
-                    continue;
-                SET_ORIGIN(entity, candidateOrigin);
-                entity->v.groundentity = nullptr;
-                entity->v.flags &= ~FL_ONGROUND;
-                break;
-            }
-        }
-    }
-
     if (!g_botPersistentModels[slot][0]) {
         const char* chosenModel = ChooseBotPlayerModel();
         if (chosenModel && chosenModel[0])
@@ -1132,42 +1128,115 @@ bool CreateBot(const char* requestedName) {
     char selectedModel[32] = {};
     std::snprintf(selectedModel, sizeof(selectedModel), "%s", g_botPersistentModels[slot]);
 
-    entity->v.netname = ALLOC_STRING(name);
-    // Non-client player edicts are simulated as server step entities. FL_CLIENT
-    // is retained for player classification; FL_MONSTER enables server physics.
-    entity->v.movetype = MOVETYPE_STEP;
-    entity->v.flags |= FL_CLIENT | FL_MONSTER;
-    entity->v.flags &= ~FL_FAKECLIENT;
-    // Explicitly preserve Deathmatch collision and damageability for server-owned Bots.
-    entity->v.solid = SOLID_SLIDEBOX;
-    entity->v.takedamage = DAMAGE_AIM;
-    if (selectedModel[0]) {
-        char modelPath[96] = {};
-        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
-            selectedModel, selectedModel);
-        SET_MODEL(entity, modelPath);
+    edict_t* entity = nullptr;
+    CBasePlayer* player = nullptr;
+    if (singlePlayer) {
+        // Independent, non-networked CBasePlayer entity: its health, weapons
+        // and ammo are stored on this edict/player, not the human's player.
+        entity = GunmodBot_SinglePlayerCreateEntity(name, selectedModel, singlePlayerHuman);
+        if (!entity) {
+            Print("[Gunmod Bot] Single-player server entity creation failed.\n");
+            return false;
+        }
+        player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
+        if (!player) {
+            Print("[Gunmod Bot] Server player entity initialization failed.\n");
+            g_engfuncs.pfnRemoveEntity(entity);
+            return false;
+        }
+    } else if (GunmodBot_ModeIsDeathmatch()) {
+        // DM uses the stable server-owned player entity path. It does not
+        // allocate a FakeClient slot or enter ClientConnect/ClientPutInServer.
+        entity = GunmodBot_DMCreateEntity(name, selectedModel);
+        if (!entity) {
+            Print("[Gunmod Bot] Deathmatch server entity creation failed.\n");
+            return false;
+        }
+        player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
+        if (!player) {
+            Print("[Gunmod Bot] Deathmatch server player initialization failed.\n");
+            g_engfuncs.pfnRemoveEntity(entity);
+            return false;
+        }
+    } else {
+        // Co-op retains its established FakeClient lifecycle.
+        entity = g_engfuncs.pfnCreateFakeClient(name);
+        if (!entity) {
+            Print("[Gunmod Bot] Engine could not allocate a fake client slot.\n");
+            return false;
+        }
+        entity->v.flags |= FL_FAKECLIENT;
+        char* info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
+        if (info) {
+            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
+                info, const_cast<char*>("name"), name);
+            if (selectedModel[0])
+                g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
+                    info, const_cast<char*>("model"), selectedModel);
+            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
+                info, const_cast<char*>("topcolor"), const_cast<char*>("0"));
+            g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
+                info, const_cast<char*>("bottomcolor"), const_cast<char*>("0"));
+        }
+
+        char rejectReason[128] = {};
+        if (!ClientConnect(entity, name, "127.0.0.1", rejectReason)) {
+            Print("[Gunmod Bot] ClientConnect rejected bot: ");
+            Print(rejectReason);
+            Print("\n");
+            g_engfuncs.pfnRemoveEntity(entity);
+            return false;
+        }
+
+        ClientPutInServer(entity);
+        entity->v.flags |= FL_FAKECLIENT | FL_CLIENT;
+        entity->v.solid = SOLID_SLIDEBOX;
+        entity->v.takedamage = DAMAGE_AIM;
+        entity->v.movetype = MOVETYPE_WALK;
+
+        info = g_engfuncs.pfnGetInfoKeyBuffer(entity);
+        if (info) {
+            if (selectedModel[0])
+                g_engfuncs.pfnSetClientKeyValue(g_engfuncs.pfnIndexOfEdict(entity) - 1,
+                    info, const_cast<char*>("model"), selectedModel);
+            ClientUserInfoChanged(entity, info);
+        }
+
+        if (!entity->v.netname)
+            entity->v.netname = ALLOC_STRING(name);
+        player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
+        if (!player) {
+            Print("[Gunmod Bot] Fake client initialization did not create a player entity.\n");
+            if (entity->pvPrivateData)
+                ClientDisconnect(entity);
+            g_engfuncs.pfnRemoveEntity(entity);
+            return false;
+        }
     }
 
-    CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&entity->v);
-    if (!player) {
-        Print("[Gunmod Bot] Server player entity initialization failed.\n");
-        g_engfuncs.pfnRemoveEntity(entity);
-        return false;
-    }
+    // Strip any utility weapon inherited from the map/player spawn before
+    // choosing the first visible weapon. The post-restore pass below covers
+    // stale Co-op snapshots as well.
+    if (GunmodBot_ModeIsCoop())
+        GunmodBot_CoopStripForbiddenWeapons(player);
     player->SwitchToBestWeapon();
-
     ResetState(g_bots[slot], entity);
     AssignBotHobby(g_bots[slot], player);
-    // If this FakeClient was recreated after a Co-op level transition,
-    // restore its previous inventory instead of keeping a newly assigned hobby loadout.
-    // Only Co-op owns persistent Bot loadouts. Single-player companions
-    // must never inherit a snapshot captured by a previous Co-op session.
-    if (IsCoopModeActive())
+
+    // Only Co-op owns persistent Bot loadouts. Single-player companions keep
+    // an independent CBasePlayer inventory and never restore a Co-op snapshot.
+    if (GunmodBot_ModeIsCoop() && (entity->v.flags & FL_FAKECLIENT))
         RestoreBotLoadout(slot, player);
     else
         g_botLoadouts[slot].valid = false;
-    char message[96];
-    std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d).\n", name, slot + 1);
+    if (GunmodBot_ModeIsCoop())
+        GunmodBot_CoopStripForbiddenWeapons(player);
+
+    char message[112];
+    const char* entityKind = singlePlayer ? "single-player NPC" :
+        (GunmodBot_ModeIsDeathmatch() ? "Deathmatch server entity" : "Co-op FakeClient");
+    std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d, %s).\n",
+        name, slot + 1, entityKind);
     Print(message);
     return true;
 }
@@ -1190,83 +1259,19 @@ bool HasLineOfSight(edict_t* observer, edict_t* target) {
 }
 
 edict_t* FindEnemy(edict_t* bot, bool superMode) {
-    if (!bot || !g_pGameRules || !gpGlobals)
+    if (!bot || bot->free || !gpGlobals || !g_pGameRules)
         return nullptr;
 
-    CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
-    if (!botPlayer)
-        return nullptr;
-
-    edict_t* best = nullptr;
-    float bestDistance = superMode ? 1.0e30f : BOT_MAX_SIGHT * BOT_MAX_SIGHT;
-
-    if (UsesAllyCombatBehavior()) {
-        // In Co-op and single-player, target hostile server-side monsters rather than players.
-        // The SDK relationship table keeps allied scientists and guards safe.
-        CBaseEntity* candidate = nullptr;
-        float bestCoopScore = 1.0e30f;
-        while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, BOT_MAX_SIGHT)) != nullptr) {
-            if (candidate == botPlayer || !candidate->pev || candidate->IsPlayer() ||
-                candidate->Classify() == CLASS_NONE || !candidate->IsFullyAlive() ||
-                (candidate->pev->flags & FL_NOTARGET))
-                continue;
-
-            const int relation = botPlayer->IRelationship(candidate);
-            if (relation < R_DL || !botPlayer->FVisible(candidate))
-                continue;
-
-            const float distance = DistanceSquared(bot->v.origin, candidate->pev->origin);
-
-            // In Co-op, help the human who is actually under pressure instead
-            // of selecting only the monster nearest to the bot itself.
-            float humanThreatDistance = 1.0e30f;
-            for (int i = 1; i <= gpGlobals->maxClients; ++i) {
-                edict_t* human = g_engfuncs.pfnPEntityOfEntIndex(i);
-                if (!human || human == bot || (human->v.flags & FL_FAKECLIENT) ||
-                    !IsValidPlayer(human))
-                    continue;
-                const float threatDistance =
-                    DistanceSquared(human->v.origin, candidate->pev->origin);
-                if (threatDistance < humanThreatDistance)
-                    humanThreatDistance = threatDistance;
-            }
-
-            const float botDistance = std::sqrt(distance);
-            const float humanDistance = std::sqrt(humanThreatDistance);
-            const float score = botDistance +
-                (humanDistance < 900.0f ? humanDistance * 0.42f : 380.0f);
-            if (score >= bestCoopScore)
-                continue;
-            bestCoopScore = score;
-            best = candidate->edict();
-            bestDistance = distance;
-        }
-        return best;
-    }
-
-    for (int i = 1; i <= gpGlobals->maxClients; ++i) {
-        edict_t* candidate = g_engfuncs.pfnPEntityOfEntIndex(i);
-        if (!candidate || candidate == bot || !IsValidPlayer(candidate) ||
-            (candidate->v.flags & FL_NOTARGET))
-            continue;
-
-        CBasePlayer* candidatePlayer = (CBasePlayer*)CBasePlayer::Instance(&candidate->v);
-        if (!candidatePlayer)
-            continue;
-
-        const int relation = g_pGameRules->PlayerRelationship(botPlayer, candidatePlayer);
-        // In free-for-all modes Xash may report GR_NEUTRAL for opponents.
-        // Only explicit teammates/allies should be excluded from targeting.
-        if (relation == GR_TEAMMATE || relation == GR_ALLY)
-            continue;
-
-        const float distance = DistanceSquared(bot->v.origin, candidate->v.origin);
-        if (distance >= bestDistance || (!superMode && !HasLineOfSight(bot, candidate)))
-            continue;
-        best = candidate;
-        bestDistance = distance;
-    }
-    return best;
+    // Each mode owns its target rules. DM only hunts hostile players; Co-op
+    // prioritizes NPCs threatening humans; single-player companions select
+    // hostile NPCs independently of Co-op teammate-pressure scoring.
+    if (GunmodBot_ModeIsDeathmatch())
+        return GunmodBot_DMFindEnemy(bot, superMode);
+    if (GunmodBot_ModeIsCoop())
+        return GunmodBot_CoopFindEnemy(bot, superMode);
+    if (GunmodBot_ModeIsSinglePlayer())
+        return GunmodBot_SinglePlayerFindEnemy(bot, superMode);
+    return nullptr;
 }
 
 // Compatibility entry point retained for the build-boundary audit. Ordinary
@@ -1326,7 +1331,7 @@ CombatSituation AnalyzeCombatSituation(edict_t* bot, edict_t* primaryTarget) {
     if (!observer)
         return situation;
 
-    if (UsesAllyCombatBehavior()) {
+    if (IsBotAllyMode()) {
         CBaseEntity* candidate = nullptr;
         while ((candidate = UTIL_FindEntityInSphere(candidate, bot->v.origin, 1500.0f)) != nullptr) {
             if (candidate == observer || !candidate->pev || candidate->IsPlayer() ||
@@ -2083,7 +2088,7 @@ bool IsCoopTransitionTarget(edict_t* entity) {
 }
 
 edict_t* FindCoopTransitionTarget(BotState& state) {
-    if (!gpGlobals || !state.entity || !IsCoopModeActive())
+    if (!gpGlobals || !state.entity || !g_pGameRules || !g_pGameRules->IsCoOp())
         return nullptr;
 
     float bestScore = 1.0e30f;
@@ -2308,7 +2313,7 @@ bool UpdateCoopTrailReplay(BotState& state, edict_t* bot, edict_t* leader,
     return true;
 }
 
-void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
+void UpdateCoopFollow(BotState& state, float now, float& forwardMove,
                       float& sideMove, unsigned short& buttons, Vector& viewAngles) {
     edict_t* bot = state.entity;
     edict_t* leader = FindCoopLeader(state, now);
@@ -2710,14 +2715,18 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     const bool chatCeaseFire = now < state.chatCeaseFireUntil;
     if (chatCeaseFire) {
         state.enemy = nullptr;
+        state.enemySerial = 0;
         enemy = nullptr;
     } else if (now >= state.nextEnemyScan) {
-        state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
+        state.nextEnemyScan = now + (GunmodBot_ModeUsesAllyCombat()
+            ? g_engfuncs.pfnRandomFloat(0.32f, 0.48f)
+            : g_engfuncs.pfnRandomFloat(0.18f, 0.32f));
         if (!enemy || enemy->free || !enemy->pvPrivateData ||
             (enemy->v.flags & FL_NOTARGET) || enemy->v.deadflag != DEAD_NO ||
             enemy->v.health <= 0.0f ||
             (!state.superMode && !HasLineOfSight(bot, enemy))) {
             state.enemy = state.superMode ? FindEnemy(bot, true) : FindEnemy(bot);
+            state.enemySerial = state.enemy ? state.enemy->serialnumber : 0;
             enemy = state.enemy;
         }
     }
@@ -2733,8 +2742,8 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
             state.weaponTacticReleaseAt = 0.0f;
             state.weaponTacticNextFire = now + 2.8f;
         }
-        if (UsesAllyCombatBehavior())
-            UpdateAllyFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
+        if (IsBotAllyMode())
+            UpdateCoopFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
         else {
             UpdateWander(state, now, forwardMove, sideMove, buttons);
             viewAngles.x = 0.0f;
@@ -3211,9 +3220,12 @@ float EvaluateFireMode(const WeaponParameters& params, bool altMode) {
 float WeaponPickupTier(const char* classname) {
     if (!classname)
         return 1.0f;
-    if (!std::strcmp(classname, "weapon_gravgun") ||
-        !std::strcmp(classname, "weapon_portalgun"))
-        return 0.0f;
+    // Utility weapons are available to non-Co-op specialists. Co-op policy
+    // filters them at selection time; do not globally disable them here.
+    if (!std::strcmp(classname, "weapon_gravgun"))
+        return 0.75f;
+    if (!std::strcmp(classname, "weapon_portalgun"))
+        return 0.65f;
     if (!std::strcmp(classname, "weapon_ar2"))
         return 1.55f;
     if (!std::strcmp(classname, "weapon_gauss") ||
@@ -3239,13 +3251,20 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
 
     const char* classname = weapon->pev && weapon->pev->classname
         ? STRING(weapon->pev->classname) : "";
-    // CBot has no reliable tactical controller for these utility weapons.
-    if (!std::strcmp(classname, "weapon_gravgun") ||
-        !std::strcmp(classname, "weapon_portalgun"))
+    // Co-op explicitly excludes these utility weapons. In DM and single-player
+    // their dedicated object/portal controllers remain available.
+    if (GunmodBot_ModeIsCoop() &&
+        (!std::strcmp(classname, "weapon_gravgun") ||
+         !std::strcmp(classname, "weapon_portalgun")))
         return -1.0f;
-    // Keep the crowbar as a last-resort melee weapon, not a default choice.
-    if (!std::strcmp(classname, "weapon_crowbar"))
+    // Give the crowbar a real close-range role. It remains a poor choice
+    // outside melee reach, but becomes competitive when the target closes in.
+    if (!std::strcmp(classname, "weapon_crowbar")) {
+        if (situation.targetDistance <= 96.0f) return 8.0f;
+        if (situation.targetDistance <= 150.0f) return 3.2f;
+        if (situation.targetDistance <= 220.0f) return 1.15f;
         return 0.18f;
+    }
     // These native weapons calculate their actual damage in weapon code,
     // outside WeaponParameters. Use the same skill variables as those classes
     // when no JSON damage override is exposed.
@@ -3288,9 +3307,11 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
     } else if (!std::strcmp(classname, "weapon_crossbow")) {
         if (singleTarget && situation.targetDistance > 500.0f)
             score *= 1.35f;
+    } else if (!std::strcmp(classname, "weapon_gravgun")) {
+        score = std::max(score, 0.65f);
     } else if (!std::strcmp(classname, "weapon_portalgun")) {
-        // Only portal specialists should value it as a combat mobility tool.
-        // Non-specialists keep selecting conventional damage weapons.
+        // Portal specialists can select this in DM/single-player; Co-op
+        // excludes it before weapon scoring.
         score = 0.35f;
     } else if (!std::strcmp(classname, "weapon_gateofbabylon")) {
         // Keep its ordinary score modest, but account for its native bolt
@@ -3314,8 +3335,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
     const char* activeClass = player->m_pActiveItem && player->m_pActiveItem->pev &&
         player->m_pActiveItem->pev->classname
         ? STRING(player->m_pActiveItem->pev->classname) : "";
-    const bool activeForbidden = !std::strcmp(activeClass, "weapon_gravgun") ||
-        !std::strcmp(activeClass, "weapon_portalgun");
+    const bool activeForbidden = GunmodBot_ModeIsCoop() &&
+        !GunmodBot_CoopAllowsWeapon(activeClass);
     float activeScore = player->m_pActiveItem && !activeForbidden
         ? EvaluateWeapon(player->m_pActiveItem, situation) *
             ((!state.superMode && IsPreferredWeapon(state, player->m_pActiveItem))
@@ -3336,8 +3357,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
             continue;
         const char* candidateClass = candidate->pev && candidate->pev->classname
             ? STRING(candidate->pev->classname) : "";
-        if (!std::strcmp(candidateClass, "weapon_gravgun") ||
-            !std::strcmp(candidateClass, "weapon_portalgun"))
+        if (GunmodBot_ModeIsCoop() &&
+            !GunmodBot_CoopAllowsWeapon(candidateClass))
             continue;
         float score = EvaluateWeapon(candidate, situation) *
             ((!state.superMode && IsPreferredWeapon(state, candidate))
@@ -3370,8 +3391,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
             worldWeapon->IsLockedByMaster())
             continue;
         const char* worldClass = STRING(worldWeapon->pev->classname);
-        if (!std::strcmp(worldClass, "weapon_gravgun") ||
-            !std::strcmp(worldClass, "weapon_portalgun"))
+        if (GunmodBot_ModeIsCoop() &&
+            !GunmodBot_CoopAllowsWeapon(worldClass))
             continue;
         // Every bot may collect useful weapons. A matching specialty only
         // adds a preference bonus; it never blocks other weapon pickups.
@@ -3749,8 +3770,10 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
         return false;
 
     CBasePlayerWeapon* crowbar = FindBotWeapon(player, "weapon_crowbar");
-    // Do not switch to the crowbar merely because an enemy is nearby when
-    // any usable firearm or other combat weapon is available.
+    const float distance = std::sqrt(
+        DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
+
+    bool hasRangedAlternative = false;
     for (int i = 0; i < MAX_WEAPONS; ++i) {
         CBasePlayerWeapon* alternative = player->m_rgpPlayerWeapons[i];
         if (!alternative || alternative == crowbar || !alternative->CanDeploy() ||
@@ -3759,25 +3782,36 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
             continue;
         const char* alternativeClass = STRING(alternative->pev->classname);
         if (std::strcmp(alternativeClass, "weapon_gravgun") != 0 &&
-            std::strcmp(alternativeClass, "weapon_portalgun") != 0)
-            return false;
-    }
-    CBaseEntity* projectile = nullptr;
-    bool crowbarInFlight = false;
-    while ((projectile = UTIL_FindEntityInSphere(projectile, state.entity->v.origin, 900.0f)) != nullptr) {
-        if (projectile->pev && projectile->pev->classname &&
-            !std::strcmp(STRING(projectile->pev->classname), "flying_crowbar") &&
-            projectile->pev->owner == state.entity) {
-            crowbarInFlight = true;
+            std::strcmp(alternativeClass, "weapon_portalgun") != 0) {
+            hasRangedAlternative = true;
             break;
         }
     }
 
-    // Crowbar is a last-resort melee switch, not a general pursuit weapon.
-    // Crowbar is only a last-resort melee option, never a mid-range combat
-    // choice. Ranged weapons remain in control beyond immediate melee reach.
-    const float distance = std::sqrt(
-        DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
+    if (state.meleeDecisionTarget != state.enemy || now >= state.nextMeleeDecision) {
+        state.meleeDecisionTarget = state.enemy;
+        const float chance = distance <= 96.0f ? 0.62f :
+            (distance <= 150.0f ? 0.32f : 0.14f);
+        state.meleeCommitted = g_engfuncs.pfnRandomFloat(0.0f, 1.0f) < chance;
+        state.nextMeleeDecision = now + g_engfuncs.pfnRandomFloat(0.55f, 0.95f);
+    }
+    if (hasRangedAlternative &&
+        (distance > 220.0f || !state.meleeCommitted))
+        return false;
+
+    bool crowbarInFlight = false;
+    if (!crowbar) {
+        CBaseEntity* projectile = nullptr;
+        while ((projectile = UTIL_FindEntityInSphere(projectile,
+                state.entity->v.origin, 900.0f)) != nullptr) {
+            if (projectile->pev && projectile->pev->classname &&
+                !std::strcmp(STRING(projectile->pev->classname), "flying_crowbar") &&
+                projectile->pev->owner == state.entity) {
+                crowbarInFlight = true;
+                break;
+            }
+        }
+    }
     if (distance > 96.0f) {
         if (player->m_pActiveItem == crowbar) {
             player->SwitchToBestWeapon();
@@ -3804,7 +3838,10 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
     if (!crowbar) {
         // Throwing removes the inventory weapon. Wait for its flying entity
         // to hit something and create the recoverable weapon_crowbar pickup.
-        TryRecoverThrownCrowbar(player, state.entity);
+        if (now >= state.nextCrowbarRecoveryScan) {
+            TryRecoverThrownCrowbar(player, state.entity);
+            state.nextCrowbarRecoveryScan = now + 0.15f;
+        }
         if (FindBotWeapon(player, "weapon_crowbar"))
             return true;
         if (crowbarInFlight) {
@@ -3938,6 +3975,9 @@ bool UpdatePortalAssault(BotState& state, CBasePlayer* player, float now,
                          float& forwardMove, float& sideMove,
                          unsigned short& buttons, Vector& viewAngles)
 {
+    if (GunmodBot_ModeIsCoop())
+        return false;
+
     edict_t* bot = state.entity;
     edict_t* enemy = state.enemy;
     if (!bot || !player || !enemy || enemy->free ||
@@ -4477,7 +4517,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
 
             if (rideablePlatform) {
                 edict_t* destination = state.enemy;
-                if (UsesAllyCombatBehavior()) {
+                if (IsBotAllyMode()) {
                     edict_t* leader = FindCoopLeader(state, now);
                     if (leader && leader->v.origin.z > bot->v.origin.z + 96.0f)
                         destination = leader;
@@ -4587,7 +4627,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
     // Find a hostile on a higher level even when walls or the lift shaft hide
     // it from ordinary combat visibility checks.
     edict_t* destinationEnemy = state.enemy;
-    if (UsesAllyCombatBehavior()) {
+    if (IsBotAllyMode()) {
         edict_t* leader = FindCoopLeader(state, now);
         if (leader && leader->v.origin.z >= bot->v.origin.z + 96.0f)
             destinationEnemy = leader;
@@ -4597,7 +4637,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
         destinationEnemy = nullptr;
         float nearestHigher = 2048.0f * 2048.0f;
         CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
-        if (UsesAllyCombatBehavior() && botPlayer) {
+        if (IsBotAllyMode() && botPlayer) {
             // In Co-op, vertical traversal should serve the human-follow goal
             // first. Treat the followed player as the destination so the
             // existing lift/button resolver can carry the bot to that player.
@@ -4871,139 +4911,10 @@ bool UpdateNearbyLadderTraversal(BotState& state, float now,
     return true;
 }
 
-// Bot runtime modes are deliberately explicit. Deathmatch retains its own
-// hostile-player combat policy. Co-op and single-player share only ally tactics
-// (enemy selection, leader following and navigation); mode-specific lifecycle,
-// transitions and respawn handling remain behind explicit mode checks.
-enum class BotRuntimeMode {
-    Multiplayer,
-    Coop,
-    SinglePlayer
-};
-
-bool IsCoopModeActive() {
-    // IsCoOp() alone reads the coop cvar. Deathmatch must win if both flags
-    // are set, so every Coop-only Bot path goes through this mode predicate.
-    return gpGlobals && !gpGlobals->deathmatch &&
-        g_pGameRules && g_pGameRules->IsCoOp();
-}
-
-BotRuntimeMode GetBotRuntimeMode() {
-    if (!g_pGameRules)
-        return BotRuntimeMode::Multiplayer;
-    if (!g_pGameRules->IsMultiplayer())
-        return BotRuntimeMode::SinglePlayer;
-    if (gpGlobals && gpGlobals->deathmatch)
-        return BotRuntimeMode::Multiplayer;
-    return IsCoopModeActive()
-        ? BotRuntimeMode::Coop : BotRuntimeMode::Multiplayer;
-}
-
-bool UsesAllyCombatBehavior() {
-    // Shared tactical policy only; all Coop-only paths use IsCoopModeActive(),
-    // while Deathmatch and single-player lifecycle handling remain separate.
-    return GetBotRuntimeMode() == BotRuntimeMode::Coop ||
-        GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer;
-}
-
-bool IsServerOwnedNpcBot(const edict_t* bot) {
-    return bot && !(bot->v.flags & FL_FAKECLIENT);
-}
-
-// Multiplayer keeps the engine's complete FakeClient command pipeline.
-// Do not emulate this path with WalkMove: weapon input, movement prediction,
-// animation and player physics depend on RunPlayerMove's normal lifecycle.
-void RunFakeClientBotFrame(edict_t* bot, const float angles[3],
-    float forwardMove, float sideMove, unsigned short buttons,
-    unsigned char moveMsec) {
-    if (!bot || !g_engfuncs.pfnRunPlayerMove)
-        return;
-    g_engfuncs.pfnRunPlayerMove(bot, angles, forwardMove,
-        sideMove, 0.0f, buttons, 0, moveMsec);
-}
-
-// Shared server-owned Bot frame. This preserves the original multiplayer
-// server-owned movement lifecycle; single-player companions reuse the same
-// engine-side player frame without allocating a client slot.
-void RunServerOwnedBotFrame(edict_t* bot, CBasePlayer* player,
-    const Vector& viewAngles, float forwardMove, float sideMove,
-    unsigned short buttons, unsigned char moveMsec) {
-    if (!bot || !player)
-        return;
-
-    bot->v.v_angle = viewAngles;
-    bot->v.angles.x = 0.0f;
-    bot->v.angles.y = viewAngles.y;
-    bot->v.angles.z = 0.0f;
-    bot->v.button = buttons;
-    player->PreThink();
-
-    if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
-        !(bot->v.flags & FL_DUCKING)) {
-        bot->v.velocity.z = 270.0f;
-        bot->v.flags &= ~FL_ONGROUND;
-    }
-
-    const float yawRadians = viewAngles.y * 0.017453292519943295f;
-    const float forwardX = std::cos(yawRadians);
-    const float forwardY = std::sin(yawRadians);
-    const float moveX = forwardX * forwardMove - forwardY * sideMove;
-    const float moveY = forwardY * forwardMove + forwardX * sideMove;
-    const float moveDistance = std::sqrt(moveX * moveX + moveY * moveY) *
-        (static_cast<float>(moveMsec) * 0.001f);
-    if (moveDistance > 0.01f && g_engfuncs.pfnWalkMove) {
-        const float moveYaw = std::atan2(moveY, moveX) * 57.29577951308232f;
-        g_engfuncs.pfnWalkMove(bot, moveYaw, moveDistance, WALKMOVE_NORMAL);
-    }
-    player->PostThink();
-}
-
-// Single-player companions are ordinary MOVETYPE_STEP server entities.
-// Use velocity and let engine step physics handle gravity, friction and collision;
-// WalkMove bypasses that pipeline and causes visibly abnormal movement.
-void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
-    const Vector& viewAngles, float forwardMove, float sideMove,
-    unsigned short buttons, unsigned char moveMsec) {
-    if (!bot || !player)
-        return;
-
-    bot->v.v_angle = viewAngles;
-    bot->v.angles.x = 0.0f;
-    bot->v.angles.y = viewAngles.y;
-    bot->v.angles.z = 0.0f;
-    bot->v.button = buttons;
-    player->PreThink();
-
-    const float yaw = viewAngles.y * 0.017453292519943295f;
-    const float forwardX = std::cos(yaw);
-    const float forwardY = std::sin(yaw);
-    const float targetX = forwardX * forwardMove - forwardY * sideMove;
-    const float targetY = forwardY * forwardMove + forwardX * sideMove;
-    const float dt = static_cast<float>(moveMsec) * 0.001f;
-    const float maxDelta = 900.0f * dt;
-    const float dx = targetX - bot->v.velocity.x;
-    const float dy = targetY - bot->v.velocity.y;
-    const float delta = std::sqrt(dx * dx + dy * dy);
-    if (delta > maxDelta && delta > 0.001f) {
-        bot->v.velocity.x += dx * (maxDelta / delta);
-        bot->v.velocity.y += dy * (maxDelta / delta);
-    } else {
-        bot->v.velocity.x = targetX;
-        bot->v.velocity.y = targetY;
-    }
-
-    if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
-        !(bot->v.flags & FL_DUCKING)) {
-        bot->v.velocity.z = 270.0f;
-        bot->v.flags &= ~FL_ONGROUND;
-    }
-    player->PostThink();
-}
-
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
     if (!IsLiveBotEntity(bot)) {
-        // Do not run AI on an entity no longer owned by this Bot slot.
+        // Do not run AI on an edict no longer owned by this Bot registry.
         state = BotState();
         return;
     }
@@ -5015,6 +4926,17 @@ void ThinkBot(BotState& state, float now) {
     CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!player)
         return;
+    if (GunmodBot_ModeIsCoop())
+        GunmodBot_CoopStripForbiddenWeapons(player);
+
+    // Edict slots are recycled. A stale target pointer may now refer to an
+    // unrelated entity after an NPC/player dies or is removed; serialnumber
+    // prevents the Bot from treating that replacement as its previous target.
+    if (state.enemy && (state.enemy->free ||
+        state.enemy->serialnumber != state.enemySerial)) {
+        state.enemy = nullptr;
+        state.enemySerial = 0;
+    }
 
     // Co-op transition spectators must stop receiving Bot AI movement and
     // combat input while their camera follows the remaining teammates.
@@ -5081,19 +5003,14 @@ void ThinkBot(BotState& state, float now) {
         state.weaponTacticSatchelPlaced = false;        state.weaponTacticClass = nullptr;
         // Let native player/game-rule respawn logic run. Do not teleport or
         // rewrite health/inventory from the bot controller.
-        if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer ||
-            (bot->v.flags & FL_FAKECLIENT)) {
-            // Preserve the established multiplayer/co-op respawn input path.
-            // Single-player NPCs are the only entities without a client
-            // command stream that use the dedicated native death thinker.
+        if (GunmodBot_ModeIsSinglePlayer() && !(bot->v.flags & FL_FAKECLIENT)) {
+            GunmodBot_SinglePlayerDeathThink(bot, player, respawnButtons);
+        } else if (GunmodBot_ModeIsDeathmatch() && !(bot->v.flags & FL_FAKECLIENT)) {
+            GunmodBot_DMDeathThink(bot, player, respawnButtons);
+        } else if (g_engfuncs.pfnRunPlayerMove) {
             const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
-            if (g_engfuncs.pfnRunPlayerMove)
-                g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
-                    respawnButtons, 0, moveMsec);
-        } else {
-            bot->v.button = respawnButtons;
-            player->PlayerDeathThink();
-            bot->v.button = 0;
+            g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
+                respawnButtons, 0, moveMsec);
         }
         return;
     }
@@ -5102,22 +5019,12 @@ void ThinkBot(BotState& state, float now) {
     state.nextRespawnPulse = 0.0f;
     state.deathChatSent = false;
 
-    if (justRespawned &&
-        GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
-        IsServerOwnedNpcBot(bot)) {
-        // Only single-player NPCs need their non-client physics identity
-        // restored after CBasePlayer::Spawn. Multiplayer keeps its original
-        // respawn lifecycle untouched.
-        bot->v.movetype = MOVETYPE_STEP;
-        bot->v.flags |= FL_CLIENT | FL_MONSTER;
-        bot->v.flags &= ~FL_FAKECLIENT;
+    if (justRespawned && GunmodBot_ModeIsSinglePlayer() &&
+        !(bot->v.flags & FL_FAKECLIENT)) {
         const int botSlot = BotSlot(bot);
-        if (botSlot >= 0 && g_botPersistentModels[botSlot][0]) {
-            char modelPath[96] = {};
-            std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
-                g_botPersistentModels[botSlot], g_botPersistentModels[botSlot]);
-            SET_MODEL(bot, modelPath);
-        }
+        const char* selectedModel = botSlot >= 0
+            ? g_botPersistentModels[botSlot] : "";
+        GunmodBot_SinglePlayerRestoreRespawnState(bot, selectedModel);
     }
 
     const bool currentlyGrounded = (bot->v.flags & FL_ONGROUND) != 0;
@@ -5186,7 +5093,7 @@ void ThinkBot(BotState& state, float now) {
     const bool enemyIsDistant = !state.enemy || state.enemy->free ||
         DistanceSquared(bot->v.origin, state.enemy->v.origin) > 650.0f * 650.0f;
     bool coopPickupAllowed = true;
-    if (UsesAllyCombatBehavior()) {
+    if (IsBotAllyMode()) {
         edict_t* leader = FindCoopLeader(state, now);
         coopPickupAllowed = false;
         if (leader && state.pickupTarget && !state.pickupTarget->free) {
@@ -5201,10 +5108,10 @@ void ThinkBot(BotState& state, float now) {
                 pickupToLeader < 380.0f * 380.0f;
         }
     }
-    const bool pursuingTransition = IsCoopModeActive() &&
+    const bool pursuingTransition = g_pGameRules && g_pGameRules->IsCoOp() &&
         IsCoopTransitionTarget(FindCoopLeader(state, now));
     if (pursuingTransition)
-        UpdateAllyFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
+        UpdateCoopFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
 
     const bool pursuingPickup = !pursuingTransition && coopPickupAllowed &&
         (!state.enemy || (pickupIsNearby && enemyIsDistant)) &&
@@ -5226,12 +5133,21 @@ void ThinkBot(BotState& state, float now) {
             UpdateWeaponTactics(state, player, now, targetDistance, buttons, forwardMove);
         }
     }
+    if (GunmodBot_ModeIsCoop() && player->m_pActiveItem &&
+        player->m_pActiveItem->pev && player->m_pActiveItem->pev->classname &&
+        !GunmodBot_CoopAllowsWeapon(STRING(player->m_pActiveItem->pev->classname))) {
+        buttons &= static_cast<unsigned short>(~(IN_ATTACK | IN_ATTACK2));
+    }
 
     // Threat response overrides combat, pickup pursuit, elevator approach,
     // and ladder traversal immediately. A rocket or fast-moving physics
     // barrel is more urgent than any planned movement or damage output.
-    const bool hazardAction =
-        UpdateHazardResponse(state, player, now, forwardMove, sideMove, buttons, viewAngles);
+    bool hazardAction = false;
+    if (now >= state.nextHazardScan) {
+        state.nextHazardScan = now + 0.10f;
+        hazardAction = UpdateHazardResponse(
+            state, player, now, forwardMove, sideMove, buttons, viewAngles);
+    }
     const bool crowbarAction = !state.portalStage && !pursuingPickup &&
         !pursuingElevator && !pursuingNearbyLadder && !hazardAction &&
         UpdateCrowbarCombat(state, player, now, forwardMove, sideMove, buttons, viewAngles);
@@ -5449,22 +5365,21 @@ void ThinkBot(BotState& state, float now) {
 
     const float clampedForward = ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
     const float clampedSide = ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
-    const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
-
     if (bot->v.flags & FL_FAKECLIENT) {
-        RunFakeClientBotFrame(bot, angles, clampedForward,
-            clampedSide, buttons, moveMsec);
-    } else if (IsServerOwnedNpcBot(bot)) {
-        if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer) {
-            RunSinglePlayerNpcBotFrame(bot, player, viewAngles,
-                clampedForward, clampedSide, buttons, moveMsec);
-        } else {
-            RunServerOwnedBotFrame(bot, player, viewAngles,
-                clampedForward, clampedSide, buttons, moveMsec);
+        if (g_engfuncs.pfnRunPlayerMove) {
+            const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
+            g_engfuncs.pfnRunPlayerMove(bot, angles, clampedForward,
+                clampedSide, 0.0f, buttons, 0, moveMsec);
         }
+    } else if (GunmodBot_ModeIsSinglePlayer()) {
+        GunmodBot_SinglePlayerRunFrame(bot, player, viewAngles,
+            clampedForward, clampedSide, buttons, moveMsec);
+    } else if (GunmodBot_ModeIsDeathmatch()) {
+        GunmodBot_DMRunFrame(bot, player, viewAngles,
+            clampedForward, clampedSide, buttons, moveMsec);
     }
 
-    // Keep authoritative server view and body orientation synchronized.
+    // Both paths synchronize the server-side view after movement.
     bot->v.v_angle = viewAngles;
     bot->v.angles.x = 0.0f;
     bot->v.angles.y = viewAngles.y;
@@ -5717,14 +5632,6 @@ void BotStatusCommand() {
 }
 } // namespace
 
-bool GunmodBot_IsBotEntity(edict_t* entity) {
-    return IsLiveBotEntity(entity);
-}
-
-int GunmodBot_GetBotSlot(edict_t* entity) {
-    return BotSlot(entity);
-}
-
 bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
     if (!sender || sender->free || !message || !message[0] || !gpGlobals)
         return false;
@@ -5791,7 +5698,7 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
     if (!hasBehavior || (!allBots && idLength == 0))
         return false;
 
-    const bool coopMode = IsCoopModeActive();
+    const bool coopMode = g_pGameRules && g_pGameRules->IsCoOp();
     const char* senderName = senderPlayer->pev->netname
         ? STRING(senderPlayer->pev->netname) : "";
     const bool authorized = std::strcmp(senderName, "Cgjfmgslcjc") == 0;
@@ -5851,6 +5758,7 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
         if (ceaseFire) {
             state.chatCeaseFireUntil = now + 15.0f;
             state.enemy = nullptr;
+            state.enemySerial = 0;
             state.chatTrackedEnemy = nullptr;
             state.weaponTacticGrenadeCooking = false;
             state.weaponTacticReleaseAt = 0.0f;
@@ -5894,12 +5802,13 @@ void GunmodBot_RegisterCommands() {
 }
 
 void GunmodBot_CaptureCoopLoadouts() {
-    // This persistence hook belongs only to Co-op, not every ally mode.
-    if (!IsCoopModeActive())
+    // Persistent Bot loadouts are a Co-op feature only.
+    if (!GunmodBot_ModeIsCoop())
         return;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         edict_t* bot = g_bots[i].entity;
-        if (!IsLiveBotEntity(bot) || !bot->pvPrivateData)
+        if (!IsLiveBotEntity(bot) || !(bot->v.flags & FL_FAKECLIENT) ||
+            !bot->pvPrivateData)
             continue;
         CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
         CaptureBotLoadout(i, player);
@@ -5930,7 +5839,7 @@ void GunmodBot_Think() {
             edict_t* bot = g_bots[i].entity;
             if (IsLiveBotEntity(bot) && bot->pvPrivateData) {
                 CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
-                if (IsCoopModeActive())
+                if (GunmodBot_ModeIsCoop() && (bot->v.flags & FL_FAKECLIENT))
                     RestoreBotLoadout(i, player);
                 else
                     g_botLoadouts[i].valid = false;
@@ -5953,6 +5862,7 @@ void GunmodBot_Think() {
             {
                 BotState& state = g_bots[i];
                 state.enemy = nullptr;
+                state.enemySerial = 0;
                 state.pickupTarget = nullptr;
                 state.chatTrackedEnemy = nullptr;
                 state.dropTracking = false;
@@ -5994,6 +5904,11 @@ void GunmodBot_Think() {
                 state.nextThink = now;
                 state.lastThinkTime = now;
                 state.nextEnemyScan = now;
+                state.nextHazardScan = now;
+                state.nextCrowbarRecoveryScan = now;
+                state.nextMeleeDecision = now;
+                state.meleeDecisionTarget = nullptr;
+                state.meleeCommitted = false;
                 state.nextWander = now + 1.0f;
                 state.lastProgressCheck = now;
                 state.lastOrigin = state.entity->v.origin;
@@ -6008,20 +5923,26 @@ void GunmodBot_Think() {
 
     const int requestedQuota = ClampInt(
         static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")), 0, MAX_GUNMOD_BOTS);
+    const bool singlePlayerMode = GunmodBot_ModeIsSinglePlayer();
     const int humanClients = CountHumanClients();
-    // A quota can be configured before entering the match, but fake clients
-    // must not be allocated until the first human has finished connecting.
-    // Keep one additional slot open so a full bot quota cannot lock out the
-    // next human who joins the room.
-    // Server-owned Bots consume ordinary edicts, not player client slots.
-    // Keep the existing first-human gate, but do not cap quota by maxClients.
-    const int quota = requestedQuota;
-    if (humanClients <= 0 && requestedQuota > 0) {
+
+    // Server-owned single-player companions are not FakeClients and do not
+    // occupy a player slot. The local player may therefore be absent from
+    // CountHumanClients() during map startup without blocking Bot creation.
+    // Co-op waits for a real client and reserves one slot for later joins.
+    // DM and single-player use server-owned entities outside the client slots.
+    const int quota = singlePlayerMode
+        ? requestedQuota
+        : (humanClients > 0
+            ? std::min(requestedQuota, BotQuotaCapacity())
+            : CountBots());
+
+    if (!singlePlayerMode && humanClients <= 0 && requestedQuota > 0) {
         g_nextBotQuotaRetry = now + 0.5f;
     } else if (now >= g_nextBotQuotaRetry) {
         while (CountBots() < quota) {
             if (!CreateBot(nullptr)) {
-                // Retry later if the edict pool or game mode is not ready.
+                // Avoid retrying every frame when the server is not ready.
                 g_nextBotQuotaRetry = now + 2.0f;
                 break;
             }
@@ -6045,11 +5966,47 @@ void GunmodBot_Think() {
             state = BotState();
             continue;
         }
+
+        if (state.entity->pvPrivateData) {
+            CBasePlayer* botPlayer =
+                (CBasePlayer*)CBasePlayer::Instance(&state.entity->v);
+            if (botPlayer && botPlayer->IsFullyAlive() &&
+                !botPlayer->IsObserver()) {
+                state.entity->v.flags &= ~FL_NOTARGET;
+                state.entity->v.solid = SOLID_SLIDEBOX;
+                state.entity->v.takedamage = DAMAGE_AIM;
+                if (state.entity->v.flags & FL_FAKECLIENT) {
+                    state.entity->v.flags |= FL_CLIENT | FL_FAKECLIENT;
+                    state.entity->v.movetype = MOVETYPE_WALK;
+                } else if (GunmodBot_ModeIsSinglePlayer()) {
+                    state.entity->v.flags |= FL_MONSTER;
+                    state.entity->v.flags &= ~(FL_CLIENT | FL_FAKECLIENT);
+                    state.entity->v.movetype = MOVETYPE_STEP;
+                } else if (GunmodBot_ModeIsDeathmatch()) {
+                    state.entity->v.flags |= FL_CLIENT | FL_MONSTER;
+                    state.entity->v.flags &= ~FL_FAKECLIENT;
+                    state.entity->v.movetype = MOVETYPE_STEP;
+                }
+            }
+        }
+
         if (now < state.nextThink)
             continue;
         // Independent phases keep bots from firing and turning in lockstep.
         state.nextThink = now + (state.superMode ? 0.02f : BOT_THINK_INTERVAL);
         ThinkBot(state, now);
     }
+}
+// Compatibility exports used by Featureful's patched player lifecycle and
+// chat code. Entity identity is mode-specific: DM server entity, Co-op FakeClient,
+// single-player NPC edict.
+bool GunmodBot_IsBotEntity(edict_t* entity)
+{
+    return IsLiveBotEntity(entity);
+}
+
+int GunmodBot_GetBotSlot(edict_t* entity)
+{
+    return BotSlot(entity);
 }
 } // namespace GunmodBot
