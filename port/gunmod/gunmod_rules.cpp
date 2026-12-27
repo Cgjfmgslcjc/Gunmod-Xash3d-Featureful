@@ -699,6 +699,12 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
     // This callback is invoked only for non-Co-op multiplayer spawns. It
     // restores Gunmod's mp_allow_weapon/mp_allow_ammo-driven starting kit.
     GunmodRules_GiveSpawnLoadout(player);
+
+    // Featureful sends the complete WeaponList only while m_fKnownItem is
+    // false. The first client-data update can happen before this spawn hook,
+    // so force one fresh metadata sync after the Gunmod loadout is granted.
+    // ItemInfoArray has already been rebuilt by W_Precache for this map.
+    player->m_fKnownItem = false;
 }
 
 
