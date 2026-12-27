@@ -517,6 +517,11 @@ static float g_interactionLastGameTime = -1.0f;
 // FakeClient bots and NPC-slot bots through the same iteration path.
 static CBaseEntity* FindNextBotEntity(CBaseEntity* after)
 {
+    // Keep the original multiplayer dialogue scan unchanged. Only the
+    // single-player NPC companion needs the additional gunmod_bot classname.
+    if (!g_pGameRules || g_pGameRules->IsMultiplayer())
+        return UTIL_FindEntityByClassname(after, "player");
+
     CBaseEntity* playerEntity = UTIL_FindEntityByClassname(after, "player");
     CBaseEntity* serverBotEntity = UTIL_FindEntityByClassname(after, "gunmod_bot");
     if (!playerEntity)
