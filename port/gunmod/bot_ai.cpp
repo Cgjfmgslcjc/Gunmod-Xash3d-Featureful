@@ -5876,21 +5876,25 @@ void GunmodBot_Think() {
 
     const int requestedQuota = ClampInt(
         static_cast<int>(CVAR_GET_FLOAT("gm_bot_quota")), 0, MAX_GUNMOD_BOTS);
+    const bool singlePlayerMode = GunmodBot_ModeIsSinglePlayer();
     const int humanClients = CountHumanClients();
-    // A quota can be configured before entering the match, but fake clients
-    // must not be allocated until the first human has finished connecting.
-    // Keep one additional slot open so a full bot quota cannot lock out the
-    // next human who joins the room.
-    const int quota = humanClients > 0
-        ? std::min(requestedQuota, BotQuotaCapacity())
-        : CountBots();
-    if (humanClients <= 0 && requestedQuota > 0) {
+
+    // Server-owned single-player companions are not FakeClients and do not
+    // occupy a player slot. The local player may therefore be absent from
+    // CountHumanClients() during map startup without blocking Bot creation.
+    // DM and Co-op still wait for a real client and reserve one slot for joins.
+    const int quota = singlePlayerMode
+        ? requestedQuota
+        : (humanClients > 0
+            ? std::min(requestedQuota, BotQuotaCapacity())
+            : CountBots());
+
+    if (!singlePlayerMode && humanClients <= 0 && requestedQuota > 0) {
         g_nextBotQuotaRetry = now + 0.5f;
     } else if (now >= g_nextBotQuotaRetry) {
         while (CountBots() < quota) {
             if (!CreateBot(nullptr)) {
-                // Avoid retrying every frame when the server has no free
-                // client slots or the game mode is not ready.
+                // Avoid retrying every frame when the server is not ready.
                 g_nextBotQuotaRetry = now + 2.0f;
                 break;
             }
