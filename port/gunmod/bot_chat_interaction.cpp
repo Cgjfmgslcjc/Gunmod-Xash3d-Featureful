@@ -7,10 +7,6 @@
 #include "gamerules.h"
 #include "gunmod_rules.h"
 extern int gmsgSayText;
-namespace GunmodBot {
-bool GunmodBot_IsBotEntity(edict_t* entity);
-int GunmodBot_GetBotSlot(edict_t* entity);
-}
 #endif
 #include <string.h>
 #include <cstring>
@@ -511,31 +507,12 @@ namespace {
 static BotChatInteractionState g_interactionState = {};
 static unsigned int g_interactionEventSerial = 0;
 static float g_interactionLastGameTime = -1.0f;
-
-// Server-owned single-player CBot entities use "gunmod_bot" rather than
-// "player". Multiplayer deliberately retains its original player-only scan.
-static CBaseEntity* FindNextBotEntity(CBaseEntity* after)
-{
-    // Keep the original multiplayer dialogue scan unchanged. Only the
-    // single-player NPC companion needs the additional gunmod_bot classname.
-    if (!g_pGameRules || g_pGameRules->IsMultiplayer())
-        return UTIL_FindEntityByClassname(after, "player");
-
-    CBaseEntity* playerEntity = UTIL_FindEntityByClassname(after, "player");
-    CBaseEntity* serverBotEntity = UTIL_FindEntityByClassname(after, "gunmod_bot");
-    if (!playerEntity)
-        return serverBotEntity;
-    if (!serverBotEntity)
-        return playerEntity;
-    return playerEntity->entindex() < serverBotEntity->entindex()
-        ? playerEntity : serverBotEntity;
-}
 }
 void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int teamOnly)
 {
     if (!sender || !message || !message[0] || !gpGlobals)
         return;
-    if (GunmodBot_IsBotEntity(sender))
+    if (sender->v.flags & FL_FAKECLIENT)
         return;
 
     CBasePlayer* senderPlayer = (CBasePlayer*)CBasePlayer::Instance(&sender->v);
@@ -569,11 +546,10 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     // instance instead of allowing another bot to answer in its place.
     bool namedBotTarget = false;
     CBaseEntity* scan = nullptr;
-    while ((scan = FindNextBotEntity(scan)) != nullptr)
+    while ((scan = UTIL_FindEntityByClassname(scan, "player")) != nullptr)
     {
         CBasePlayer* candidate = (CBasePlayer*)CBasePlayer::Instance(scan->pev);
-        if (!candidate || !candidate->pev ||
-            !GunmodBot_IsBotEntity(candidate->edict()))
+        if (!candidate || !candidate->pev || !(candidate->pev->flags & FL_FAKECLIENT))
             continue;
         const char* name = candidate->pev->netname ? STRING(candidate->pev->netname) : "";
         if (name[0] && ContainsAsciiInsensitive(message, name))
@@ -584,12 +560,11 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     }
 
     CBaseEntity* entity = nullptr;
-    while ((entity = FindNextBotEntity(entity)) != nullptr &&
+    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr &&
         candidateCount < MAX_BOT_CHAT_CLIENTS)
     {
         CBasePlayer* bot = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
-        if (!bot || !bot->pev ||
-            !GunmodBot_IsBotEntity(bot->edict()))
+        if (!bot || !bot->pev || !(bot->pev->flags & FL_FAKECLIENT))
             continue;
 
         if (teamOnly && g_pGameRules &&
@@ -612,7 +587,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
         if (interaction == BotChatInteraction::None)
             continue;
 
-        const int slot = GunmodBot_GetBotSlot(bot->edict());
+        const int slot = ENTINDEX(bot->edict()) - 1;
         if (slot < 0 || slot >= MAX_BOT_CHAT_CLIENTS)
             continue;
 
@@ -680,8 +655,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
 
 void GunmodBotChat_OnPlayerJoin(edict_t* joined)
 {
-    if (!joined || joined->free || !gpGlobals ||
-        GunmodBot_IsBotEntity(joined))
+    if (!joined || joined->free || !gpGlobals || (joined->v.flags & FL_FAKECLIENT))
         return;
 
     CBasePlayer* joinedPlayer = (CBasePlayer*)CBasePlayer::Instance(&joined->v);
@@ -713,14 +687,13 @@ void GunmodBotChat_OnPlayerJoin(edict_t* joined)
         (static_cast<unsigned int>(senderIndex + 1) << 24);
 
     CBaseEntity* entity = nullptr;
-    while ((entity = FindNextBotEntity(entity)) != nullptr)
+    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
     {
         CBasePlayer* bot = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
-        if (!bot || !bot->pev ||
-            !GunmodBot_IsBotEntity(bot->edict()))
+        if (!bot || !bot->pev || !(bot->pev->flags & FL_FAKECLIENT))
             continue;
 
-        const int slot = GunmodBot_GetBotSlot(bot->edict());
+        const int slot = ENTINDEX(bot->edict()) - 1;
         if (slot < 0 || slot >= MAX_BOT_CHAT_CLIENTS)
             continue;
 
@@ -771,22 +744,25 @@ static unsigned int BotChatRuntimeRandom()
 
 static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOnly)
 {
-    if (!speakerEdict || speakerEdict->free || !line || !line[0] ||
-        !GunmodBot_IsBotEntity(speakerEdict))
+    if (!speakerEdict || speakerEdict->free || !line || !line[0])
         return;
-    CBasePlayer* speaker = (CBasePlayer*)CBasePlayer::Instance(&speakerEdict->v);
+    CBaseEntity* speaker = CBaseEntity::Instance(&speakerEdict->v);
     if (!speaker || !speaker->pev)
         return;
 
+    const char* speakerName = speaker->pev->netname
+        ? STRING(speaker->pev->netname) : STRING(speaker->pev->classname);
+    if (!speakerName || !speakerName[0])
+        speakerName = "Bot";
+
+    // Player-backed bots retain the original team-only filtering. NPC-backed
+    // companions have no client identity, so their lines are broadcast to
+    // the local human recipients instead of being silently discarded.
+    CBasePlayer* playerSpeaker = (speakerEdict->v.flags & FL_CLIENT)
+        ? (CBasePlayer*)CBasePlayer::Instance(&speakerEdict->v) : nullptr;
+
     char text[192];
-    if (speakerEdict->v.flags & FL_FAKECLIENT) {
-        safe_snprintf(text, sizeof(text), "%c%s: %s\n", 2,
-            STRING(speaker->pev->netname), line);
-    } else {
-        // Sender index 0 avoids client player-info lookups for a server Bot.
-        safe_snprintf(text, sizeof(text), "%s: %s\n",
-            STRING(speaker->pev->netname), line);
-    }
+    safe_snprintf(text, sizeof(text), "%c%s: %s\n", 2, speakerName, line);
     CBaseEntity* entity = nullptr;
     while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
     {
@@ -794,16 +770,13 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
         // Listen-server hosts are real recipients even though IsNetClient()
         // is false for the local host. Skip only other fake clients.
         if (!recipient || !recipient->pev ||
-            (recipient->pev->flags & FL_FAKECLIENT) ||
-            ENTINDEX(recipient->edict()) < 1 ||
-            ENTINDEX(recipient->edict()) > gpGlobals->maxClients)
+            (recipient->pev->flags & FL_FAKECLIENT))
             continue;
-        if (teamOnly && g_pGameRules &&
-            g_pGameRules->PlayerRelationship(recipient, speaker) != GR_TEAMMATE)
+        if (teamOnly && playerSpeaker && g_pGameRules &&
+            g_pGameRules->PlayerRelationship(recipient, playerSpeaker) != GR_TEAMMATE)
             continue;
         MESSAGE_BEGIN(MSG_ONE, gmsgSayText, nullptr, recipient->pev);
-            WRITE_BYTE((speakerEdict->v.flags & FL_FAKECLIENT)
-                ? ENTINDEX(speakerEdict) : 0);
+            WRITE_BYTE(ENTINDEX(speakerEdict));
             WRITE_STRING(text);
         MESSAGE_END();
     }
@@ -813,7 +786,7 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
 void GunmodBotChat_QueueReply(edict_t* speaker, const char* line, float due, int teamOnly)
 {
     if (!speaker || speaker->free || !line || !line[0] ||
-        !GunmodBot_IsBotEntity(speaker) || g_pendingBotChatCount >= 32)
+        g_pendingBotChatCount >= 32)
         return;
     PendingBotChat& item = g_pendingBotChat[g_pendingBotChatCount++];
     item.speaker = speaker;
@@ -874,8 +847,8 @@ void GunmodBotChat_Think()
     edict_t* bots[32];
     unsigned int count = 0;
     CBaseEntity* entity = nullptr;
-    while ((entity = FindNextBotEntity(entity)) != nullptr && count < 32)
-        if (entity->pev && GunmodBot_IsBotEntity(entity->edict()))
+    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr && count < 32)
+        if (entity->pev && (entity->pev->flags & FL_FAKECLIENT))
             bots[count++] = entity->edict();
 
     const unsigned int random = BotChatRuntimeRandom();
