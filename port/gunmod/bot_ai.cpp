@@ -225,6 +225,37 @@ int g_botPlayerModelCount = 0;
 bool g_botPlayerModelsScanned = false;
 float g_botPlayerModelsNextScanTime = 0.0f;
 
+// Shuffle-bag selection prevents the same few models from dominating bot
+// spawns. Every discovered model is considered once before the bag reshuffles.
+int g_botModelShuffle[MAX_BOT_PLAYER_MODELS] = {};
+int g_botModelShuffleCount = 0;
+int g_botModelShuffleCursor = 0;
+int g_botModelLastSelected = -1;
+
+void RebuildBotModelShuffle() {
+    g_botModelShuffleCount = g_botPlayerModelCount;
+    g_botModelShuffleCursor = 0;
+    for (int i = 0; i < g_botModelShuffleCount; ++i)
+        g_botModelShuffle[i] = i;
+
+    for (int i = g_botModelShuffleCount - 1; i > 0; --i) {
+        const int j = g_engfuncs.pfnRandomLong(0, i);
+        const int value = g_botModelShuffle[i];
+        g_botModelShuffle[i] = g_botModelShuffle[j];
+        g_botModelShuffle[j] = value;
+    }
+
+    // Avoid an identical model at the boundary between two shuffle rounds.
+    if (g_botModelShuffleCount > 1 && g_botModelLastSelected >= 0 &&
+        g_botModelShuffle[0] == g_botModelLastSelected) {
+        const int swapIndex = g_engfuncs.pfnRandomLong(1,
+            g_botModelShuffleCount - 1);
+        const int value = g_botModelShuffle[0];
+        g_botModelShuffle[0] = g_botModelShuffle[swapIndex];
+        g_botModelShuffle[swapIndex] = value;
+    }
+}
+
 bool EqualModelTextNoCase(const char* a, const char* b, size_t length) {
     if (!a || !b)
         return false;
@@ -428,10 +459,8 @@ const char* ChooseBotPlayerModel() {
     if (g_botPlayerModelCount <= 0)
         return nullptr;
 
-    bool available[MAX_BOT_PLAYER_MODELS] = {};
-    int availableCount = 0;
+    bool inUse[MAX_BOT_PLAYER_MODELS] = {};
     for (int i = 0; i < g_botPlayerModelCount; ++i) {
-        bool inUse = false;
         for (int slot = 0; slot < MAX_GUNMOD_BOTS; ++slot) {
             edict_t* other = g_bots[slot].entity;
             if (!other || other->free)
@@ -439,33 +468,48 @@ const char* ChooseBotPlayerModel() {
             char* otherInfo = g_engfuncs.pfnGetInfoKeyBuffer(other);
             const char* otherModel = otherInfo
                 ? g_engfuncs.pfnInfoKeyValue(otherInfo, "model") : nullptr;
-            if (otherModel &&
-                std::strlen(otherModel) == std::strlen(g_botPlayerModels[i]) &&
+            const size_t modelLength = std::strlen(g_botPlayerModels[i]);
+            if (otherModel && std::strlen(otherModel) == modelLength &&
                 EqualModelTextNoCase(otherModel, g_botPlayerModels[i],
-                    std::strlen(g_botPlayerModels[i]))) {
-                inUse = true;
+                    modelLength)) {
+                inUse[i] = true;
                 break;
             }
         }
-        if (!inUse) {
-            available[i] = true;
-            ++availableCount;
-        }
     }
 
-    // Prefer a model not already used by another bot; reuse only when the
-    // available model pool is smaller than the current bot population.
-    int pick = g_engfuncs.pfnRandomLong(0,
-        (availableCount > 0 ? availableCount : g_botPlayerModelCount) - 1);
-    for (int i = 0; i < g_botPlayerModelCount; ++i) {
-        if (availableCount > 0 && !available[i])
+    if (g_botModelShuffleCount != g_botPlayerModelCount ||
+        g_botModelShuffleCursor >= g_botModelShuffleCount)
+        RebuildBotModelShuffle();
+
+    // Walk the shuffled bag and skip skins currently worn by another bot.
+    // Skipped entries are consumed for this round, preventing repeated picks.
+    while (g_botModelShuffleCursor < g_botModelShuffleCount) {
+        const int modelIndex =
+            g_botModelShuffle[g_botModelShuffleCursor++];
+        if (modelIndex < 0 || modelIndex >= g_botPlayerModelCount ||
+            inUse[modelIndex])
             continue;
-        if (pick-- == 0)
-            return g_botPlayerModels[i];
+
+        g_botModelLastSelected = modelIndex;
+        return g_botPlayerModels[modelIndex];
+    }
+
+    // All models may be occupied by existing bots. Start a fresh round and
+    // allow reuse only when the active bot population exhausts the model pool.
+    RebuildBotModelShuffle();
+    if (g_botModelShuffleCount <= 0)
+        return nullptr;
+
+    for (int i = 0; i < g_botModelShuffleCount; ++i) {
+        const int modelIndex = g_botModelShuffle[g_botModelShuffleCursor++];
+        if (modelIndex >= 0 && modelIndex < g_botPlayerModelCount) {
+            g_botModelLastSelected = modelIndex;
+            return g_botPlayerModels[modelIndex];
+        }
     }
     return nullptr;
 }
-
 cvar_t gm_bot_quota = {"gm_bot_quota", "0", FCVAR_SERVER};
 cvar_t gm_bot_skill = {"gm_bot_skill", "3", FCVAR_SERVER};
 cvar_t gm_bot_enabled = {"gm_bot_enabled", "1", FCVAR_SERVER};
@@ -5631,6 +5675,9 @@ void GunmodBot_Think() {
         g_botPlayerModelCount = 0;
         std::memset(g_botPlayerModels, 0, sizeof(g_botPlayerModels));
         g_botPlayerModelsScanned = false;
+        g_botModelShuffleCount = 0;
+        g_botModelShuffleCursor = 0;
+        g_botModelLastSelected = -1;
         g_botPlayerModelsNextScanTime = now;
         // Some Xash3D transitions retain FakeClients; others recreate them.
         // Restore retained bots here, while CreateBot handles recreated slots.
