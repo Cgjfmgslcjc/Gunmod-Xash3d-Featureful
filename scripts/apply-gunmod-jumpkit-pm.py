@@ -9,8 +9,8 @@ HEADER = '#ifndef CLIENT_DLL\n#include "jumpkit_shared.h"\n#endif'
 MOVE_MARKER = '\tPM_PlayerMove( ( server != 0 ) ? true : false );'
 PRE_CALL = '#ifndef CLIENT_DLL\n\tGunmodJumpKit_PreMove(pmove);\n#endif'
 POST_CALL = '#ifndef CLIENT_DLL\n\tGunmodJumpKit_PostMove(pmove);\n#endif'
-SLIDE_DUCK_MARKER = '\t\t\t\tpmove->bInDuck = true;'
-SLIDE_DUCK_INSTANT = SLIDE_DUCK_MARKER + '\n#ifndef CLIENT_DLL\n\t\t\t\tif (pmove->iuser4 & GUNMOD_JUMPKIT_SLIDING)\n\t\t\t\t\tpmove->flDuckTime = 0; // Complete the duck transition immediately for a slide.\n#endif'
+SLIDE_DUCK_MARKER = '\t\t\tif( pmove->bInDuck )'
+SLIDE_DUCK_INSTANT = SLIDE_DUCK_MARKER + '\n#ifndef CLIENT_DLL\n\t\t\t\tif (pmove->iuser4 & GUNMOD_JUMPKIT_SLIDING)\n\t\t\t\t\tpmove->flDuckTime = 0; // Complete an in-progress duck transition immediately for a slide.\n#endif'
 
 def transform(source: str) -> str:
     if HEADER not in source:
