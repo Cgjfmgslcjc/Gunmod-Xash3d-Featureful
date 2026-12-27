@@ -15,7 +15,7 @@ EXPECTED = {
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
-        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai.cpp",
+        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai_mode_policy.cpp", "bot_ai.cpp",
     },
     "client": {"gunmod_client_weapons.cpp"},
 }
@@ -631,7 +631,7 @@ def main() -> int:
         "ExplicitlyTargetsBot(message, botName)",
         "state->lastEventToken[responderSlot] == eventToken",
         "state->nextBotReplyTime[responderSlot] = now + 8.0f;",
-        "if (GunmodBot_IsBotEntity(sender))",
+        "if (sender->v.flags & FL_FAKECLIENT)",
         "BotChat_SelectInteractionResponder",
         "GunmodBotChat_QueueReply",
         "g_nextBotToBotChat",
@@ -652,16 +652,13 @@ def main() -> int:
     if "bot_chat_interaction.cpp" not in lists["server"] or "bot_chat_interaction.cpp" in lists["client"]:
         failures.append("Bot chat interaction must be compiled into the server DLL only")
 
-    # The Bot runtime must remain server-only. New Bots are ordinary
-    # server-owned CBasePlayer entities and must not allocate client slots.
+    # Legacy main Bot foundation: FakeClients use ordinary Deathmatch
+    # combat behavior. Co-op/SP ally rules are a separate policy overlay.
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in (
-        "pfnCreateNamedEntity",
-        'ALLOC_STRING("gunmod_bot")',
-        "DispatchSpawn(entity)",
-        "CGunmodServerBotPlayer",
-        "bool IsNetClient() override { return false; }",
-        "pfnWalkMove(bot",
+        "pfnCreateFakeClient(name)",
+        "ClientConnect(entity, name",
+        "ClientPutInServer(entity)",
         "pfnRunPlayerMove",
         "FindEnemy(bot)",
         "HasLineOfSight",
@@ -670,21 +667,32 @@ def main() -> int:
         "bot_kick",
         "bot_pause",
         "bot_resume",
+        "bool IsBotAllyMode()",
+        "GunmodBot_ModeUsesAllyCombat()",
     ):
         if token not in bot_ai:
-            failures.append(f"Server-side Bot AI runtime is missing: {token}")
-    for forbidden in ("pfnCreateFakeClient(name)", "ClientConnect(entity, name",
-                      "ClientPutInServer(entity)"):
+            failures.append(f"Legacy main Bot AI foundation is missing: {token}")
+    for forbidden in ("CGunmodServerBotPlayer", 'ALLOC_STRING("gunmod_bot")', "pfnCreateNamedEntity"):
         if forbidden in bot_ai:
-            failures.append(f"Server-owned Bot creation still depends on client slots: {forbidden}")
+            failures.append(f"Server-owned Bot architecture must not replace the restored DM foundation: {forbidden}")
     if "bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"]:
         failures.append("Bot AI runtime must be compiled into the server DLL only")
-    bot_sound_patch = (ROOT / "scripts" / "apply-featureful-server-bot-sound.py").read_text(encoding="utf-8")
-    if "apply-featureful-server-bot-sound.py" not in build_script or "SOUNDENT_BACKUP" not in build_script or "ClientSoundIndex" not in bot_sound_patch:
-        failures.append("Server-owned Bot sound-slot guard must be applied and restored by the Android build")
-    bot_player_patch = (ROOT / "scripts" / "apply-featureful-server-bot-player.py").read_text(encoding="utf-8")
-    if "apply-featureful-server-bot-player.py" not in build_script or "PLAYER_BACKUP" not in build_script or "IsNetClient()" not in bot_player_patch:
-        failures.append("Server-owned Bot player-frame sound guard must be applied and restored by the Android build")
+
+    mode_policy = (ROOT / "port" / "gunmod" / "bot_ai_mode_policy.cpp").read_text(encoding="utf-8")
+    for token in (
+        "GunmodBot_ModeIsDeathmatch",
+        "GunmodBot_ModeIsCoop",
+        "GunmodBot_ModeIsSinglePlayer",
+        "GunmodBot_ModeUsesAllyCombat",
+        "if (GunmodBot_ModeIsDeathmatch())",
+        "return false;",
+    ):
+        if token not in mode_policy:
+            failures.append(f"Isolated Bot mode policy is missing: {token}")
+    if "bot_ai_mode_policy.cpp" not in lists["server"] or "bot_ai_mode_policy.cpp" in lists["client"]:
+        failures.append("Bot mode policy must be compiled into the server DLL only")
+    if "apply-featureful-server-bot-sound.py" in build_script or "apply-featureful-server-bot-player.py" in build_script:
+        failures.append("Server-owned Bot-only Featureful hooks must not be applied to the restored FakeClient foundation")
     bot_ai_patch = (ROOT / "scripts" / "apply-featureful-bot-ai.py").read_text(encoding="utf-8")
     for token in ("GunmodBot::GunmodBot_Think();", "GunmodBot::GunmodBot_RegisterCommands();",
                   "void StartFrame()", "void GameDLLInit()"):
