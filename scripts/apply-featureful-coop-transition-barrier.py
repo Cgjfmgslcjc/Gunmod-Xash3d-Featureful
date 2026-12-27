@@ -19,7 +19,7 @@ void GunmodCoop_CancelTransitionVote();
 void GunmodCoop_CompleteTransitionVote();
 bool GunmodCoop_GetForcedNextMap(char* output, int outputSize);
 bool GunmodCoop_TransitionVoteEnabled();
-namespace GunmodBot { void GunmodBot_CaptureCoopLoadouts(); }
+namespace GunmodBot { void GunmodBot_CaptureCoopLoadouts(); bool GunmodBot_IsBotEntity(edict_t* entity); }
 #endif
 """
 PENDING = """#ifdef GUNMOD_EXTENSION_BUILD
@@ -40,7 +40,7 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 #ifdef GUNMOD_EXTENSION_BUILD
 \t// Keep the changelevel brush visible in Co-op. BSP solids must retain
 \t// MOVETYPE_PUSH or the engine rejects the entity during map loading.
-\tif( g_pGameRules && g_pGameRules->IsCoOp() )
+\tif( g_pGameRules && (g_pGameRules->IsCoOp() && !gpGlobals->deathmatch) )
 \t{
 \t\t// InitTrigger normally marks brush triggers EF_NODRAW.
 \t\t// Clear it explicitly or the marker remains invisible on maps
@@ -54,7 +54,7 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 \t}
 #endif
 #ifdef GUNMOD_EXTENSION_BUILD
-\tif( g_pGameRules && g_pGameRules->IsCoOp() )
+\tif( g_pGameRules && (g_pGameRules->IsCoOp() && !gpGlobals->deathmatch) )
 \t{
 \t\t// Featureful marks a changelevel that points back to the previous map
 \t\t// as SOLID_BSP to suppress it. In Co-op this also prevents Touch from
@@ -84,7 +84,7 @@ BARRIER = r'''
 #ifdef GUNMOD_EXTENSION_BUILD
 void CChangeLevel::CoopTriggerWatchThink( void )
 {
-	if( !g_pGameRules || !g_pGameRules->IsCoOp() )
+	if( !g_pGameRules || (!g_pGameRules->IsCoOp() || gpGlobals->deathmatch) )
 	{
 		SetThink( NULL );
 		return;
@@ -116,7 +116,7 @@ void CChangeLevel::CoopTriggerWatchThink( void )
 
 bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
 {
-	if( !g_pGameRules || !g_pGameRules->IsCoOp() )
+	if( !g_pGameRules || (!g_pGameRules->IsCoOp() || gpGlobals->deathmatch) )
 		return false;
 	if( m_bGunmodCoopBarrierCommitted )
 		return true;
@@ -145,7 +145,7 @@ bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
 
 void CChangeLevel::CoopBarrierThink( void )
 {
-	if( !g_pGameRules || !g_pGameRules->IsCoOp() ||
+	if( !g_pGameRules || (!g_pGameRules->IsCoOp() || gpGlobals->deathmatch) ||
 		g_pGunmodCoopPendingChangeLevel != edict() ||
 		g_iGunmodCoopPendingChangeLevelSerial != edict()->serialnumber )
 	{
@@ -313,7 +313,13 @@ def transform(src: str) -> str:
     use_new = """void CChangeLevel::UseChangeLevel( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
 #ifdef GUNMOD_EXTENSION_BUILD
-\tif( g_pGameRules && g_pGameRules->IsCoOp() )
+	// This extra guard is for server-owned single-player companions only.
+	// Multiplayer keeps the original changelevel activation behavior below.
+	if( g_pGameRules && !g_pGameRules->IsMultiplayer() &&
+		pActivator && pActivator->IsPlayer() &&
+		GunmodBot::GunmodBot_IsBotEntity( pActivator->edict() ) )
+		return;
+\tif( g_pGameRules && (g_pGameRules->IsCoOp() && !gpGlobals->deathmatch) )
 \t{
 \t\t// FakeClient Cbots may touch/use map transition entities, but must
 \t\t// never initiate a level transition. A human must activate the exit.
@@ -336,6 +342,8 @@ def transform(src: str) -> str:
 \t\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pBarrierActivator) );
 \t\treturn;
 \t}
+\tif( g_pGameRules && !g_pGameRules->IsMultiplayer() )
+\t\tGunmodBot::GunmodBot_CaptureCoopLoadouts();
 #endif
 \tChangeLevelNow( pActivator );
 }"""
@@ -353,7 +361,12 @@ def transform(src: str) -> str:
 \tif( !pOther->IsPlayer() )
 \t\treturn;
 #ifdef GUNMOD_EXTENSION_BUILD
-\tif( g_pGameRules && g_pGameRules->IsCoOp() )
+\t// Single-player companions must not activate exits themselves.
+\t// Leave the original multiplayer touch behavior untouched.
+\tif( g_pGameRules && !g_pGameRules->IsMultiplayer() &&
+\t\tGunmodBot::GunmodBot_IsBotEntity( pOther->edict() ) )
+\t\treturn;
+\tif( g_pGameRules && (g_pGameRules->IsCoOp() && !gpGlobals->deathmatch) )
 \t{
 \t\t// Cbots are FakeClients. Ignore their trigger touches completely;
 \t\t// only a real client reaching the checkpoint may start the barrier.
@@ -366,6 +379,8 @@ def transform(src: str) -> str:
 \t\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pOther) );
 \t\treturn;
 \t}
+\tif( g_pGameRules && !g_pGameRules->IsMultiplayer() )
+\t\tGunmodBot::GunmodBot_CaptureCoopLoadouts();
 #endif
 \tChangeLevelNow( pOther );
 }"""
