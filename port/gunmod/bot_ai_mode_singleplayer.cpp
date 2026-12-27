@@ -11,14 +11,17 @@
 
 extern globalvars_t* gpGlobals;
 
-// Must remain in global namespace so LINK_ENTITY_TO_CLASS exports the
-// engine-visible gunmod_bot classname factory with the expected symbol.
-class CGunmodServerBotPlayer : public CBasePlayer {
+// This NPC occupies an ordinary monster edict, not a network player slot.
+// CBasePlayer supplies an independent weapon/ammo inventory and health state;
+// IsPlayer=false makes the engine and NPC relationship system treat it as an ally NPC.
+class CGunmodServerBotNPC : public CBasePlayer {
 public:
     bool IsNetClient() override { return false; }
+    bool IsPlayer() override { return false; }
+    int Classify() override { return CLASS_PLAYER; }
     void UpdateClientData() override {}
 };
-LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
+LINK_ENTITY_TO_CLASS(monster_gunmod_bot, CGunmodServerBotNPC)
 
 namespace GunmodBot {
 
@@ -48,7 +51,7 @@ edict_t* GunmodBot_SinglePlayerCreateEntity(
     if (!name || !human || human->free || !g_engfuncs.pfnCreateNamedEntity)
         return nullptr;
 
-    edict_t* entity = g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("gunmod_bot"));
+    edict_t* entity = g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("monster_gunmod_bot"));
     if (!entity || entity->free)
         return nullptr;
     if (DispatchSpawn(entity) < 0) {
