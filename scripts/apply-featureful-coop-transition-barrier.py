@@ -336,9 +336,9 @@ def transform(src: str) -> str:
 \t\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pBarrierActivator) );
 \t\treturn;
 \t}
-#endif
 \tif( g_pGameRules && !g_pGameRules->IsMultiplayer() )
 \t\tGunmodBot::GunmodBot_CaptureCoopLoadouts();
+#endif
 \tChangeLevelNow( pActivator );
 }"""
     src = once(src, use, use_new, "CChangeLevel::UseChangeLevel")
@@ -368,9 +368,9 @@ def transform(src: str) -> str:
 \t\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pOther) );
 \t\treturn;
 \t}
-#endif
 \tif( g_pGameRules && !g_pGameRules->IsMultiplayer() )
 \t\tGunmodBot::GunmodBot_CaptureCoopLoadouts();
+#endif
 \tChangeLevelNow( pOther );
 }"""
     src = once(src, touch, touch_new, "CChangeLevel::TouchChangeLevel")
