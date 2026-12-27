@@ -397,6 +397,13 @@ void GunmodCoop_ApplyTransitionPosition(CBasePlayer* player)
     UTIL_SetOrigin(player->pev, landmark->v.origin + state.landmarkOffset);
     player->pev->angles = state.angles;
     player->pev->v_angle = state.viewAngles;
+
+    // A previous map or movement effect may leave a roll/punch angle behind.
+    // Keep the saved heading and pitch, but always start the next map level.
+    player->pev->angles.z = 0.0f;
+    player->pev->v_angle.z = 0.0f;
+    player->pev->punchangle = g_vecZero;
+
     player->pev->velocity = state.velocity;
     player->pev->fixangle = 1;
     state.active = false;
