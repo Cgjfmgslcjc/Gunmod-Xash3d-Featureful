@@ -70,6 +70,21 @@ jobs:
       - name: Build ARM64 Gunmod Android APK
         run: bash scripts/build-android-baseline.sh --abi "arm64-v8a"
 
+      - name: Moderately recompress and align APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="dist/gunmod-featureful-arm64-debug.apk"
+          BUILD_TOOLS="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+          ZIPALIGN="$BUILD_TOOLS/zipalign"
+          [[ -x "$ZIPALIGN" ]] || { echo "zipalign not found: $ZIPALIGN" >&2; exit 1; }
+          python3 scripts/compress-apk.py "$APK"
+          ALIGNED_APK="$RUNNER_TEMP/gunmod-featureful-arm64-aligned.apk"
+          "$ZIPALIGN" -f -P 16 -v 4 "$APK" "$ALIGNED_APK"
+          mv "$ALIGNED_APK" "$APK"
+          "$ZIPALIGN" -c -P 16 -v 4 "$APK"
+          echo "Moderate APK compression and 16 KB native-library alignment verified."
+
       - name: Sign APK with persistent release key
         shell: bash
         env:
@@ -80,16 +95,27 @@ jobs:
         run: |
           set -euo pipefail
           APK="dist/gunmod-featureful-arm64-debug.apk"
-          if [[ -z "${GUNMOD_SIGNING_KEYSTORE_BASE64:-}" || -z "${GUNMOD_SIGNING_STORE_PASSWORD:-}" || -z "${GUNMOD_SIGNING_KEY_ALIAS:-}" || -z "${GUNMOD_SIGNING_KEY_PASSWORD:-}" ]]; then
-            echo "::warning::Persistent signing secrets are not configured; uploading the unsigned debug APK. Configure all four GUNMOD_SIGNING_* repository secrets to enable automatic signing."
-            exit 0
-          fi
-
           BUILD_TOOLS="$ANDROID_SDK_ROOT/build-tools/36.0.0"
           APKSIGNER="$BUILD_TOOLS/apksigner"
           [[ -x "$APKSIGNER" ]] || { echo "apksigner not found: $APKSIGNER" >&2; exit 1; }
           KEYSTORE="$RUNNER_TEMP/gunmod-release-key.p12"
           SIGNED_APK="$RUNNER_TEMP/gunmod-featureful-arm64-signed.apk"
+
+          if [[ -z "${GUNMOD_SIGNING_KEYSTORE_BASE64:-}" || -z "${GUNMOD_SIGNING_STORE_PASSWORD:-}" || -z "${GUNMOD_SIGNING_KEY_ALIAS:-}" || -z "${GUNMOD_SIGNING_KEY_PASSWORD:-}" ]]; then
+            echo "::warning::Persistent signing secrets are not configured; signing with the Android debug key."
+            KEYSTORE="$HOME/.android/debug.keystore"
+            mkdir -p "$(dirname "$KEYSTORE")"
+            if [[ ! -f "$KEYSTORE" ]]; then
+              keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+            fi
+            "$APKSIGNER" sign --ks "$KEYSTORE" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$SIGNED_APK" "$APK"
+            "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+            cp "$SIGNED_APK" "$APK"
+            rm -f "$SIGNED_APK"
+            echo "APK signed and verified with the Android debug key."
+            exit 0
+          fi
+
           printf '%s' "$GUNMOD_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           chmod 600 "$KEYSTORE"
 
