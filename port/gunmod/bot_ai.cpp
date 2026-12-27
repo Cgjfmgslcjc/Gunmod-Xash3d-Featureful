@@ -118,6 +118,7 @@ enum BotHobby {
 struct BotState {
     edict_t* entity;
     edict_t* enemy;
+    int enemySerial;
     edict_t* pickupTarget;
     edict_t* coopLeader;
     float nextCoopLeaderScan;
@@ -2631,14 +2632,18 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
     const bool chatCeaseFire = now < state.chatCeaseFireUntil;
     if (chatCeaseFire) {
         state.enemy = nullptr;
+        state.enemySerial = 0;
         enemy = nullptr;
     } else if (now >= state.nextEnemyScan) {
-        state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
+        state.nextEnemyScan = now + (GunmodBot_ModeUsesAllyCombat()
+            ? g_engfuncs.pfnRandomFloat(0.32f, 0.48f)
+            : g_engfuncs.pfnRandomFloat(0.18f, 0.32f));
         if (!enemy || enemy->free || !enemy->pvPrivateData ||
             (enemy->v.flags & FL_NOTARGET) || enemy->v.deadflag != DEAD_NO ||
             enemy->v.health <= 0.0f ||
             (!state.superMode && !HasLineOfSight(bot, enemy))) {
             state.enemy = state.superMode ? FindEnemy(bot, true) : FindEnemy(bot);
+            state.enemySerial = state.enemy ? state.enemy->serialnumber : 0;
             enemy = state.enemy;
         }
     }
@@ -4829,6 +4834,15 @@ void ThinkBot(BotState& state, float now) {
     if (!player)
         return;
 
+    // Edict slots are recycled. A stale target pointer may now refer to an
+    // unrelated entity after an NPC/player dies or is removed; serialnumber
+    // prevents the Bot from treating that replacement as its previous target.
+    if (state.enemy && (state.enemy->free ||
+        state.enemy->serialnumber != state.enemySerial)) {
+        state.enemy = nullptr;
+        state.enemySerial = 0;
+    }
+
     // Co-op transition spectators must stop receiving Bot AI movement and
     // combat input while their camera follows the remaining teammates.
     if (player->IsObserver()) {
@@ -5625,6 +5639,7 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
         if (ceaseFire) {
             state.chatCeaseFireUntil = now + 15.0f;
             state.enemy = nullptr;
+            state.enemySerial = 0;
             state.chatTrackedEnemy = nullptr;
             state.weaponTacticGrenadeCooking = false;
             state.weaponTacticReleaseAt = 0.0f;
@@ -5725,6 +5740,7 @@ void GunmodBot_Think() {
             {
                 BotState& state = g_bots[i];
                 state.enemy = nullptr;
+                state.enemySerial = 0;
                 state.pickupTarget = nullptr;
                 state.chatTrackedEnemy = nullptr;
                 state.dropTracking = false;
