@@ -150,3 +150,13 @@ grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-pickups.py || fai
 grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-transition-barrier.py || fail "Co-op transition hooks are not isolated from Deathmatch"
 grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-ai.py || fail "Co-op NPC behavior is not isolated from Deathmatch"
 grep -Fq '!gpGlobals->deathmatch && gpGlobals->coop != 0' scripts/apply-featureful-gameplay-rules.py || fail "Transition snapshot can leak a stale Coop flag into Deathmatch"
+
+# Bot architecture regression guards: DM is the multiplayer foundation;
+# Co-op and single-player ally behavior are isolated in a mode-policy unit.
+[[ -f port/gunmod/bot_ai_mode_policy.cpp ]] || fail "Bot mode policy source is missing"
+grep -Fq 'GunmodBot_ModeIsDeathmatch' port/gunmod/bot_ai_mode_policy.cpp || fail "Bot mode policy does not expose Deathmatch as the base multiplayer mode"
+grep -Fq 'if (GunmodBot_ModeIsDeathmatch())' port/gunmod/bot_ai_mode_policy.cpp || fail "Deathmatch precedence is not enforced before ally-mode policy"
+grep -Fq 'GunmodBot_ModeUsesAllyCombat' port/gunmod/bot_ai.cpp || fail "Shared Bot AI is not routed through the isolated mode policy"
+if grep -Fq 'CGunmodServerBotPlayer' port/gunmod/bot_ai.cpp; then
+  fail "Server-owned Bot player architecture leaked back into the restored legacy AI foundation"
+fi
