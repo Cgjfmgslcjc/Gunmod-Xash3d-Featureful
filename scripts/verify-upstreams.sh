@@ -132,3 +132,21 @@ for backup in HUD_UTIL_BACKUP HUD_RENDERER_BACKUP HUD_MSG_BACKUP; do
 done
 python3 scripts/apply-gunmod-hud-colorful.py upstream/halflife-featureful/cl_dll/cl_util.h upstream/halflife-featureful/cl_dll/hud_renderer.cpp upstream/halflife-featureful/cl_dll/hud_msg.cpp --check || fail "Featureful client HUD color receiver cannot apply cleanly"
 python3 scripts/apply-featureful-gameplay-rules.py upstream/halflife-featureful/dlls/game.cpp upstream/halflife-featureful/dlls/game.h upstream/halflife-featureful/dlls/monsters.cpp upstream/halflife-featureful/dlls/multiplay_gamerules.cpp upstream/halflife-featureful/dlls/gamerules.cpp --check upstream/halflife-featureful/dlls/client.cpp || fail "Featureful gameplay-rules adapter cannot apply cleanly"
+if grep -Fq 'CVAR_SET_STRING("coop", "1")' scripts/apply-featureful-gameplay-rules.py ||
+   grep -Fq 'gpGlobals->coop = 1;' scripts/apply-featureful-gameplay-rules.py; then
+  fail "Gameplay-rules adapter still forces Coop globally and can break Deathmatch damage rules"
+fi
+grep -Fq '!gpGlobals->deathmatch' scripts/apply-featureful-coop-rules.py || fail "Co-op friendly-fire adapter does not protect Deathmatch"
+grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-pickups.py || fail "Co-op pickup hooks are not isolated from Deathmatch"
+grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-transition-barrier.py || fail "Co-op transition hooks are not isolated from Deathmatch"
+grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-ai.py || fail "Co-op NPC behavior is not isolated from Deathmatch"
+grep -Fq '!gpGlobals->deathmatch && gpGlobals->coop != 0' scripts/apply-featureful-gameplay-rules.py || fail "Transition snapshot can leak a stale Coop flag into Deathmatch"
+if grep -Fq 'CVAR_SET_STRING("coop", "1")' scripts/apply-featureful-gameplay-rules.py ||
+   grep -Fq 'gpGlobals->coop = 1;' scripts/apply-featureful-gameplay-rules.py; then
+  fail "Gameplay-rules adapter still forces Coop globally and can break Deathmatch damage rules"
+fi
+grep -Fq '!gpGlobals->deathmatch' scripts/apply-featureful-coop-rules.py || fail "Co-op friendly-fire adapter does not protect Deathmatch"
+grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-pickups.py || fail "Co-op pickup hooks are not isolated from Deathmatch"
+grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-transition-barrier.py || fail "Co-op transition hooks are not isolated from Deathmatch"
+grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-ai.py || fail "Co-op NPC behavior is not isolated from Deathmatch"
+grep -Fq '!gpGlobals->deathmatch && gpGlobals->coop != 0' scripts/apply-featureful-gameplay-rules.py || fail "Transition snapshot can leak a stale Coop flag into Deathmatch"
