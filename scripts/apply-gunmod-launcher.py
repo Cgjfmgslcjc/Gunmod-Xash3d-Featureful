@@ -427,7 +427,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    for path in FILES:\n        path.parent.mkdir(parents=True, exist_ok=True)\n    missing = [str(path) for path in FILES if not path.parent.is_dir()]
+    for path in FILES:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    missing = [str(path) for path in FILES if not path.parent.is_dir()]
     if missing:
         raise SystemExit("Featureful launcher source tree missing: " + ", ".join(missing))
     errors = []
