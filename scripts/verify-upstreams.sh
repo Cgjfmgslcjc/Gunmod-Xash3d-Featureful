@@ -140,3 +140,4 @@ grep -Fq '!gpGlobals->deathmatch' scripts/apply-featureful-coop-rules.py || fail
 grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-pickups.py || fail "Co-op pickup hooks are not isolated from Deathmatch"
 grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-transition-barrier.py || fail "Co-op transition hooks are not isolated from Deathmatch"
 grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-ai.py || fail "Co-op NPC behavior is not isolated from Deathmatch"
+grep -Fq '!gpGlobals->deathmatch && gpGlobals->coop != 0' scripts/apply-featureful-gameplay-rules.py || fail "Transition snapshot can leak a stale Coop flag into Deathmatch"
