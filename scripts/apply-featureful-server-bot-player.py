@@ -12,7 +12,7 @@ def main() -> int:
     args = parser.parse_args()
 
     source = args.player_cpp.read_text(encoding="utf-8")
-    signature = "void CBasePlayer::UpdatePlayerSound( void )"
+    signature = "CBasePlayer::UpdatePlayerSound"
     start = source.find(signature)
     if start < 0:
         raise SystemExit("player.cpp: UpdatePlayerSound was not found")
