@@ -165,6 +165,7 @@ grep -Fq 'GunmodBot_ModeUsesAllyCombat' port/gunmod/bot_ai.cpp || fail "Shared B
 grep -Fq 'LINK_ENTITY_TO_CLASS(monster_gunmod_bot, CGunmodServerBotNPC)' port/gunmod/bot_ai_mode_singleplayer.cpp || fail "Single-player NPC-edict Bot entity is missing"
 grep -Fq 'bool IsPlayer() override { return false; }' port/gunmod/bot_ai_mode_singleplayer.cpp || fail "Single-player Bot is not classified as an NPC ally"
 grep -Fq 'int Classify() override { return CLASS_PLAYER; }' port/gunmod/bot_ai_mode_singleplayer.cpp || fail "Single-player NPC Bot does not retain player-aligned relationships"
+grep -Fq 'pev->flags &= ~FL_CLIENT;' port/gunmod/bot_ai_mode_singleplayer.cpp || fail "Single-player companion still occupies a client-classified entity slot"
 grep -Fq 'pfnCreateNamedEntity' port/gunmod/bot_ai_mode_singleplayer.cpp || fail "Single-player Bot creation does not use a server-owned entity"
 grep -Fq 'GunmodBot_SinglePlayerRunFrame' port/gunmod/bot_ai_mode_singleplayer.cpp || fail "Single-player Bot movement path is missing"
 grep -Fq 'PlayerDeathThink()' port/gunmod/bot_ai_mode_singleplayer.cpp || fail "Single-player Bot native respawn path is missing"
