@@ -876,6 +876,8 @@ bool IsPreferredWeapon(const BotState& state, const CBasePlayerWeapon* weapon) {
     return preferred && !std::strcmp(STRING(weapon->pev->classname), preferred);
 }
 
+bool IsCoopModeActive();
+
 void AssignBotHobby(BotState& state, CBasePlayer* player) {
     if (!player)
         return;
@@ -887,7 +889,8 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
     state.hobbyWeapon = BOT_HOBBY_NONE;
     if (CVAR_GET_FLOAT("gm_bot_hobby_enabled") != 0.0f) {
         struct HobbyChoice { int hobby; int weight; };
-        static const HobbyChoice choices[] = {
+        // Independent mode pools: same initial balance, separate future tuning.
+        static const HobbyChoice deathmatchChoices[] = {
             {BOT_HOBBY_NONE, 20},
             {BOT_HOBBY_SHOTGUN, 9}, {BOT_HOBBY_MP5, 10},
             {BOT_HOBBY_PISTOL, 7}, {BOT_HOBBY_MAGNUM, 5},
@@ -896,15 +899,31 @@ void AssignBotHobby(BotState& state, CBasePlayer* player) {
             {BOT_HOBBY_TRIPMINE, 6}, {BOT_HOBBY_EGON, 4},
             {BOT_HOBBY_HORNETGUN, 4}, {BOT_HOBBY_DISPLACER, 3},
             {BOT_HOBBY_HANDGRENADE, 3}, {BOT_HOBBY_SATCHEL, 2},
-            {BOT_HOBBY_SNARK, 2},
-            {BOT_HOBBY_GATEOFBABYLON, 4},
+            {BOT_HOBBY_SNARK, 2}, {BOT_HOBBY_GATEOFBABYLON, 4},
             {BOT_HOBBY_BIG_COCK, 2}
         };
+        static const HobbyChoice coopChoices[] = {
+            {BOT_HOBBY_NONE, 20},
+            {BOT_HOBBY_SHOTGUN, 9}, {BOT_HOBBY_MP5, 10},
+            {BOT_HOBBY_PISTOL, 7}, {BOT_HOBBY_MAGNUM, 5},
+            {BOT_HOBBY_CROSSBOW, 6}, {BOT_HOBBY_RPG, 7},
+            {BOT_HOBBY_GAUSS, 5}, {BOT_HOBBY_AR2, 8},
+            {BOT_HOBBY_TRIPMINE, 6}, {BOT_HOBBY_EGON, 4},
+            {BOT_HOBBY_HORNETGUN, 4}, {BOT_HOBBY_DISPLACER, 3},
+            {BOT_HOBBY_HANDGRENADE, 3}, {BOT_HOBBY_SATCHEL, 2},
+            {BOT_HOBBY_SNARK, 2}, {BOT_HOBBY_GATEOFBABYLON, 4},
+            {BOT_HOBBY_BIG_COCK, 2}
+        };
+        const HobbyChoice* choices = IsCoopModeActive()
+            ? coopChoices : deathmatchChoices;
+        const unsigned int choiceCount = IsCoopModeActive()
+            ? sizeof(coopChoices) / sizeof(coopChoices[0])
+            : sizeof(deathmatchChoices) / sizeof(deathmatchChoices[0]);
         int totalWeight = 0;
-        for (unsigned int i = 0; i < sizeof(choices) / sizeof(choices[0]); ++i)
+        for (unsigned int i = 0; i < choiceCount; ++i)
             totalWeight += choices[i].weight;
         int roll = g_engfuncs.pfnRandomLong(1, totalWeight);
-        for (unsigned int i = 0; i < sizeof(choices) / sizeof(choices[0]); ++i) {
+        for (unsigned int i = 0; i < choiceCount; ++i) {
             roll -= choices[i].weight;
             if (roll <= 0) {
                 state.hobbyWeapon = choices[i].hobby;
@@ -1138,7 +1157,12 @@ bool CreateBot(const char* requestedName) {
     AssignBotHobby(g_bots[slot], player);
     // If this FakeClient was recreated after a Co-op level transition,
     // restore its previous inventory instead of keeping a newly assigned hobby loadout.
-    RestoreBotLoadout(slot, player);
+    // Only Co-op owns persistent Bot loadouts. Single-player companions
+    // must never inherit a snapshot captured by a previous Co-op session.
+    if (IsCoopModeActive())
+        RestoreBotLoadout(slot, player);
+    else
+        g_botLoadouts[slot].valid = false;
     char message[96];
     std::snprintf(message, sizeof(message), "[Gunmod Bot] Added %s (slot %d).\n", name, slot + 1);
     Print(message);
@@ -4931,6 +4955,48 @@ void RunServerOwnedBotFrame(edict_t* bot, CBasePlayer* player,
     player->PostThink();
 }
 
+// Single-player companions are ordinary MOVETYPE_STEP server entities.
+// Use velocity and let engine step physics handle gravity, friction and collision;
+// WalkMove bypasses that pipeline and causes visibly abnormal movement.
+void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
+    const Vector& viewAngles, float forwardMove, float sideMove,
+    unsigned short buttons, unsigned char moveMsec) {
+    if (!bot || !player)
+        return;
+
+    bot->v.v_angle = viewAngles;
+    bot->v.angles.x = 0.0f;
+    bot->v.angles.y = viewAngles.y;
+    bot->v.angles.z = 0.0f;
+    bot->v.button = buttons;
+    player->PreThink();
+
+    const float yaw = viewAngles.y * 0.017453292519943295f;
+    const float forwardX = std::cos(yaw);
+    const float forwardY = std::sin(yaw);
+    const float targetX = forwardX * forwardMove - forwardY * sideMove;
+    const float targetY = forwardY * forwardMove + forwardX * sideMove;
+    const float dt = static_cast<float>(moveMsec) * 0.001f;
+    const float maxDelta = 900.0f * dt;
+    const float dx = targetX - bot->v.velocity.x;
+    const float dy = targetY - bot->v.velocity.y;
+    const float delta = std::sqrt(dx * dx + dy * dy);
+    if (delta > maxDelta && delta > 0.001f) {
+        bot->v.velocity.x += dx * (maxDelta / delta);
+        bot->v.velocity.y += dy * (maxDelta / delta);
+    } else {
+        bot->v.velocity.x = targetX;
+        bot->v.velocity.y = targetY;
+    }
+
+    if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
+        !(bot->v.flags & FL_DUCKING)) {
+        bot->v.velocity.z = 270.0f;
+        bot->v.flags &= ~FL_ONGROUND;
+    }
+    player->PostThink();
+}
+
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
     if (!IsLiveBotEntity(bot)) {
@@ -5386,8 +5452,13 @@ void ThinkBot(BotState& state, float now) {
         RunFakeClientBotFrame(bot, angles, clampedForward,
             clampedSide, buttons, moveMsec);
     } else if (IsServerOwnedNpcBot(bot)) {
-        RunServerOwnedBotFrame(bot, player, viewAngles,
-            clampedForward, clampedSide, buttons, moveMsec);
+        if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer) {
+            RunSinglePlayerNpcBotFrame(bot, player, viewAngles,
+                clampedForward, clampedSide, buttons, moveMsec);
+        } else {
+            RunServerOwnedBotFrame(bot, player, viewAngles,
+                clampedForward, clampedSide, buttons, moveMsec);
+        }
     }
 
     // Keep authoritative server view and body orientation synchronized.
@@ -5820,7 +5891,8 @@ void GunmodBot_RegisterCommands() {
 }
 
 void GunmodBot_CaptureCoopLoadouts() {
-    if (!UsesAllyCombatBehavior())
+    // This persistence hook belongs only to Co-op, not every ally mode.
+    if (!IsCoopModeActive())
         return;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         edict_t* bot = g_bots[i].entity;
@@ -5855,7 +5927,10 @@ void GunmodBot_Think() {
             edict_t* bot = g_bots[i].entity;
             if (IsLiveBotEntity(bot) && bot->pvPrivateData) {
                 CBasePlayer* player = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
-                RestoreBotLoadout(i, player);
+                if (IsCoopModeActive())
+                    RestoreBotLoadout(i, player);
+                else
+                    g_botLoadouts[i].valid = false;
             }
         }
     }
