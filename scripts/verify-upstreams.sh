@@ -153,8 +153,10 @@ grep -Fq '!gpGlobals->deathmatch && gpGlobals->coop != 0' scripts/apply-featuref
 
 # Bot architecture regression guards: DM is the multiplayer foundation;
 # Co-op and single-player ally behavior are isolated in a mode-policy unit.
-[[ -f port/gunmod/bot_ai_mode_policy.cpp ]] || fail "Bot mode policy source is missing"
-grep -Fq 'GunmodBot_ModeIsDeathmatch' port/gunmod/bot_ai_mode_policy.cpp || fail "Bot mode policy does not expose Deathmatch as the base multiplayer mode"
+for source in bot_ai_mode_dm.cpp bot_ai_mode_coop.cpp bot_ai_mode_singleplayer.cpp bot_ai_mode_policy.cpp; do
+  [[ -f "port/gunmod/$source" ]] || fail "Bot mode source is missing: $source"
+done
+grep -Fq 'GunmodBot_ModeIsDeathmatch' port/gunmod/bot_ai_mode_dm.cpp || fail "Bot DM base mode implementation is missing"
 grep -Fq 'if (GunmodBot_ModeIsDeathmatch())' port/gunmod/bot_ai_mode_policy.cpp || fail "Deathmatch precedence is not enforced before ally-mode policy"
 grep -Fq 'GunmodBot_ModeUsesAllyCombat' port/gunmod/bot_ai.cpp || fail "Shared Bot AI is not routed through the isolated mode policy"
 if grep -Fq 'CGunmodServerBotPlayer' port/gunmod/bot_ai.cpp; then
