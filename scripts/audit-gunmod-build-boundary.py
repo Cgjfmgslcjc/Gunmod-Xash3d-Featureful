@@ -679,6 +679,14 @@ def main() -> int:
             failures.append(f"Mode-aware Bot foundation is missing: {token}")
     if "bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"]:
         failures.append("Bot AI runtime must be compiled into the server DLL only")
+    if "const bool singlePlayerMode = GunmodBot_ModeIsSinglePlayer();" not in bot_ai or "? requestedQuota" not in bot_ai:
+        failures.append("Single-player Bot quota must not depend on FakeClient/human client slots")
+    if "GunmodBot_CoopAllowsWeapon(candidateClass)" not in bot_ai or "GunmodBot_CoopAllowsWeapon(worldClass)" not in bot_ai:
+        failures.append("Co-op Bot weapon selection and world pickup must reject Gravity Gun and Portal Gun")
+    if "if (GunmodBot_ModeIsCoop())" not in bot_ai[bot_ai.find("bool UpdatePortalAssault("):bot_ai.find("bool UpdatePortalAssault(") + 300]:
+        failures.append("Co-op Bot portal-assault controller must remain disabled")
+    if "ClientConnect(" in singleplayer_entity or "ClientPutInServer(" in singleplayer_entity:
+        failures.append("Single-player companion entity must not enter the FakeClient/client-slot lifecycle")
 
     singleplayer_entity = (GUNMOD / "bot_ai_mode_singleplayer.cpp").read_text(encoding="utf-8")
     for token in (
