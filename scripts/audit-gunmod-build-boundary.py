@@ -652,13 +652,20 @@ def main() -> int:
     if "bot_chat_interaction.cpp" not in lists["server"] or "bot_chat_interaction.cpp" in lists["client"]:
         failures.append("Bot chat interaction must be compiled into the server DLL only")
 
-    # Legacy main Bot foundation: FakeClients use ordinary Deathmatch
-    # combat behavior. Co-op/SP ally rules are a separate policy overlay.
+    # Multiplayer Bots retain the FakeClient pipeline. Single-player uses
+    # independent server-owned CBasePlayer entities and consumes no client slot.
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in (
         "pfnCreateFakeClient(name)",
         "ClientConnect(entity, name",
         "ClientPutInServer(entity)",
+        "pfnCreateNamedEntity",
+        'ALLOC_STRING("gunmod_bot")',
+        "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
+        "IsLiveBotEntity",
+        "RunSinglePlayerNpcBotFrame",
+        "PlayerDeathThink()",
+        "GunmodBot_ModeIsSinglePlayer()",
         "pfnRunPlayerMove",
         "FindEnemy(bot)",
         "HasLineOfSight",
@@ -669,12 +676,10 @@ def main() -> int:
         "bot_resume",
         "bool IsBotAllyMode()",
         "GunmodBot_ModeUsesAllyCombat()",
+        "if (GunmodBot_ModeIsCoop() && (entity->v.flags & FL_FAKECLIENT))",
     ):
         if token not in bot_ai:
-            failures.append(f"Legacy main Bot AI foundation is missing: {token}")
-    for forbidden in ("CGunmodServerBotPlayer", 'ALLOC_STRING("gunmod_bot")', "pfnCreateNamedEntity"):
-        if forbidden in bot_ai:
-            failures.append(f"Server-owned Bot architecture must not replace the restored DM foundation: {forbidden}")
+            failures.append(f"Mode-aware Bot foundation is missing: {token}")
     if "bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"]:
         failures.append("Bot AI runtime must be compiled into the server DLL only")
 
@@ -705,8 +710,13 @@ def main() -> int:
         failures.append("Co-op AI overlay must be explicitly isolated from Deathmatch")
     if "gpGlobals->deathmatch == 0" not in singleplayer_mode or "!g_pGameRules->IsMultiplayer()" not in singleplayer_mode:
         failures.append("Single-player AI overlay must be explicitly isolated from multiplayer")
-    if "apply-featureful-server-bot-sound.py" in build_script or "apply-featureful-server-bot-player.py" in build_script:
-        failures.append("Server-owned Bot-only Featureful hooks must not be applied to the restored FakeClient foundation")
+    for hook in ("apply-featureful-server-bot-sound.py", "apply-featureful-server-bot-player.py"):
+        if hook not in build_script:
+            failures.append(f"Server-owned single-player Bot integration hook is missing: {hook}")
+    if "GunmodBot_CoopAllowsWeapon" not in coop_mode or "weapon_gravgun" not in coop_mode or "weapon_portalgun" not in coop_mode:
+        failures.append("Co-op Bot weapon restrictions for Gravity Gun and Portal Gun are missing")
+    if "gpGlobals->coop" not in (GUNMOD / "coop.cpp").read_text(encoding="utf-8"):
+        failures.append("Co-op shared inventory/state callbacks are not restricted to active Co-op")
     bot_ai_patch = (ROOT / "scripts" / "apply-featureful-bot-ai.py").read_text(encoding="utf-8")
     for token in ("GunmodBot::GunmodBot_Think();", "GunmodBot::GunmodBot_RegisterCommands();",
                   "void StartFrame()", "void GameDLLInit()"):
