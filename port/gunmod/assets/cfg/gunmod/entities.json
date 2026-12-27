@@ -39,5 +39,16 @@
     "type": "npc",
     "model": "models/scientist.mdl",
     "health": 50
+  },
+  {
+    "classname": "gm_bouncy_crate_json",
+    "type": "prop",
+    "model": "models/xash/barrel_blue.mdl",
+    "mins": "-16 -16 0",
+    "maxs": "16 16 32",
+    "move_type": "bounce",
+    "solid": "bbox",
+    "gravity": 0.8,
+    "friction": 0.6
   }
 ]
