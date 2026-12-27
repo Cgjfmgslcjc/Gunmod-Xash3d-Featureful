@@ -1095,11 +1095,9 @@ bool CreateBot(const char* requestedName) {
     // damage properties as human clients after the game DLL spawn callback.
     // Some multiplayer spawn paths leave fake clients non-solid or immune.
     entity->v.flags |= FL_CLIENT;
-    if (player) {
-        player->pev->solid = SOLID_SLIDEBOX;
-        player->pev->takedamage = DAMAGE_AIM;
-        player->pev->movetype = MOVETYPE_WALK;
-    }
+    entity->v.solid = SOLID_SLIDEBOX;
+    entity->v.takedamage = DAMAGE_AIM;
+    entity->v.movetype = MOVETYPE_WALK;
 
     // ClientPutInServer can silently restore "player". Reapply the exact
     // model selected before connection, regardless of the current userinfo.
