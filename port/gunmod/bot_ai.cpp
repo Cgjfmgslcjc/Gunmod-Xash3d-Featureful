@@ -5978,8 +5978,11 @@ void GunmodBot_Think() {
                 if (state.entity->v.flags & FL_FAKECLIENT) {
                     state.entity->v.flags |= FL_CLIENT | FL_FAKECLIENT;
                     state.entity->v.movetype = MOVETYPE_WALK;
-                } else if (GunmodBot_ModeIsSinglePlayer() ||
-                           GunmodBot_ModeIsDeathmatch()) {
+                } else if (GunmodBot_ModeIsSinglePlayer()) {
+                    state.entity->v.flags |= FL_MONSTER;
+                    state.entity->v.flags &= ~(FL_CLIENT | FL_FAKECLIENT);
+                    state.entity->v.movetype = MOVETYPE_STEP;
+                } else if (GunmodBot_ModeIsDeathmatch()) {
                     state.entity->v.flags |= FL_CLIENT | FL_MONSTER;
                     state.entity->v.flags &= ~FL_FAKECLIENT;
                     state.entity->v.movetype = MOVETYPE_STEP;
