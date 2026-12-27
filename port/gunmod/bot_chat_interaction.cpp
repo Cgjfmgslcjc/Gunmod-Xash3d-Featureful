@@ -512,9 +512,8 @@ static BotChatInteractionState g_interactionState = {};
 static unsigned int g_interactionEventSerial = 0;
 static float g_interactionLastGameTime = -1.0f;
 
-// Server-owned CBot entities use their own classname rather than "player".
-// Merge both classname searches by edict index so all dialogue systems see
-// FakeClient bots and NPC-slot bots through the same iteration path.
+// Server-owned single-player CBot entities use "gunmod_bot" rather than
+// "player". Multiplayer deliberately retains its original player-only scan.
 static CBaseEntity* FindNextBotEntity(CBaseEntity* after)
 {
     // Keep the original multiplayer dialogue scan unchanged. Only the
