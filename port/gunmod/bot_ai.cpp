@@ -4873,7 +4873,8 @@ BotRuntimeMode GetBotRuntimeMode() {
 }
 
 bool UsesAllyCombatBehavior() {
-    // Shared tactical policy only; this does not change the active game mode.
+    // Shared tactical policy only; all Coop-only paths use IsCoopModeActive(),
+    // while Deathmatch and single-player lifecycle handling remain separate.
     return GetBotRuntimeMode() == BotRuntimeMode::Coop ||
         GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer;
 }
