@@ -292,8 +292,10 @@ def transform(src: str) -> str:
 \t\t\t}
 \t\t}
 \t\tif( pBarrierActivator && BeginCoopBarrier( pBarrierActivator ) )
+\t\t{
+\t\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pBarrierActivator) );
 \t\t\treturn;
-\t\treturn;
+\t\t}
 \t}
 #endif
 \tChangeLevelNow( pActivator );
@@ -321,9 +323,11 @@ def transform(src: str) -> str:
 \t\t// Count the actual changelevel trigger touch as readiness. Do not
 \t\t// depend on a separate trigger_transition landmark volume, which may
 \t\t// not overlap the map's changelevel trigger.
-\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pOther) );
 \t\tif( BeginCoopBarrier( pOther ) )
+\t\t{
+\t\t\tGunmodCoop_BeginTransitionObserver( static_cast<CBasePlayer*>(pOther) );
 \t\t\treturn;
+\t\t}
 \t}
 #endif
 \tChangeLevelNow( pOther );
