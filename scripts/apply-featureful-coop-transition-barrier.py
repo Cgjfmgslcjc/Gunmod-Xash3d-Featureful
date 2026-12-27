@@ -18,6 +18,7 @@ bool GunmodCoop_TransitionVoteExpired();
 void GunmodCoop_CancelTransitionVote();
 void GunmodCoop_CompleteTransitionVote();
 bool GunmodCoop_GetForcedNextMap(char* output, int outputSize);
+bool GunmodCoop_TransitionVoteEnabled();
 namespace GunmodBot { void GunmodBot_CaptureCoopLoadouts(); }
 #endif
 """
@@ -81,6 +82,7 @@ bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
 		g_pGunmodCoopPendingChangeLevel = edict();
 		g_iGunmodCoopPendingChangeLevelSerial = edict()->serialnumber;
 		m_bGunmodCoopBarrierCommitted = false;
+		m_bGunmodCoopVoteStarted = false;
 		m_flGunmodCoopNextUpdate = 0.0f;
 		m_hActivator = pActivator;
 		SetThink( &CChangeLevel::CoopBarrierThink );
@@ -149,12 +151,37 @@ void CChangeLevel::CoopBarrierThink( void )
 	const int requiredPlayers = (totalPlayers * 3 + 4) / 5;
 	if( totalPlayers > 0 && readyPlayers >= requiredPlayers )
 	{
+		// Voting is opt-in. The default path preserves immediate 3/5 transitions.
+		if( GunmodCoop_TransitionVoteEnabled() )
+		{
+			if( !m_bGunmodCoopVoteStarted )
+			{
+				GunmodCoop_StartTransitionVote( m_szMapName );
+				m_bGunmodCoopVoteStarted = true;
+				pev->nextthink = gpGlobals->time + 0.1f;
+				return;
+			}
+			if( GunmodCoop_TransitionVoteActive() && !GunmodCoop_TransitionVotePassed() )
+			{
+				if( GunmodCoop_TransitionVoteExpired() )
+				{
+					GunmodCoop_CancelTransitionVote();
+					m_bGunmodCoopVoteStarted = false;
+					g_pGunmodCoopPendingChangeLevel = NULL;
+					g_iGunmodCoopPendingChangeLevelSerial = 0;
+					m_hActivator = NULL;
+					SetThink( NULL );
+					pev->nextthink = 0.0f;
+					return;
+				}
+				pev->nextthink = gpGlobals->time + 0.1f;
+				return;
+			}
+		}
 		char forcedMap[32] = {};
 		const bool forcedByAdmin = GunmodCoop_GetForcedNextMap( forcedMap, sizeof(forcedMap) );
 		if( forcedByAdmin )
 			strncpy( m_szMapName, forcedMap, sizeof(m_szMapName) - 1 );
-		// Reaching the 3/5 human readiness threshold is sufficient.
-		// Do not gate map changes on the chat vote system.
 		GunmodBot::GunmodBot_CaptureCoopLoadouts();
 		GunmodCoop_CapturePlayerLoadouts();
 		GunmodCoop_CompleteTransitionVote();
@@ -201,7 +228,7 @@ def transform(src: str) -> str:
                    METHODS.rstrip(), "CChangeLevel methods")
     if "m_bGunmodCoopBarrierCommitted" not in cls:
         cls = once(cls, "\tfloat m_changeTargetDelay;",
-                   "\tfloat m_changeTargetDelay;\n#ifdef GUNMOD_EXTENSION_BUILD\n\tbool m_bGunmodCoopBarrierCommitted;\n\tfloat m_flGunmodCoopNextUpdate;\n#endif",
+                   "\tfloat m_changeTargetDelay;\n#ifdef GUNMOD_EXTENSION_BUILD\n\tbool m_bGunmodCoopBarrierCommitted;\n\tbool m_bGunmodCoopVoteStarted;\n\tfloat m_flGunmodCoopNextUpdate;\n#endif",
                    "CChangeLevel fields")
     src = src[:a] + cls + src[z + 3:]
 
@@ -219,6 +246,7 @@ def transform(src: str) -> str:
     spawn_new = spawn + """
 #ifdef GUNMOD_EXTENSION_BUILD
 \tm_bGunmodCoopBarrierCommitted = false;
+\tm_bGunmodCoopVoteStarted = false;
 \tm_flGunmodCoopNextUpdate = 0.0f;
 \tif (FNullEnt(g_pGunmodCoopPendingChangeLevel) ||
 \t\tg_iGunmodCoopPendingChangeLevelSerial != g_pGunmodCoopPendingChangeLevel->serialnumber)
