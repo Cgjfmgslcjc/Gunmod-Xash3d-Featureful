@@ -4939,9 +4939,25 @@ void ThinkBot(BotState& state, float now) {
         }
         return;
     }
+    const bool justRespawned = state.respawnPending;
     state.respawnPending = false;
     state.nextRespawnPulse = 0.0f;
     state.deathChatSent = false;
+
+    if (justRespawned && !(bot->v.flags & FL_FAKECLIENT)) {
+        // CBasePlayer::Spawn restores normal player movement flags. A
+        // server-owned Bot must return to the step-entity physics path.
+        bot->v.movetype = MOVETYPE_STEP;
+        bot->v.flags |= FL_CLIENT | FL_MONSTER;
+        bot->v.flags &= ~FL_FAKECLIENT;
+        const int botSlot = BotSlot(bot);
+        if (botSlot >= 0 && g_botPersistentModels[botSlot][0]) {
+            char modelPath[96] = {};
+            std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+                g_botPersistentModels[botSlot], g_botPersistentModels[botSlot]);
+            SET_MODEL(bot, modelPath);
+        }
+    }
 
     const bool currentlyGrounded = (bot->v.flags & FL_ONGROUND) != 0;
     if (state.dropTracking && currentlyGrounded) {
