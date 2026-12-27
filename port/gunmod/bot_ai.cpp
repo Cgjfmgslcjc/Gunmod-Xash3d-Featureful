@@ -3183,9 +3183,12 @@ float EvaluateFireMode(const WeaponParameters& params, bool altMode) {
 float WeaponPickupTier(const char* classname) {
     if (!classname)
         return 1.0f;
-    if (!std::strcmp(classname, "weapon_gravgun") ||
-        !std::strcmp(classname, "weapon_portalgun"))
-        return 0.0f;
+    // Utility weapons are available to non-Co-op specialists. Co-op policy
+    // filters them at selection time; do not globally disable them here.
+    if (!std::strcmp(classname, "weapon_gravgun"))
+        return 0.75f;
+    if (!std::strcmp(classname, "weapon_portalgun"))
+        return 0.65f;
     if (!std::strcmp(classname, "weapon_ar2"))
         return 1.55f;
     if (!std::strcmp(classname, "weapon_gauss") ||
@@ -3211,9 +3214,11 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
 
     const char* classname = weapon->pev && weapon->pev->classname
         ? STRING(weapon->pev->classname) : "";
-    // CBot has no reliable tactical controller for these utility weapons.
-    if (!std::strcmp(classname, "weapon_gravgun") ||
-        !std::strcmp(classname, "weapon_portalgun"))
+    // Co-op explicitly excludes these utility weapons. In DM and single-player
+    // their dedicated object/portal controllers remain available.
+    if (GunmodBot_ModeIsCoop() &&
+        (!std::strcmp(classname, "weapon_gravgun") ||
+         !std::strcmp(classname, "weapon_portalgun")))
         return -1.0f;
     // Give the crowbar a real close-range role. It remains a poor choice
     // outside melee reach, but becomes competitive when the target closes in.
@@ -3265,9 +3270,11 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
     } else if (!std::strcmp(classname, "weapon_crossbow")) {
         if (singleTarget && situation.targetDistance > 500.0f)
             score *= 1.35f;
+    } else if (!std::strcmp(classname, "weapon_gravgun")) {
+        score = std::max(score, 0.65f);
     } else if (!std::strcmp(classname, "weapon_portalgun")) {
-        // Only portal specialists should value it as a combat mobility tool.
-        // Non-specialists keep selecting conventional damage weapons.
+        // Portal specialists can select this in DM/single-player; Co-op
+        // excludes it before weapon scoring.
         score = 0.35f;
     } else if (!std::strcmp(classname, "weapon_gateofbabylon")) {
         // Keep its ordinary score modest, but account for its native bolt
@@ -3291,9 +3298,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
     const char* activeClass = player->m_pActiveItem && player->m_pActiveItem->pev &&
         player->m_pActiveItem->pev->classname
         ? STRING(player->m_pActiveItem->pev->classname) : "";
-    const bool activeForbidden = !std::strcmp(activeClass, "weapon_gravgun") ||
-        !std::strcmp(activeClass, "weapon_portalgun") ||
-        (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(activeClass));
+    const bool activeForbidden = GunmodBot_ModeIsCoop() &&
+        !GunmodBot_CoopAllowsWeapon(activeClass);
     float activeScore = player->m_pActiveItem && !activeForbidden
         ? EvaluateWeapon(player->m_pActiveItem, situation) *
             ((!state.superMode && IsPreferredWeapon(state, player->m_pActiveItem))
@@ -3314,9 +3320,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
             continue;
         const char* candidateClass = candidate->pev && candidate->pev->classname
             ? STRING(candidate->pev->classname) : "";
-        if (!std::strcmp(candidateClass, "weapon_gravgun") ||
-            !std::strcmp(candidateClass, "weapon_portalgun") ||
-            (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(candidateClass)))
+        if (GunmodBot_ModeIsCoop() &&
+            !GunmodBot_CoopAllowsWeapon(candidateClass))
             continue;
         float score = EvaluateWeapon(candidate, situation) *
             ((!state.superMode && IsPreferredWeapon(state, candidate))
@@ -3349,9 +3354,8 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
             worldWeapon->IsLockedByMaster())
             continue;
         const char* worldClass = STRING(worldWeapon->pev->classname);
-        if (!std::strcmp(worldClass, "weapon_gravgun") ||
-            !std::strcmp(worldClass, "weapon_portalgun") ||
-            (GunmodBot_ModeIsCoop() && !GunmodBot_CoopAllowsWeapon(worldClass)))
+        if (GunmodBot_ModeIsCoop() &&
+            !GunmodBot_CoopAllowsWeapon(worldClass))
             continue;
         // Every bot may collect useful weapons. A matching specialty only
         // adds a preference bonus; it never blocks other weapon pickups.
