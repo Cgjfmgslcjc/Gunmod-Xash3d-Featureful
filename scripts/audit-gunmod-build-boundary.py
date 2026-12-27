@@ -652,13 +652,16 @@ def main() -> int:
     if "bot_chat_interaction.cpp" not in lists["server"] or "bot_chat_interaction.cpp" in lists["client"]:
         failures.append("Bot chat interaction must be compiled into the server DLL only")
 
-    # Multiplayer Bots retain the FakeClient pipeline. Single-player uses
-    # independent server-owned CBasePlayer entities and consumes no client slot.
+    # DM uses its stable server-owned player entity; Co-op retains FakeClient
+    # networking; single-player uses a dedicated NPC-classified player entity.
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in (
         "pfnCreateFakeClient(name)",
         "ClientConnect(entity, name",
         "ClientPutInServer(entity)",
+        "GunmodBot_DMCreateEntity",
+        "GunmodBot_DMRunFrame",
+        "GunmodBot_DMDeathThink",
         "IsLiveBotEntity",
         "GunmodBot_SinglePlayerCreateEntity",
         "GunmodBot_SinglePlayerRunFrame",
@@ -688,9 +691,11 @@ def main() -> int:
 
     singleplayer_entity = (GUNMOD / "bot_ai_mode_singleplayer.cpp").read_text(encoding="utf-8")
     for token in (
-        "class CGunmodServerBotPlayer : public CBasePlayer",
-        "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
-        'ALLOC_STRING("gunmod_bot")',
+        "class CGunmodServerBotNPC : public CBasePlayer",
+        "LINK_ENTITY_TO_CLASS(monster_gunmod_bot, CGunmodServerBotNPC)",
+        'ALLOC_STRING("monster_gunmod_bot")',
+        "bool IsPlayer() override { return false; }",
+        "int Classify() override { return CLASS_PLAYER; }",
         "pfnCreateNamedEntity",
         "GunmodBot_SinglePlayerCreateEntity",
         "GunmodBot_SinglePlayerRunFrame",
@@ -702,6 +707,8 @@ def main() -> int:
             failures.append(f"Single-player server-owned Bot lifecycle is missing: {token}")
     if "ClientConnect(" in singleplayer_entity or "ClientPutInServer(" in singleplayer_entity:
         failures.append("Single-player companion entity must not enter the FakeClient/client-slot lifecycle")
+    if "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)" not in dm_mode:
+        failures.append("Deathmatch must retain its server-owned CBasePlayer entity lifecycle")
 
     mode_policy = (ROOT / "port" / "gunmod" / "bot_ai_mode_policy.cpp").read_text(encoding="utf-8")
     for token in (
