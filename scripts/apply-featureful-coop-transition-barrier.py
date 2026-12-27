@@ -41,6 +41,10 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 \t// MOVETYPE_PUSH or the engine rejects the entity during map loading.
 \tif( g_pGameRules && g_pGameRules->IsCoOp() )
 \t{
+\t\t// InitTrigger normally marks brush triggers EF_NODRAW.
+\t\t// Clear it explicitly or the marker remains invisible on maps
+\t\t// where showtriggers is disabled.
+\t\tpev->effects &= ~EF_NODRAW;
 \t\tpev->rendermode = kRenderTransTexture;
 \t\tpev->renderamt = 128;
 \t\tpev->rendercolor.x = 255;
