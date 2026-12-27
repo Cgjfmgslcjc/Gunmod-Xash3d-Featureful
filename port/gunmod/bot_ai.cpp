@@ -77,8 +77,8 @@ extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon*
 // or network messages. Featureful explicitly defines IsNetClient() for this.
 class CGunmodServerBotPlayer : public CBasePlayer {
 public:
-    virtual BOOL IsNetClient(void) { return FALSE; }
-    virtual void UpdateClientData(void) {}
+    bool IsNetClient() override { return false; }
+    void UpdateClientData() override {}
 };
 LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
 
