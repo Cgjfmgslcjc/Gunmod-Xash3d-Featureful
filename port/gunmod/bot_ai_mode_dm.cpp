@@ -6,6 +6,91 @@
 
 extern globalvars_t* gpGlobals;
 
+
+// DM bots use ordinary server-owned player edicts, matching the stable
+// pre-FakeClient lifecycle. The CBasePlayer base keeps an independent inventory.
+class CGunmodServerBotPlayer : public CBasePlayer {
+public:
+    bool IsNetClient() override { return false; }
+    void UpdateClientData() override {}
+};
+LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
+
+edict_t* GunmodBot_DMCreateEntity(const char* name, const char* selectedModel)
+{
+    if (!name || !g_engfuncs.pfnCreateNamedEntity)
+        return nullptr;
+
+    edict_t* entity = g_engfuncs.pfnCreateNamedEntity(ALLOC_STRING("gunmod_bot"));
+    if (!entity || entity->free)
+        return nullptr;
+    if (DispatchSpawn(entity) < 0) {
+        g_engfuncs.pfnRemoveEntity(entity);
+        return nullptr;
+    }
+
+    entity->v.netname = ALLOC_STRING(name);
+    entity->v.movetype = MOVETYPE_STEP;
+    entity->v.flags |= FL_CLIENT | FL_MONSTER;
+    entity->v.flags &= ~FL_FAKECLIENT;
+    entity->v.solid = SOLID_SLIDEBOX;
+    entity->v.takedamage = DAMAGE_AIM;
+    if (selectedModel && selectedModel[0]) {
+        char modelPath[96] = {};
+        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+            selectedModel, selectedModel);
+        SET_MODEL(entity, modelPath);
+    }
+    return entity;
+}
+
+void GunmodBot_DMDeathThink(
+    edict_t* bot, CBasePlayer* player, unsigned short buttons)
+{
+    if (!bot || !player)
+        return;
+    bot->v.button = buttons;
+    player->PlayerDeathThink();
+    bot->v.button = 0;
+}
+
+// Server-owned DM players cannot use RunPlayerMove (there is no sv_client_t).
+// Keep the legacy player PreThink/PostThink and WalkMove lifecycle.
+void GunmodBot_DMRunFrame(
+    edict_t* bot, CBasePlayer* player, const Vector& viewAngles,
+    float forwardMove, float sideMove, unsigned short buttons,
+    unsigned char moveMsec)
+{
+    if (!bot || !player)
+        return;
+
+    bot->v.v_angle = viewAngles;
+    bot->v.angles.x = 0.0f;
+    bot->v.angles.y = viewAngles.y;
+    bot->v.angles.z = 0.0f;
+    bot->v.button = buttons;
+    player->PreThink();
+
+    if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
+        !(bot->v.flags & FL_DUCKING)) {
+        bot->v.velocity.z = 270.0f;
+        bot->v.flags &= ~FL_ONGROUND;
+    }
+
+    const float yaw = viewAngles.y * 0.017453292519943295f;
+    const float forwardX = std::cos(yaw);
+    const float forwardY = std::sin(yaw);
+    const float moveX = forwardX * forwardMove - forwardY * sideMove;
+    const float moveY = forwardY * forwardMove + forwardX * sideMove;
+    const float moveDistance = std::sqrt(moveX * moveX + moveY * moveY) *
+        (static_cast<float>(moveMsec) * 0.001f);
+    if (moveDistance > 0.01f && g_engfuncs.pfnWalkMove) {
+        const float moveYaw = std::atan2(moveY, moveX) * 57.29577951308232f;
+        g_engfuncs.pfnWalkMove(bot, moveYaw, moveDistance, WALKMOVE_NORMAL);
+    }
+    player->PostThink();
+}
+
 namespace GunmodBot {
 namespace {
 constexpr float BOT_DM_MAX_SIGHT = 2048.0f;
