@@ -206,6 +206,7 @@ python3 "$ROOT/scripts/apply-featureful-dynamic-give.py" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-featureful-bot-ai.py" "$CLIENT_FILE" "$GAME_FILE"
 # Server-owned CBasePlayer Bots must not index reserved client sound slots.
 python3 "$ROOT/scripts/apply-featureful-server-bot-sound.py" "$SOUNDENT_FILE"
+python3 "$ROOT/scripts/apply-featureful-server-bot-player.py" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-rules.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
