@@ -75,8 +75,13 @@ static const char* const g_wallLeaveSounds[] =
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
                             int count, int channel)
 {
+#ifdef CLIENT_DLL
+    if (!move || !move->PM_PlaySound || count <= 0)
+        return;
+#else
     if (!move || count <= 0)
         return;
+#endif
 
     const int index = move->RandomLong ? move->RandomLong(0, count - 1) : 0;
     if (index < 0 || index >= count)
@@ -107,8 +112,13 @@ void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
 void PlayRandomJumpKitSound(playermove_s* move, const char* const* sounds,
                             const bool* available, int count, int channel)
 {
+#ifdef CLIENT_DLL
+    if (!move || !move->PM_PlaySound || count <= 0)
+        return;
+#else
     if (!move || count <= 0)
         return;
+#endif
 
     int index = move->RandomLong ? move->RandomLong(0, count - 1) : 0;
     if (index < 0 || index >= count || !available[index])
