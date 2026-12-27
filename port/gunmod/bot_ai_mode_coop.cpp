@@ -5,6 +5,8 @@
 #include "gamerules.h"
 #include "relationship.h"
 
+#include <cstring>
+
 #include <cmath>
 
 extern globalvars_t* gpGlobals;
@@ -87,4 +89,14 @@ edict_t* GunmodBot_CoopFindEnemy(edict_t* bot, bool superMode)
     }
     return best;
 }
+// Co-op explicitly forbids utility weapons whose physics/portal controllers
+// are intentionally not part of cooperative Bot combat.
+bool GunmodBot_CoopAllowsWeapon(const char* classname)
+{
+    if (!classname)
+        return true;
+    return std::strcmp(classname, "weapon_gravgun") != 0 &&
+        std::strcmp(classname, "weapon_portalgun") != 0;
+}
+
 } // namespace GunmodBot
