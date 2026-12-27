@@ -1,39 +1,47 @@
 # Gunmod Bot Mode Architecture
 
-The three game modes are separate behavior implementations. Shared code is limited
-to engine-facing FakeClient lifecycle, common movement primitives, weapon execution,
-generic navigation helpers, and low-level entity utilities.
+The three game modes have separate behavior and lifecycle modules. Shared code is
+limited to generic AI scheduling, low-level movement/navigation primitives,
+common weapon execution, entity tracking, and mode dispatch.
 
 ## Mode ownership
 
-- **Deathmatch** (bot_ai_mode_dm.cpp): hostile-player selection and DM combat policy.
-  It is the base multiplayer mode and always takes precedence over a stale Co-op flag.
-- **Co-op** (bot_ai_mode_coop.cpp, coop.cpp): NPC target selection weighted by
-  nearby human pressure, teammate support, follow behavior, shared pickups, and
-  Co-op transition behavior.
-- **Single-player** (bot_ai_mode_singleplayer.cpp): NPC target selection for a
-  solo companion, single-player summon/capacity policy, and single-player companion
-  behavior. It must not depend on Co-op state.
+- **Deathmatch** (bot_ai_mode_dm.cpp): hostile-player selection and DM combat
+  policy. DM is the multiplayer foundation and takes precedence over stale Co-op
+  flags. DM Bots use the normal FakeClient lifecycle.
+- **Co-op** (bot_ai_mode_coop.cpp, coop.cpp): hostile NPC selection weighted
+  by nearby human pressure, Co-op-only utility-weapon restrictions, teammate
+  support, shared pickups, and Co-op transition behavior. Co-op Bots retain the
+  normal FakeClient lifecycle.
+- **Single-player** (bot_ai_mode_singleplayer.cpp): hostile NPC selection,
+  local-player discovery, companion entity creation, server-side movement and
+  death/respawn handling. Single-player companions are independent
+  non-networked CBasePlayer server entities (gunmod_bot), not FakeClients.
+
+## Inventory and health ownership
+
+Single-player companions own their own CBasePlayer edict, health, weapons,
+ammo and item state. They are not inserted into the human client's inventory,
+and they do not consume an engine client slot. Co-op shared-pickup callbacks
+require active Co-op mode and cannot run in single-player. Persistent Bot
+loadout snapshots are Co-op-only; single-player companions never restore them.
 
 ## Shared core
 
-bot_ai.cpp owns the FakeClient lifecycle, generic movement execution, common
-weapon firing, generic navigation primitives, and dispatch into the active mode.
-It must not become the home for new mode-specific policy.
+bot_ai.cpp owns the generic Bot registry, scheduling, common combat execution,
+shared navigation primitives, and dispatch into the active mode. It keeps the
+FakeClient path for DM/Co-op and delegates single-player entity creation,
+movement and native death handling to bot_ai_mode_singleplayer.cpp.
 
-## Current extraction status
-
-Target acquisition has been moved into three separate mode modules. The existing
-shared core still contains older Co-op-oriented follow, combat-situation, and
-transition helpers. These are legacy code to be extracted into their owning mode
-modules in subsequent changes; do not add more Co-op/Single-player branches to
-the shared core while that migration is pending.
+New mode-specific rules must be implemented in their owning module. Do not add
+Co-op policy to DM or Single-player modules, or Single-player lifecycle behavior
+to the shared core.
 
 ## Required invariants
 
 1. If deathmatch != 0, DM is active even when coop remains set.
-2. Co-op and single-player must never alter DM target selection or combat rules.
-3. Co-op player support/follow/shared-pickup rules belong only to Co-op.
-4. Single-player companions must not require a multiplayer human-slot reservation.
-5. A mode-specific bug fix must be implemented in that mode's module unless it
-   changes a genuinely shared engine interface.
+2. Co-op is active only when the explicit Co-op flag and Co-op game rules agree.
+3. Co-op Bots cannot use the Gravity Gun or Portal Gun.
+4. Single-player companions do not require maxplayers 2 or any extra client slot.
+5. Single-player health, inventory and ammo are independent from the human player.
+6. Only Co-op Bots capture or restore persistent shared-mode loadout snapshots.
