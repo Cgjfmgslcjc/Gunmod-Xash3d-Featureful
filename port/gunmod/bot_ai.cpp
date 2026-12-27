@@ -32,7 +32,9 @@ extern bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
 #include <cstring>
 #include <cstdlib>
 
-// Forward declaration: loadout and portal helpers precede the mode helpers.\nbool IsCoopModeActive();
+// Forward declaration: loadout and portal helpers precede the mode helpers.
+bool IsCoopModeActive();
+bool IsCoopModeActive();
 
 // Xash3D PhysicsAPI v6 prefix through pfnGetFilesList.
 // The API pointer passed by Server_GetPhysicsInterface points directly to
