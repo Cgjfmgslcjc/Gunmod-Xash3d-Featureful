@@ -592,7 +592,10 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     {
         if (!player->HasNamedPlayerItem("weapon_crowbar"))
             player->GiveNamedItem("weapon_crowbar");
-        if (!player->HasNamedPlayerItem("weapon_gravgun"))
+        // The Gravity Gun unlock is for human Co-op participants only.
+        // Bots keep the shared crowbar but must never receive this utility weapon.
+        if (GunmodCoopIsHuman(player) &&
+            !player->HasNamedPlayerItem("weapon_gravgun"))
             player->GiveNamedItem("weapon_gravgun");
     }
 
@@ -651,11 +654,13 @@ void GunmodCoop_OnPlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon
     GunmodCoopDistributeToLivingTeammates(player, [classname](CBasePlayer* teammate)
     {
         teammate->GiveNamedItem(classname);
-        if (!teammate->HasNamedPlayerItem("weapon_gravgun"))
+        if (GunmodCoopIsHuman(teammate) &&
+            !teammate->HasNamedPlayerItem("weapon_gravgun"))
             teammate->GiveNamedItem("weapon_gravgun");
     });
 
-    if (!player->HasNamedPlayerItem("weapon_gravgun"))
+    if (GunmodCoopIsHuman(player) &&
+        !player->HasNamedPlayerItem("weapon_gravgun"))
         player->GiveNamedItem("weapon_gravgun");
 }
 
