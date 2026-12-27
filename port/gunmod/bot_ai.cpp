@@ -5235,20 +5235,16 @@ void ThinkBot(BotState& state, float now) {
         bot->v.angles.y = viewAngles.y;
         bot->v.angles.z = 0.0f;
         bot->v.button = buttons;
-        const int changedButtons = player->m_afButtonLast ^ buttons;
-        player->m_afButtonPressed = changedButtons & buttons;
-        player->m_afButtonReleased = changedButtons & (~buttons);
+        // The server Bot subclass suppresses client HUD updates, and the
+        // temporary Featureful sound guard skips reserved client sound slots.
+        // We can therefore use the complete native player frame lifecycle.
+        player->PreThink();
 
         if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
             !(bot->v.flags & FL_DUCKING)) {
             bot->v.velocity.z = 270.0f;
             bot->v.flags &= ~FL_ONGROUND;
         }
-
-        // Do not call CBasePlayer::PreThink/PostThink here: those methods
-        // assume a reserved client sound slot and perform client-only updates.
-        // Run the player weapon frame directly, with the same button edges.
-        player->ItemPreFrame();
 
         const float yawRadians = viewAngles.y * 0.017453292519943295f;
         const float forwardX = std::cos(yawRadians);
@@ -5261,22 +5257,7 @@ void ThinkBot(BotState& state, float now) {
             const float moveYaw = std::atan2(moveY, moveX) * 57.29577951308232f;
             g_engfuncs.pfnWalkMove(bot, moveYaw, moveDistance, WALKMOVE_NORMAL);
         }
-        player->ItemPostFrame();
-        player->m_afButtonLast = buttons;
-        if (player->IsAlive()) {
-            // Preserve weapon attack/reload animations while their player
-            // attack timer is active; otherwise update locomotion activity.
-            if (gpGlobals->time >= player->m_flNextAttack) {
-                if (!(bot->v.velocity.x || bot->v.velocity.y))
-                    player->SetAnimation(PLAYER_IDLE);
-                else if (bot->v.flags & FL_ONGROUND)
-                    player->SetAnimation(PLAYER_WALK);
-                else
-                    player->SetAnimation(PLAYER_JUMP);
-            }
-            player->StudioFrameAdvance();
-            player->DispatchAnimEvents();
-        }
+        player->PostThink();
     }
 
     // Keep authoritative server view and body orientation synchronized.
