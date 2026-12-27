@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Temporarily wire the shared Jump Kit movement extension into Featureful PM_Move."""
+"""Wire the shared Jump Kit movement extension into both client and server PM_Move."""
 from __future__ import annotations
 import argparse
 from pathlib import Path
 
 INCLUDE = '#include "pm_shared.h"'
-HEADER = '#ifndef CLIENT_DLL\n#include "jumpkit_shared.h"\n#endif'
+HEADER = '#include "jumpkit_shared.h"'
 MOVE_MARKER = '\tPM_PlayerMove( ( server != 0 ) ? true : false );'
-PRE_CALL = '#ifndef CLIENT_DLL\n\tGunmodJumpKit_PreMove(pmove);\n#endif'
-POST_CALL = '#ifndef CLIENT_DLL\n\tGunmodJumpKit_PostMove(pmove);\n#endif'
+PRE_CALL = '\tGunmodJumpKit_PreMove(pmove);'
+POST_CALL = '\tGunmodJumpKit_PostMove(pmove);'
 SLIDE_DUCK_MARKER = '\t\t\tif( pmove->bInDuck )'
-SLIDE_DUCK_INSTANT = SLIDE_DUCK_MARKER + '\n#ifndef CLIENT_DLL\n\t\t\t\tif (pmove->iuser4 & GUNMOD_JUMPKIT_SLIDING)\n\t\t\t\t\tpmove->flDuckTime = 0; // Complete an in-progress duck transition immediately for a slide.\n#endif'
+SLIDE_DUCK_INSTANT = SLIDE_DUCK_MARKER + '\n\t\t\t\tif (pmove->iuser4 & GUNMOD_JUMPKIT_SLIDING)\n\t\t\t\t\tpmove->flDuckTime = 0; // Complete an in-progress duck transition immediately for a slide.'
 
 def transform(source: str) -> str:
+    # The shared hooks must run in both CLIENT_DLL and server builds:
+    # client prediction plays the local player's movement sounds, while the
+    # authoritative server simulation keeps remote-player behavior/networking.
     if HEADER not in source:
         if source.count(INCLUDE) != 1:
             raise SystemExit("pm_shared.h include anchor missing or ambiguous")
@@ -47,7 +50,7 @@ def main() -> int:
         print("OK: Featureful PM_Move accepts the shared Jump Kit hooks")
     else:
         args.pm_shared_cpp.write_text(updated, encoding="utf-8")
-        print("Applied shared Jump Kit hooks to PM_Move")
+        print("Applied shared Jump Kit hooks to client and server PM_Move")
     return 0
 
 if __name__ == "__main__":
