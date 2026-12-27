@@ -39,8 +39,14 @@ public:
 
         // Physical props and generic entities use this adapter. Items, NPCs
         // and configurable weapons are dispatched to their own adapters below.
-        pev->solid = SOLID_BBOX;
-        pev->movetype = MOVETYPE_TOSS;
+        pev->solid = definition->solidType == "not" ? SOLID_NOT : SOLID_BBOX;
+        if (definition->moveType == "none") pev->movetype = MOVETYPE_NONE;
+        else if (definition->moveType == "bounce") pev->movetype = MOVETYPE_BOUNCE;
+        else if (definition->moveType == "fly") pev->movetype = MOVETYPE_FLY;
+        else if (definition->moveType == "noclip") pev->movetype = MOVETYPE_NOCLIP;
+        else pev->movetype = MOVETYPE_TOSS;
+        if (definition->hasGravity) pev->gravity = definition->gravity;
+        if (definition->hasFriction) pev->friction = definition->friction;
         if (definition->hasHealth) {
             pev->health = definition->health;
             pev->takedamage = definition->health > 0.0f ? DAMAGE_YES : DAMAGE_NO;
