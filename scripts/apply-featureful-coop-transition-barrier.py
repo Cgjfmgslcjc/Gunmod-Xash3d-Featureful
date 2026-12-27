@@ -153,8 +153,8 @@ void CChangeLevel::CoopBarrierThink( void )
 		const bool forcedByAdmin = GunmodCoop_GetForcedNextMap( forcedMap, sizeof(forcedMap) );
 		if( forcedByAdmin )
 			strncpy( m_szMapName, forcedMap, sizeof(m_szMapName) - 1 );
-\t\t// Reaching the 3/5 human readiness threshold is sufficient.
-\t\t// Do not gate map changes on the chat vote system.
+		// Reaching the 3/5 human readiness threshold is sufficient.
+		// Do not gate map changes on the chat vote system.
 		GunmodBot::GunmodBot_CaptureCoopLoadouts();
 		GunmodCoop_CapturePlayerLoadouts();
 		GunmodCoop_CompleteTransitionVote();
