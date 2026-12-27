@@ -4,6 +4,9 @@
 #include "player.h"
 #include "gamerules.h"
 
+#include <cmath>
+#include <cstdio>
+
 extern globalvars_t* gpGlobals;
 
 
