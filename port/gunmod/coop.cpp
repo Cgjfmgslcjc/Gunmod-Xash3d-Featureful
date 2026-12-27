@@ -120,7 +120,9 @@ GunmodCoopJoinedPlayer g_GunmodCoopJoinedPlayers[33] = {};
 GunmodCoopQueuedSpawn g_GunmodCoopQueuedSpawns[33] = {};
 GunmodCoopOverlapState g_GunmodCoopOverlap[33] = {};
 GunmodCoopTransitionVoteState g_GunmodCoopTransitionVote = {};
-bool g_bGunmodCoopTransitionVoteEnabled = true;
+// Co-op transitions are immediate once 3/5 of real players reach the exit.
+// Voting remains an explicit server-admin opt-in via coop_vote_enable.
+bool g_bGunmodCoopTransitionVoteEnabled = false;
 char g_szGunmodCoopSessionMap[32] = {};
 float g_flGunmodCoopMapStartTime = -1.0f;
 float g_flGunmodCoopNextSpawnUpdate = 0.0f;
