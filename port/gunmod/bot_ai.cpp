@@ -4531,7 +4531,7 @@ bool UpdateElevatorButton(BotState& state, CBasePlayer* player, float now,
         destinationEnemy = nullptr;
         float nearestHigher = 2048.0f * 2048.0f;
         CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
-        if (g_pGameRules && g_pGameRules->IsCoOp() && botPlayer) {
+        if (IsBotAllyMode() && botPlayer) {
             // In Co-op, vertical traversal should serve the human-follow goal
             // first. Treat the followed player as the destination so the
             // existing lift/button resolver can carry the bot to that player.
