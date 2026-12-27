@@ -1,4 +1,6 @@
 #include "extdll.h"
+
+extern globalvars_t* gpGlobals;
 #include "gamerules.h"
 
 namespace GunmodBot {
