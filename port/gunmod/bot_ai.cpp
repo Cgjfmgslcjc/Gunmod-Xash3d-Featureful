@@ -4860,10 +4860,9 @@ BotRuntimeMode GetBotRuntimeMode() {
         return BotRuntimeMode::SinglePlayer;
 
     // Deathmatch takes precedence if stale/global cvars leave coop set too.
-    // CHalfLifeMultiplay::IsCoOp() checks gpGlobals->coop directly, so never
-    // use IsCoOp() alone to distinguish Deathmatch from actual Co-op.
-    if (g_pGameRules->IsDeathmatch() ||
-        (gpGlobals && gpGlobals->deathmatch))
+    // Use the global deathmatch flag: Featureful's IsDeathmatch() can describe
+    // the multiplayer rules class rather than distinguish its Co-op mode.
+    if (gpGlobals && gpGlobals->deathmatch)
         return BotRuntimeMode::Multiplayer;
 
     return g_pGameRules->IsCoOp()
