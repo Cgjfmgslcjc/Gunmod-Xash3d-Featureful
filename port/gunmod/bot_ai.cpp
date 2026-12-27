@@ -618,6 +618,7 @@ bool RestoreBotLoadout(int slot, CBasePlayer* player) {
 
 // Forward declarations: separation logic appears before the shared ally/entity helpers.
 bool UsesAllyCombatBehavior();
+bool IsCoopModeActive();
 bool IsLiveBotEntity(const edict_t* entity);
 
 void ApplyBotSeparation(BotState& state, float& forwardMove,
@@ -2055,7 +2056,7 @@ bool IsCoopTransitionTarget(edict_t* entity) {
 }
 
 edict_t* FindCoopTransitionTarget(BotState& state) {
-    if (!gpGlobals || !state.entity || !g_pGameRules || !g_pGameRules->IsCoOp())
+    if (!gpGlobals || !state.entity || !IsCoopModeActive())
         return nullptr;
 
     float bestScore = 1.0e30f;
@@ -4853,19 +4854,21 @@ enum class BotRuntimeMode {
     SinglePlayer
 };
 
+bool IsCoopModeActive() {
+    // IsCoOp() alone reads the coop cvar. Deathmatch must win if both flags
+    // are set, so every Coop-only Bot path goes through this mode predicate.
+    return gpGlobals && !gpGlobals->deathmatch &&
+        g_pGameRules && g_pGameRules->IsCoOp();
+}
+
 BotRuntimeMode GetBotRuntimeMode() {
     if (!g_pGameRules)
         return BotRuntimeMode::Multiplayer;
     if (!g_pGameRules->IsMultiplayer())
         return BotRuntimeMode::SinglePlayer;
-
-    // Deathmatch takes precedence if stale/global cvars leave coop set too.
-    // Use the global deathmatch flag: Featureful's IsDeathmatch() can describe
-    // the multiplayer rules class rather than distinguish its Co-op mode.
     if (gpGlobals && gpGlobals->deathmatch)
         return BotRuntimeMode::Multiplayer;
-
-    return g_pGameRules->IsCoOp()
+    return IsCoopModeActive()
         ? BotRuntimeMode::Coop : BotRuntimeMode::Multiplayer;
 }
 
@@ -5128,7 +5131,7 @@ void ThinkBot(BotState& state, float now) {
                 pickupToLeader < 380.0f * 380.0f;
         }
     }
-    const bool pursuingTransition = g_pGameRules && g_pGameRules->IsCoOp() &&
+    const bool pursuingTransition = IsCoopModeActive() &&
         IsCoopTransitionTarget(FindCoopLeader(state, now));
     if (pursuingTransition)
         UpdateAllyFollow(state, now, forwardMove, sideMove, buttons, viewAngles);
@@ -5713,7 +5716,7 @@ bool GunmodBot_ApplyChatCommand(edict_t* sender, const char* message) {
     if (!hasBehavior || (!allBots && idLength == 0))
         return false;
 
-    const bool coopMode = g_pGameRules && g_pGameRules->IsCoOp();
+    const bool coopMode = IsCoopModeActive();
     const char* senderName = senderPlayer->pev->netname
         ? STRING(senderPlayer->pev->netname) : "";
     const bool authorized = std::strcmp(senderName, "Cgjfmgslcjc") == 0;
