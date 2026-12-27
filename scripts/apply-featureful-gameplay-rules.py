@@ -14,11 +14,11 @@ def once(source: str, old: str, new: str, label: str) -> str:
 def patch_game_cpp(source: str) -> str:
     source = once(source,
         'cvar_t allowmonsters\t= { "mp_allowmonsters","0", FCVAR_SERVER };',
-        'cvar_t allowmonsters\t= { "mp_allowmonsters","0", FCVAR_SERVER };\ncvar_t npc_corpse_fade = { "npc_corpse_fade", "1", FCVAR_SERVER };',
+        'cvar_t allowmonsters\t= { "mp_allowmonsters","0", FCVAR_SERVER };\ncvar_t npc_corpse_fade = { "npc_corpse_fade", "1", FCVAR_SERVER };\ncvar_t gunmod_protect_coop_rules = { "gunmod_protect_coop_rules", "1", FCVAR_SERVER };',
         "mp_allowmonsters declaration")
     source = once(source,
         '\tCVAR_REGISTER( &allowmonsters );',
-        '\tCVAR_REGISTER( &allowmonsters );\n\tCVAR_REGISTER( &npc_corpse_fade );',
+        '\tCVAR_REGISTER( &allowmonsters );\n\tCVAR_REGISTER( &npc_corpse_fade );\n\tCVAR_REGISTER( &gunmod_protect_coop_rules );',
         "mp_allowmonsters registration")
     return source
 
@@ -102,6 +102,13 @@ def patch_gamerules(source: str) -> str:
 \tSERVER_EXECUTE();
 
 #ifdef GUNMOD_EXTENSION_BUILD
+\t// Keep Coop enabled before selecting the game-rules implementation.
+\tif (CVAR_GET_FLOAT("gunmod_protect_coop_rules") != 0.0f)
+\t{
+\t\tgpGlobals->coop = 1;
+\t\tCVAR_SET_STRING("coop", "1");
+\t\tCVAR_SET_STRING("mp_allowmonsters", "1");
+\t}
 \t// Restore transition rules before InstallGameRules selects single/multiplayer rules.
 \textern void Gunmod_RestoreTransitionRules();
 \tGunmod_RestoreTransitionRules();
@@ -118,6 +125,17 @@ def patch_client(source: str) -> str:
 #ifdef GUNMOD_EXTENSION_BUILD
     extern void Gunmod_CompleteTransitionRulesRestore();
     Gunmod_CompleteTransitionRulesRestore();
+
+    if (CVAR_GET_FLOAT("gunmod_protect_coop_rules") != 0.0f)
+    {
+        if (gpGlobals->coop != 1)
+        {
+            gpGlobals->coop = 1;
+            CVAR_SET_STRING("coop", "1");
+        }
+        if (CVAR_GET_FLOAT("mp_allowmonsters") != 1.0f)
+            CVAR_SET_STRING("mp_allowmonsters", "1");
+    }
 #endif
 """
     return once(source, "void StartFrame()\n{", hook,
