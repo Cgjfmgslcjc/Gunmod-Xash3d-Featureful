@@ -4858,6 +4858,13 @@ BotRuntimeMode GetBotRuntimeMode() {
         return BotRuntimeMode::Multiplayer;
     if (!g_pGameRules->IsMultiplayer())
         return BotRuntimeMode::SinglePlayer;
+
+    // Deathmatch takes precedence if stale/global cvars leave coop set too.
+    // CHalfLifeMultiplay::IsCoOp() checks gpGlobals->coop directly.
+    if (g_pGameRules->IsDeathmatch() ||
+        (gpGlobals && gpGlobals->deathmatch))
+        return BotRuntimeMode::Multiplayer;
+
     return g_pGameRules->IsCoOp()
         ? BotRuntimeMode::Coop : BotRuntimeMode::Multiplayer;
 }
