@@ -59,7 +59,13 @@ CHANGELEVEL_RENDER = """\tInitTrigger();
 \t\tpev->effects &= ~EF_NODRAW;
 \t}
 #endif
-\tif (solid == SOLID_BSP)"""
+\tif (solid == SOLID_BSP)
+\t{
+\t\tpev->solid = solid;
+\t\t// Featureful disables a repeated co-op transition by restoring SOLID_BSP
+\t\t// after InitTrigger(). A BSP solid must use a push movement type.
+\t\tpev->movetype = MOVETYPE_PUSH;
+\t}"""
 BARRIER = r'''
 #ifdef GUNMOD_EXTENSION_BUILD
 bool CChangeLevel::BeginCoopBarrier( CBaseEntity *pActivator )
