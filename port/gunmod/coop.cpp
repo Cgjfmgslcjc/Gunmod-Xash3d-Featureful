@@ -94,7 +94,7 @@ bool GunmodCoopCanShare()
     // Deathmatch always wins over a stale coop cvar/rules flag. This single
     // gate protects every Co-op subsystem (sharing, transitions, observers,
     // collision helpers and map-local state) from running in DM.
-    return gpGlobals && !gpGlobals->deathmatch &&
+    return gpGlobals && gpGlobals->coop && !gpGlobals->deathmatch &&
         g_pGameRules && g_pGameRules->IsCoOp();
 }
 
