@@ -18,11 +18,12 @@ call_marker = """\tif( addDefault )
 \t\tif (g_modFeatures.IsWeaponEnabled(WEAPON_MEDKIT) && IsCoOp())
 """
 call = """#ifdef GUNMOD_EXTENSION_BUILD
-\tif (!IsCoOp())
-\t{
-\t\tGameDLL_ExtensionPlayerSpawn(pPlayer);
-\t\taddDefault = false;
-\t}
+	if (!IsCoOp())
+	{
+		// Add Gunmod's configured weapons, then keep Featureful's native
+		// multiplayer defaults (crowbar, 9mm handgun and starting ammo).
+		GameDLL_ExtensionPlayerSpawn(pPlayer);
+	}
 #endif
 """
 source = path.read_text(encoding="utf-8")
