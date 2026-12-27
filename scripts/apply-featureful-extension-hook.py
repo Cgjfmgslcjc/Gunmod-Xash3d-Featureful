@@ -18,7 +18,7 @@ call_marker = """\tif( addDefault )
 \t\tif (g_modFeatures.IsWeaponEnabled(WEAPON_MEDKIT) && (IsCoOp() && !IsDeathmatch()))
 """
 call = """#ifdef GUNMOD_EXTENSION_BUILD
-\tif (!(IsCoOp() && !IsDeathmatch()) || IsDeathmatch())
+\tif (!IsCoOp() || IsDeathmatch())
 \t{
 \t\tGameDLL_ExtensionPlayerSpawn(pPlayer);
 \t\taddDefault = false;
