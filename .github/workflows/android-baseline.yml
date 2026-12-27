@@ -1,4 +1,4 @@
-name: Gunmod Android ARM64 APK packaging
+name: Gunmod Android ARM64 APK
 # Co-op transition vote restored to console input; compile fix 21ab4fe
 # Pushes to this workflow file also rebuild the current main branch APK.
 # Immediate 3/5 real-player co-op transition restored; rebuild ARM64 APK.
@@ -68,6 +68,45 @@ jobs:
 
       - name: Build ARM64 Gunmod Android APK
         run: bash scripts/build-android-baseline.sh --abi "arm64-v8a"
+
+      - name: Sign APK with persistent release key
+        shell: bash
+        env:
+          GUNMOD_SIGNING_KEYSTORE_BASE64: ${{ secrets.GUNMOD_SIGNING_KEYSTORE_BASE64 }}
+          GUNMOD_SIGNING_STORE_PASSWORD: ${{ secrets.GUNMOD_SIGNING_STORE_PASSWORD }}
+          GUNMOD_SIGNING_KEY_ALIAS: ${{ secrets.GUNMOD_SIGNING_KEY_ALIAS }}
+          GUNMOD_SIGNING_KEY_PASSWORD: ${{ secrets.GUNMOD_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APK="dist/gunmod-featureful-arm64-debug.apk"
+          if [[ -z "${GUNMOD_SIGNING_KEYSTORE_BASE64:-}" || -z "${GUNMOD_SIGNING_STORE_PASSWORD:-}" || -z "${GUNMOD_SIGNING_KEY_ALIAS:-}" || -z "${GUNMOD_SIGNING_KEY_PASSWORD:-}" ]]; then
+            echo "::warning::Persistent signing secrets are not configured; uploading the unsigned debug APK. Configure all four GUNMOD_SIGNING_* repository secrets to enable automatic signing."
+            exit 0
+          fi
+
+          BUILD_TOOLS="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          [[ -x "$APKSIGNER" ]] || { echo "apksigner not found: $APKSIGNER" >&2; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/gunmod-release-key.p12"
+          SIGNED_APK="$RUNNER_TEMP/gunmod-featureful-arm64-signed.apk"
+          printf '%s' "$GUNMOD_SIGNING_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$GUNMOD_SIGNING_KEY_ALIAS" \
+            --ks-pass env:GUNMOD_SIGNING_STORE_PASSWORD \
+            --key-pass env:GUNMOD_SIGNING_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$SIGNED_APK" "$APK"
+
+          "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+          cp "$SIGNED_APK" "$APK"
+          rm -f "$KEYSTORE" "$SIGNED_APK"
+          echo "APK signed and verified with the persistent Gunmod release key."
 
       - name: Upload ARM64 Gunmod APK and ABI inspection
         uses: actions/upload-artifact@v4
