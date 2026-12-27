@@ -511,6 +511,21 @@ namespace {
 static BotChatInteractionState g_interactionState = {};
 static unsigned int g_interactionEventSerial = 0;
 static float g_interactionLastGameTime = -1.0f;
+
+// Server-owned CBot entities use their own classname rather than "player".
+// Merge both classname searches by edict index so all dialogue systems see
+// FakeClient bots and NPC-slot bots through the same iteration path.
+static CBaseEntity* FindNextBotEntity(CBaseEntity* after)
+{
+    CBaseEntity* playerEntity = UTIL_FindEntityByClassname(after, "player");
+    CBaseEntity* serverBotEntity = UTIL_FindEntityByClassname(after, "gunmod_bot");
+    if (!playerEntity)
+        return serverBotEntity;
+    if (!serverBotEntity)
+        return playerEntity;
+    return playerEntity->entindex() < serverBotEntity->entindex()
+        ? playerEntity : serverBotEntity;
+}
 }
 void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int teamOnly)
 {
@@ -550,7 +565,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     // instance instead of allowing another bot to answer in its place.
     bool namedBotTarget = false;
     CBaseEntity* scan = nullptr;
-    while ((scan = UTIL_FindEntityByClassname(scan, "player")) != nullptr)
+    while ((scan = FindNextBotEntity(scan)) != nullptr)
     {
         CBasePlayer* candidate = (CBasePlayer*)CBasePlayer::Instance(scan->pev);
         if (!candidate || !candidate->pev ||
@@ -565,7 +580,7 @@ void GunmodBotChat_OnPlayerMessage(edict_t* sender, const char* message, int tea
     }
 
     CBaseEntity* entity = nullptr;
-    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr &&
+    while ((entity = FindNextBotEntity(entity)) != nullptr &&
         candidateCount < MAX_BOT_CHAT_CLIENTS)
     {
         CBasePlayer* bot = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
@@ -694,7 +709,7 @@ void GunmodBotChat_OnPlayerJoin(edict_t* joined)
         (static_cast<unsigned int>(senderIndex + 1) << 24);
 
     CBaseEntity* entity = nullptr;
-    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
+    while ((entity = FindNextBotEntity(entity)) != nullptr)
     {
         CBasePlayer* bot = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
         if (!bot || !bot->pev ||
@@ -769,7 +784,7 @@ static void BotChat_SendLine(edict_t* speakerEdict, const char* line, int teamOn
             STRING(speaker->pev->netname), line);
     }
     CBaseEntity* entity = nullptr;
-    while ((entity = UTIL_FindEntityByClassname(entity, "player")) != nullptr)
+    while ((entity = FindNextBotEntity(entity)) != nullptr)
     {
         CBasePlayer* recipient = (CBasePlayer*)CBasePlayer::Instance(entity->pev);
         // Listen-server hosts are real recipients even though IsNetClient()
