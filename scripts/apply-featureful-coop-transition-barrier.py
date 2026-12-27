@@ -153,30 +153,8 @@ void CChangeLevel::CoopBarrierThink( void )
 		const bool forcedByAdmin = GunmodCoop_GetForcedNextMap( forcedMap, sizeof(forcedMap) );
 		if( forcedByAdmin )
 			strncpy( m_szMapName, forcedMap, sizeof(m_szMapName) - 1 );
-		else
-		{
-			if( !GunmodCoop_TransitionVoteActive() )
-				GunmodCoop_StartTransitionVote( m_szMapName );
-			if( GunmodCoop_TransitionVoteExpired() )
-			{
-				GunmodCoop_CancelTransitionVote();
-				g_pGunmodCoopPendingChangeLevel = NULL;
-				g_iGunmodCoopPendingChangeLevelSerial = 0;
-				SetThink( NULL );
-				for( int i=1; i<=gpGlobals->maxClients; ++i )
-				{
-					CBasePlayer *p = static_cast<CBasePlayer*>( UTIL_PlayerByIndex(i) );
-					if( p && GunmodCoop_IsHumanClient(p) )
-						ClientPrint( p->pev, HUD_PRINTTALK, "下一关投票未通过，已取消切图。\n" );
-				}
-				return;
-			}
-			if( !GunmodCoop_TransitionVotePassed() )
-			{
-				pev->nextthink = gpGlobals->time + 0.1f;
-				return;
-			}
-		}
+\t\t// Reaching the 3/5 human readiness threshold is sufficient.
+\t\t// Do not gate map changes on the chat vote system.
 		GunmodBot::GunmodBot_CaptureCoopLoadouts();
 		GunmodCoop_CapturePlayerLoadouts();
 		GunmodCoop_CompleteTransitionVote();
