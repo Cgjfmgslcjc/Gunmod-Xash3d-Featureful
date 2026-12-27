@@ -269,7 +269,7 @@ CFG 和 JSON 使用相同字段名，例如 item_effect、weapon_base、move_typ
 ### 默认值与校验
 
 - classname 最长 63 个字符，只允许字母、数字、下划线和连字符。
-- id 不能为负数；显式 ID 不能重复。自动 ID 从 10000 开始分配。
+- id 不能为负数；显式 ID 不能重复。自动 ID 从 10000 开始分配。该 ID 是 Gunmod 动态定义 ID，不是 edict index，也不是 Featureful weapon_id；省略 ID 时自动分配的值不应被当作跨版本、跨配置文件的永久标识。
 - base 必须指向已加载的动态定义；不允许缺失父定义或继承循环。
 - mins/maxs 必须同时提供，且每个轴的最小值都必须小于最大值。
 - gravity/friction 必须是有限数值，范围 0–10。
