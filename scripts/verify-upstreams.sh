@@ -159,6 +159,12 @@ done
 grep -Fq 'GunmodBot_ModeIsDeathmatch' port/gunmod/bot_ai_mode_dm.cpp || fail "Bot DM base mode implementation is missing"
 grep -Fq 'if (GunmodBot_ModeIsDeathmatch())' port/gunmod/bot_ai_mode_policy.cpp || fail "Deathmatch precedence is not enforced before ally-mode policy"
 grep -Fq 'GunmodBot_ModeUsesAllyCombat' port/gunmod/bot_ai.cpp || fail "Shared Bot AI is not routed through the isolated mode policy"
-if grep -Fq 'CGunmodServerBotPlayer' port/gunmod/bot_ai.cpp; then
-  fail "Server-owned Bot player architecture leaked back into the restored legacy AI foundation"
-fi
+grep -Fq 'LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)' port/gunmod/bot_ai.cpp || fail "Single-player server-owned Bot player entity is missing"
+grep -Fq 'pfnCreateNamedEntity' port/gunmod/bot_ai.cpp || fail "Single-player Bot creation does not use a server-owned entity"
+grep -Fq 'RunSinglePlayerNpcBotFrame' port/gunmod/bot_ai.cpp || fail "Single-player Bot movement path is missing"
+grep -Fq 'PlayerDeathThink()' port/gunmod/bot_ai.cpp || fail "Single-player Bot native respawn path is missing"
+grep -Fq 'apply-featureful-server-bot-player.py' scripts/build-android-baseline.sh || fail "Non-networked player sound guard is not applied"
+grep -Fq 'apply-featureful-server-bot-sound.py' scripts/build-android-baseline.sh || fail "Server-owned Bot sound-slot guard is not applied"
+grep -Fq 'GunmodBot_CoopAllowsWeapon' port/gunmod/bot_ai_mode_coop.cpp || fail "Co-op Bot utility-weapon restriction is missing"
+grep -Fq 'weapon_gravgun' port/gunmod/bot_ai_mode_coop.cpp || fail "Co-op Gravity Gun restriction is missing"
+grep -Fq 'weapon_portalgun' port/gunmod/bot_ai_mode_coop.cpp || fail "Co-op Portal Gun restriction is missing"
