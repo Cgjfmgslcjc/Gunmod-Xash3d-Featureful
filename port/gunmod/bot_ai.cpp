@@ -5857,4 +5857,15 @@ void GunmodBot_Think() {
         ThinkBot(state, now);
     }
 }
+// Compatibility exports used by Featureful's patched player lifecycle and
+// chat code. In the restored legacy foundation, Gunmod Bots are FakeClients.
+bool GunmodBot_IsBotEntity(edict_t* entity)
+{
+    return IsLiveFakeClient(entity);
+}
+
+int GunmodBot_GetBotSlot(edict_t* entity)
+{
+    return BotSlot(entity);
+}
 } // namespace GunmodBot
