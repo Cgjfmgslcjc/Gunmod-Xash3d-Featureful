@@ -289,7 +289,7 @@ void GunmodCoop_ServerActivate(edict_t* edictList, int edictCount, int clientMax
     g_iGunmodCoopStartGateFirstEntity = 0;
     g_iGunmodCoopStartGateEntityLimit = 0;
 
-    if (!GunmodCoopCanShare() || !gpGlobals || !edictList)
+    if (!GunmodCoopCanShare() || !gpGlobals || gpGlobals->deathmatch || !edictList)
         return;
 
     const int firstEntity = clientMax + 1;
@@ -323,7 +323,7 @@ void GunmodCoop_StartFrame()
     if (!g_bGunmodCoopStartGateActive || !gpGlobals)
         return;
 
-    if (!GunmodCoopCanShare())
+    if (!GunmodCoopCanShare() || gpGlobals->deathmatch)
     {
         GunmodCoopReleaseStartGate();
         return;
