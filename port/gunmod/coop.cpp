@@ -22,6 +22,8 @@ bool g_bGunmodCoopCrowbarShared = false;
 struct GunmodCoopTransitionPosition
 {
     bool active;
+    edict_t* playerEdict;
+    int serialNumber;
     char playerName[32];
     Vector landmarkOffset;
     Vector angles;
@@ -136,6 +138,9 @@ struct GunmodCoopTransitionObserverState
     edict_t* playerEdict;
     int serialNumber;
     Vector origin;
+    Vector angles;
+    Vector viewAngles;
+    Vector velocity;
     float enteredAt;
     Vector viewOffset;
     int solid;
@@ -196,6 +201,9 @@ void GunmodCoop_BeginTransitionObserver(CBasePlayer* player)
     state.playerEdict = player->edict();
     state.serialNumber = player->edict()->serialnumber;
     state.origin = player->pev->origin;
+    state.angles = player->pev->angles;
+    state.viewAngles = player->pev->v_angle;
+    state.velocity = player->pev->velocity;
     state.enteredAt = gpGlobals ? gpGlobals->time : 0.0f;
     state.viewOffset = player->pev->view_ofs;
     state.solid = player->pev->solid;
@@ -322,43 +330,33 @@ void GunmodCoop_CaptureTransitionPositions(const char* landmarkName)
     strncpy(g_szGunmodCoopTransitionLandmark, landmarkName, sizeof(g_szGunmodCoopTransitionLandmark) - 1);
     const Vector landmarkOrigin = landmark->v.origin;
 
-    // The first human to reach the exit determines the shared destination
-    // position. Keep the offset relative to the paired landmark so it maps
-    // correctly into the next level's coordinate space.
-    bool hasFirstFinisher = false;
-    float firstFinisherTime = 0.0f;
-    Vector sharedLandmarkOffset = g_vecZero;
-    for (int i = 1; i <= gpGlobals->maxClients && i < (int)ARRAYSIZE(g_GunmodCoopTransitionObservers); ++i)
-    {
-        const GunmodCoopTransitionObserverState& observer = g_GunmodCoopTransitionObservers[i];
-        CBasePlayer* candidate = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-        if (!candidate || !GunmodCoopIsHuman(candidate) ||
-            !GunmodCoopTransitionStateMatches(candidate, observer))
-            continue;
-        if (!hasFirstFinisher || observer.enteredAt < firstFinisherTime)
-        {
-            hasFirstFinisher = true;
-            firstFinisherTime = observer.enteredAt;
-            sharedLandmarkOffset = observer.origin - landmarkOrigin;
-        }
-    }
-
+    // Save each participant's own transform relative to the source landmark.
+    // Transition observers have already had their live view state changed by
+    // Observer_SetMode(), so use the transform captured before entering observer.
     for (int i = 1; i <= gpGlobals->maxClients && i < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions); ++i)
     {
         CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (!player || !player->pev)
             continue;
+
+        const GunmodCoopTransitionObserverState& observer = g_GunmodCoopTransitionObservers[i];
+        const bool wasTransitionObserver = GunmodCoopTransitionStateMatches(player, observer);
+        const Vector sourceOrigin = wasTransitionObserver ? observer.origin : player->pev->origin;
+        const Vector sourceAngles = wasTransitionObserver ? observer.angles : player->pev->angles;
+        const Vector sourceViewAngles = wasTransitionObserver ? observer.viewAngles : player->pev->v_angle;
+        const Vector sourceVelocity = wasTransitionObserver ? observer.velocity : player->pev->velocity;
+
         GunmodCoopTransitionPosition& state = g_GunmodCoopTransitionPositions[i];
         state.active = true;
+        state.playerEdict = player->edict();
+        state.serialNumber = player->edict()->serialnumber;
         const char* playerName = STRING(player->pev->netname);
         if (playerName)
             strncpy(state.playerName, playerName, sizeof(state.playerName) - 1);
-        state.landmarkOffset = hasFirstFinisher
-            ? sharedLandmarkOffset
-            : player->pev->origin - landmarkOrigin;
-        state.angles = player->pev->angles;
-        state.viewAngles = player->pev->v_angle;
-        state.velocity = player->pev->velocity;
+        state.landmarkOffset = sourceOrigin - landmarkOrigin;
+        state.angles = sourceAngles;
+        state.viewAngles = sourceViewAngles;
+        state.velocity = sourceVelocity;
     }
     g_bGunmodCoopTransitionPositionsPending = true;
 }
@@ -379,7 +377,8 @@ void GunmodCoop_ApplyTransitionPosition(CBasePlayer* player)
     if (playerIndex > 0 && playerIndex < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions))
     {
         const GunmodCoopTransitionPosition& bySlot = g_GunmodCoopTransitionPositions[playerIndex];
-        if (bySlot.active && playerName && strcmp(bySlot.playerName, playerName) == 0)
+        if (bySlot.active && bySlot.playerEdict == player->edict() &&
+            bySlot.serialNumber == player->edict()->serialnumber)
             savedIndex = playerIndex;
     }
     if (!savedIndex && playerName && playerName[0])
@@ -387,7 +386,10 @@ void GunmodCoop_ApplyTransitionPosition(CBasePlayer* player)
         for (int i = 1; i < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions); ++i)
         {
             const GunmodCoopTransitionPosition& candidate = g_GunmodCoopTransitionPositions[i];
-            if (candidate.active && strcmp(candidate.playerName, playerName) == 0)
+            if (candidate.active &&
+                ((candidate.playerEdict == player->edict() &&
+                  candidate.serialNumber == player->edict()->serialnumber) ||
+                 (playerName && playerName[0] && strcmp(candidate.playerName, playerName) == 0)))
             {
                 savedIndex = i;
                 break;
