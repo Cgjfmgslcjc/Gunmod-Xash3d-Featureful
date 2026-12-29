@@ -279,6 +279,74 @@ bool GunmodCoopIsHuman(CBasePlayer* player);
 extern int g_iGunmodCoopPendingCheckpoint[33];
 } 
 
+// Freeze map entities immediately after ServerActivate has completed entity
+// activation. Dedicated servers otherwise simulate trains and scripted map
+// logic before any real Co-op player has finished joining.
+void GunmodCoop_ServerActivate(edict_t* edictList, int edictCount, int clientMax)
+{
+    memset(g_GunmodCoopStartGateEdicts, 0, sizeof(g_GunmodCoopStartGateEdicts));
+    g_bGunmodCoopStartGateActive = false;
+    g_iGunmodCoopStartGateFirstEntity = 0;
+    g_iGunmodCoopStartGateEntityLimit = 0;
+
+    if (!GunmodCoopCanShare() || !gpGlobals || !edictList)
+        return;
+
+    const int firstEntity = clientMax + 1;
+    int entityLimit = edictCount;
+    if (entityLimit > MAX_GUNMOD_COOP_START_GATE_EDICTS)
+        entityLimit = MAX_GUNMOD_COOP_START_GATE_EDICTS;
+    if (firstEntity < 1 || firstEntity >= entityLimit)
+        return;
+
+    g_bGunmodCoopStartGateActive = true;
+    g_flGunmodCoopStartGateTime = gpGlobals->time;
+    g_iGunmodCoopStartGateFirstEntity = firstEntity;
+    g_iGunmodCoopStartGateEntityLimit = entityLimit;
+
+    for (int i = firstEntity; i < entityLimit; ++i)
+        GunmodCoopFreezeStartGateEntity(&edictList[i], gpGlobals->time);
+
+    ALERT(at_console, "Gunmod Co-op: map simulation held until the first human player joins.\n");
+}
+
+void GunmodCoop_ServerDeactivate()
+{
+    memset(g_GunmodCoopStartGateEdicts, 0, sizeof(g_GunmodCoopStartGateEdicts));
+    g_bGunmodCoopStartGateActive = false;
+    g_iGunmodCoopStartGateFirstEntity = 0;
+    g_iGunmodCoopStartGateEntityLimit = 0;
+}
+
+void GunmodCoop_StartFrame()
+{
+    if (!g_bGunmodCoopStartGateActive || !gpGlobals)
+        return;
+
+    if (!GunmodCoopCanShare())
+    {
+        GunmodCoopReleaseStartGate();
+        return;
+    }
+
+    bool hasHumanPlayer = false;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (player && player->pev && player->m_bConnected && GunmodCoopIsHuman(player))
+        {
+            hasHumanPlayer = true;
+            break;
+        }
+    }
+
+    if (hasHumanPlayer)
+    {
+        GunmodCoopReleaseStartGate();
+        ALERT(at_console, "Gunmod Co-op: first human player joined; map simulation resumed.\n");
+    }
+}
+
 // Use Featureful's native spectator controls without StartObserver(), which
 // removes the player's inventory. Attack/secondary attack cycle teammates.
 void GunmodCoop_BeginTransitionObserver(CBasePlayer* player)
