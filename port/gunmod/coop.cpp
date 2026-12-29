@@ -160,6 +160,101 @@ struct GunmodCoopTransitionObserverState
 
 GunmodCoopTransitionObserverState g_GunmodCoopTransitionObservers[33] = {};
 
+constexpr int MAX_GUNMOD_COOP_START_GATE_EDICTS = 8192;
+struct GunmodCoopStartGateEdict
+{
+    edict_t* entity;
+    int serialNumber;
+    int moveType;
+    bool hasNextThink;
+    float nextThinkRemaining;
+    float localTime;
+    Vector velocity;
+    Vector angularVelocity;
+    Vector baseVelocity;
+};
+GunmodCoopStartGateEdict g_GunmodCoopStartGateEdicts[MAX_GUNMOD_COOP_START_GATE_EDICTS] = {};
+bool g_bGunmodCoopStartGateActive = false;
+float g_flGunmodCoopStartGateTime = 0.0f;
+int g_iGunmodCoopStartGateFirstEntity = 0;
+int g_iGunmodCoopStartGateEntityLimit = 0;
+
+void GunmodCoopFreezeStartGateEntity(edict_t* entity, float mapTime)
+{
+    if (!entity || entity->free)
+        return;
+    const int index = ENTINDEX(entity);
+    if (index < 0 || index >= MAX_GUNMOD_COOP_START_GATE_EDICTS)
+        return;
+
+    GunmodCoopStartGateEdict& state = g_GunmodCoopStartGateEdicts[index];
+    if (state.entity == entity && state.serialNumber == entity->serialnumber)
+        return;
+
+    state = {};
+    state.entity = entity;
+    state.serialNumber = entity->serialnumber;
+    state.moveType = entity->v.movetype;
+    state.hasNextThink = entity->v.nextthink > 0.0f;
+    state.localTime = entity->v.ltime;
+    const float thinkClock = state.moveType == MOVETYPE_PUSH ? state.localTime : mapTime;
+    state.nextThinkRemaining = state.hasNextThink
+        ? entity->v.nextthink - thinkClock : 0.0f;
+    if (state.nextThinkRemaining < 0.0f)
+        state.nextThinkRemaining = 0.0f;
+    state.velocity = entity->v.velocity;
+    state.angularVelocity = entity->v.avelocity;
+    state.baseVelocity = entity->v.basevelocity;
+
+    entity->v.movetype = MOVETYPE_NONE;
+    entity->v.nextthink = 0.0f;
+    entity->v.velocity = g_vecZero;
+    entity->v.avelocity = g_vecZero;
+    entity->v.basevelocity = g_vecZero;
+}
+
+void GunmodCoopReleaseStartGate()
+{
+    if (!g_bGunmodCoopStartGateActive || !gpGlobals)
+        return;
+
+    const float now = gpGlobals->time;
+    const float pausedDuration = now > g_flGunmodCoopStartGateTime
+        ? now - g_flGunmodCoopStartGateTime : 0.0f;
+
+    for (int i = g_iGunmodCoopStartGateFirstEntity;
+         i < g_iGunmodCoopStartGateEntityLimit; ++i)
+    {
+        GunmodCoopStartGateEdict& state = g_GunmodCoopStartGateEdicts[i];
+        edict_t* entity = state.entity;
+        if (!entity || entity->free || entity->serialnumber != state.serialNumber)
+            continue;
+
+        entity->v.movetype = state.moveType;
+        entity->v.velocity = state.velocity;
+        entity->v.avelocity = state.angularVelocity;
+        entity->v.basevelocity = state.baseVelocity;
+
+        if (state.moveType == MOVETYPE_PUSH)
+        {
+            entity->v.ltime = state.localTime + pausedDuration;
+            entity->v.nextthink = state.hasNextThink
+                ? entity->v.ltime + state.nextThinkRemaining : 0.0f;
+        }
+        else
+        {
+            entity->v.ltime = state.localTime;
+            entity->v.nextthink = state.hasNextThink
+                ? now + state.nextThinkRemaining : 0.0f;
+        }
+        state = {};
+    }
+
+    g_bGunmodCoopStartGateActive = false;
+    g_iGunmodCoopStartGateFirstEntity = 0;
+    g_iGunmodCoopStartGateEntityLimit = 0;
+}
+
 int GunmodCoopPlayerIndex(CBasePlayer* player)
 {
     if (!player || !player->pev)
