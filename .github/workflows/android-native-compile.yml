@@ -15,7 +15,6 @@ on:
       - "scripts/apply-featureful-extension-hook.py"
       - "scripts/apply-featureful-coop-pickups.py"
       - "scripts/apply-featureful-coop-transition-barrier.py"
-      - "scripts/apply-featureful-coop-start-gate.py"
       - "scripts/apply-featureful-coop-chat-vote.py"
       - "scripts/apply-featureful-coop-rules.py"
       - "scripts/apply-featureful-coop-ai.py"
