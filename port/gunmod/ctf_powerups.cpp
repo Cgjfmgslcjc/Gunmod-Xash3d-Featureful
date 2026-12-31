@@ -168,8 +168,9 @@ void GiveBackpackAmmo(CBasePlayer* player)
     static const char* const ammoTypes[] = {
         "9mm", "357", "buckshot", "bolts", "rockets", "uranium",
         "ARgrenades", "hornets", "556", "762", "spores",
-        "Hand Grenade", "Snarks", "Satchel Charge", "Trip Mine",
-        "Penguins", "shock", "medkit"
+        "hand_grenade", "satchel_charge", "trip_mine", "snarks",
+        "hornets", "medicine", "penguins", "shocks", "45acp",
+        "57mm", "nails"
     };
     for (const char* ammo : ammoTypes)
         player->GiveAmmo(1, ammo);
