@@ -435,7 +435,6 @@ private:
 
 LINK_ENTITY_TO_CLASS(info_ctf_team_spawn, CGunmodCTFSpawnPoint)
 LINK_ENTITY_TO_CLASS(info_ctfspawn, CGunmodCTFSpawnPoint)
-LINK_ENTITY_TO_CLASS(info_ctfspawn, CGunmodCTFSpawnPoint)
 LINK_ENTITY_TO_CLASS(item_gunmod_ctf_flag, CGunmodCTFFlag)
 LINK_ENTITY_TO_CLASS(item_ctfflag, CGunmodCTFFlag)
 LINK_ENTITY_TO_CLASS(item_ctfbase, CGunmodCTFBaseModel)
