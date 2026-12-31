@@ -40,6 +40,7 @@ public:
         ALERT(at_console, "Gunmod CTF: two-team rules initialized.\n");
     }
 
+    bool IsMultiplayer() override { return true; }
     bool IsDeathmatch() override { return true; }
     bool IsCoOp() override { return false; }
     bool IsTeamplay() override { return true; }
