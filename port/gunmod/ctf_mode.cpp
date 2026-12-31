@@ -323,3 +323,17 @@ bool GunmodCTF_IsActive()
 {
     return g_bCTFActiveRules;
 }
+
+ 
+// Player PMove uses a separate physent filter. The moving player index in
+// pmove_t is zero-based; physent.info stores the engine entity index.
+bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex)
+{
+    if (!g_bCTFActiveRules || movingPlayerIndex < 0 || otherEntityIndex <= 0 ||
+        !g_engfuncs.pfnPEntityOfEntIndex)
+        return false;
+
+    edict_t* moving = g_engfuncs.pfnPEntityOfEntIndex(movingPlayerIndex + 1);
+    edict_t* other = g_engfuncs.pfnPEntityOfEntIndex(otherEntityIndex);
+    return GunmodCTF_ShouldIgnoreTeammateCollision(moving, other);
+}
