@@ -347,15 +347,25 @@ fi
 mkdir -p "$ROOT/dist"
 cp "$APK" "$ROOT/dist/$APK_NAME"
 
-# Verify both SDK game libraries exist for every ABI requested.
+# Verify the server/client libraries and all three Xash3D SoHL aliases exist in the APK.
 unzip -Z1 "$ROOT/dist/$APK_NAME" > "$ROOT/dist/apk-entries.txt"
 for abi in $ABI_FILTERS; do
-  count="$(awk -F/ -v abi="$abi" '$1 == "lib" && $2 == abi && $3 ~ /\.so$/ { n++ } END { print n+0 }' "$ROOT/dist/apk-entries.txt")"
-  if [[ "$count" -lt 2 ]]; then
-    echo "Expected both Featureful server/client .so files for $abi; found $count" >&2
-    exit 4
-  fi
-  echo "Verified $abi: $count native libraries packaged"
+  case "$abi" in
+    arm64-v8a) xash_arch="arm64" ;;
+    armeabi-v7a) xash_arch="armv7" ;;
+    x86) xash_arch="i386" ;;
+    x86_64) xash_arch="amd64" ;;
+    *) echo "Unsupported ABI: $abi" >&2; exit 5 ;;
+  esac
+  for name in "libhl_android_${xash_arch}.so" "libclient_android_${xash_arch}.so" \
+              "libopfor_android_${xash_arch}.so" "libbshift_android_${xash_arch}.so" \
+              "libspirit_android_${xash_arch}.so"; do
+    if ! grep -Fqx "lib/$abi/$name" "$ROOT/dist/apk-entries.txt"; then
+      echo "Missing required Android library in APK: lib/$abi/$name" >&2
+      exit 4
+    fi
+  done
+  echo "Verified $abi: server/client plus Opposing Force, Blue Shift and Spirit aliases packaged"
 done
 finish_featureful_build
 echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; all Gunmod gameplay extensions are server-only."
