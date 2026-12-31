@@ -5610,7 +5610,6 @@ void ThinkBot(BotState& state, float now) {
                         }
                     }
                     if (!blocked || safeFloor || moveYaw != desiredYaw) {
-                        const float radians = moveYaw * 0.01745329252f;
                         bool finalBlocked = false;
                         bool finalFloor = false;
                         TraceForwardAndFloor(bot, moveYaw, finalBlocked, finalFloor);
