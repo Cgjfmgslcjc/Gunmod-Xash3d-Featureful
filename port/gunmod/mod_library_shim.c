@@ -40,7 +40,7 @@ static void GunmodResolveCanonicalServer(void)
     g_give_fnptrs_to_dll = (give_fn_t)dlsym(server, "GiveFnptrsToDll");
     g_get_entity_api = (get_api_fn_t)dlsym(server, "GetEntityAPI");
     g_get_entity_api2 = (get_api2_fn_t)dlsym(server, "GetEntityAPI2");
-    g_get_new_dll_functions = (get_new_dll_functions_fn)dlsym(server, "GetNewDLLFunctions");
+    g_get_new_dll_functions = (get_new_dll_functions_fn_t)dlsym(server, "GetNewDLLFunctions");
     g_server_get_physics_interface =
         (get_physics_interface_fn_t)dlsym(server, "Server_GetPhysicsInterface");
 
