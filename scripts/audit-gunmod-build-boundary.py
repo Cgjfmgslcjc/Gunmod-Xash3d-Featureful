@@ -336,6 +336,7 @@ def main() -> int:
         'OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"',
         'BUILD_RPATH "$ORIGIN"',
         'INSTALL_RPATH "$ORIGIN"',
+        '"-Wl,-rpath,$ORIGIN"',
     ):
         if token not in text:
             failures.append(f"Android APK server-shim target integration is missing: {token}")
