@@ -48,8 +48,19 @@ public:
 
     void ChangePlayerTeam(CBasePlayer* player, const char* teamName, bool kill, bool gib) override
     {
-        if (!player || !teamName)
+        if (!player)
             return;
+
+        // Featureful may pass a null/empty team name when moving a player to
+        // spectator. Preserve that native path, but never let a spectator
+        // retain a CTF flag.
+        if (!teamName || !teamName[0])
+        {
+            GunmodCTF_DropPlayerFlag(player);
+            CHalfLifeTeamplay::ChangePlayerTeam(player, teamName, kill, gib);
+            return;
+        }
+
         const int requestedTeam = !stricmp(teamName, kCTFTeams[0]) ? 1 :
             !stricmp(teamName, kCTFTeams[1]) ? 2 : 0;
         if (!requestedTeam)
