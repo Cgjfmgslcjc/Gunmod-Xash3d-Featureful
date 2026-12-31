@@ -358,6 +358,26 @@ for abi in $ABI_FILTERS; do
     exit 4
   fi
   echo "Verified $abi: $count native libraries packaged"
+
+  case "$abi" in
+    arm64-v8a) suffix="arm64" ;;
+    armeabi-v7a) suffix="arm" ;;
+    x86) suffix="x86" ;;
+    x86_64) suffix="x86_64" ;;
+    *) echo "Unsupported ABI while checking server shims: $abi" >&2; exit 5 ;;
+  esac
+  for library in \
+    "libhl_android_${suffix}.so" \
+    "libclient_android_${suffix}.so" \
+    "libopfor_android_${suffix}.so" \
+    "libbshift_android_${suffix}.so" \
+    "libspirit_android_${suffix}.so"; do
+    if ! grep -Fxq "lib/$abi/$library" "$ROOT/dist/apk-entries.txt"; then
+      echo "APK is missing required native library: lib/$abi/$library" >&2
+      exit 6
+    fi
+  done
+  echo "Verified canonical server, one client, and all three per-mod server shims in APK for $abi"
 done
 finish_featureful_build
 echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; all Gunmod gameplay extensions are server-only."
