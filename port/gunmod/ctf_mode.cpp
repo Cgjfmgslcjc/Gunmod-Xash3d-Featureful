@@ -12,6 +12,17 @@
 namespace
 {
 cvar_t mp_ctf_scorelimit = {"mp_ctf_scorelimit", "5", FCVAR_SERVER};
+bool g_bCTFTeamListSaved = false;
+char g_szCTFPreviousTeamList[512] = {};
+
+void RegisterCTFCVars()
+{
+    static bool registered = false;
+    if (registered)
+        return;
+    registered = true;
+    CVAR_REGISTER(&mp_ctf_scorelimit);
+}
 }
 
 namespace
@@ -142,11 +153,26 @@ private:
 
 extern int g_teamplay;
 
+void GunmodCTF_RestoreTeamList()
+{
+    if (!g_bCTFTeamListSaved)
+        return;
+    CVAR_SET_STRING("teamlist", g_szCTFPreviousTeamList);
+    g_bCTFTeamListSaved = false;
+    g_szCTFPreviousTeamList[0] = '\0';
+}
+
 CGameRules* GunmodCTF_InstallGameRules()
 {
     g_teamplay = 1;
     GunmodCTF_ResetFlags();
-    CVAR_REGISTER(&mp_ctf_scorelimit);
+    RegisterCTFCVars();
+    if (!g_bCTFTeamListSaved)
+    {
+        const char* current = CVAR_GET_STRING("teamlist");
+        strncpyEnsureTermination(g_szCTFPreviousTeamList, current ? current : "");
+        g_bCTFTeamListSaved = true;
+    }
     CVAR_SET_STRING("teamlist", "Black Mesa;Opposing Force");
     return new CGunmodCTFGameRules();
 }
