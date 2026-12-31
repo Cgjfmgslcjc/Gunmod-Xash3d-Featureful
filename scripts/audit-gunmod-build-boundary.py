@@ -363,6 +363,13 @@ def main() -> int:
         failures.append("Native workflow must not create duplicate client libraries or call the old full-copy packager")
     for token in (
         "for mod in opfor bshift spirit",
+        'opfor) mod_id=1 ;;',
+        'bshift) mod_id=2 ;;',
+        'spirit) mod_id=3 ;;',
+        '-DGUNMOD_SHIM_MOD_ID="$mod_id"',
+        'readelf --dyn-syms --wide "$shim" | grep -Fq "Gunmod_SetModIdentity"',
+        'readelf -S "$shim" | grep -Fq ".init_array"',
+        'for symbol in GiveFnptrsToDll GetEntityAPI2 Gunmod_SetModIdentity',
         'shim="$OUT/lib${mod}_android_${suffix}.so"',
         'readelf -d "$shim"',
         'grep -Fq "$(basename "$SERVER")"',
