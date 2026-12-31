@@ -73,7 +73,7 @@ Featureful 原生的 M249、Knife、Shock Rifle、Displacer 和 Grapple 直接�
 
 - `bot_add [name]`：添加一个 Bot，可选指定名称。
 - `addbot [name]`：`bot_add` 的传统别名。
-- `bot_super <...>`：执行 Bot 超级管理/批量控制入口；具体子参数由当前 Bot 命令处理器解析。
+- `bot_super <bot_name> [0|1]`：只对指定名称的 Bot 开启/关闭超级模式；开启后会为该 Bot 补齐支持的武器与弹药。
 - `bot_kick [name|all]`：移除指定 Bot；不指定名称或使用 `all` 时移除全部 Bot。
 - `bot_remove [name|all]`：`bot_kick` 的别名。
 - `bot_kill [name]`：杀死指定 Bot；不带名称时按命令处理器的默认目标规则执行。
@@ -94,6 +94,16 @@ Featureful 原生的 M249、Knife、Shock Rifle、Displacer 和 Grapple 直接�
 - `coop_loadcheckpoint <index>`：载入指定编号的检查点。
   
 检查点命令受 `mp_coop_checkpoints` 控制。检查点的完整跨地图、存档恢复及所有地图兼容性仍需实测。
+
+### Co-op 玩家指令
+
+以下由 Gunmod Co-op 玩家命令处理器识别，供玩家查看队友、观战、复活和参与切图投票：
+
+- `coop_players`：列出当前存活真人/玩家槽位、观战目标及可用复活点状态。
+- `coop_watch <slot>`：观察指定客户端槽位的存活队友；调用者必须处于观察者状态。
+- `coop_spawn <slot>`：在指定存活队友附近寻找安全位置并排队/执行复活。
+- `coop_vote yes`：对当前进行中的下一关投票表示赞成。
+- `coop_vote no`：对当前进行中的下一关投票表示反对。
 
 ## 4. 新增服务器 CVar（逐条）
 
@@ -136,7 +146,7 @@ Featureful 原生的 M249、Knife、Shock Rifle、Displacer 和 Grapple 直接�
 - `gm_bot_chat_language`（默认 `0`）：Bot 聊天语言选择；`0` 中文，`1` 英文。
 - `gm_bot_separation`（默认 `1`）：启用 Bot 之间的分离/防重叠行为。
 - `gm_bot_separation_distance`（默认 `160`）：Bot 分离行为使用的目标距离参数。
-- `bot_language`（默认 `0`）：Gunmod 通用 Bot 语言选择项；`0` 中文，`1` 英文。具体聊天语言优先以 `gm_bot_chat_language` 的 AI 配置为准。
+- `bot_language`（默认 `0`）：Gunmod 预留/兼容的 Bot 语言选择项；`0` 中文，`1` 英文。当前 Bot AI 实际聊天语言由 `gm_bot_chat_language` 控制。
 
 ## 5. HUD 彩色模式编号
 
