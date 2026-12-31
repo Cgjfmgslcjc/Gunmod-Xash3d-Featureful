@@ -85,7 +85,7 @@ public:
         pev->team = MAKE_STRING(m_teamName);
         const char* model = STRING(pev->model);
         SET_MODEL(ENT(pev), model && model[0] ? model : kFlagModel);
-        UTIL_SetSize(pev, Vector(-16, -16, 0), Vector(16, 16, 32));
+        UTIL_SetSize(pev, Vector(-16, -16, 0), Vector(16, 16, 72));
         m_homeOrigin = pev->origin;
         m_homeAngles = pev->angles;
         m_state = CTF_FLAG_HOME;
@@ -170,6 +170,7 @@ public:
         pev->solid = SOLID_NOT;
         pev->movetype = MOVETYPE_FOLLOW;
         pev->aiment = player->edict();
+        SetThink(nullptr);
         pev->velocity = g_vecZero;
         pev->nextthink = -1;
         char message[128];
@@ -310,6 +311,10 @@ public:
         pev->solid = SOLID_NOT;
         pev->movetype = MOVETYPE_NONE;
         pev->effects |= EF_NODRAW;
+        const char* classname = STRING(pev->classname);
+        const int team = TeamFromName(m_teamName);
+        if (classname && !stricmp(classname, "info_ctfspawn") && team != CTF_TEAM_NONE)
+            pev->classname = MAKE_STRING(team == CTF_TEAM_BLACKMESA ? "ctfs1" : "ctfs2");
     }
 
     void KeyValue(KeyValueData* data) override
@@ -476,7 +481,7 @@ edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player)
     const char* team = player->m_szTeamName;
     edict_t* matches[64] = {};
     int count = 0;
-    const char* spawnClasses[] = {"info_ctf_team_spawn", "info_ctfspawn"};
+    const char* spawnClasses[] = {"info_ctf_team_spawn", "info_ctfspawn", "ctfs1", "ctfs2"};
     for (const char* spawnClass : spawnClasses)
     {
         edict_t* spot = FIND_ENTITY_BY_CLASSNAME(nullptr, spawnClass);
