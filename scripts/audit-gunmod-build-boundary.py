@@ -244,8 +244,7 @@ def main() -> int:
     if "GunmodCTFPowerups_Reset();\n    g_bCTFActiveRules = false;" not in ctf_mode:
         failures.append("CTF powerup state must be cleared when restoring non-CTF GameRules")
     for token in ("GunmodCTFPowerups_RegisterCVars();", "GunmodCTFPowerups_RunFrame();",
-                  "GunmodCTFPowerups_DropPlayer(player, false);", "GunmodCTFPowerups_Reset();",
-                  "GunmodCTFPowerups_DropPlayer(player, false);"):
+                  "GunmodCTFPowerups_DropPlayer(player, false);", "GunmodCTFPowerups_Reset();"):
         if token not in ctf_mode:
             failures.append(f"CTF powerup GameRules integration is missing: {token}")
     powerup_patch = (ROOT / "scripts" / "apply-featureful-ctf-powerups.py").read_text(encoding="utf-8")
