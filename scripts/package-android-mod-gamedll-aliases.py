@@ -69,11 +69,14 @@ def main() -> int:
     parser.add_argument("--arch", required=True)
     args = parser.parse_args()
     directory = args.dir
-    server = directory / f"libhl_android_{args.arch}.so"
-    client = directory / f"libclient_android_{args.arch}.so"
+    # The Android ABI directory is arm64-v8a, while Xash3D's library suffix
+    # is arm64. Keep those two naming conventions separate.
+    suffix = {"arm64-v8a": "arm64"}.get(args.arch, args.arch)
+    server = directory / f"libhl_android_{suffix}.so"
+    client = directory / f"libclient_android_{suffix}.so"
     for mod in MODS:
-        make_alias(server, directory / f"lib{mod}_android_{args.arch}.so", SERVER_REQUIRED)
-        make_alias(client, directory / f"libclient_{mod}_android_{args.arch}.so", CLIENT_REQUIRED)
+        make_alias(server, directory / f"lib{mod}_android_{suffix}.so", SERVER_REQUIRED)
+        make_alias(client, directory / f"libclient_{mod}_android_{suffix}.so", CLIENT_REQUIRED)
     return 0
 
 if __name__ == "__main__":
