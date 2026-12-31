@@ -219,7 +219,7 @@ def main() -> int:
     for token in (
         "class CGunmodServerBotPlayer : public CBasePlayer",
         "bool IsNetClient() override { return false; }",
-        "bool IsPlayer() override { return false; }",
+        "bool IsPlayer() override { return true; }",
         "int DefaultClassify() override { return CLASS_PLAYER_ALLY; }",
         "int Classify() override { return CLASS_PLAYER_ALLY; }",
         "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
@@ -762,7 +762,7 @@ def main() -> int:
     for token in (
         "class CGunmodServerBotPlayer : public CBasePlayer",
         "bool IsNetClient() override { return false; }",
-        "bool IsPlayer() override { return false; }",
+        "bool IsPlayer() override { return true; }",
         "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
         "player->SetAnimation(PLAYER_ATTACK1)",
         "player->SetAnimation(PLAYER_WALK)",
