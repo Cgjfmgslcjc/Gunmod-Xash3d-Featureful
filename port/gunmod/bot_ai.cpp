@@ -81,7 +81,7 @@ extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon*
 class CGunmodServerBotPlayer : public CBasePlayer {
 public:
     bool IsNetClient() override { return false; }
-    bool IsPlayer() override { return false; }
+    bool IsPlayer() override { return true; }
     void UpdateClientData() override {}
 
     // A server-owned single-player companion is not a network player.
@@ -97,61 +97,24 @@ public:
 
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker,
         int gib) override {
-        KilledResult result = CBaseMonster::Killed(inflictor, attacker, gib);
-        // A single-player NPC must never enter CBasePlayer::PlayerDeathThink:
-        // that path is tied to the local player's save/respawn lifecycle.
-        // Schedule an NPC-owned respawn instead.
-        if (gpGlobals && g_pGameRules && !g_pGameRules->IsMultiplayer()) {
-            SetThink(&CGunmodServerBotPlayer::RespawnNpc);
-            pev->nextthink = gpGlobals->time + 5.2f;
+        // Drop the NPC's sole carried weapon before the monster death
+        // lifecycle changes its active-item state. Drop() detaches it from this
+        // NPC and leaves the normal world weapon entity available for pickup.
+        CBasePlayerWeapon* carried = m_pActiveItem;
+        if (!carried) {
+            for (int i = 0; i < MAX_WEAPONS; ++i) {
+                if (m_rgpPlayerWeapons[i]) {
+                    carried = m_rgpPlayerWeapons[i];
+                    break;
+                }
+            }
         }
-        return result;
-    }
+        if (carried)
+            carried->Drop();
 
-    void RespawnNpc() {
-        if (!gpGlobals || !g_pGameRules || g_pGameRules->IsMultiplayer())
-            return;
-
-        int savedAmmo[MAX_AMMO_TYPES];
-        int savedAmmoLast[MAX_AMMO_TYPES];
-        int savedMaxAmmo[MAX_AMMO_TYPES];
-        memcpy(savedAmmo, m_rgAmmo, sizeof(savedAmmo));
-        memcpy(savedAmmoLast, m_rgAmmoLast, sizeof(savedAmmoLast));
-        memcpy(savedMaxAmmo, m_maxAmmoOverride, sizeof(savedMaxAmmo));
-        const std::uint64_t savedWeaponBits = m_WeaponBits;
-        const int savedItemBits = m_iItemsBits;
-        CBasePlayerWeapon* savedActiveItem = m_pActiveItem;
-        const Vector savedOrigin = pev->origin;
-        const Vector savedAngles = pev->angles;
-        const Vector savedViewAngles = pev->v_angle;
-        const float savedMaxHealth = pev->max_health > 1.0f ? pev->max_health : 100.0f;
-
-        // Spawn resets player physics and ammo counters but does not allocate a
-        // client slot. Restore the NPC's own inventory immediately afterward.
-        Spawn();
-        memcpy(m_rgAmmo, savedAmmo, sizeof(savedAmmo));
-        memcpy(m_rgAmmoLast, savedAmmoLast, sizeof(savedAmmoLast));
-        memcpy(m_maxAmmoOverride, savedMaxAmmo, sizeof(savedMaxAmmo));
-        m_WeaponBits = savedWeaponBits;
-        m_iItemsBits = savedItemBits;
-        m_pActiveItem = savedActiveItem;
-        m_pClientActiveItem = nullptr;
-
-        pev->classname = ALLOC_STRING("gunmod_bot");
-        pev->flags |= FL_CLIENT | FL_MONSTER;
-        pev->flags &= ~FL_FAKECLIENT;
-        pev->movetype = MOVETYPE_STEP;
-        pev->solid = SOLID_SLIDEBOX;
-        pev->takedamage = DAMAGE_AIM;
-        pev->deadflag = DEAD_NO;
-        pev->health = pev->max_health = savedMaxHealth;
-        pev->effects &= ~EF_NODRAW;
-        UTIL_SetOrigin(pev, savedOrigin);
-        pev->angles = savedAngles;
-        pev->v_angle = savedViewAngles;
-        pev->velocity = g_vecZero;
-        SetThink(&CBaseEntity::SUB_DoNothing);
-        pev->nextthink = -1.0f;
+        // Use the monster death path only. In single-player, no player death
+        // think, save/restore, or automatic respawn is allowed for this NPC.
+        return CBaseMonster::Killed(inflictor, attacker, gib);
     }
 };
 LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
@@ -3480,6 +3443,18 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
         return;
     state.nextWeaponEvaluation = now + 1.0f;
 
+    // Single-player NPC companions intentionally have a one-weapon inventory.
+    // Once they have collected a weapon, leave all other world weapons alone.
+    if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
+        IsServerOwnedNpcBot(state.entity)) {
+        for (int i = 0; i < MAX_WEAPONS; ++i) {
+            if (player->m_rgpPlayerWeapons[i]) {
+                state.pickupTarget = nullptr;
+                return;
+            }
+        }
+    }
+
     const CombatSituation situation = AnalyzeCombatSituation(state.entity, state.enemy);
     CBasePlayerWeapon* best = nullptr;
     float bestScore = -1.0f;
@@ -5235,6 +5210,19 @@ void ThinkBot(BotState& state, float now) {
                 QueueBotChatLine(bot, BotChatCategory::Death, now);
             state.deathChatSent = true;
         }
+        // A single-player NPC companion is permanently dead. Do not send
+        // respawn input and do not enter PlayerDeathThink, which would affect
+        // the real local player's save/death lifecycle.
+        if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
+            IsServerOwnedNpcBot(bot)) {
+            bot->v.button = 0;
+            bot->v.impulse = 0;
+            state.enemy = nullptr;
+            state.pickupTarget = nullptr;
+            state.nextThink = now + BOT_THINK_INTERVAL;
+            return;
+        }
+
         // GoldSrc multiplayer respawn is edge-triggered: holding IN_ATTACK
         // continuously does not generate another button-pressed event after
         // the bot dies while already firing. Release the input between short
@@ -5259,18 +5247,6 @@ void ThinkBot(BotState& state, float now) {
         state.weaponTacticGrenadeCooking = false;
         state.weaponTacticReleaseAt = 0.0f;
         state.weaponTacticSatchelPlaced = false;        state.weaponTacticClass = nullptr;
-        // Let native player/game-rule respawn logic run. Do not teleport or
-        // rewrite health/inventory from the bot controller.
-        if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
-            IsServerOwnedNpcBot(bot)) {
-            // Respawn is scheduled by CGunmodServerBotPlayer::Killed().
-            // Never call PlayerDeathThink on an NPC: it manipulates the
-            // real single-player client's death/save state.
-            bot->v.button = 0;
-            state.nextThink = now + BOT_THINK_INTERVAL;
-            return;
-        }
-
         // Multiplayer and Co-op FakeClients retain the engine's normal
         // edge-triggered respawn input path.
         const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
@@ -5283,24 +5259,6 @@ void ThinkBot(BotState& state, float now) {
     state.respawnPending = false;
     state.nextRespawnPulse = 0.0f;
     state.deathChatSent = false;
-
-    if (justRespawned &&
-        GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
-        IsServerOwnedNpcBot(bot)) {
-        // Only single-player NPCs need their non-client physics identity
-        // restored after CBasePlayer::Spawn. Multiplayer keeps its original
-        // respawn lifecycle untouched.
-        bot->v.movetype = MOVETYPE_STEP;
-        bot->v.flags |= FL_CLIENT | FL_MONSTER;
-        bot->v.flags &= ~FL_FAKECLIENT;
-        const int botSlot = BotSlot(bot);
-        if (botSlot >= 0 && g_botPersistentModels[botSlot][0]) {
-            char modelPath[96] = {};
-            std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
-                g_botPersistentModels[botSlot], g_botPersistentModels[botSlot]);
-            SET_MODEL(bot, modelPath);
-        }
-    }
 
     const bool currentlyGrounded = (bot->v.flags & FL_ONGROUND) != 0;
     if (state.dropTracking && currentlyGrounded) {
