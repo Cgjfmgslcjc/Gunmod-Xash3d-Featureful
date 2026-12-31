@@ -75,6 +75,7 @@ GunmodAmmoRule g_ammo[] =
 };
 
 cvar_t mp_gunmod = {"mp_gunmod", "1", FCVAR_SERVER};
+cvar_t mp_ctf = {"mp_ctf", "0", FCVAR_SERVER};
 cvar_t mp_tolchock = {"mp_tolchock", "0", FCVAR_SERVER};
 cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
 cvar_t mp_semclip = {"mp_semclip", "0", FCVAR_SERVER};
@@ -343,6 +344,7 @@ void GunmodRules_RegisterCVars()
         return;
     registered = true;
     CVAR_REGISTER(&mp_gunmod);
+    CVAR_REGISTER(&mp_ctf);
     CVAR_REGISTER(&mp_tolchock);
     CVAR_REGISTER(&mp_gravgun_players);
     CVAR_REGISTER(&mp_semclip);
