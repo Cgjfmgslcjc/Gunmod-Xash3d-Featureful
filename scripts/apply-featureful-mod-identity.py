@@ -11,6 +11,10 @@ def transform(source: str) -> str:
             raise SystemExit("Could not locate Featureful game.h include")
         source = source.replace(anchor, anchor + include, 1)
 
+    register_call = "GunmodRules_RegisterCVars();\n"
+    if register_call not in source:
+        source = source.replace(function, function + "\t" + register_call, 1)
+
     call = "Gunmod_ApplyModDefaults();\n"
     function = "void GameDLLInit()\n{\n"
     if call not in source:
@@ -18,9 +22,9 @@ def transform(source: str) -> str:
             raise SystemExit("Could not locate Featureful GameDLLInit")
         source = source.replace(function, function + "\t" + call, 1)
 
-    if source.count(include) != 1 or source.count(call) != 1:
+    if source.count(include) != 1 or source.count(call) != 1 or source.count(register_call) != 1:
         raise SystemExit("Runtime GameDLL identity injection is not unique")
-    if source.index(call) > source.index("ReadServerFeatures();"):
+    if source.index(register_call) > source.index("ReadServerFeatures();") or source.index(call) > source.index("ReadServerFeatures();"):
         raise SystemExit("GameDLL identity defaults must run before server feature config")
     return source
 
