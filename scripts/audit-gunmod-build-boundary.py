@@ -171,7 +171,8 @@ def main() -> int:
     for token in (
         'g_engfuncs.pfnAddServerCommand("ctf", GM_CTF);',
         'static void GM_CTF()',
-        'CVAR_SET_STRING("mp_ctf", enabled ? "1" : "0");',
+        'CVAR_SET_STRING("mp_ctf", "1");',
+        'CVAR_SET_STRING("mp_ctf", "0");',
         'CVAR_SET_STRING("deathmatch", "1");',
         'CVAR_SET_STRING("coop", "0");',
         'CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);',
