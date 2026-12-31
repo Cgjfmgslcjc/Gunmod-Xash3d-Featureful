@@ -224,6 +224,9 @@ def main() -> int:
         "int Classify() override { return CLASS_PLAYER_ALLY; }",
         "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
         "void Spawn() override",
+        "pev->solid = SOLID_SLIDEBOX;",
+        "pev->movetype = MOVETYPE_STEP;",
+        "pev->takedamage = DAMAGE_AIM;",
         "void PreThink() override",
         "void PostThink() override",
         "ItemPreFrame();",
@@ -247,6 +250,12 @@ def main() -> int:
     ):
         if forbidden in singleplayer:
             failures.append(f"Single-player NPC must not execute player-only lifecycle code: {forbidden}")
+    model_setup = bot_ai.find("SET_MODEL(entity, modelPath);")
+    hull_setup = bot_ai.find("UTIL_SetSize(&entity->v")
+    animation_setup = bot_ai.find("npcPlayer->SetAnimation(PLAYER_IDLE);")
+    if model_setup < 0 or hull_setup < model_setup or animation_setup < hull_setup:
+        failures.append("Single-player NPC model, collision hull, and animation must initialize in that order")
+
     create_start = bot_ai.find("bool CreateBot(")
     npc_start = bot_ai.find("if (singlePlayerNpc) {", create_start)
     multiplayer_start = bot_ai.find("} else {", npc_start)
@@ -271,6 +280,8 @@ def main() -> int:
         "libclient*_android_*.so",
         "client_count",
         "GunmodModLibraryShimAnchor",
+        "-Wl,-rpath,'$ORIGIN'",
+        "grep -Fq '$ORIGIN'",
     ):
         if token not in native_workflow:
             failures.append(f"Native workflow shim/client packaging validation is missing: {token}")
