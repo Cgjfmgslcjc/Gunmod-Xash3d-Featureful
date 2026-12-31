@@ -178,3 +178,44 @@ OP4 地图实体兼容层也已开始接入：`item_ctfflag`（读取 `goal_no=1
 ## CTF 队友碰撞规则
 
 CTF 模式下，Black Mesa 队员之间、Opposing Force 队员之间不发生玩家模型实体碰撞，队友可以直接穿过彼此；敌对队伍之间仍保留正常碰撞，玩家与地图、怪物及普通物理实体的碰撞也不改变。该规则通过 Featureful 现有的服务器端 `ShouldCollide` 适配点按当前 CTF GameRules 状态过滤，不修改玩家实体的全局 `solid` / hull，因此不会把该行为泄漏到 Deathmatch、Co-op 或单人模式。真人玩家和 FakeClient 机器人使用同一判定。
+
+
+## OP4 风格强化道具
+
+服务器端新增独立 `ctf_powerups.cpp`，兼容 OP4 地图实体：
+
+| Classname | 效果 |
+|---|---|
+| `item_ctflongjump` | 启用 Long Jump |
+| `item_ctfportablehev` | 持有期间逐步恢复护甲，最高 100 |
+| `item_ctfregeneration` | 持有期间每 0.5 秒恢复 1 点生命，最高为玩家最大生命值 |
+| `item_ctfaccelerator` | 持有期间造成双倍伤害，包含自伤 |
+| `item_ctfbackpack` | 拾取时补充各类弹药，并持续补充当前武器弹药 |
+
+- 每名玩家同时只能携带一种强化道具；拾取另一种时会把旧道具抛出。
+- 原版 impulse 205 用于主动抛出当前强化道具。
+- 死亡、断线和切换队伍时会掉落强化道具；地图重载会清理玩家持有状态。
+- `info_ctfspawn_powerup` 支持 `team_no`（0=不限队伍，1=Black Mesa，2=Opposing Force）；物品的 `team_no` 可限制拾取队伍。
+- 物品设置 Random Spawn 标志（bit 4）时，初始位置会从 `info_ctfspawn_powerup` 中随机选择；掉落物会在 `mp_ctf_powerup_respawn`（默认 45 秒）后回到随机出生点。
+- 以上实体只在 CTF GameRules 生效时可拾取，不影响 DM、Co-op 和单人剧情。
+
+目前使用原客户端可识别的聊天提示和拾取音效反馈强化道具，不发送未注册的自定义 HUD 消息；专用强化图标仍属于客户端 HUD 后续工作。
+
+## OP4 阵营音效与角色模型
+
+- 拾取旗帜时按拾旗者阵营播放 OP4 的 `ctf/bm_flagtaken.wav` 或 `ctf/soldier_flagtaken.wav`，并使用全地图可听的衰减设置。
+- Black Mesa 与 Opposing Force 使用各自的 OP4 玩家角色模型池。每次加入/切换队伍时，从当前 VFS 中实际存在的模型随机选择；资源不存在时回退到 `gordon` / `hgrunt`。
+- 玩家后续修改 userinfo 不会把已经分配的 CTF 阵营模型覆盖回默认模型。
+
+## CTF 机器人行为
+
+CTF 机器人沿用现有 Bot 移动和战斗执行器，但目标决策由 CTF 状态接口驱动：
+
+- 无其他优先目标时向敌方旗帜推进。
+- 携带敌旗时向己方旗帜基地撤回。
+- 己方旗帜被敌人携带时优先追击携旗者。
+- 己方旗帜掉落时前往回收。
+- 队友携带敌旗时，约三分之二机器人护送携旗者，其余继续向敌方基地施压。
+- 可见敌人仍会触发正常战斗；明确的聊天移动命令优先于 CTF 自动目标。
+
+这是一层目标驱动与局部避障，不是完整导航网格寻路；复杂地图、楼层转换和长距离绕路仍需实机验证。
