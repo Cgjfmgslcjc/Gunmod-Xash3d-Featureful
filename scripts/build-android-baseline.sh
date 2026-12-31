@@ -384,12 +384,30 @@ for abi in $ABI_FILTERS; do
 
   # The shim must resolve the canonical server beside itself after APK extraction.
   # Require the literal $ORIGIN RUNPATH; a missing or escaped value is a loader failure.
+  server_library="libhl_android_${suffix}.so"
+  unzip -p "$ROOT/dist/$APK_NAME" "lib/$abi/$server_library" > "$native_check_dir/$server_library"
+  if ! readelf --dyn-syms --wide "$native_check_dir/$server_library" | grep -Fq "Gunmod_SetModIdentity"; then
+    echo "$server_library does not export the runtime mod identity setter" >&2
+    rm -rf "$native_check_dir"
+    exit 9
+  fi
+
   for shim in \
     "libopfor_android_${suffix}.so" \
     "libbshift_android_${suffix}.so" \
     "libspirit_android_${suffix}.so"; do
     unzip -p "$ROOT/dist/$APK_NAME" "lib/$abi/$shim" > "$native_check_dir/$shim"
     shim_dynamic="$(readelf -d "$native_check_dir/$shim")"
+    if ! readelf --dyn-syms --wide "$native_check_dir/$shim" | grep -Fq "Gunmod_SetModIdentity"; then
+      echo "$shim does not reference the canonical mod identity setter" >&2
+      rm -rf "$native_check_dir"
+      exit 10
+    fi
+    if ! readelf -S "$native_check_dir/$shim" | grep -Fq ".init_array"; then
+      echo "$shim is missing its runtime identity constructor" >&2
+      rm -rf "$native_check_dir"
+      exit 11
+    fi
     if ! grep -Fq "Shared library: [libhl_android_${suffix}.so]" <<<"$shim_dynamic"; then
       echo "$shim does not depend on the canonical Gunmod server library" >&2
       rm -rf "$native_check_dir"
