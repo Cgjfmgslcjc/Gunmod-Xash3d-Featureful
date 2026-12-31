@@ -5032,12 +5032,22 @@ bool UsesAllyCombatBehavior() {
 }
 
 bool IsServerOwnedNpcBot(const edict_t* bot) {
-    return bot && !(bot->v.flags & FL_FAKECLIENT);
+    // This predicate is intentionally specific to Gunmod's single-player NPC
+    // entity. Being "not a FakeClient" is not sufficient: ordinary map
+    // entities and unrelated server-owned entities must never enter Bot code.
+    if (!bot || bot->free ||
+        GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer ||
+        (bot->v.flags & (FL_CLIENT | FL_FAKECLIENT)) != 0 ||
+        !(bot->v.flags & FL_MONSTER) ||
+        !bot->v.classname ||
+        std::strcmp(STRING(bot->v.classname), "gunmod_bot") != 0 ||
+        !IsLiveBotEntity(bot))
+        return false;
+    return true;
 }
 
 bool IsSinglePlayerServerOwnedNpcBot(const edict_t* bot) {
-    return GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
-        IsServerOwnedNpcBot(bot);
+    return IsServerOwnedNpcBot(bot);
 }
 
 // Multiplayer keeps the engine's complete FakeClient command pipeline.
