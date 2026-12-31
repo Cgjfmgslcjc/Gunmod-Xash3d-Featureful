@@ -20,6 +20,23 @@ float g_flCTFFlagReturnTime = 30.0f;
 int g_iCTFMapScoreLimit = 0;
 char g_szCTFCurrentMap[64] = {};
 constexpr const char* kFlagModel = "models/w_longjump.mdl";
+constexpr const char* kFlagAlarmSound = "buttons/blip1.wav";
+
+void PlayFlagAlarm()
+{
+    // One non-attenuated world-wide alert, not one sound per connected player.
+    edict_t* source = nullptr;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        source = g_engfuncs.pfnPEntityOfEntIndex(i);
+        if (source && !source->free && source->pvPrivateData)
+            break;
+        source = nullptr;
+    }
+    if (source)
+        EMIT_SOUND_DYN(source, CHAN_ITEM, kFlagAlarmSound,
+            VOL_NORM, ATTN_NONE, 0, PITCH_NORM);
+}
 
 class CGunmodCTFFlag;
 class CGunmodCTFBase;
@@ -125,6 +142,7 @@ public:
     {
         const char* model = STRING(pev->model);
         PRECACHE_MODEL(model && model[0] ? model : kFlagModel);
+        PRECACHE_SOUND(kFlagAlarmSound);
     }
 
     void KeyValue(KeyValueData* data) override
@@ -196,6 +214,7 @@ public:
         std::snprintf(message, sizeof(message), "%s has taken the %s flag!\n",
             STRING(player->pev->netname), m_teamName);
         NotifyAll(message);
+        PlayFlagAlarm();
         GunmodCTF_BroadcastState();
     }
 
