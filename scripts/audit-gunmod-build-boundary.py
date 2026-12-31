@@ -225,6 +225,12 @@ def main() -> int:
             failures.append(f"CTF flag state safety/capture rule is missing: {token}")
 
     ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    for token in ("kBlackMesaModels", "kOpposingForceModels",
+                  '"cleansuit"', '"squadleader"', "CTFPlayerModelExists",
+                  "SetCTFPlayerModel(player, true)", "SetCTFPlayerModel(player, false)"):
+        if token not in ctf_mode:
+            failures.append(f"CTF faction character model randomization is missing: {token}")
+
     for token in ("g_bCTFActiveRules = true;", "g_bCTFActiveRules = false;",
                   "bool GunmodCTF_ShouldIgnoreTeammateCollision(",
                   "firstIsCTFTeam && secondIsCTFTeam && !stricmp(firstTeam, secondTeam)"):
