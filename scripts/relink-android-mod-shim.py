@@ -29,11 +29,13 @@ def main() -> int:
     command.extend([
         "-I", args.include_dir,
         f"-DGUNMOD_SHIM_MOD_ID={args.mod_id}",
+        f'-DGUNMOD_SERVER_LIBRARY_NAME="{Path(args.server).name}"',
         "-fPIC",
         "-shared",
         args.source,
         "-Wl,--no-as-needed",
         args.server,
+        "-ldl",
         "-Wl,-rpath,$ORIGIN",
         f"-Wl,-soname,{output.name}",
         "-o", str(output),
