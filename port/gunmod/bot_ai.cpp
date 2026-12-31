@@ -1182,6 +1182,20 @@ bool CreateBot(const char* requestedName) {
                 selectedModel, selectedModel);
             SET_MODEL(entity, modelPath);
         }
+
+        // DispatchSpawn ran before the player model was assigned. Rebuild the
+        // player hull and animation state now that LookupActivity/LookupSequence
+        // can query the actual studio model.
+        UTIL_SetSize(&entity->v,
+            (entity->v.flags & FL_DUCKING) ? VEC_DUCK_HULL_MIN : VEC_HULL_MIN,
+            (entity->v.flags & FL_DUCKING) ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX);
+        UTIL_SetOrigin(&entity->v, entity->v.origin);
+        CBasePlayer* npcPlayer =
+            (CBasePlayer*)CBasePlayer::Instance(&entity->v);
+        if (npcPlayer) {
+            npcPlayer->SetAnimation(PLAYER_IDLE);
+            npcPlayer->StudioFrameAdvance();
+        }
     } else {
         // Deathmatch and Co-op retain the original engine FakeClient lifecycle.
         // This keeps normal multiplayer spawn, damage, equipment and client
