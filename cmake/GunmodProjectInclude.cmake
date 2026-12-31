@@ -4,6 +4,9 @@
 set_property(GLOBAL PROPERTY GUNMOD_EXTENSION_ROOT
     "${CMAKE_CURRENT_LIST_DIR}/../port/gunmod")
 
+set_property(GLOBAL PROPERTY GUNMOD_EXTENSION_REPO_ROOT
+    "${CMAKE_CURRENT_LIST_DIR}/..")
+
 function(_gunmod_attach_extension_targets)
     get_property(_gunmod_root GLOBAL PROPERTY GUNMOD_EXTENSION_ROOT)
     if(NOT IS_DIRECTORY "${_gunmod_root}")
@@ -91,6 +94,23 @@ function(_gunmod_attach_extension_targets)
             message(FATAL_ERROR "Unsupported Android ABI for Gunmod server shims: ${CMAKE_ANDROID_ARCH_ABI}")
         endif()
 
+        get_property(_gunmod_repo_root GLOBAL PROPERTY GUNMOD_EXTENSION_REPO_ROOT)
+        find_package(Python3 COMPONENTS Interpreter REQUIRED)
+        if(CMAKE_SYSTEM_VERSION MATCHES "^[0-9]+$")
+            set(_gunmod_android_api "${CMAKE_SYSTEM_VERSION}")
+        else()
+            set(_gunmod_android_api "21")
+        endif()
+        if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+            set(_gunmod_android_target "aarch64-linux-android${_gunmod_android_api}")
+        elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
+            set(_gunmod_android_target "armv7a-linux-androideabi${_gunmod_android_api}")
+        elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86")
+            set(_gunmod_android_target "i686-linux-android${_gunmod_android_api}")
+        else()
+            set(_gunmod_android_target "x86_64-linux-android${_gunmod_android_api}")
+        endif()
+
         foreach(_mod IN ITEMS opfor bshift spirit)
             set(_shim_target "gunmod_server_shim_${_mod}")
             add_library(${_shim_target} SHARED "${_gunmod_root}/mod_library_shim.c")
@@ -110,14 +130,27 @@ function(_gunmod_attach_extension_targets)
             # [$ORIGIN], not expand an empty shell variable and silently omit it.
             target_link_options(${_shim_target} PRIVATE
                 "-Wl,--no-as-needed"
-                "-Wl,-rpath,\\$ORIGIN"
             )
             set_target_properties(${_shim_target} PROPERTIES
                 OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"
                 BUILD_RPATH "$ORIGIN"
                 INSTALL_RPATH "$ORIGIN"
-                BUILD_WITH_INSTALL_RPATH TRUE
-                SKIP_BUILD_RPATH FALSE
+            )
+            # CMake's Android/Ninja link path can shell-expand $ORIGIN. Re-link
+            # after the target is built using subprocess (no shell) so the
+            # packaged shim always carries the literal runtime token.
+            add_custom_command(TARGET ${_shim_target} POST_BUILD
+                COMMAND "${Python3_EXECUTABLE}"
+                    "${_gunmod_repo_root}/scripts/relink-android-mod-shim.py"
+                    --clang "${CMAKE_C_COMPILER}"
+                    --target "${_gunmod_android_target}"
+                    --sysroot "${CMAKE_SYSROOT}"
+                    --include-dir "${_gunmod_root}"
+                    --source "${_gunmod_root}/mod_library_shim.c"
+                    --server "$<TARGET_FILE:server>"
+                    --output "$<TARGET_FILE:${_shim_target}>"
+                    --mod-id "${_gunmod_mod_identity}"
+                VERBATIM
             )
         endforeach()
     endif()
