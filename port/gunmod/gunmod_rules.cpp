@@ -1,5 +1,6 @@
 #include "extdll.h"
 #include <math.h>
+#include <cstdio>
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
