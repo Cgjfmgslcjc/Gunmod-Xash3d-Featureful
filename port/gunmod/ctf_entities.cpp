@@ -17,6 +17,7 @@ enum CTFFlagState { CTF_FLAG_HOME = 0, CTF_FLAG_CARRIED = 1, CTF_FLAG_DROPPED = 
 
 float g_flCTFFlagReturnTime = 30.0f;
 int g_iCTFMapScoreLimit = 0;
+char g_szCTFCurrentMap[64] = {};
 constexpr const char* kFlagModel = "models/w_longjump.mdl";
 
 class CGunmodCTFFlag;
@@ -377,6 +378,11 @@ public:
     {
         pev->solid = SOLID_NOT;
         pev->movetype = MOVETYPE_NONE;
+        GunmodCTF_OnMapChanged();
+        if (m_flagReturnTime > 0.0f)
+            g_flCTFFlagReturnTime = m_flagReturnTime;
+        if (m_scoreLimit > 0)
+            g_iCTFMapScoreLimit = m_scoreLimit;
     }
 
     void KeyValue(KeyValueData* data) override
@@ -385,7 +391,7 @@ public:
         {
             const float value = static_cast<float>(atof(data->szValue));
             if (value > 0.0f && value < 3600.0f)
-                g_flCTFFlagReturnTime = value;
+                m_flagReturnTime = value;
             data->fHandled = TRUE;
             return;
         }
@@ -393,12 +399,16 @@ public:
         {
             const float value = static_cast<float>(atof(data->szValue));
             if (value > 0.0f && value <= 10000.0f)
-                g_iCTFMapScoreLimit = static_cast<int>(value);
+                m_scoreLimit = static_cast<int>(value);
             data->fHandled = TRUE;
             return;
         }
         CBaseEntity::KeyValue(data);
     }
+
+private:
+    float m_flagReturnTime = 0.0f;
+    int m_scoreLimit = 0;
 };
 
 class CGunmodCTFBase : public CBaseEntity
@@ -472,6 +482,20 @@ void GunmodCTF_SendState(CBasePlayer* player)
 void GunmodCTF_RunFrame()
 {
     // Flag return timers are owned by each flag entity's Think callback.
+}
+
+void GunmodCTF_OnMapChanged()
+{
+    const char* mapName = STRING(gpGlobals->mapname);
+    if (!mapName || !mapName[0] || !stricmp(g_szCTFCurrentMap, mapName))
+        return;
+
+    strncpyEnsureTermination(g_szCTFCurrentMap, mapName);
+    memset(g_playerFlags, 0, sizeof(g_playerFlags));
+    g_teamCaptures[CTF_TEAM_BLACKMESA] = 0;
+    g_teamCaptures[CTF_TEAM_OPFOR] = 0;
+    g_flCTFFlagReturnTime = 30.0f;
+    g_iCTFMapScoreLimit = 0;
 }
 
 edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player)
