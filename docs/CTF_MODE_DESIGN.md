@@ -122,6 +122,8 @@ info_ctf_team_base { team "Black Mesa" }
 info_ctf_team_base { team "Opposing Force" }
 ```
 
+OP4 地图实体兼容层也已开始接入：`item_ctfflag`（读取 `goal_no=1/2`）、`info_ctfspawn`（读取 `team_no=1/2`）、`item_ctfbase`（显示地图提供的基地模型）和 `info_ctfdetect`（读取 `flagreturntime`、`map_score_max`）。OP4 风格地图中，玩家触碰仍在基地的己方旗帜即可尝试交旗；因此不强制要求额外的 `info_ctf_team_base` 区域实体。原版 OP4 的其他 goal/trigger 变体仍需逐个审计，不能据此宣称所有 OP4 CTF 地图都已兼容。
+
 这只是首轮可编译目标，不代表已经完成游戏内验证。必须先通过 Android ARM64 编译，再用至少两名真人玩家在含有上述实体的测试地图中验证拾旗、回旗、掉旗、夺旗、重生和换图。
 
 ## 实施顺序与验收标准
