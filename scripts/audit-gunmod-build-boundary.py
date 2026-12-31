@@ -210,10 +210,11 @@ def main() -> int:
         if token not in bot_ai_ctf:
             failures.append(f"CTF Bot objective behavior is missing: {token}")
 
-    for token in ("kFlagAlarmSound = \"buttons/blip1.wav\"",
-                  "PRECACHE_SOUND(kFlagAlarmSound);",
-                  "EMIT_SOUND_DYN(source, CHAN_ITEM, kFlagAlarmSound",
-                  "PlayFlagAlarm();"):
+    for token in ('"ctf/bm_flagtaken.wav"', '"ctf/soldier_flagtaken.wav"',
+                  "PRECACHE_SOUND(kBlackMesaFlagTakenSound);",
+                  "PRECACHE_SOUND(kOpposingForceFlagTakenSound);",
+                  "PlayFlagAlarm(edict(), team);", "ATTN_NONE"):
+
         if token not in ctf_entities:
             failures.append(f"CTF enemy flag pickup alarm is missing: {token}")
 
