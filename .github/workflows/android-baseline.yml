@@ -1,3 +1,4 @@
+# CTF powerup pickup and backpack behavior verification: 2027-01-01
 name: Gunmod Android ARM64 APK
 # Co-op transition vote restored to console input; compile fix 21ab4fe
 # Pushes to this workflow file also rebuild the current main branch APK.
