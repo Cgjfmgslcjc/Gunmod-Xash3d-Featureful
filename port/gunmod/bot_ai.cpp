@@ -3446,6 +3446,9 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
     return score * priorityFactor;
 }
 
+// Defined with the explicit runtime-mode policy below.
+bool IsSinglePlayerServerOwnedNpcBot(const edict_t* bot);
+
 void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
     if (!player || now < state.nextWeaponEvaluation)
         return;
@@ -3453,8 +3456,7 @@ void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
 
     // Single-player NPC companions intentionally have a one-weapon inventory.
     // Once they have collected a weapon, leave all other world weapons alone.
-    if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
-        IsServerOwnedNpcBot(state.entity)) {
+    if (IsSinglePlayerServerOwnedNpcBot(state.entity)) {
         for (int i = 0; i < MAX_WEAPONS; ++i) {
             if (player->m_rgpPlayerWeapons[i]) {
                 state.pickupTarget = nullptr;
@@ -5073,6 +5075,11 @@ bool IsServerOwnedNpcBot(const edict_t* bot) {
     return bot && !(bot->v.flags & FL_FAKECLIENT);
 }
 
+bool IsSinglePlayerServerOwnedNpcBot(const edict_t* bot) {
+    return GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
+        IsServerOwnedNpcBot(bot);
+}
+
 // Multiplayer keeps the engine's complete FakeClient command pipeline.
 // Do not emulate this path with WalkMove: weapon input, movement prediction,
 // animation and player physics depend on RunPlayerMove's normal lifecycle.
@@ -5135,6 +5142,10 @@ void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
     unsigned short buttons, unsigned char moveMsec) {
     if (!bot || !player)
         return;
+
+    const unsigned short attackMask = IN_ATTACK | IN_ATTACK2;
+    const bool attackPressed = (buttons & attackMask) != 0 &&
+        (bot->v.button & attackMask) == 0;
 
     bot->v.v_angle = viewAngles;
     bot->v.angles.x = 0.0f;
