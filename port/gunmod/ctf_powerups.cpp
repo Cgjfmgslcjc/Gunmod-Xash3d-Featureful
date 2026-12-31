@@ -396,6 +396,9 @@ LINK_ENTITY_TO_CLASS(info_ctfspawn_powerup, CGunmodCTFPowerupSpawn)
 
 void GunmodCTFPowerups_RegisterCVars()
 {
+    static bool registered = false;
+    if (registered) return;
+    registered = true;
     CVAR_REGISTER(&mp_ctf_powerup_respawn);
 }
 
