@@ -13,6 +13,8 @@
 #include "bot_chat_lines.h"
 #include "bot_chat_interaction.h"
 #include "gunmod_rules.h"
+#include "ctf_mode.h"
+#include "ctf_entities.h"
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
@@ -1313,6 +1315,16 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
     CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!botPlayer)
         return nullptr;
+
+    if (GunmodCTF_IsActive()) {
+        Vector objective = g_vecZero;
+        edict_t* flagCarrier = nullptr;
+        int role = 0;
+        if (GunmodCTF_GetBotObjective(botPlayer, objective, &flagCarrier, &role) &&
+            role == GUNMOD_CTF_BOT_HUNT_CARRIER && flagCarrier &&
+            IsValidPlayer(flagCarrier) && HasLineOfSight(bot, flagCarrier))
+            return flagCarrier;
+    }
 
     edict_t* best = nullptr;
     float bestDistance = superMode ? 1.0e30f : BOT_MAX_SIGHT * BOT_MAX_SIGHT;
@@ -5543,6 +5555,92 @@ void ThinkBot(BotState& state, float now) {
     if ((state.chatCommandMode & 32) && (bot->v.flags & FL_ONGROUND)) {
         buttons |= IN_JUMP;
         state.chatCommandMode &= ~32; // one jump pulse, not a multi-second held jump
+    }
+
+    // CTF has its own objective policy; ordinary DM/Co-op decision trees
+    // remain untouched. Explicit chat movement orders keep precedence.
+    if (movementOrder == 0 && GunmodCTF_IsActive() &&
+        !pursuingTransition && !pursuingPickup && !pursuingElevator &&
+        !pursuingNearbyLadder && !hazardAction) {
+        Vector objective = g_vecZero;
+        edict_t* priorityEnemy = nullptr;
+        int ctfRole = 0;
+        if (GunmodCTF_GetBotObjective(player, objective, &priorityEnemy, &ctfRole)) {
+            const bool carrying = ctfRole == GUNMOD_CTF_BOT_RETURN_FLAG;
+            const bool escorting = ctfRole == GUNMOD_CTF_BOT_ESCORT_CARRIER;
+            const bool objectiveCombat = state.enemy && !state.enemy->free &&
+                state.enemy->pvPrivateData && state.enemy->v.deadflag == DEAD_NO &&
+                state.enemy->v.health > 0.0f;
+            if (carrying || !objectiveCombat) {
+                Vector route = objective - bot->v.origin;
+                route.z = 0.0f;
+                const float distance = route.Length();
+                const float stopDistance = escorting ? 210.0f : 48.0f;
+                if (distance > stopDistance) {
+                    const float desiredYaw = std::atan2(route.y, route.x) * 57.29577951f;
+                    float moveYaw = desiredYaw;
+                    bool blocked = false;
+                    bool safeFloor = false;
+                    TraceForwardAndFloor(bot, desiredYaw, blocked, safeFloor);
+                    if (blocked || !safeFloor) {
+                        static const float offsets[] = {22.0f, -22.0f, 45.0f, -45.0f,
+                            70.0f, -70.0f, 100.0f, -100.0f, 135.0f, -135.0f, 180.0f};
+                        float bestScore = -1.0e30f;
+                        bool found = false;
+                        for (unsigned int oi = 0; oi < sizeof(offsets) / sizeof(offsets[0]); ++oi) {
+                            const float candidateYaw = NormalizeAngle(desiredYaw + offsets[oi]);
+                            bool candidateBlocked = false;
+                            bool candidateFloor = false;
+                            TraceForwardAndFloor(bot, candidateYaw, candidateBlocked, candidateFloor);
+                            if (candidateBlocked || !candidateFloor)
+                                continue;
+                            const float radians = candidateYaw * 0.01745329252f;
+                            const float progress = std::cos(radians) * route.x +
+                                std::sin(radians) * route.y;
+                            const float score = progress - std::fabs(offsets[oi]) * 0.55f;
+                            if (!found || score > bestScore) {
+                                found = true;
+                                bestScore = score;
+                                moveYaw = candidateYaw;
+                            }
+                        }
+                        if (!found) {
+                            forwardMove = 0.0f;
+                            sideMove = 0.0f;
+                        }
+                    }
+                    if (!blocked || safeFloor || moveYaw != desiredYaw) {
+                        const float radians = moveYaw * 0.01745329252f;
+                        bool finalBlocked = false;
+                        bool finalFloor = false;
+                        TraceForwardAndFloor(bot, moveYaw, finalBlocked, finalFloor);
+                        if (!finalBlocked && finalFloor) {
+                            const float speed = distance > 600.0f
+                                ? BOT_MOVE_SPEED * 0.92f : BOT_MOVE_SPEED * 0.76f;
+                            if (objectiveCombat && carrying) {
+                                const float relative = NormalizeAngle(moveYaw - viewAngles.y) *
+                                    0.01745329252f;
+                                forwardMove = std::cos(relative) * speed;
+                                sideMove = -std::sin(relative) * speed;
+                            } else {
+                                viewAngles.x = 0.0f;
+                                viewAngles.y = moveYaw;
+                                viewAngles.z = 0.0f;
+                                state.yaw = moveYaw;
+                                forwardMove = speed;
+                                sideMove = 0.0f;
+                            }
+                            if (blocked && (bot->v.flags & FL_ONGROUND) &&
+                                CanJumpCrouchObstacle(bot, moveYaw))
+                                buttons |= IN_JUMP | IN_DUCK;
+                        }
+                    }
+                } else if (escorting && !objectiveCombat) {
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                }
+            }
+        }
     }
 
     // Keep Co-op bots from collapsing into the same position while following
