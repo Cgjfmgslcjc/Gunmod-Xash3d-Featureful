@@ -39,6 +39,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/bot_panic_fall.cpp"
         "${_gunmod_root}/bot_chat_lines.cpp"
         "${_gunmod_root}/bot_chat_interaction.cpp"
+        "${_gunmod_root}/bot_collision.cpp"
         "${_gunmod_root}/bot_ai.cpp"
         "${_gunmod_root}/jumpkit_shared.cpp"
     )
