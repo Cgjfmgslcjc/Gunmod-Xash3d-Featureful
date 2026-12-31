@@ -382,7 +382,7 @@ for abi in $ABI_FILTERS; do
     fi
   done
 
-  for shim in \
+  # The shim must resolve the canonical server beside itself after APK extraction.\n  # Require the literal $ORIGIN RUNPATH; a missing or escaped value is a loader failure.\n  for shim in \
     "libopfor_android_${suffix}.so" \
     "libbshift_android_${suffix}.so" \
     "libspirit_android_${suffix}.so"; do
