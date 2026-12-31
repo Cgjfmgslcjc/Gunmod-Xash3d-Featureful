@@ -396,6 +396,12 @@ def main() -> int:
         if token not in native_workflow:
             failures.append(f"Native workflow is missing the mod-shim loader smoke test: {token}")
 
+    # Android must extract native libraries from the APK so Xash3D's dlopen path can reach them.
+    featureful_gradle = (ROOT / "upstream" / "halflife-featureful" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
+    for token in ("jniLibs", "useLegacyPackaging = true"):
+        if token not in featureful_gradle:
+            failures.append(f"Featureful Android APK native-library packaging contract is missing: {token}")
+
     # Pin the upstream Xash3D loader contract relied on by the tiny per-mod DSO.
     xash_root = ROOT / "upstream" / "xash3d-fwgs"
     android_loader = (xash_root / "engine" / "platform" / "android" / "lib_android.c").read_text(encoding="utf-8")
