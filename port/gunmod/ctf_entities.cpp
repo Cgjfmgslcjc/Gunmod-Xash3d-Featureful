@@ -96,12 +96,29 @@ public:
         const int team = TeamFromName(m_teamName);
         if (team != CTF_TEAM_NONE)
         {
+            // Keep one authoritative flag per team. A duplicate must not
+            // overwrite the reference used by capture and reset logic.
+            if (IsValidFlagRef(g_flags[team]) && g_flags[team].entity != this)
+            {
+                ALERT(at_error, "Gunmod CTF: duplicate flag for team '%s'; disabling entity.\\n", m_teamName);
+                pev->solid = SOLID_NOT;
+                pev->movetype = MOVETYPE_NONE;
+                pev->effects |= EF_NODRAW;
+                SetTouch(nullptr);
+                return;
+            }
             g_flags[team].entity = this;
             g_flags[team].edict = edict();
             g_flags[team].serial = edict()->serialnumber;
         }
         else
-            ALERT(at_error, "Gunmod CTF: flag requires team keyvalue (Black Mesa or Opposing Force).\n");
+        {
+            pev->solid = SOLID_NOT;
+            pev->movetype = MOVETYPE_NONE;
+            pev->effects |= EF_NODRAW;
+            SetTouch(nullptr);
+            ALERT(at_error, "Gunmod CTF: flag requires team keyvalue (Black Mesa or Opposing Force).\\n");
+        }
     }
 
     void Precache() override
