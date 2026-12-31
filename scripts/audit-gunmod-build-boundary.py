@@ -195,6 +195,13 @@ def main() -> int:
             failures.append(f"CTF GameRules selection or mode isolation is missing: {token}")
 
     ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    for token in ("kFlagAlarmSound = \"buttons/blip1.wav\"",
+                  "PRECACHE_SOUND(kFlagAlarmSound);",
+                  "EMIT_SOUND_DYN(source, CHAN_ITEM, kFlagAlarmSound",
+                  "PlayFlagAlarm();"):
+        if token not in ctf_entities:
+            failures.append(f"CTF enemy flag pickup alarm is missing: {token}")
+
     for token in (
         "duplicate flag for team",
         "g_playerFlags[index] = {};",
