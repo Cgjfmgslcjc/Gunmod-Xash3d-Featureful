@@ -2,6 +2,7 @@
 """Inject the server-only Gunmod Bot collision filter into Featureful's native callback."""
 from __future__ import annotations
 import argparse
+import re
 from pathlib import Path
 
 DECL = """#ifdef GUNMOD_EXTENSION_BUILD
