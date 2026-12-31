@@ -155,6 +155,11 @@ private:
 
 extern int g_teamplay;
 
+void GunmodCTF_RegisterCVars()
+{
+    RegisterCTFCVars();
+}
+
 void GunmodCTF_RestoreTeamList()
 {
     if (!g_bCTFTeamListSaved)
