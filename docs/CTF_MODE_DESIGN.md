@@ -190,7 +190,7 @@ CTF 模式下，Black Mesa 队员之间、Opposing Force 队员之间不发生�
 | `item_ctfportablehev` | 持有期间逐步恢复护甲，最高 100 |
 | `item_ctfregeneration` | 持有期间每 0.5 秒恢复 1 点生命，最高为玩家最大生命值 |
 | `item_ctfaccelerator` | 持有期间造成双倍伤害，包含自伤 |
-| `item_ctfbackpack` | 拾取时补充各类弹药，并持续补充当前武器弹药 |
+| `item_ctfbackpack` | 持有期间每秒补充所有弹药各 1 发，并将所有已持有及后续拾取的弹匣武器容量临时翻倍；失去背包后恢复原容量 |
 
 - 每名玩家同时只能携带一种强化道具；拾取另一种时会把旧道具抛出。
 - 原版 impulse 205 用于主动抛出当前强化道具，可用 `bind x "impulse 205"` 绑定到按键。
