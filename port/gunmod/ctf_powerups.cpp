@@ -124,7 +124,10 @@ void ClearStateForItem(edict_t* item)
         CTFPowerupPlayerState& state = g_playerPowerups[i];
         if (StateHasItem(state, item))
         {
-            CBasePlayer* player = static_cast<CBasePlayer*>(CBaseEntity::Instance(state.player));
+            CBasePlayer* player = nullptr;
+            if (state.player && !state.player->free &&
+                state.player->serialnumber == state.playerSerial)
+                player = static_cast<CBasePlayer*>(CBaseEntity::Instance(state.player));
             ClearPlayerState(player);
             return;
         }
@@ -196,6 +199,11 @@ public:
 
         Precache();
         m_homeOrigin = pev->origin;
+        if (!GunmodCTF_IsActive()) {
+            pev->solid = SOLID_NOT;
+            pev->effects |= EF_NODRAW;
+            return;
+        }
         pev->movetype = MOVETYPE_TOSS;
         pev->solid = SOLID_TRIGGER;
         UTIL_SetSize(pev, Vector(-16, -16, 0), Vector(16, 16, 48));
