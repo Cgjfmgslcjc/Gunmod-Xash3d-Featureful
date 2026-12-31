@@ -398,11 +398,13 @@ for abi in $ABI_FILTERS; do
     "libspirit_android_${suffix}.so"; do
     unzip -p "$ROOT/dist/$APK_NAME" "lib/$abi/$shim" > "$native_check_dir/$shim"
     shim_dynamic="$(readelf -d "$native_check_dir/$shim")"
-    if ! readelf --dyn-syms --wide "$native_check_dir/$shim" | grep -Fq "Gunmod_SetModIdentity"; then
-      echo "$shim does not reference the canonical mod identity setter" >&2
-      rm -rf "$native_check_dir"
-      exit 10
-    fi
+    for symbol in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 GetNewDLLFunctions Server_GetPhysicsInterface; do
+      if ! readelf --dyn-syms --wide "$native_check_dir/$shim" | awk -v sym="$symbol" '$7 != "UND" && $8 == sym { found=1 } END { exit !found }'; then
+        echo "$shim does not export its own GameDLL entry point: $symbol" >&2
+        rm -rf "$native_check_dir"
+        exit 10
+      fi
+    done
     if ! readelf -S "$native_check_dir/$shim" | grep -Fq ".init_array"; then
       echo "$shim is missing its runtime identity constructor" >&2
       rm -rf "$native_check_dir"
