@@ -271,12 +271,13 @@ public:
 
     static void ResetAll()
     {
-        for (int team = CTF_TEAM_BLACKMESA; team <= CTF_TEAM_OPFOR; ++team)
-            if (IsValidFlagRef(g_flags[team]))
-                g_flags[team].entity->ReturnHome();
+        // Clear authoritative match state before ReturnHome broadcasts it.
         memset(g_playerFlags, 0, sizeof(g_playerFlags));
         g_teamCaptures[CTF_TEAM_BLACKMESA] = 0;
         g_teamCaptures[CTF_TEAM_OPFOR] = 0;
+        for (int team = CTF_TEAM_BLACKMESA; team <= CTF_TEAM_OPFOR; ++team)
+            if (IsValidFlagRef(g_flags[team]))
+                g_flags[team].entity->ReturnHome();
     }
 
     static bool TryCapture(CBasePlayer* player, int baseTeam)
