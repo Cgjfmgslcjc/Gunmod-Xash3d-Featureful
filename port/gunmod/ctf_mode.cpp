@@ -265,6 +265,7 @@ void GunmodCTF_RegisterCVars()
 
 void GunmodCTF_RestoreTeamList()
 {
+    GunmodCTFPowerups_Reset();
     g_bCTFActiveRules = false;
     if (!g_bCTFTeamListSaved)
         return;
