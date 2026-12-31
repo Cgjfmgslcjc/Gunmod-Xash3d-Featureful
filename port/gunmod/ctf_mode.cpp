@@ -57,6 +57,23 @@ public:
         GunmodCTF_SendState(player);
     }
 
+    edict_t* GetPlayerSpawnSpot(CBasePlayer* player) override
+    {
+        edict_t* spot = GunmodCTF_FindTeamSpawn(player);
+        if (!spot)
+            return CHalfLifeTeamplay::GetPlayerSpawnSpot(player);
+
+        player->pev->origin = spot->v.origin + Vector(0, 0, 1);
+        player->pev->v_angle = g_vecZero;
+        player->pev->velocity = g_vecZero;
+        player->pev->angles = spot->v.angles;
+        player->pev->punchangle = g_vecZero;
+        player->pev->fixangle = 1;
+        if (spot->v.target)
+            FireTargets(STRING(spot->v.target), player, player);
+        return spot;
+    }
+
     void PlayerSpawn(CBasePlayer* player) override
     {
         GunmodCTF_DropPlayerFlag(player);
