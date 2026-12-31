@@ -148,6 +148,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Publish direct APK download for the SoHL compatibility branch
+        if: github.ref == 'refs/heads/feature/sohl-android-shims-launcher-guide'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sohl-android-shims-latest
+          name: Gunmod SoHL Android Compatibility Build
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: dist/gunmod-featureful-arm64-debug.apk
+          fail_on_unmatched_files: true
+
       - name: Publish direct APK download for the single-player bot branch
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/singleplayer-npc-bots'
         uses: softprops/action-gh-release@v2
