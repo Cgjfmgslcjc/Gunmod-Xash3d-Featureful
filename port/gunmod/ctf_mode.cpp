@@ -42,10 +42,10 @@ struct CTFPlayerModelChoice
 CTFPlayerModelChoice g_ctfPlayerModels[33] = {};
 
 const char* const kBlackMesaModels[] = {
-    "barney", "cleansuit", "gina", "gordon", "otis", "scientist"
+    "ctf_barney", "cl_suit", "ctf_gina", "ctf_gordon", "otis", "ctf_scientist"
 };
 const char* const kOpposingForceModels[] = {
-    "squadleader", "drillsgt", "grunt", "recruit", "adrian", "tower"
+    "beret", "drill", "grunt", "recruit", "shephard", "tower"
 };
 
 bool CTFPlayerModelExists(const char* model)
