@@ -5,7 +5,7 @@ import argparse
 
 def transform(source: str) -> str:
     declaration = 'extern CGameRules* GunmodCTF_InstallGameRules();\n'
-    anchor = 'DLL_GLOBAL CGameRules *g_pGameRules = NULL;\\n'
+    anchor = 'DLL_GLOBAL CGameRules *g_pGameRules = NULL;\n'
     if declaration not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate the global GameRules definition in gamerules.cpp")
