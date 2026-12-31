@@ -30,6 +30,15 @@ float g_flMapPowerupRespawnTime = 0.0f;
 
 cvar_t mp_ctf_powerup_respawn = {"mp_ctf_powerup_respawn", "30", FCVAR_SERVER};
 
+constexpr int kMaxBackpackWeapons = 64;
+
+struct CTFWeaponClipOverride
+{
+    edict_t* weapon = nullptr;
+    int serial = 0;
+    int originalMaxClip = 0;
+};
+
 struct CTFPowerupPlayerState
 {
     edict_t* player = nullptr;
@@ -39,6 +48,7 @@ struct CTFPowerupPlayerState
     CTFPowerupType type = CTFPowerupType::None;
     float nextEffectTime = 0.0f;
     bool hadLongJump = false;
+    CTFWeaponClipOverride clipOverrides[kMaxBackpackWeapons] = {};
 };
 
 CTFPowerupPlayerState g_playerPowerups[kMaxPowerupPlayers] = {};
@@ -108,6 +118,62 @@ bool StateHasItem(const CTFPowerupPlayerState& state, edict_t* item)
         state.itemSerial == item->serialnumber;
 }
 
+void RestoreBackpackClipSizes(CTFPowerupPlayerState& state)
+{
+    for (CTFWeaponClipOverride& saved : state.clipOverrides)
+    {
+        if (!saved.weapon || saved.weapon->free ||
+            saved.weapon->serialnumber != saved.serial)
+            continue;
+        CBaseEntity* entity = CBaseEntity::Instance(saved.weapon);
+        CBasePlayerWeapon* weapon = entity ? entity->MyWeaponPointer() : nullptr;
+        if (!weapon)
+            continue;
+        weapon->m_iMaxClip = saved.originalMaxClip;
+        weapon->m_iClientMaxClip = -1;
+    }
+    std::memset(state.clipOverrides, 0, sizeof(state.clipOverrides));
+}
+
+void ApplyBackpackClipSizes(CBasePlayer* player, CTFPowerupPlayerState& state)
+{
+    if (!player) return;
+    for (int i = 0; i < MAX_WEAPONS; ++i)
+    {
+        CBasePlayerWeapon* weapon = player->m_rgpPlayerWeapons[i];
+        if (!weapon || !weapon->edict() || weapon->m_iMaxClip <= 0)
+            continue;
+
+        CTFWeaponClipOverride* saved = nullptr;
+        for (CTFWeaponClipOverride& entry : state.clipOverrides)
+        {
+            if (entry.weapon == weapon->edict() &&
+                entry.serial == weapon->edict()->serialnumber) {
+                saved = &entry;
+                break;
+            }
+        }
+        if (saved)
+            continue;
+
+        for (CTFWeaponClipOverride& entry : state.clipOverrides)
+        {
+            if (!entry.weapon) {
+                saved = &entry;
+                break;
+            }
+        }
+        if (!saved)
+            continue;
+
+        saved->weapon = weapon->edict();
+        saved->serial = weapon->edict()->serialnumber;
+        saved->originalMaxClip = weapon->m_iMaxClip;
+        weapon->m_iMaxClip = saved->originalMaxClip * 2;
+        weapon->m_iClientMaxClip = -1;
+    }
+}
+
 void ClearPlayerState(CBasePlayer* player)
 {
     CTFPowerupPlayerState* state = FindPlayerState(player);
@@ -115,6 +181,8 @@ void ClearPlayerState(CBasePlayer* player)
 
     if (state->type == CTFPowerupType::LongJump && player)
         player->m_fLongJump = state->hadLongJump;
+    if (state->type == CTFPowerupType::Backpack)
+        RestoreBackpackClipSizes(*state);
     *state = {};
 }
 
@@ -477,6 +545,7 @@ void GunmodCTFPowerups_RunFrame()
             break;
         }
         case CTFPowerupType::Backpack:
+            ApplyBackpackClipSizes(player, *state);
             GiveBackpackAmmo(player);
             state->nextEffectTime = gpGlobals->time + 1.0f;
             break;
