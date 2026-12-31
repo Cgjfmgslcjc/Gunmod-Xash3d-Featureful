@@ -136,6 +136,7 @@ public:
         // retain a CTF flag.
         if (!teamName || !teamName[0])
         {
+            GunmodCTFPowerups_DropPlayer(player, false);
             GunmodCTF_DropPlayerFlag(player);
             CHalfLifeTeamplay::ChangePlayerTeam(player, teamName, kill, gib);
             return;
@@ -147,6 +148,7 @@ public:
             return;
 
         // A player changing sides must not carry the previous team's flag.
+        GunmodCTFPowerups_DropPlayer(player, false);
         GunmodCTF_DropPlayerFlag(player);
         CHalfLifeTeamplay::ChangePlayerTeam(player, teamName, kill, gib);
         SetCTFPlayerModel(player, true);
