@@ -10,3 +10,14 @@ void GunmodCTF_OnMapChanged();
 edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player);
 int GunmodCTF_GetCaptures(int team);
 int GunmodCTF_GetMapScoreLimit();
+
+enum GunmodCTFBotRole
+{
+    GUNMOD_CTF_BOT_RETURN_FLAG = 1,
+    GUNMOD_CTF_BOT_HUNT_CARRIER = 2,
+    GUNMOD_CTF_BOT_ESCORT_CARRIER = 3,
+    GUNMOD_CTF_BOT_ATTACK_FLAG = 4,
+    GUNMOD_CTF_BOT_RECOVER_FLAG = 5
+};
+bool GunmodCTF_GetBotObjective(CBasePlayer* player, Vector& target,
+    edict_t** priorityEnemy, int* role);
