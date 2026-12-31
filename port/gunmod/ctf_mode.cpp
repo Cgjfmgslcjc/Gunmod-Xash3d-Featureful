@@ -48,7 +48,6 @@ public:
 
         const int team = counts[0] <= counts[1] ? 0 : 1;
         strncpyEnsureTermination(player->m_szTeamName, kCTFTeams[team]);
-        ChangePlayerTeam(player, player->m_szTeamName, false, false);
         return player->m_szTeamName;
     }
 
@@ -85,8 +84,11 @@ public:
     }
 };
 
+extern int g_teamplay;
+
 CGameRules* GunmodCTF_InstallGameRules()
 {
+    g_teamplay = 1;
     GunmodCTF_ResetFlags();
     CVAR_SET_STRING("teamlist", "Black Mesa;Opposing Force");
     return new CGunmodCTFGameRules();
