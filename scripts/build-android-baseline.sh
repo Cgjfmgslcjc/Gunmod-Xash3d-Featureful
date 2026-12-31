@@ -391,8 +391,8 @@ for abi in $ABI_FILTERS; do
       rm -rf "$native_check_dir"
       exit 7
     fi
-    if ! grep -Fq '$ORIGIN' <<<"$shim_dynamic"; then
-      echo "$shim is missing its $ORIGIN dependency search path" >&2
+    if ! grep -Eq 'Library (runpath|rpath): \\[\\$ORIGIN\\]' <<<"$shim_dynamic"; then
+      echo "$shim is missing the exact RPATH/RUNPATH [$ORIGIN] entry" >&2
       rm -rf "$native_check_dir"
       exit 8
     fi
