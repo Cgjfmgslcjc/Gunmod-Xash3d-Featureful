@@ -369,7 +369,7 @@ def main() -> int:
         if token not in ctf_entities:
             failures.append(f"OP4-compatible CTF entity/state implementation is missing: {token}")
     for token in (
-        'CVAR_GET_FLOAT("mp_ctf")',
+        'gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf")',
         "GunmodCTF_InstallGameRules()",
         "GunmodCTF_RestoreTeamList()",
     ):
