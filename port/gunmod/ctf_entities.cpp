@@ -140,7 +140,6 @@ public:
         PRECACHE_MODEL(model && model[0] ? model : kFlagModel);
         PRECACHE_SOUND(kBlackMesaFlagTakenSound);
         PRECACHE_SOUND(kOpposingForceFlagTakenSound);
-        PRECACHE_SOUND(kFlagAlarmSound);
     }
 
     void KeyValue(KeyValueData* data) override
