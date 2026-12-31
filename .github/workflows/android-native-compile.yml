@@ -147,8 +147,12 @@ jobs:
           done
 
           # Exactly one client library is shipped. Never create client aliases.
-          suffix="${ABI#*-}"
-          case "$ABI" in arm64-v8a) suffix="arm64" ;; esac
+          case "$ABI" in
+            arm64-v8a) suffix="arm64" ;;
+            armeabi-v7a) suffix="arm" ;;
+            x86) suffix="x86" ;;
+            x86_64) suffix="x86_64" ;;
+          esac
           SERVER="$OUT/libhl_android_${suffix}.so"
           CLIENT="$OUT/libclient_android_${suffix}.so"
           [[ -s "$SERVER" && -s "$CLIENT" ]] || {
