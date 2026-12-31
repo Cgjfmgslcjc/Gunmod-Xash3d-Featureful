@@ -392,7 +392,8 @@ for abi in $ABI_FILTERS; do
       exit 7
     fi
     if ! grep -Eq 'Library (runpath|rpath): \[\$ORIGIN\]' <<<"$shim_dynamic"; then
-      echo "$shim is missing the exact RPATH/RUNPATH [$ORIGIN] entry" >&2
+      echo "$shim is missing the exact RPATH/RUNPATH [\$ORIGIN] entry" >&2
+      printf '%s\n' "$shim_dynamic" >&2
       rm -rf "$native_check_dir"
       exit 8
     fi
