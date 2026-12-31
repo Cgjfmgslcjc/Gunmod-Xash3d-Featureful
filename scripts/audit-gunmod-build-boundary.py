@@ -207,6 +207,15 @@ def main() -> int:
             failures.append(f"CTF flag state safety/capture rule is missing: {token}")
 
     ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    for token in ("g_bCTFActiveRules = true;", "g_bCTFActiveRules = false;",
+                  "bool GunmodCTF_ShouldIgnoreTeammateCollision(",
+                  "firstIsCTFTeam && secondIsCTFTeam && !stricmp(firstTeam, secondTeam)"):
+        if token not in ctf_mode:
+            failures.append(f"CTF teammate collision policy is incomplete: {token}")
+    bot_collision = (GUNMOD / "bot_collision.cpp").read_text(encoding="utf-8")
+    if "GunmodCTF_ShouldIgnoreTeammateCollision(touched, other)" not in bot_collision:
+        failures.append("CTF teammate model collision is not filtered by the native collision adapter")
+
     if "GunmodCTF_DropPlayerFlag(player);" not in ctf_mode:
         failures.append("CTF team changes must drop the carried flag before changing sides")
     if "if (!requestedTeam)" not in ctf_mode:
