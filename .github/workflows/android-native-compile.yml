@@ -189,7 +189,7 @@ jobs:
             shim="$OUT/lib${mod}_android_${suffix}.so"
             "$CLANG" --target="$target" -I"$GITHUB_WORKSPACE/port/gunmod" \
               -DGUNMOD_SHIM_MOD_ID="$mod_id" \
-              -DGUNMOD_SERVER_LIBRARY_NAME=\\"$(basename "$SERVER")\\" -fPIC -shared \
+              -DGUNMOD_SERVER_LIBRARY_NAME=\"$(basename "$SERVER")\" -fPIC -shared \
               "$GITHUB_WORKSPACE/port/gunmod/mod_library_shim.c" \
               -Wl,--no-as-needed "$SERVER" -ldl \
               -Wl,-rpath,'$ORIGIN' \
