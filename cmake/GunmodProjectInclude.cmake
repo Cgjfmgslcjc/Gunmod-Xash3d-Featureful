@@ -105,14 +105,19 @@ function(_gunmod_attach_extension_targets)
             target_compile_definitions(${_shim_target} PRIVATE
                 GUNMOD_SHIM_MOD_ID=${_gunmod_mod_identity})
             target_link_libraries(${_shim_target} PRIVATE server)
+            # Keep the dollar sign escaped through CMake's generated shell
+            # command. The Android linker must emit a literal DT_RUNPATH of
+            # [$ORIGIN], not expand an empty shell variable and silently omit it.
             target_link_options(${_shim_target} PRIVATE
                 "-Wl,--no-as-needed"
-                "SHELL:-Wl,-rpath,'$ORIGIN'"
+                "-Wl,-rpath,\\$ORIGIN"
             )
             set_target_properties(${_shim_target} PROPERTIES
                 OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"
                 BUILD_RPATH "$ORIGIN"
                 INSTALL_RPATH "$ORIGIN"
+                BUILD_WITH_INSTALL_RPATH TRUE
+                SKIP_BUILD_RPATH FALSE
             )
         endforeach()
     endif()
