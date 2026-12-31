@@ -1,0 +1,332 @@
+#include "extdll.h"
+#include "util.h"
+#include "cbase.h"
+#include "player.h"
+#include "gamerules.h"
+#include "ctf_entities.h"
+
+#include <cstring>
+
+namespace
+{
+enum CTFTeam { CTF_TEAM_NONE = 0, CTF_TEAM_BLACKMESA = 1, CTF_TEAM_OPFOR = 2 };
+enum CTFFlagState { CTF_FLAG_HOME = 0, CTF_FLAG_CARRIED = 1, CTF_FLAG_DROPPED = 2 };
+
+constexpr float kFlagReturnTime = 30.0f;
+constexpr const char* kFlagModel = "models/w_longjump.mdl";
+
+class CGunmodCTFFlag;
+class CGunmodCTFBase;
+
+struct FlagReference
+{
+    CGunmodCTFFlag* entity;
+    edict_t* edict;
+    int serial;
+};
+
+FlagReference g_flags[3] = {};
+FlagReference g_playerFlags[33] = {};
+int g_teamCaptures[3] = {0, 0, 0};
+
+int TeamFromName(const char* name)
+{
+    if (!name || !name[0]) return CTF_TEAM_NONE;
+    if (!stricmp(name, "Black Mesa") || !stricmp(name, "blackmesa") || !stricmp(name, "1"))
+        return CTF_TEAM_BLACKMESA;
+    if (!stricmp(name, "Opposing Force") || !stricmp(name, "opfor") || !stricmp(name, "2"))
+        return CTF_TEAM_OPFOR;
+    return CTF_TEAM_NONE;
+}
+
+bool IsValidFlagRef(const FlagReference& ref)
+{
+    return ref.entity && ref.edict && !ref.edict->free && ref.edict->serialnumber == ref.serial;
+}
+
+int PlayerIndex(CBasePlayer* player)
+{
+    if (!player || !player->edict()) return 0;
+    const int index = ENTINDEX(player->edict());
+    return index > 0 && index < static_cast<int>(ARRAYSIZE(g_playerFlags)) ? index : 0;
+}
+
+void ClearPlayerFlag(CBasePlayer* player)
+{
+    const int index = PlayerIndex(player);
+    if (index)
+        g_playerFlags[index] = {};
+}
+
+void NotifyAll(const char* text)
+{
+    if (!text || !text[0]) return;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (player && player->pev)
+            UTIL_SayText(text, player);
+    }
+}
+
+class CGunmodCTFFlag : public CBaseEntity
+{
+public:
+    void Spawn() override
+    {
+        Precache();
+        pev->movetype = MOVETYPE_TOSS;
+        pev->solid = SOLID_TRIGGER;
+        pev->sequence = 0;
+        pev->team = MAKE_STRING(m_teamName);
+        SET_MODEL(ENT(pev), kFlagModel);
+        UTIL_SetSize(pev, Vector(-16, -16, 0), Vector(16, 16, 32));
+        m_homeOrigin = pev->origin;
+        m_homeAngles = pev->angles;
+        m_state = CTF_FLAG_HOME;
+        SetTouch(&CGunmodCTFFlag::FlagTouch);
+        SetThink(nullptr);
+        const int team = TeamFromName(m_teamName);
+        if (team != CTF_TEAM_NONE)
+        {
+            g_flags[team].entity = this;
+            g_flags[team].edict = edict();
+            g_flags[team].serial = edict()->serialnumber;
+        }
+        else
+            ALERT(at_error, "Gunmod CTF: flag requires team keyvalue (Black Mesa or Opposing Force).\n");
+    }
+
+    void Precache() override { PRECACHE_MODEL(kFlagModel); }
+
+    void KeyValue(KeyValueData* data) override
+    {
+        if (!stricmp(data->szKeyName, "team"))
+        {
+            strncpyEnsureTermination(m_teamName, data->szValue);
+            data->fHandled = TRUE;
+            return;
+        }
+        CBaseEntity::KeyValue(data);
+    }
+
+    void FlagTouch(CBaseEntity* other)
+    {
+        if (!other || !other->IsPlayer() || m_state == CTF_FLAG_CARRIED)
+            return;
+        CBasePlayer* player = static_cast<CBasePlayer*>(other);
+        if (!player->IsAlive() || !player->pev)
+            return;
+
+        const int team = TeamFromName(player->m_szTeamName);
+        const int flagTeam = TeamFromName(m_teamName);
+        if (team == CTF_TEAM_NONE || flagTeam == CTF_TEAM_NONE || team == flagTeam)
+            return;
+
+        const int index = PlayerIndex(player);
+        if (!index || g_playerFlags[index].entity)
+            return;
+
+        m_state = CTF_FLAG_CARRIED;
+        m_carrier = player->edict();
+        m_carrierSerial = player->edict()->serialnumber;
+        g_playerFlags[index] = {this, edict(), edict()->serialnumber};
+        pev->solid = SOLID_NOT;
+        pev->movetype = MOVETYPE_FOLLOW;
+        pev->aiment = player->edict();
+        pev->velocity = g_vecZero;
+        pev->nextthink = -1;
+        char message[128];
+        snprintf(message, sizeof(message), "%s has taken the %s flag!\n",
+            STRING(player->pev->netname), m_teamName);
+        NotifyAll(message);
+        GunmodCTF_BroadcastState();
+    }
+
+    void Drop(CBasePlayer* player)
+    {
+        if (m_state != CTF_FLAG_CARRIED || !player || m_carrier != player->edict() ||
+            m_carrierSerial != player->edict()->serialnumber)
+            return;
+        ClearPlayerFlag(player);
+        m_carrier = nullptr;
+        m_carrierSerial = 0;
+        pev->aiment = nullptr;
+        pev->movetype = MOVETYPE_TOSS;
+        pev->solid = SOLID_TRIGGER;
+        UTIL_SetOrigin(pev, player->pev->origin + Vector(0, 0, 24));
+        pev->velocity = player->pev->velocity;
+        m_state = CTF_FLAG_DROPPED;
+        SetThink(&CGunmodCTFFlag::ReturnThink);
+        pev->nextthink = gpGlobals->time + kFlagReturnTime;
+        NotifyAll("A CTF flag has been dropped!\n");
+        GunmodCTF_BroadcastState();
+    }
+
+    void ReturnHome()
+    {
+        if (m_carrier && !m_carrier->free &&
+            m_carrier->serialnumber == m_carrierSerial)
+        {
+            CBasePlayer* carrier = static_cast<CBasePlayer*>(CBaseEntity::Instance(m_carrier));
+            if (carrier) ClearPlayerFlag(carrier);
+        }
+        m_carrier = nullptr;
+        m_carrierSerial = 0;
+        pev->aiment = nullptr;
+        pev->movetype = MOVETYPE_TOSS;
+        pev->solid = SOLID_TRIGGER;
+        UTIL_SetOrigin(pev, m_homeOrigin);
+        pev->angles = m_homeAngles;
+        pev->velocity = g_vecZero;
+        pev->avelocity = g_vecZero;
+        m_state = CTF_FLAG_HOME;
+        SetThink(nullptr);
+        pev->nextthink = 0;
+        GunmodCTF_BroadcastState();
+    }
+
+    void ReturnThink()
+    {
+        ReturnHome();
+        NotifyAll("A dropped CTF flag has returned to base.\n");
+    }
+
+    bool IsHome() const { return m_state == CTF_FLAG_HOME; }
+    int Team() const { return TeamFromName(m_teamName); }
+    bool IsCarriedBy(CBasePlayer* player) const
+    {
+        return m_state == CTF_FLAG_CARRIED && player && m_carrier == player->edict() &&
+            m_carrierSerial == player->edict()->serialnumber;
+    }
+
+    static void DropForPlayer(CBasePlayer* player)
+    {
+        const int index = PlayerIndex(player);
+        if (!index) return;
+        FlagReference& ref = g_playerFlags[index];
+        if (!IsValidFlagRef(ref))
+        {
+            ref = {};
+            return;
+        }
+        ref.entity->Drop(player);
+    }
+
+    static void ResetAll()
+    {
+        for (int team = CTF_TEAM_BLACKMESA; team <= CTF_TEAM_OPFOR; ++team)
+            if (IsValidFlagRef(g_flags[team]))
+                g_flags[team].entity->ReturnHome();
+        memset(g_playerFlags, 0, sizeof(g_playerFlags));
+        g_teamCaptures[CTF_TEAM_BLACKMESA] = 0;
+        g_teamCaptures[CTF_TEAM_OPFOR] = 0;
+    }
+
+    static bool TryCapture(CBasePlayer* player, int baseTeam)
+    {
+        const int index = PlayerIndex(player);
+        if (!index || baseTeam == CTF_TEAM_NONE || !g_playerFlags[index].entity)
+            return false;
+        FlagReference& carried = g_playerFlags[index];
+        if (!IsValidFlagRef(carried) || carried.entity->Team() == baseTeam)
+            return false;
+
+        const int ownFlagTeam = baseTeam;
+        if (!IsValidFlagRef(g_flags[ownFlagTeam]) || !g_flags[ownFlagTeam].entity->IsHome())
+            return false;
+
+        carried.entity->ReturnHome();
+        g_playerFlags[index] = {};
+        ++g_teamCaptures[baseTeam];
+        player->pev->frags += 10.0f;
+        char message[128];
+        snprintf(message, sizeof(message), "%s captured the flag for %s!\n",
+            STRING(player->pev->netname), baseTeam == CTF_TEAM_BLACKMESA ? "Black Mesa" : "Opposing Force");
+        NotifyAll(message);
+        GunmodCTF_BroadcastState();
+        return true;
+    }
+
+private:
+    char m_teamName[32] = {};
+    Vector m_homeOrigin;
+    Vector m_homeAngles;
+    int m_state = CTF_FLAG_HOME;
+    edict_t* m_carrier = nullptr;
+    int m_carrierSerial = 0;
+};
+
+class CGunmodCTFBase : public CBaseEntity
+{
+public:
+    void Spawn() override
+    {
+        pev->solid = SOLID_TRIGGER;
+        pev->movetype = MOVETYPE_NONE;
+        pev->team = MAKE_STRING(m_teamName);
+        UTIL_SetSize(pev, Vector(-48, -48, -8), Vector(48, 48, 64));
+        SetTouch(&CGunmodCTFBase::BaseTouch);
+    }
+
+    void KeyValue(KeyValueData* data) override
+    {
+        if (!stricmp(data->szKeyName, "team"))
+        {
+            strncpyEnsureTermination(m_teamName, data->szValue);
+            data->fHandled = TRUE;
+            return;
+        }
+        CBaseEntity::KeyValue(data);
+    }
+
+    void BaseTouch(CBaseEntity* other)
+    {
+        if (!other || !other->IsPlayer())
+            return;
+        CBasePlayer* player = static_cast<CBasePlayer*>(other);
+        const int team = TeamFromName(player->m_szTeamName);
+        const int baseTeam = TeamFromName(m_teamName);
+        if (team == baseTeam && player->IsAlive())
+            CGunmodCTFFlag::TryCapture(player, baseTeam);
+    }
+
+private:
+    char m_teamName[32] = {};
+};
+
+LINK_ENTITY_TO_CLASS(item_gunmod_ctf_flag, CGunmodCTFFlag)
+LINK_ENTITY_TO_CLASS(info_ctf_team_base, CGunmodCTFBase)
+}
+
+void GunmodCTF_DropPlayerFlag(CBasePlayer* player)
+{
+    CGunmodCTFFlag::DropForPlayer(player);
+}
+
+void GunmodCTF_ResetFlags()
+{
+    CGunmodCTFFlag::ResetAll();
+}
+
+void GunmodCTF_SendState(CBasePlayer* player)
+{
+    if (!player || !player->pev) return;
+    char text[128];
+    snprintf(text, sizeof(text), "CTF | Black Mesa: %d | Opposing Force: %d\n",
+        g_teamCaptures[CTF_TEAM_BLACKMESA], g_teamCaptures[CTF_TEAM_OPFOR]);
+    UTIL_SayText(text, player);
+}
+
+void GunmodCTF_RunFrame()
+{
+    // Flag return timers are owned by each flag entity's Think callback.
+}
+
+void GunmodCTF_BroadcastState()
+{
+    char text[128];
+    snprintf(text, sizeof(text), "CTF | Black Mesa: %d | Opposing Force: %d\n",
+        g_teamCaptures[CTF_TEAM_BLACKMESA], g_teamCaptures[CTF_TEAM_OPFOR]);
+    NotifyAll(text);
+}
