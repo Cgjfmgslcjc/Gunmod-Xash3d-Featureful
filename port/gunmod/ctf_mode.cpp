@@ -11,6 +11,11 @@
 
 namespace
 {
+cvar_t mp_ctf_scorelimit = {"mp_ctf_scorelimit", "5", FCVAR_SERVER};
+}
+
+namespace
+{
 const char* const kCTFTeams[2] = {"Black Mesa", "Opposing Force"};
 }
 
@@ -28,6 +33,30 @@ public:
     bool IsCoOp() override { return false; }
     bool IsTeamplay() override { return true; }
     const char* GetGameDescription() override { return "Gunmod CTF"; }
+
+    void ChangePlayerTeam(CBasePlayer* player, const char* teamName, bool kill, bool gib) override
+    {
+        if (!player || !teamName)
+            return;
+        CHalfLifeTeamplay::ChangePlayerTeam(player, teamName, kill, gib);
+        const char* model = !stricmp(teamName, kCTFTeams[0]) ? "gordon" : "hgrunt";
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", model);
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", teamName);
+    }
+
+    void ClientUserInfoChanged(CBasePlayer* player, char* info) override
+    {
+        if (!player || !info)
+            return;
+        const char* model = !stricmp(player->m_szTeamName, kCTFTeams[0]) ? "gordon" : "hgrunt";
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", model);
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", player->m_szTeamName);
+        player->SetPrefsFromUserinfo(info);
+    }
 
     const char* SetDefaultPlayerTeam(CBasePlayer* player) override
     {
@@ -98,7 +127,17 @@ public:
     {
         CHalfLifeTeamplay::Think();
         GunmodCTF_RunFrame();
+        const int scoreLimit = static_cast<int>(mp_ctf_scorelimit.value);
+        if (!m_bCTFEndTriggered && scoreLimit > 0 &&
+            (GunmodCTF_GetCaptures(1) >= scoreLimit || GunmodCTF_GetCaptures(2) >= scoreLimit))
+        {
+            m_bCTFEndTriggered = true;
+            GoToIntermission();
+        }
     }
+
+private:
+    bool m_bCTFEndTriggered = false;
 };
 
 extern int g_teamplay;
@@ -107,6 +146,7 @@ CGameRules* GunmodCTF_InstallGameRules()
 {
     g_teamplay = 1;
     GunmodCTF_ResetFlags();
+    CVAR_REGISTER(&mp_ctf_scorelimit);
     CVAR_SET_STRING("teamlist", "Black Mesa;Opposing Force");
     return new CGunmodCTFGameRules();
 }
