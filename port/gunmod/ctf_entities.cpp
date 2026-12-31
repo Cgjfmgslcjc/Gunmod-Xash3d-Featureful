@@ -476,13 +476,17 @@ edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player)
     const char* team = player->m_szTeamName;
     edict_t* matches[64] = {};
     int count = 0;
-    edict_t* spot = FIND_ENTITY_BY_CLASSNAME(nullptr, "info_ctf_team_spawn");
-    while (!FNullEnt(spot))
+    const char* spawnClasses[] = {"info_ctf_team_spawn", "info_ctfspawn"};
+    for (const char* spawnClass : spawnClasses)
     {
-        const char* spawnTeam = STRING(spot->v.team);
-        if (spawnTeam && !stricmp(spawnTeam, team) && count < static_cast<int>(ARRAYSIZE(matches)))
-            matches[count++] = spot;
-        spot = FIND_ENTITY_BY_CLASSNAME(spot, "info_ctf_team_spawn");
+        edict_t* spot = FIND_ENTITY_BY_CLASSNAME(nullptr, spawnClass);
+        while (!FNullEnt(spot))
+        {
+            const char* spawnTeam = STRING(spot->v.team);
+            if (spawnTeam && !stricmp(spawnTeam, team) && count < static_cast<int>(ARRAYSIZE(matches)))
+                matches[count++] = spot;
+            spot = FIND_ENTITY_BY_CLASSNAME(spot, spawnClass);
+        }
     }
     if (count <= 0)
         return nullptr;
