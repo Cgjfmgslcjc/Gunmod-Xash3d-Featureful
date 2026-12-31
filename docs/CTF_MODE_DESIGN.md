@@ -173,3 +173,8 @@ OP4 地图实体兼容层也已开始接入：`item_ctfflag`（读取 `goal_no=1
 ## 当前结论
 
 先实现服务器权威的双队经典 CTF 核心，不先追求完整 OP4/AG66 功能量。OP4 提供机制行为参考，AG66 提供竞技信息呈现参考；Gunmod 自己实现规则、实体、状态机和兼容层。所有代码保持在独立 CTF 模块，且不触碰其他游戏模式。
+
+
+## CTF 队友碰撞规则
+
+CTF 模式下，Black Mesa 队员之间、Opposing Force 队员之间不发生玩家模型实体碰撞，队友可以直接穿过彼此；敌对队伍之间仍保留正常碰撞，玩家与地图、怪物及普通物理实体的碰撞也不改变。该规则通过 Featureful 现有的服务器端 `ShouldCollide` 适配点按当前 CTF GameRules 状态过滤，不修改玩家实体的全局 `solid` / hull，因此不会把该行为泄漏到 Deathmatch、Co-op 或单人模式。真人玩家和 FakeClient 机器人使用同一判定。
