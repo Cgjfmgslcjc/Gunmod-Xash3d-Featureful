@@ -492,10 +492,15 @@ void GunmodCTFPowerups_Reset()
     for (int i = 1; i < kMaxPowerupPlayers; ++i)
     {
         CTFPowerupPlayerState& state = g_playerPowerups[i];
-        if (state.type == CTFPowerupType::LongJump && state.player &&
-            !state.player->free && state.player->serialnumber == state.playerSerial) {
+        if (state.player && !state.player->free &&
+            state.player->serialnumber == state.playerSerial) {
             CBasePlayer* player = static_cast<CBasePlayer*>(CBaseEntity::Instance(state.player));
-            if (player) player->m_fLongJump = state.hadLongJump;
+            if (player) {
+                if (state.type == CTFPowerupType::LongJump)
+                    player->m_fLongJump = state.hadLongJump;
+                if (state.type == CTFPowerupType::Backpack)
+                    RestoreBackpackClipSizes(state);
+            }
         }
         state = {};
     }
