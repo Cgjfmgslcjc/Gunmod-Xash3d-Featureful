@@ -137,6 +137,7 @@ public:
 
     void Think() override
     {
+        GunmodCTF_OnMapChanged();
         CHalfLifeTeamplay::Think();
         GunmodCTF_RunFrame();
         const int mapScoreLimit = GunmodCTF_GetMapScoreLimit();
