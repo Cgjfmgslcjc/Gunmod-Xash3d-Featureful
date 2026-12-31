@@ -59,16 +59,17 @@ def transform_player(source: str) -> str:
     if take_start < 0:
         raise SystemExit("player.cpp: CBasePlayer::TakeDamage signature not found")
     take_body = source.find("{", take_start)
-    damage_anchor = "float flDamage = damageInfo.damage;"
-    damage_pos = source.find(damage_anchor, take_body)
-    if take_body < 0 or damage_pos < 0:
-        raise SystemExit("player.cpp: local flDamage anchor not found")
-    damage_hook = """
+    if "GunmodCTFPowerups_ScaleDamage(pevAttacker, flDamage)" not in source:
+        damage_anchor = "float flDamage = damageInfo.damage;"
+        damage_pos = source.find(damage_anchor, take_body)
+        if take_body < 0 or damage_pos < 0:
+            raise SystemExit("player.cpp: local flDamage anchor not found")
+        damage_hook = """
 #ifdef GUNMOD_EXTENSION_BUILD
     flDamage = GunmodCTFPowerups_ScaleDamage(pevAttacker, flDamage);
 #endif
 """
-    source = source[:damage_pos + len(damage_anchor)] + damage_hook + source[damage_pos + len(damage_anchor):]
+        source = source[:damage_pos + len(damage_anchor)] + damage_hook + source[damage_pos + len(damage_anchor):]
 
     if "GunmodCTFPowerups_DropPlayer(this, true)" not in source:
         impulse_signature = "void CBasePlayer::ImpulseCommands()"
