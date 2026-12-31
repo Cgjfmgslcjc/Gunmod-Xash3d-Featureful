@@ -146,6 +146,18 @@ jobs:
             sha256sum "$OUT/$name"
           done
 
+      - name: Install ELF alias tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y patchelf
+
+      - name: Create full per-mod GameDLL and client aliases
+        shell: bash
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          python3 scripts/package-android-mod-gamedll-aliases.py --dir "$GITHUB_WORKSPACE/dist/native/$ABI" --arch "$ABI"
+
       - name: Upload native libraries
         uses: actions/upload-artifact@v4
         with:
