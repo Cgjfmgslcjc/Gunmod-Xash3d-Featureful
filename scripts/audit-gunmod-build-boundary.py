@@ -264,6 +264,27 @@ def main() -> int:
     elif "ClientPutInServer" in bot_ai[npc_start:multiplayer_start]:
         failures.append("Single-player NPC creation path must not enter ClientPutInServer")
 
+    # Per-mod shims must be real CMake targets so Android Gradle packages
+    # them into the installed APK, not just into the separate CI artifact.
+    for token in (
+        'add_library(${_shim_target} SHARED "${_gunmod_root}/mod_library_shim.c")',
+        "target_link_libraries(${_shim_target} PRIVATE server)",
+        'OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"',
+        'BUILD_RPATH "$ORIGIN"',
+        'INSTALL_RPATH "$ORIGIN"',
+    ):
+        if token not in text:
+            failures.append(f"Android APK server-shim target integration is missing: {token}")
+    apk_builder = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
+    for token in (
+        'libopfor_android_${suffix}.so',
+        'libbshift_android_${suffix}.so',
+        'libspirit_android_${suffix}.so',
+        'grep -Fxq "lib/$abi/$library"',
+    ):
+        if token not in apk_builder:
+            failures.append(f"APK packaging verification is missing: {token}")
+
     # Enforce the one-client/one-GameDLL/three-tiny-server-shim packaging contract.
     shim_source = GUNMOD / "mod_library_shim.c"
     if not shim_source.is_file() or "GunmodModLibraryShimAnchor" not in shim_source.read_text(encoding="utf-8"):
