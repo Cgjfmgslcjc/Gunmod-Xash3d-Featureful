@@ -151,6 +151,46 @@ static void GM_LightStyle()
     LIGHT_STYLE(style, CMD_ARGV(2));
 }
 
+static void GM_CTF()
+{
+    if (CMD_ARGC() != 2)
+    {
+        ALERT(at_console, "Usage: ctf <0|1>\n");
+        ALERT(at_console, "ctf 1: enable CTF and restart the current map.\n");
+        ALERT(at_console, "ctf 0: disable CTF and restart the current map.\n");
+        return;
+    }
+
+    const int enabled = atoi(CMD_ARGV(1));
+    if (enabled != 0 && enabled != 1)
+    {
+        ALERT(at_console, "Usage: ctf <0|1>\n");
+        return;
+    }
+
+    CVAR_SET_STRING("mp_ctf", enabled ? "1" : "0");
+    if (enabled)
+    {
+        // CTF is a team-based deathmatch mode, never a Co-op or story override.
+        CVAR_SET_STRING("deathmatch", "1");
+        CVAR_SET_STRING("coop", "0");
+    }
+
+    const char* mapName = gpGlobals ? STRING(gpGlobals->mapname) : nullptr;
+    if (!mapName || !mapName[0])
+    {
+        ALERT(at_console, "Gunmod CTF: mode flag updated; load a map to apply it.\n");
+        return;
+    }
+
+    char command[128];
+    std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);
+    ALERT(at_console, "Gunmod CTF: %s; reloading map %s.\n",
+        enabled ? "enabled" : "disabled", mapName);
+    SERVER_COMMAND(command);
+    SERVER_EXECUTE();
+}
+
 enum
 {
     GM_GC_COMMON = 1 << 0,
@@ -367,6 +407,7 @@ void GunmodRules_RegisterCVars()
     g_engfuncs.pfnAddServerCommand("mp_allow_weapon", GM_AllowWeapon);
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
     g_engfuncs.pfnAddServerCommand("mp_lightstyle", GM_LightStyle);
+    g_engfuncs.pfnAddServerCommand("ctf", GM_CTF);
     g_engfuncs.pfnAddServerCommand("ent_rungc", GM_RunGarbageCollector_f);
 }
 
