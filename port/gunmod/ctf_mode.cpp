@@ -6,6 +6,7 @@
 #include "teamplay_gamerules.h"
 #include "ctf_mode.h"
 #include "ctf_entities.h"
+#include "ctf_powerups.h"
 
 #include <cstring>
 #include <cstdio>
@@ -225,8 +226,10 @@ public:
     void ClientDisconnected(edict_t* client) override
     {
         CBasePlayer* player = static_cast<CBasePlayer*>(CBaseEntity::Instance(client));
-        if (player)
+        if (player) {
+            GunmodCTFPowerups_DropPlayer(player, false);
             GunmodCTF_DropPlayerFlag(player);
+        }
         CHalfLifeTeamplay::ClientDisconnected(client);
     }
 
@@ -235,6 +238,7 @@ public:
         GunmodCTF_OnMapChanged();
         CHalfLifeTeamplay::Think();
         GunmodCTF_RunFrame();
+        GunmodCTFPowerups_RunFrame();
         const int mapScoreLimit = GunmodCTF_GetMapScoreLimit();
         const int scoreLimit = mapScoreLimit > 0 ? mapScoreLimit : static_cast<int>(mp_ctf_scorelimit.value);
         if (!m_bCTFEndTriggered && scoreLimit > 0 &&
@@ -254,6 +258,7 @@ extern int g_teamplay;
 void GunmodCTF_RegisterCVars()
 {
     RegisterCTFCVars();
+    GunmodCTFPowerups_RegisterCVars();
 }
 
 void GunmodCTF_RestoreTeamList()
@@ -271,6 +276,7 @@ void GunmodCTF_RestoreTeamList()
 CGameRules* GunmodCTF_InstallGameRules()
 {
     g_bCTFActiveRules = true;
+    GunmodCTFPowerups_Reset();
     GunmodCTF_ResetFlags();
     RegisterCTFCVars();
     if (!g_bCTFTeamListSaved)
