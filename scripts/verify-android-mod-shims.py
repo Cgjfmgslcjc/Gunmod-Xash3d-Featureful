@@ -63,6 +63,21 @@ def main() -> int:
     if not ({"GetEntityAPI", "GetEntityAPI2"} & server_exports):
         raise SystemExit(f"{server_name} exports neither GetEntityAPI nor GetEntityAPI2")
 
+    # Verify representative stock and Gunmod classname entry points are in
+    # the implementation library, not copied into the marker libraries.
+    required_entities = {
+        "worldspawn", "player", "weapon_gravgun", "weapon_ar2",
+        "weapon_pistol3", "weapon_smg3", "weapon_rifle3",
+        "weapon_shotgun3", "weapon_sniperrifle3",
+        "item_jumpkit", "gunmod_bot",
+    }
+    missing_entities = required_entities - server_exports
+    if missing_entities:
+        raise SystemExit(
+            f"{server_name} is missing exported entity classnames: "
+            f"{sorted(missing_entities)}"
+        )
+
     for mod in ("opfor", "bshift", "spirit"):
         alias_name = f"lib{mod}_android_{args.arch}.so"
         alias = directory / alias_name
