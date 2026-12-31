@@ -8,6 +8,7 @@
 void GunmodCTF_BroadcastState();
 
 #include <cstring>
+#include <cstdio>
 
 namespace
 {
@@ -154,7 +155,7 @@ public:
         pev->velocity = g_vecZero;
         pev->nextthink = -1;
         char message[128];
-        snprintf(message, sizeof(message), "%s has taken the %s flag!\n",
+        std::snprintf(message, sizeof(message), "%s has taken the %s flag!\n",
             STRING(player->pev->netname), m_teamName);
         NotifyAll(message);
         GunmodCTF_BroadcastState();
@@ -266,7 +267,7 @@ public:
             WRITE_SHORT(g_pGameRules ? g_pGameRules->GetTeamIndex(player->m_szTeamName) + 1 : 0);
         MESSAGE_END();
         char message[128];
-        snprintf(message, sizeof(message), "%s captured the flag for %s!\n",
+        std::snprintf(message, sizeof(message), "%s captured the flag for %s!\n",
             STRING(player->pev->netname), baseTeam == CTF_TEAM_BLACKMESA ? "Black Mesa" : "Opposing Force");
         NotifyAll(message);
         GunmodCTF_BroadcastState();
@@ -365,7 +366,7 @@ void GunmodCTF_SendState(CBasePlayer* player)
 {
     if (!player || !player->pev) return;
     char text[128];
-    snprintf(text, sizeof(text), "CTF | Black Mesa: %d | Opposing Force: %d\n",
+    std::snprintf(text, sizeof(text), "CTF | Black Mesa: %d | Opposing Force: %d\n",
         g_teamCaptures[CTF_TEAM_BLACKMESA], g_teamCaptures[CTF_TEAM_OPFOR]);
     UTIL_SayText(text, player);
 }
@@ -405,7 +406,7 @@ int GunmodCTF_GetCaptures(int team)
 void GunmodCTF_BroadcastState()
 {
     char text[128];
-    snprintf(text, sizeof(text), "CTF | Black Mesa: %d | Opposing Force: %d\n",
+    std::snprintf(text, sizeof(text), "CTF | Black Mesa: %d | Opposing Force: %d\n",
         g_teamCaptures[CTF_TEAM_BLACKMESA], g_teamCaptures[CTF_TEAM_OPFOR]);
     NotifyAll(text);
 }
