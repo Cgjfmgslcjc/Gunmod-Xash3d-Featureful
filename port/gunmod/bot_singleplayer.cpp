@@ -18,8 +18,10 @@ public:
         pev->solid = SOLID_SLIDEBOX;
         pev->movetype = MOVETYPE_STEP;
         pev->health = pev->max_health = 100.0f;
-        pev->flags &= FL_PROXY;
-        pev->flags |= FL_MONSTER;
+        // Clear only client identity bits. A bitwise AND with FL_PROXY would
+        // erase FL_ONGROUND, FL_DUCKING and every other movement/state flag.
+        ClearBits(pev->flags, FL_CLIENT | FL_FAKECLIENT);
+        SetBits(pev->flags, FL_MONSTER);
         pev->air_finished = gpGlobals->time + AIRTIME;
         pev->dmg = 2;
         pev->effects = 0;
