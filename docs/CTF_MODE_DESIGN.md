@@ -99,6 +99,31 @@ CTF 选择必须是显式模式开关，不得通过 `deathmatch` 或 `coop` 的
 
 GameRules 选择需要在 `scripts/build-android-baseline.sh` 的临时 Featureful 适配步骤中增加窄范围、可重复执行的 hook：在现有 `InstallGameRules()` 的规则选择链中优先判断 CTF，再保持 DM、Co-op 和普通单人分支原有顺序及语义。脚本必须备份、恢复受影响 SDK 文件，并纳入 SDK cleanliness 检查。
 
+## 当前代码状态（开发分支）
+
+已经落地的第一轮服务器端骨架：
+
+- `mp_ctf 1` 在 `InstallGameRules()` 中优先选择独立的 `CGunmodCTFGameRules`，继承 Featureful 的团队规则基类；默认关闭，不影响其他模式。
+- 两队固定为 `Black Mesa` 与 `Opposing Force`，自动按人数较少的一队分配；队伍模型分别映射到基础游戏已有的 `gordon` 与 `hgrunt`，避免把队伍显示名误当成模型名。
+- `info_ctf_team_spawn`：KeyValue `team` 指定队伍，玩家优先从本队出生点重生；缺少对应出生点时回退 Featureful 原生出生点。
+- `item_gunmod_ctf_flag`：KeyValue `team` 指定旗帜所属队伍，支持拾取、携带、死亡/断线掉落、队友触碰回旗、敌方重拾和 30 秒自动回旗。
+- `info_ctf_team_base`：KeyValue `team` 指定基地；携带敌旗进入己方基地，且己方旗帜在基地时，才完成夺旗。
+- 夺旗增加携旗者 10 分，并同步原生 ScoreInfo；`mp_ctf_scorelimit` 默认 5，达到夺旗数后进入回合结束流程。
+- 当前比分和事件通过现有聊天消息反馈；专用图标 HUD、地图配置实体、助攻/防守奖励和回合计时仍未实现。
+
+示例地图实体约定：
+
+```
+info_ctf_team_spawn { team "Black Mesa" }
+info_ctf_team_spawn { team "Opposing Force" }
+item_gunmod_ctf_flag { team "Black Mesa" }
+item_gunmod_ctf_flag { team "Opposing Force" }
+info_ctf_team_base { team "Black Mesa" }
+info_ctf_team_base { team "Opposing Force" }
+```
+
+这只是首轮可编译目标，不代表已经完成游戏内验证。必须先通过 Android ARM64 编译，再用至少两名真人玩家在含有上述实体的测试地图中验证拾旗、回旗、掉旗、夺旗、重生和换图。
+
 ## 实施顺序与验收标准
 
 ### 阶段 A：架构与编译接入
