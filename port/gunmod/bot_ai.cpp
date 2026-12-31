@@ -252,6 +252,11 @@ struct BotState {
 void ResetPortalAssault(BotState& state);
 
 BotState g_bots[MAX_GUNMOD_BOTS] = {};
+
+edict_t* g_singlePlayerSuppressedBots[MAX_GUNMOD_BOTS] = {};
+int g_singlePlayerSuppressedBotSerials[MAX_GUNMOD_BOTS] = {};
+int g_singlePlayerSuppressedBotSolids[MAX_GUNMOD_BOTS] = {};
+edict_t* g_singlePlayerCollisionOwner = nullptr;
 DropMemory g_botDropMemory(256);
 std::uint32_t g_botDropMapCrc = 0;
 bool g_aiPaused = false;
@@ -5892,6 +5897,51 @@ bool GunmodBot_IsBotEntity(edict_t* entity) {
     return IsLiveBotEntity(entity);
 }
 
+void GunmodBot_EndPlayerMove(edict_t* player) {
+    if (g_singlePlayerCollisionOwner && player &&
+        player != g_singlePlayerCollisionOwner)
+        return;
+
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        edict_t* bot = g_singlePlayerSuppressedBots[i];
+        if (bot && !bot->free &&
+            bot->serialnumber == g_singlePlayerSuppressedBotSerials[i] &&
+            g_bots[i].entity == bot && IsLiveBotEntity(bot)) {
+            bot->v.solid = g_singlePlayerSuppressedBotSolids[i];
+        }
+        g_singlePlayerSuppressedBots[i] = nullptr;
+        g_singlePlayerSuppressedBotSerials[i] = 0;
+        g_singlePlayerSuppressedBotSolids[i] = SOLID_NOT;
+    }
+    g_singlePlayerCollisionOwner = nullptr;
+}
+
+void GunmodBot_BeginPlayerMove(edict_t* player) {
+    // PlayerPreThink is immediately before the local player's movement.
+    // Hide only the NPC Bot hulls for this movement pass, then restore them
+    // at the start of PlayerPostThink, before weapon traces are performed.
+    if (!player || player->free || !gpGlobals || !g_pGameRules ||
+        g_pGameRules->IsMultiplayer() ||
+        !(player->v.flags & FL_CLIENT) ||
+        (player->v.flags & FL_FAKECLIENT))
+        return;
+
+    if (g_singlePlayerCollisionOwner)
+        GunmodBot_EndPlayerMove(g_singlePlayerCollisionOwner);
+
+    g_singlePlayerCollisionOwner = player;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        edict_t* bot = g_bots[i].entity;
+        if (!IsLiveBotEntity(bot) || (bot->v.flags & FL_FAKECLIENT))
+            continue;
+
+        g_singlePlayerSuppressedBots[i] = bot;
+        g_singlePlayerSuppressedBotSerials[i] = bot->serialnumber;
+        g_singlePlayerSuppressedBotSolids[i] = bot->v.solid;
+        bot->v.solid = SOLID_NOT;
+    }
+}
+
 int GunmodBot_GetBotSlot(edict_t* entity) {
     return BotSlot(entity);
 }
@@ -6080,6 +6130,11 @@ void GunmodBot_CaptureCoopLoadouts() {
 void GunmodBot_Think() {
     if (!gpGlobals)
         return;
+
+    // Restore any Bot hull left suppressed by an unusual player lifecycle
+    // path before the next physics frame begins.
+    if (g_singlePlayerCollisionOwner)
+        GunmodBot_EndPlayerMove(g_singlePlayerCollisionOwner);
 
     const float now = gpGlobals->time;
     // Keep entity cleanup active even when Cbot AI itself is disabled.

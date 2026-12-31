@@ -8,7 +8,11 @@ CLIENT_INCLUDE_ANCHOR = '#include "error_collector.h"'
 GAME_INCLUDE_ANCHOR = '#include "ai_debug.h"'
 
 CLIENT_DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
-namespace GunmodBot { void GunmodBot_Think(); }
+namespace GunmodBot {
+void GunmodBot_Think();
+void GunmodBot_BeginPlayerMove(edict_t* player);
+void GunmodBot_EndPlayerMove(edict_t* player);
+}
 void GunmodCoop_Think();
 #endif
 """
@@ -57,9 +61,25 @@ def hook_function(source: str, signature: str, call: str, label: str) -> str:
                 return source[:index] + "\n#ifdef GUNMOD_EXTENSION_BUILD\n\t" + call + "\n#endif\n" + source[index:]
     raise SystemExit(f"{label}: function closing brace was not found")
 
+def hook_function_at_start(source: str, signature: str, call: str, label: str) -> str:
+    if call in source:
+        return source
+    start = source.find(signature)
+    if start < 0:
+        raise SystemExit(f"{label}: function was not found")
+    opening = source.find("{", start)
+    if opening < 0:
+        raise SystemExit(f"{label}: function opening brace was not found")
+    insertion = "\\n#ifdef GUNMOD_EXTENSION_BUILD\\n\\t" + call + "\\n#endif\\n"
+    return source[:opening + 1] + insertion + source[opening + 1:]
+
 def transform_client(source: str) -> str:
     source = insert_once(source, CLIENT_INCLUDE_ANCHOR, CLIENT_DECLARATION,
                          "GunmodBot_Think();", "client.cpp")
+    source = hook_function_at_start(source, "void PlayerPreThink( edict_t *pEntity )",
+                         "GunmodBot::GunmodBot_BeginPlayerMove(pEntity);", "PlayerPreThink")
+    source = hook_function_at_start(source, "void PlayerPostThink( edict_t *pEntity )",
+                         "GunmodBot::GunmodBot_EndPlayerMove(pEntity);", "PlayerPostThink")
     return hook_function(source, "void StartFrame()", """GunmodBot::GunmodBot_Think();
 #ifdef GUNMOD_EXTENSION_BUILD
 	GunmodCoop_Think();
@@ -82,7 +102,7 @@ def main() -> int:
     game = args.game_cpp.read_text(encoding="utf-8")
     args.client_cpp.write_text(transform_client(client), encoding="utf-8")
     args.game_cpp.write_text(transform_game(game), encoding="utf-8")
-    print("Applied temporary server-side Gunmod Bot StartFrame and GameDLLInit hooks.")
+    print("Applied temporary server-side Gunmod Bot player-movement and frame hooks.")
     return 0
 
 if __name__ == "__main__":
