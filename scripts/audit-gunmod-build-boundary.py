@@ -196,8 +196,8 @@ def main() -> int:
 
     ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
     ctf_entities_source = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
-    if "bool GetBotObjectiveInternal(" not in ctf_entities_source or
-       "bool GunmodCTF_GetBotObjective(" not in ctf_entities_source:
+    if ("bool GetBotObjectiveInternal(" not in ctf_entities_source or
+        "bool GunmodCTF_GetBotObjective(" not in ctf_entities_source):
         failures.append("CTF Bot objective API must be exported outside the entity implementation namespace")
     ctf_bot_api = (GUNMOD / "ctf_entities.h").read_text(encoding="utf-8")
     for token in ("GunmodCTF_GetBotObjective", "GUNMOD_CTF_BOT_RETURN_FLAG",
