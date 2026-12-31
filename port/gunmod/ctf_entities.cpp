@@ -395,6 +395,13 @@ edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player)
     return matches[RANDOM_LONG(0, count - 1)];
 }
 
+int GunmodCTF_GetCaptures(int team)
+{
+    if (team != CTF_TEAM_BLACKMESA && team != CTF_TEAM_OPFOR)
+        return 0;
+    return g_teamCaptures[team];
+}
+
 void GunmodCTF_BroadcastState()
 {
     char text[128];
