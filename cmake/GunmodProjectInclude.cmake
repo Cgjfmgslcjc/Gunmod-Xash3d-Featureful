@@ -95,6 +95,7 @@ function(_gunmod_attach_extension_targets)
         endif()
 
         get_property(_gunmod_repo_root GLOBAL PROPERTY GUNMOD_EXTENSION_REPO_ROOT)
+        set(_gunmod_server_library "libhl_android_${_gunmod_server_suffix}.so")
         find_package(Python3 COMPONENTS Interpreter REQUIRED)
         set(_gunmod_android_api "21")
         if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
@@ -119,8 +120,9 @@ function(_gunmod_attach_extension_targets)
                 set(_gunmod_mod_identity 3)
             endif()
             target_compile_definitions(${_shim_target} PRIVATE
-                GUNMOD_SHIM_MOD_ID=${_gunmod_mod_identity})
-            target_link_libraries(${_shim_target} PRIVATE server)
+                GUNMOD_SHIM_MOD_ID=${_gunmod_mod_identity}
+                GUNMOD_SERVER_LIBRARY_NAME=\"${_gunmod_server_library}\")
+            target_link_libraries(${_shim_target} PRIVATE server dl)
             # Keep the dollar sign escaped through CMake's generated shell
             # command. The Android linker must emit a literal DT_RUNPATH of
             # [$ORIGIN], not expand an empty shell variable and silently omit it.
