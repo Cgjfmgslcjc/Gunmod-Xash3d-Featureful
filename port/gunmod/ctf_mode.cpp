@@ -8,6 +8,7 @@
 #include "ctf_entities.h"
 
 #include <cstring>
+#include <cstdio>
 
 namespace
 {
@@ -29,7 +30,76 @@ void RegisterCTFCVars()
 
 namespace
 {
+
 const char* const kCTFTeams[2] = {"Black Mesa", "Opposing Force"};
+
+struct CTFPlayerModelChoice
+{
+    edict_t* entity = nullptr;
+    int serial = 0;
+    char model[32] = {};
+};
+CTFPlayerModelChoice g_ctfPlayerModels[33] = {};
+
+const char* const kBlackMesaModels[] = {
+    "barney", "cleansuit", "gina", "gordon", "otis", "scientist"
+};
+const char* const kOpposingForceModels[] = {
+    "squadleader", "drillsgt", "grunt", "recruit", "adrian", "tower"
+};
+
+bool CTFPlayerModelExists(const char* model)
+{
+    if (!model || !model[0] || !g_engfuncs.pfnLoadFileForMe ||
+        !g_engfuncs.pfnFreeFile)
+        return false;
+    char path[128] = {};
+    std::snprintf(path, sizeof(path), "models/player/%s/%s.mdl", model, model);
+    int length = 0;
+    byte* data = g_engfuncs.pfnLoadFileForMe(path, &length);
+    const bool exists = data && length > 0;
+    if (data)
+        g_engfuncs.pfnFreeFile(data);
+    return exists;
+}
+
+void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
+{
+    if (!player || !player->edict())
+        return;
+    const int index = player->entindex();
+    if (index <= 0 || index >= static_cast<int>(ARRAYSIZE(g_ctfPlayerModels)))
+        return;
+
+    CTFPlayerModelChoice& choice = g_ctfPlayerModels[index];
+    if (chooseNew || choice.entity != player->edict() ||
+        choice.serial != player->edict()->serialnumber || !choice.model[0]) {
+        const int team = !stricmp(player->m_szTeamName, kCTFTeams[0])
+            ? 1 : (!stricmp(player->m_szTeamName, kCTFTeams[1]) ? 2 : 0);
+        const char* const* models = team == 1 ? kBlackMesaModels : kOpposingForceModels;
+        const int modelCount = team == 1
+            ? static_cast<int>(ARRAYSIZE(kBlackMesaModels))
+            : static_cast<int>(ARRAYSIZE(kOpposingForceModels));
+        const char* available[8] = {};
+        int availableCount = 0;
+        if (team != 0) {
+            for (int i = 0; i < modelCount; ++i) {
+                if (CTFPlayerModelExists(models[i]))
+                    available[availableCount++] = models[i];
+            }
+        }
+        const char* fallback = team == 1 ? "gordon" : "hgrunt";
+        const char* selected = availableCount > 0
+            ? available[RANDOM_LONG(0, availableCount - 1)] : fallback;
+        choice.entity = player->edict();
+        choice.serial = player->edict()->serialnumber;
+        std::snprintf(choice.model, sizeof(choice.model), "%s", selected);
+    }
+
+    g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+        g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", choice.model);
+}
+
 }
 
 class CGunmodCTFGameRules : public CHalfLifeTeamplay
@@ -71,9 +141,7 @@ public:
         // A player changing sides must not carry the previous team's flag.
         GunmodCTF_DropPlayerFlag(player);
         CHalfLifeTeamplay::ChangePlayerTeam(player, teamName, kill, gib);
-        const char* model = !stricmp(teamName, kCTFTeams[0]) ? "gordon" : "hgrunt";
-        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
-            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", model);
+        SetCTFPlayerModel(player, true);
         g_engfuncs.pfnSetClientKeyValue(player->entindex(),
             g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", teamName);
     }
@@ -82,9 +150,7 @@ public:
     {
         if (!player || !info)
             return;
-        const char* model = !stricmp(player->m_szTeamName, kCTFTeams[0]) ? "gordon" : "hgrunt";
-        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
-            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", model);
+        SetCTFPlayerModel(player, false);
         g_engfuncs.pfnSetClientKeyValue(player->entindex(),
             g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", player->m_szTeamName);
         player->SetPrefsFromUserinfo(info);
