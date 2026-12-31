@@ -96,7 +96,7 @@ function(_gunmod_attach_extension_targets)
             target_link_libraries(${_shim_target} PRIVATE server)
             target_link_options(${_shim_target} PRIVATE
                 "-Wl,--no-as-needed"
-                "-Wl,-rpath,$ORIGIN"
+                "-Wl,-rpath,\\$ORIGIN"
             )
             set_target_properties(${_shim_target} PROPERTIES
                 OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"
