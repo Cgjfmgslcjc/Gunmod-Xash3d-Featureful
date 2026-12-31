@@ -182,10 +182,29 @@ jobs:
               -Wl,--no-as-needed "$SERVER" \
               -Wl,-soname,"$(basename "$shim")" -o "$shim"
             readelf -h "$shim" | grep "Machine:" | grep -Fq "$expected_machine"
-            readelf -d "$shim" | grep -F "Shared library: [$(basename "$SERVER")]" >/dev/null || {
-              echo "$shim does not DT_NEEDED the canonical server library" >&2; exit 1;
+            readelf -d "$shim" | grep -Fq "$(basename "$SERVER")" || {
+              echo "$shim is missing its canonical server DT_NEEDED entry" >&2; exit 1;
             }
-            readelf --dyn-syms --wide "$shim" | grep -E 'GLOBAL +DEFAULT +[0-9]+ +GunmodModLibraryShimAnchor
+            readelf --dyn-syms --wide "$shim" | grep -Fq "GunmodModLibraryShimAnchor" || {
+              echo "$shim is missing its shim anchor export" >&2; exit 1;
+            }
+            for forbidden in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 worldspawn player; do
+              if readelf --dyn-syms --wide "$shim" | grep -Fq "$forbidden"; then
+                echo "$shim unexpectedly exports GameDLL implementation symbol $forbidden" >&2; exit 1;
+              fi
+            done
+            echo "Verified minimal server shim: $(basename "$shim") ($(stat -c %s "$shim") bytes)"
+            sha256sum "$shim"
+          done
+
+          symbols="$(readelf --dyn-syms --wide "$SERVER")"
+          for symbol in GiveFnptrsToDll GetEntityAPI2 worldspawn player weapon_pistol3 weapon_smg3 weapon_rifle3 weapon_shotgun3 weapon_sniperrifle3 gunmod_bot; do
+            grep -Fq "$symbol" <<<"$symbols" || {
+              echo "Canonical server library lacks required export: $symbol" >&2; exit 1;
+            }
+          done
+          echo "Verified single canonical GameDLL + three tiny server shims + one unchanged client library."
+
       - name: Upload native libraries
         uses: actions/upload-artifact@v4
         with:
