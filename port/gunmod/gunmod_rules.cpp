@@ -184,7 +184,7 @@ static void GM_CTF()
     }
 
     char command[128];
-    std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);
+    std::snprintf(command, sizeof(command), "changelevel %s\n", mapName);
     ALERT(at_console, "Gunmod CTF: %s; reloading map %s.\n",
         enabled ? "enabled" : "disabled", mapName);
     SERVER_COMMAND(command);
