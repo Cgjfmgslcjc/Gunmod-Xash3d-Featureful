@@ -220,6 +220,8 @@ def main() -> int:
         "class CGunmodServerBotPlayer : public CBasePlayer",
         "bool IsNetClient() override { return false; }",
         "bool IsPlayer() override { return false; }",
+        "int DefaultClassify() override { return CLASS_PLAYER_ALLY; }",
+        "int Classify() override { return CLASS_PLAYER_ALLY; }",
         "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
         "player->PreThink();",
         "player->PostThink();",
