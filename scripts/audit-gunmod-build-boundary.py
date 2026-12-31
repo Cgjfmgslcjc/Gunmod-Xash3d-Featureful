@@ -374,6 +374,28 @@ def main() -> int:
         if token not in apk_builder:
             failures.append(f"APK packaging verification is missing: {token}")
 
+    # Verify the host ELF loader can resolve GameDLL exports through each shim's DT_NEEDED server dependency.
+    shim_loader_test = ROOT / "scripts" / "test-android-mod-shim-loader.py"
+    if not shim_loader_test.is_file():
+        failures.append("Android mod-shim dynamic-loader smoke test is missing")
+    else:
+        smoke_test_source = shim_loader_test.read_text(encoding="utf-8")
+        for token in (
+            "ctypes.CDLL",
+            "GiveFnptrsToDll",
+            "GetEntityAPI2",
+            "Gunmod_GetModIdentity",
+            '"-Wl,-rpath,$ORIGIN"',
+        ):
+            if token not in smoke_test_source:
+                failures.append(f"Android mod-shim loader smoke test is missing: {token}")
+    for token in (
+        "- name: Smoke-test per-mod shim dynamic loading",
+        "python3 scripts/test-android-mod-shim-loader.py",
+    ):
+        if token not in native_workflow:
+            failures.append(f"Native workflow is missing the mod-shim loader smoke test: {token}")
+
     # Enforce the one-client/one-GameDLL/three-tiny-server-shim packaging contract.
     shim_source = GUNMOD / "mod_library_shim.c"
     if not shim_source.is_file() or "GunmodModLibraryShimAnchor" not in shim_source.read_text(encoding="utf-8"):
