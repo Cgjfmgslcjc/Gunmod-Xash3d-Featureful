@@ -118,6 +118,9 @@ echo "Launcher and Android package configuration are intentionally left to the o
 echo "This verifies source integrity; it does not replace native compilation or in-game runtime tests."
 
 python3 scripts/apply-featureful-player-transition.py upstream/halflife-featureful/dlls/player.cpp --check || fail "Featureful player transition adapter cannot apply cleanly"
+[[ -f scripts/apply-featureful-bot-collision.py ]] || fail "Single-player Bot collision adapter is missing"
+grep -Fq 'apply-featureful-bot-collision.py' scripts/build-android-baseline.sh || fail "Android build does not apply the Bot collision adapter"
+python3 scripts/apply-featureful-bot-collision.py upstream/halflife-featureful/dlls/cbase.cpp --check || fail "Featureful Bot collision adapter cannot apply cleanly"
 [[ -f scripts/apply-featureful-bot-respawn.py ]] || fail "Cbot respawn identity adapter is missing"
 grep -Fq 'apply-featureful-bot-respawn.py' scripts/build-android-baseline.sh || fail "Android build does not preserve Cbot Fake Client identity on respawn"
 python3 scripts/apply-featureful-bot-respawn.py upstream/halflife-featureful/dlls/player.cpp --check || fail "Featureful Cbot respawn identity adapter cannot apply cleanly"

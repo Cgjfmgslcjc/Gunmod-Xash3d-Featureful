@@ -24,6 +24,8 @@ on:
       - "scripts/apply-featureful-bodyqueue-guard.py"
       - "scripts/apply-featureful-player-transition.py"
       - "scripts/apply-featureful-bot-chat.py"
+      - "scripts/apply-featureful-bot-ai.py"
+      - "scripts/apply-featureful-bot-collision.py"
       - "scripts/apply-featureful-server-bot-sound.py"
       - "scripts/apply-featureful-server-bot-player.py"
       - "scripts/apply-featureful-physics-api.py"
@@ -120,29 +122,109 @@ jobs:
           ANDROID_DIR="$GITHUB_WORKSPACE/upstream/halflife-featureful/android"
           OUT="$GITHUB_WORKSPACE/dist/native/$ABI"
           mkdir -p "$OUT"
-          mapfile -t libraries < <({ find "$ANDROID_DIR/app" -type f -name 'libhl_android*.so'; find "$ANDROID_DIR/app" -type f -name 'libclient_android*.so'; } | sort)
-          [[ "${#libraries[@]}" -ge 2 ]] || {
-            echo "Expected Featureful server and client libraries for $ABI; found ${#libraries[@]}" >&2
-            exit 1
-          }
           case "$ABI" in
-            arm64-v8a) expected_machine="AArch64" ;;
-            armeabi-v7a) expected_machine="ARM" ;;
-            x86) expected_machine="Intel 80386" ;;
-            x86_64) expected_machine="Advanced Micro Devices X86-64" ;;
+            arm64-v8a) expected_machine="AArch64"; suffix="arm64" ;;
+            armeabi-v7a) expected_machine="ARM"; suffix="arm" ;;
+            x86) expected_machine="Intel 80386"; suffix="x86" ;;
+            x86_64) expected_machine="Advanced Micro Devices X86-64"; suffix="x86_64" ;;
             *) echo "Unsupported ABI: $ABI" >&2; exit 2 ;;
           esac
-          for source in "${libraries[@]}"; do
-            name="$(basename "$source")"
-            cp "$source" "$OUT/$name"
+          mapfile -t server_sources < <(find "$ANDROID_DIR/app" -type f -name "libhl_android_${suffix}.so" | sort)
+          mapfile -t client_sources < <(find "$ANDROID_DIR/app" -type f -name "libclient_android_${suffix}.so" | sort)
+          [[ "${#server_sources[@]}" -ge 1 && "${#client_sources[@]}" -ge 1 ]] || {
+            echo "Expected Featureful server and client libraries for $ABI; server=${#server_sources[@]} client=${#client_sources[@]}" >&2
+            exit 1
+          }
+          # Build intermediates may contain duplicate copies. Accept them only
+          # when byte-identical, then package exactly one canonical copy.
+          for kind in server client; do
+            if [[ "$kind" == server ]]; then sources=("${server_sources[@]}"); else sources=("${client_sources[@]}"); fi
+            first_hash="$(sha256sum "${sources[0]}" | cut -d ' ' -f1)"
+            for source in "${sources[@]:1}"; do
+              hash="$(sha256sum "$source" | cut -d ' ' -f1)"
+              [[ "$hash" == "$first_hash" ]] || {
+                echo "Conflicting $kind libraries found for $ABI" >&2; exit 1;
+              }
+            done
+            name="$(basename "${sources[0]}")"
+            cp "${sources[0]}" "$OUT/$name"
             readelf -h "$OUT/$name" | grep "Machine:" | grep -Fq "$expected_machine" || {
               echo "Wrong ELF machine for $ABI: $name" >&2
               readelf -h "$OUT/$name" | grep "Machine:" >&2 || true
               exit 1
             }
-            echo "Verified $ABI/$name"
+            echo "Verified canonical $ABI/$name"
             sha256sum "$OUT/$name"
           done
+
+          # Exactly one client library is shipped. Never create client aliases.
+          SERVER="$OUT/libhl_android_${suffix}.so"
+          CLIENT="$OUT/libclient_android_${suffix}.so"
+          [[ -s "$SERVER" && -s "$CLIENT" ]] || {
+            echo "Missing canonical server/client library for $ABI" >&2; exit 1;
+          }
+          client_count="$(find "$OUT" -maxdepth 1 -type f -name 'libclient*_android_*.so' | wc -l)"
+          [[ "$client_count" -eq 1 ]] || {
+            echo "Expected exactly one client library; found $client_count" >&2; exit 1;
+          }
+
+          NDK="$ANDROID_SDK_ROOT/ndk/26.1.10909125"
+          HOST_TAG="linux-x86_64"
+          CLANG="$NDK/toolchains/llvm/prebuilt/$HOST_TAG/bin/clang"
+          [[ -x "$CLANG" ]] || { echo "Android NDK clang missing: $CLANG" >&2; exit 1; }
+
+          case "$ABI" in
+            arm64-v8a) target="aarch64-linux-android21" ;;
+            armeabi-v7a) target="armv7a-linux-androideabi21" ;;
+            x86) target="i686-linux-android21" ;;
+            x86_64) target="x86_64-linux-android21" ;;
+          esac
+
+          for mod in opfor bshift spirit; do
+            case "$mod" in
+              opfor) mod_id=1 ;;
+              bshift) mod_id=2 ;;
+              spirit) mod_id=3 ;;
+            esac
+            shim="$OUT/lib${mod}_android_${suffix}.so"
+            "$CLANG" --target="$target" -I"$GITHUB_WORKSPACE/port/gunmod" \
+              -DGUNMOD_SHIM_MOD_ID="$mod_id" -fPIC -shared \
+              "$GITHUB_WORKSPACE/port/gunmod/mod_library_shim.c" \
+              -Wl,--no-as-needed "$SERVER" \
+              -Wl,-rpath,'$ORIGIN' \
+              -Wl,-soname,"$(basename "$shim")" -o "$shim"
+            readelf -h "$shim" | grep "Machine:" | grep -Fq "$expected_machine"
+            readelf -d "$shim" | grep -Fq "$(basename "$SERVER")" || {
+              echo "$shim is missing its canonical server DT_NEEDED entry" >&2; exit 1;
+            }
+            readelf -d "$shim" | grep -Fq '$ORIGIN' || {
+              echo "$shim is missing its same-directory dependency search path" >&2; exit 1;
+            }
+            readelf --dyn-syms --wide "$shim" | grep -Fq "GunmodModLibraryShimAnchor" || {
+              echo "$shim is missing its shim anchor export" >&2; exit 1;
+            }
+            readelf --dyn-syms --wide "$shim" | grep -Fq "Gunmod_SetModIdentity" || {
+              echo "$shim is missing its runtime mod identity dependency" >&2; exit 1;
+            }
+            readelf -S "$shim" | grep -Fq ".init_array" || {
+              echo "$shim is missing its constructor registration" >&2; exit 1;
+            }
+            for forbidden in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 worldspawn player; do
+              if readelf --dyn-syms --wide "$shim" | grep -Fq "$forbidden"; then
+                echo "$shim unexpectedly exports GameDLL implementation symbol $forbidden" >&2; exit 1;
+              fi
+            done
+            echo "Verified minimal server shim: $(basename "$shim") ($(stat -c %s "$shim") bytes)"
+            sha256sum "$shim"
+          done
+
+          symbols="$(readelf --dyn-syms --wide "$SERVER")"
+          for symbol in GiveFnptrsToDll GetEntityAPI2 Gunmod_SetModIdentity worldspawn player weapon_pistol3 weapon_smg3 weapon_rifle3 weapon_shotgun3 weapon_sniperrifle3 gunmod_bot; do
+            grep -Fq "$symbol" <<<"$symbols" || {
+              echo "Canonical server library lacks required export: $symbol" >&2; exit 1;
+            }
+          done
+          echo "Verified single canonical GameDLL + three tiny server shims + one unchanged client library."
 
       - name: Upload native libraries
         uses: actions/upload-artifact@v4

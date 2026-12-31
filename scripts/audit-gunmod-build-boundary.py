@@ -11,11 +11,11 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_mod_identity.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
-        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai.cpp",
+        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai.cpp", "bot_collision.cpp", "bot_singleplayer.cpp",
     },
     "client": {"gunmod_client_weapons.cpp"},
 }
@@ -196,6 +196,212 @@ def main() -> int:
     for source in ("gunmod_entity_registry.cpp", "gunmod_script_entity.cpp"):
         if text.count('${_gunmod_root}/' + source) != 1:
             failures.append(f"Dynamic entity source must appear exactly once in CMake server list: {source}")
+
+    # Single-player companions must be positively identified as Gunmod NPCs,
+    # not inferred from the absence of FL_FAKECLIENT alone.
+    bot_ai = (GUNMOD / "bot_ai.cpp").read_text(encoding="utf-8")
+    identity_start = bot_ai.find("bool IsServerOwnedNpcBot(const edict_t* bot) {")
+    identity_end = bot_ai.find("\n}", identity_start)
+    if identity_start < 0 or identity_end < 0:
+        failures.append("Strict single-player NPC identity predicate is missing")
+    else:
+        identity = bot_ai[identity_start:identity_end]
+        for token in (
+            "GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer",
+            "FL_CLIENT | FL_FAKECLIENT",
+            "FL_MONSTER",
+            '"gunmod_bot"',
+            "IsLiveBotEntity(bot)",
+        ):
+            if token not in identity:
+                failures.append(f"Single-player NPC identity check is missing: {token}")
+    singleplayer = (GUNMOD / "bot_singleplayer.cpp").read_text(encoding="utf-8")
+    for token in (
+        "class CGunmodServerBotPlayer : public CBasePlayer",
+        "bool IsNetClient() override { return false; }",
+        "bool IsPlayer() override { return true; }",
+        "int DefaultClassify() override { return CLASS_PLAYER_ALLY; }",
+        "int Classify() override { return CLASS_PLAYER_ALLY; }",
+        "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
+        "void Spawn() override",
+        "pev->solid = SOLID_SLIDEBOX;",
+        "pev->movetype = MOVETYPE_STEP;",
+        "pev->takedamage = DAMAGE_AIM;",
+        "void PreThink() override",
+        "void PostThink() override",
+        "ItemPreFrame();",
+        "ItemPostFrame();",
+        "WaterMove();",
+        "m_afButtonPressed = buttonsChanged & pev->button;",
+        "m_afButtonReleased = buttonsChanged & ~pev->button;",
+        "player->PreThink();",
+        "player->PostThink();",
+    ):
+        if token not in singleplayer:
+            failures.append(f"Single-player NPC lifecycle implementation is missing: {token}")
+    for forbidden in (
+        "CBasePlayer::Spawn(",
+        "g_pGameRules->PlayerSpawn(",
+        "g_pGameRules->GetPlayerSpawnSpot(",
+        "g_pGameRules->SetDefaultPlayerTeam(",
+        "SET_VIEW(edict(), edict())",
+        "g_pGameRules->PlayerThink(",
+        "MESSAGE_BEGIN(MSG_ONE",
+    ):
+        if forbidden in singleplayer:
+            failures.append(f"Single-player NPC must not execute player-only lifecycle code: {forbidden}")
+    model_setup = bot_ai.find("SET_MODEL(entity, modelPath);")
+    hull_setup = bot_ai.find("UTIL_SetSize(&entity->v")
+    animation_setup = bot_ai.find("npcPlayer->SetAnimation(PLAYER_IDLE);")
+    if model_setup < 0 or hull_setup < model_setup or animation_setup < hull_setup:
+        failures.append("Single-player NPC model, collision hull, and animation must initialize in that order")
+
+    create_start = bot_ai.find("bool CreateBot(")
+    npc_start = bot_ai.find("if (singlePlayerNpc) {", create_start)
+    multiplayer_start = bot_ai.find("} else {", npc_start)
+    if create_start < 0 or npc_start < 0 or multiplayer_start < 0:
+        failures.append("Single-player and multiplayer Bot creation branches are not isolated")
+    elif "ClientPutInServer" in bot_ai[npc_start:multiplayer_start]:
+        failures.append("Single-player NPC creation path must not enter ClientPutInServer")
+
+    # The per-mod shim constructor selects a runtime identity in the one
+    # canonical server DSO before Xash3D resolves GameDLL exports.
+    identity_header = (GUNMOD / "gunmod_mod_identity.h").read_text(encoding="utf-8")
+    identity_source = (GUNMOD / "gunmod_mod_identity.cpp").read_text(encoding="utf-8")
+    identity_patch = (ROOT / "scripts" / "apply-featureful-mod-identity.py").read_text(encoding="utf-8")
+    shim_source = (GUNMOD / "mod_library_shim.c").read_text(encoding="utf-8")
+    for token in (
+        "#define GUNMOD_MOD_ID_FEATUREFUL 0",
+        "#define GUNMOD_MOD_ID_OPFOR 1",
+        "#define GUNMOD_MOD_ID_BSHIFT 2",
+        "#define GUNMOD_MOD_ID_SPIRIT 3",
+        "Gunmod_SetModIdentity",
+        "Gunmod_GetModIdentity",
+        "Gunmod_ApplyModDefaults",
+    ):
+        if token not in identity_header:
+            failures.append(f"Runtime mod identity interface is missing: {token}")
+    for token in (
+        '#include "enginecallback.h"',
+        "g_gunmodModIdentity = GUNMOD_MOD_ID_FEATUREFUL",
+        "case GUNMOD_MOD_ID_OPFOR: return \"Opposing Force\"",
+        "case GUNMOD_MOD_ID_BSHIFT: return \"Blue Shift\"",
+        "case GUNMOD_MOD_ID_SPIRIT: return \"Spirit\"",
+        "g_modFeatures.tripmines_solid = false;",
+        "g_modFeatures.opfor_grunts_dislike_civilians = true;",
+        "g_modFeatures.opfor_deadhaz = true;",
+        "g_modFeatures.tentacle_opfor_height = true;",
+        "Gunmod_GetModName()",
+    ):
+        if token not in identity_source:
+            failures.append(f"Runtime mod identity implementation is missing: {token}")
+    for token in (
+        'include = \'#include "gunmod_mod_identity.h"\\n\'',
+        "Gunmod_ApplyModDefaults();",
+        "ReadServerFeatures();",
+    ):
+        if token not in identity_patch:
+            failures.append(f"Featureful runtime identity adapter is missing: {token}")
+    if identity_patch.find("Gunmod_ApplyModDefaults();") > identity_patch.find("ReadServerFeatures();"):
+        failures.append("Runtime mod defaults must be applied before Featureful server config is read")
+    for token in (
+        '#include "gunmod_mod_identity.h"',
+        "__attribute__((constructor))",
+        "Gunmod_SetModIdentity(GUNMOD_SHIM_MOD_ID);",
+        '#error "Each per-mod shim must define GUNMOD_SHIM_MOD_ID"',
+    ):
+        if token not in shim_source:
+            failures.append(f"Per-mod shim identity constructor is missing: {token}")
+    if "gunmod_mod_identity.cpp" not in lists["server"] or "gunmod_mod_identity.cpp" in lists["client"]:
+        failures.append("Runtime mod identity implementation must be server-only")
+    for token in (
+        'target_include_directories(${_shim_target} PRIVATE "${_gunmod_root}")',
+        "GUNMOD_SHIM_MOD_ID=${_gunmod_mod_identity}",
+        'if(_mod STREQUAL "opfor")',
+        "set(_gunmod_mod_identity 1)",
+        'elseif(_mod STREQUAL "bshift")',
+        "set(_gunmod_mod_identity 2)",
+        "set(_gunmod_mod_identity 3)",
+    ):
+        if token not in text:
+            failures.append(f"CMake per-mod identity selection is missing: {token}")
+    if "apply-featureful-mod-identity.py" not in build_script:
+        failures.append("Android build must inject the runtime mod identity defaults")
+
+    # Per-mod shims must be real CMake targets so Android Gradle packages
+    # them into the installed APK, not just into the separate CI artifact.
+    for token in (
+        'add_library(${_shim_target} SHARED "${_gunmod_root}/mod_library_shim.c")',
+        "target_link_libraries(${_shim_target} PRIVATE server)",
+        'OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"',
+        'BUILD_RPATH "$ORIGIN"',
+        'INSTALL_RPATH "$ORIGIN"',
+        'add_custom_command(TARGET ${_shim_target} POST_BUILD',
+        "find_package(Python3 COMPONENTS Interpreter REQUIRED)",
+        'set(_gunmod_android_target "aarch64-linux-android${_gunmod_android_api}")',
+        'set(_gunmod_android_target "armv7a-linux-androideabi${_gunmod_android_api}")',
+        'set(_gunmod_android_target "i686-linux-android${_gunmod_android_api}")',
+        '${_gunmod_repo_root}/scripts/relink-android-mod-shim.py',
+        '--server "$<TARGET_FILE:server>"',
+        '--output "$<TARGET_FILE:${_shim_target}>"',
+    ):
+        if token not in text:
+            failures.append(f"Android APK server-shim target integration is missing: {token}")
+    shim_relinker = (ROOT / "scripts" / "relink-android-mod-shim.py").read_text(encoding="utf-8")
+    for token in (
+        '"-Wl,-rpath,$ORIGIN"',
+        "subprocess.run(command, check=True)",
+        "args.clang",
+        "args.target",
+        "args.server",
+        "args.output",
+    ):
+        if token not in shim_relinker:
+            failures.append(f"Android shim relinker is missing required behavior: {token}")
+    apk_builder = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
+    for token in (
+        'libopfor_android_${suffix}.so',
+        'libbshift_android_${suffix}.so',
+        'libspirit_android_${suffix}.so',
+        'grep -Fxq "lib/$abi/$library"',
+        'readelf -d "$native_check_dir/$shim"',
+        "Shared library: [libhl_android_",
+        "grep -Eq 'Library (runpath|rpath): \[\$ORIGIN\]'",
+        'readelf --dyn-syms --wide "$native_check_dir/$server_library" | grep -Fq "Gunmod_SetModIdentity"',
+        'readelf --dyn-syms --wide "$native_check_dir/$shim" | grep -Fq "Gunmod_SetModIdentity"',
+        'readelf -S "$native_check_dir/$shim" | grep -Fq ".init_array"',
+    ):
+        if token not in apk_builder:
+            failures.append(f"APK packaging verification is missing: {token}")
+
+    # Enforce the one-client/one-GameDLL/three-tiny-server-shim packaging contract.
+    shim_source = GUNMOD / "mod_library_shim.c"
+    if not shim_source.is_file() or "GunmodModLibraryShimAnchor" not in shim_source.read_text(encoding="utf-8"):
+        failures.append("Minimal per-mod server shim source is missing")
+    if (ROOT / "scripts" / "package-android-mod-gamedll-aliases.py").exists():
+        failures.append("Obsolete full-library alias packager must be removed")
+    if any(name in native_workflow for name in ("libclient_opfor", "libclient_bshift", "libclient_spirit")) or "package-android-mod-gamedll-aliases.py" in native_workflow:
+        failures.append("Native workflow must not create duplicate client libraries or call the old full-copy packager")
+    for token in (
+        "for mod in opfor bshift spirit",
+        'opfor) mod_id=1 ;;',
+        'bshift) mod_id=2 ;;',
+        'spirit) mod_id=3 ;;',
+        '-DGUNMOD_SHIM_MOD_ID="$mod_id"',
+        'readelf --dyn-syms --wide "$shim" | grep -Fq "Gunmod_SetModIdentity"',
+        'readelf -S "$shim" | grep -Fq ".init_array"',
+        'for symbol in GiveFnptrsToDll GetEntityAPI2 Gunmod_SetModIdentity',
+        'shim="$OUT/lib${mod}_android_${suffix}.so"',
+        'readelf -d "$shim"',
+        'grep -Fq "$(basename "$SERVER")"',
+        "libclient*_android_*.so",
+        "client_count",
+        "GunmodModLibraryShimAnchor",
+        "-Wl,-rpath,'$ORIGIN'",
+        "grep -Fq '$ORIGIN'",
+    ):
+        if token not in native_workflow:
+            failures.append(f"Native workflow shim/client packaging validation is missing: {token}")
     for relative in ("assets/cfg/gunmod/entities.cfg", "assets/cfg/gunmod/entities.json"):
         if not (GUNMOD / relative).is_file():
             failures.append(f"Packaged dynamic entity sample definition is missing: {relative}")
@@ -657,12 +863,11 @@ def main() -> int:
     # lifecycle so their normal multiplayer spawn and client-frame behavior
     # cannot be replaced by the single-player implementation.
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
+    bot_singleplayer = (ROOT / "port" / "gunmod" / "bot_singleplayer.cpp").read_text(encoding="utf-8")
     for token in (
         "pfnCreateNamedEntity",
         'ALLOC_STRING("gunmod_bot")',
         "DispatchSpawn(entity)",
-        "CGunmodServerBotPlayer",
-        "bool IsNetClient() override { return false; }",
         "pfnCreateFakeClient",
         "ClientConnect(entity, name",
         "ClientPutInServer(entity)",
@@ -682,8 +887,20 @@ def main() -> int:
             failures.append(f"Mode-separated server Bot AI runtime is missing: {token}")
     if "const bool singlePlayerNpc = !g_pGameRules->IsMultiplayer();" not in bot_ai:
         failures.append("Single-player NPC creation is not explicitly isolated from multiplayer")
-    if "bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"]:
-        failures.append("Bot AI runtime must be compiled into the server DLL only")
+    for token in (
+        "class CGunmodServerBotPlayer : public CBasePlayer",
+        "bool IsNetClient() override { return false; }",
+        "bool IsPlayer() override { return true; }",
+        "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
+        "player->SetAnimation(PLAYER_ATTACK1)",
+        "player->SetAnimation(PLAYER_WALK)",
+        "player->SetAnimation(PLAYER_IDLE)",
+    ):
+        if token not in bot_singleplayer:
+            failures.append(f"Single-player NPC runtime is missing: {token}")
+    if ("bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"] or
+        "bot_singleplayer.cpp" not in lists["server"] or "bot_singleplayer.cpp" in lists["client"]):
+        failures.append("Bot AI and the isolated single-player NPC module must be compiled into the server DLL only")
     bot_sound_patch = (ROOT / "scripts" / "apply-featureful-server-bot-sound.py").read_text(encoding="utf-8")
     if "apply-featureful-server-bot-sound.py" not in build_script or "SOUNDENT_BACKUP" not in build_script or "ClientSoundIndex" not in bot_sound_patch:
         failures.append("Server-owned Bot sound-slot guard must be applied and restored by the Android build")

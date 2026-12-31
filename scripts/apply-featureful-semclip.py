@@ -12,6 +12,12 @@ OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
 \t\tif (pOther && gpGlobals->coop) {
+\t\t\t// Use Featureful's existing pairwise collision callback. Ignore only
+\t\t\t// Co-op FakeClient Bot/human-player pairs; world and prop collisions
+\t\t\t// continue through the normal engine collision path.
+\t\t\tif (((pev->flags & FL_FAKECLIENT) && pOther->IsPlayer()) ||
+\t\t\t\t((pOther->pev->flags & FL_FAKECLIENT) && IsPlayer()))
+\t\t\t\treturn false;
 \t\t\tif (IsPlayer() && pOther->IsPlayer() && GunmodRules_CoopPlayerNoCollisionEnabled())
 \t\t\t\treturn false;
 \t\t\tif (GunmodCoop_IsSpawnCollisionProtected(this) ||
@@ -64,10 +70,11 @@ def patch_player_cpp(source: str) -> str:
 {"""
     new = """void CBasePlayer::PreThink()
 {
-    // Mark this player entity so PM_Ignore can filter it from every
-    // other player's physent list. Xash3D copies pev->iuser4 into physent_t.
-    // The marker is only active in Co-op and does not affect world collision.
-    if (gpGlobals->coop && GunmodRules_CoopPlayerNoCollisionEnabled())
+    // Mark Co-op FakeClient Bots so PM_Ignore filters them from every
+    // human player's physent list. The optional player-wide setting remains
+    // separate; this default applies only to Bot/player collision pairs.
+    if (gpGlobals->coop && ((pev->flags & FL_FAKECLIENT) ||
+        GunmodRules_CoopPlayerNoCollisionEnabled()))
         pev->iuser4 |= 0x40000000;
     else
         pev->iuser4 &= ~0x40000000;"""

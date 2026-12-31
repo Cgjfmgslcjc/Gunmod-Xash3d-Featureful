@@ -75,32 +75,7 @@ extern void ClientDisconnect(edict_t* entity);
 extern void ClientUserInfoChanged(edict_t* entity, char* infobuffer);
 extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon);
 
-// A server-owned Bot is still a real CBasePlayer for inventory, damage,
-// weapon and monster-relationship logic, but it must never receive client HUD
-// or network messages. Featureful explicitly defines IsNetClient() for this.
-class CGunmodServerBotPlayer : public CBasePlayer {
-public:
-    bool IsNetClient() override { return false; }
-    bool IsPlayer() override { return false; }
-    void UpdateClientData() override {}
-
-    // A server-owned single-player companion is not a network player.
-    // CBasePlayer::TakeDamage/Killed emit MSG_ONE HUD updates and call
-    // GameRules::PlayerKilled; passing an NPC edict to those paths can route
-    // player-death state to the real local client. Keep damage/death on the
-    // monster lifecycle while retaining CBasePlayer's private inventory and
-    // weapon frame implementation for this NPC only.
-    TakeDamageResult TakeDamage(entvars_t* inflictor, entvars_t* attacker,
-        const DamageInfo& damageInfo) override {
-        return CBaseMonster::TakeDamage(inflictor, attacker, damageInfo);
-    }
-
-    KilledResult Killed(entvars_t* inflictor, entvars_t* attacker,
-        int gib) override {
-        return CBaseMonster::Killed(inflictor, attacker, gib);
-    }
-};
-LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
+#include "bot_singleplayer.h"
 
 namespace GunmodBot {
 bool IsCoopModeActive();
@@ -235,6 +210,11 @@ struct BotState {
 void ResetPortalAssault(BotState& state);
 
 BotState g_bots[MAX_GUNMOD_BOTS] = {};
+
+edict_t* g_singlePlayerSuppressedBots[MAX_GUNMOD_BOTS] = {};
+int g_singlePlayerSuppressedBotSerials[MAX_GUNMOD_BOTS] = {};
+int g_singlePlayerSuppressedBotSolids[MAX_GUNMOD_BOTS] = {};
+edict_t* g_singlePlayerCollisionOwner = nullptr;
 DropMemory g_botDropMemory(256);
 std::uint32_t g_botDropMapCrc = 0;
 bool g_aiPaused = false;
@@ -1186,17 +1166,14 @@ bool CreateBot(const char* requestedName) {
             }
         }
 
-        // CBasePlayer::Spawn assigns classname "player" and FL_CLIENT.
-        // This entity is an NPC, not a second client: keep it out of engine
-        // client/player-slot enumeration while retaining monster collision.
+        // This companion is a monster-side server entity, not a player.
+        // CBasePlayer inheritance supplies its private weapon/inventory frame,
+        // while clearing FL_CLIENT keeps it out of every player/client scan.
         entity->v.classname = ALLOC_STRING("gunmod_bot");
         entity->v.netname = ALLOC_STRING(name);
         entity->v.movetype = MOVETYPE_STEP;
-        // Keep FL_CLIENT so Xash3D uses the player hull and player-sized
-        // movement bounds, but IsNetClient/IsPlayer remain false at the game
-        // DLL level: this entity has no client slot or player identity.
-        entity->v.flags |= FL_CLIENT | FL_MONSTER;
-        entity->v.flags &= ~FL_FAKECLIENT;
+        entity->v.flags |= FL_MONSTER;
+        entity->v.flags &= ~(FL_CLIENT | FL_FAKECLIENT);
         entity->v.solid = SOLID_SLIDEBOX;
         entity->v.takedamage = DAMAGE_AIM;
         if (selectedModel[0]) {
@@ -1204,6 +1181,20 @@ bool CreateBot(const char* requestedName) {
             std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
                 selectedModel, selectedModel);
             SET_MODEL(entity, modelPath);
+        }
+
+        // DispatchSpawn ran before the player model was assigned. Rebuild the
+        // player hull and animation state now that LookupActivity/LookupSequence
+        // can query the actual studio model.
+        UTIL_SetSize(&entity->v,
+            (entity->v.flags & FL_DUCKING) ? VEC_DUCK_HULL_MIN : VEC_HULL_MIN,
+            (entity->v.flags & FL_DUCKING) ? VEC_DUCK_HULL_MAX : VEC_HULL_MAX);
+        UTIL_SetOrigin(&entity->v, entity->v.origin);
+        CBasePlayer* npcPlayer =
+            (CBasePlayer*)CBasePlayer::Instance(&entity->v);
+        if (npcPlayer) {
+            npcPlayer->SetAnimation(PLAYER_IDLE);
+            npcPlayer->StudioFrameAdvance();
         }
     } else {
         // Deathmatch and Co-op retain the original engine FakeClient lifecycle.
@@ -1267,6 +1258,14 @@ bool CreateBot(const char* requestedName) {
             ClientDisconnect(entity);
         g_engfuncs.pfnRemoveEntity(entity);
         return false;
+    }
+
+    // PlayerSpawn may provide the ordinary campaign arsenal. NPC companions
+    // start with an empty, private inventory so the one-weapon pickup rule is
+    // meaningful instead of being blocked by default pistol/crowbar items.
+    if (singlePlayerNpc) {
+        player->RemoveAllWeapons();
+        player->RemoveAllAmmo();
     }
 
     player->SwitchToBestWeapon();
@@ -3421,10 +3420,24 @@ float EvaluateWeapon(const CBasePlayerWeapon* weapon, const CombatSituation& sit
     return score * priorityFactor;
 }
 
+// Defined with the explicit runtime-mode policy below.
+bool IsSinglePlayerServerOwnedNpcBot(const edict_t* bot);
+
 void SelectBotWeapon(CBasePlayer* player, BotState& state, float now) {
     if (!player || now < state.nextWeaponEvaluation)
         return;
     state.nextWeaponEvaluation = now + 1.0f;
+
+    // Single-player NPC companions intentionally have a one-weapon inventory.
+    // Once they have collected a weapon, leave all other world weapons alone.
+    if (IsSinglePlayerServerOwnedNpcBot(state.entity)) {
+        for (int i = 0; i < MAX_WEAPONS; ++i) {
+            if (player->m_rgpPlayerWeapons[i]) {
+                state.pickupTarget = nullptr;
+                return;
+            }
+        }
+    }
 
     const CombatSituation situation = AnalyzeCombatSituation(state.entity, state.enemy);
     CBasePlayerWeapon* best = nullptr;
@@ -5033,7 +5046,22 @@ bool UsesAllyCombatBehavior() {
 }
 
 bool IsServerOwnedNpcBot(const edict_t* bot) {
-    return bot && !(bot->v.flags & FL_FAKECLIENT);
+    // This predicate is intentionally specific to Gunmod's single-player NPC
+    // entity. Being "not a FakeClient" is not sufficient: ordinary map
+    // entities and unrelated server-owned entities must never enter Bot code.
+    if (!bot || bot->free ||
+        GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer ||
+        (bot->v.flags & (FL_CLIENT | FL_FAKECLIENT)) != 0 ||
+        !(bot->v.flags & FL_MONSTER) ||
+        !bot->v.classname ||
+        std::strcmp(STRING(bot->v.classname), "gunmod_bot") != 0 ||
+        !IsLiveBotEntity(bot))
+        return false;
+    return true;
+}
+
+bool IsSinglePlayerServerOwnedNpcBot(const edict_t* bot) {
+    return IsServerOwnedNpcBot(bot);
 }
 
 // Multiplayer keeps the engine's complete FakeClient command pipeline.
@@ -5056,6 +5084,12 @@ void RunServerOwnedBotFrame(edict_t* bot, CBasePlayer* player,
     unsigned short buttons, unsigned char moveMsec) {
     if (!bot || !player)
         return;
+
+    // PostThink chooses locomotion sequences and updates button history.
+    // Preserve the rising edge so server-owned NPC weapon attacks also animate.
+    const unsigned short attackMask = IN_ATTACK | IN_ATTACK2;
+    const bool attackPressed = (buttons & attackMask) != 0 &&
+        (bot->v.button & attackMask) == 0;
 
     bot->v.v_angle = viewAngles;
     bot->v.angles.x = 0.0f;
@@ -5080,48 +5114,6 @@ void RunServerOwnedBotFrame(edict_t* bot, CBasePlayer* player,
     if (moveDistance > 0.01f && g_engfuncs.pfnWalkMove) {
         const float moveYaw = std::atan2(moveY, moveX) * 57.29577951308232f;
         g_engfuncs.pfnWalkMove(bot, moveYaw, moveDistance, WALKMOVE_NORMAL);
-    }
-    player->PostThink();
-}
-
-// Single-player companions are ordinary MOVETYPE_STEP server entities.
-// Use velocity and let engine step physics handle gravity, friction and collision;
-// WalkMove bypasses that pipeline and causes visibly abnormal movement.
-void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
-    const Vector& viewAngles, float forwardMove, float sideMove,
-    unsigned short buttons, unsigned char moveMsec) {
-    if (!bot || !player)
-        return;
-
-    bot->v.v_angle = viewAngles;
-    bot->v.angles.x = 0.0f;
-    bot->v.angles.y = viewAngles.y;
-    bot->v.angles.z = 0.0f;
-    bot->v.button = buttons;
-    player->PreThink();
-
-    const float yaw = viewAngles.y * 0.017453292519943295f;
-    const float forwardX = std::cos(yaw);
-    const float forwardY = std::sin(yaw);
-    const float targetX = forwardX * forwardMove - forwardY * sideMove;
-    const float targetY = forwardY * forwardMove + forwardX * sideMove;
-    const float dt = static_cast<float>(moveMsec) * 0.001f;
-    const float maxDelta = 900.0f * dt;
-    const float dx = targetX - bot->v.velocity.x;
-    const float dy = targetY - bot->v.velocity.y;
-    const float delta = std::sqrt(dx * dx + dy * dy);
-    if (delta > maxDelta && delta > 0.001f) {
-        bot->v.velocity.x += dx * (maxDelta / delta);
-        bot->v.velocity.y += dy * (maxDelta / delta);
-    } else {
-        bot->v.velocity.x = targetX;
-        bot->v.velocity.y = targetY;
-    }
-
-    if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
-        !(bot->v.flags & FL_DUCKING)) {
-        bot->v.velocity.z = 270.0f;
-        bot->v.flags &= ~FL_ONGROUND;
     }
     player->PostThink();
 }
@@ -5181,6 +5173,19 @@ void ThinkBot(BotState& state, float now) {
                 QueueBotChatLine(bot, BotChatCategory::Death, now);
             state.deathChatSent = true;
         }
+        // A single-player NPC companion is permanently dead. Do not send
+        // respawn input and do not enter PlayerDeathThink, which would affect
+        // the real local player's save/death lifecycle.
+        if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
+            IsServerOwnedNpcBot(bot)) {
+            bot->v.button = 0;
+            bot->v.impulse = 0;
+            state.enemy = nullptr;
+            state.pickupTarget = nullptr;
+            state.nextThink = now + BOT_THINK_INTERVAL;
+            return;
+        }
+
         // GoldSrc multiplayer respawn is edge-triggered: holding IN_ATTACK
         // continuously does not generate another button-pressed event after
         // the bot dies while already firing. Release the input between short
@@ -5205,46 +5210,18 @@ void ThinkBot(BotState& state, float now) {
         state.weaponTacticGrenadeCooking = false;
         state.weaponTacticReleaseAt = 0.0f;
         state.weaponTacticSatchelPlaced = false;        state.weaponTacticClass = nullptr;
-        // Let native player/game-rule respawn logic run. Do not teleport or
-        // rewrite health/inventory from the bot controller.
-        if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer ||
-            (bot->v.flags & FL_FAKECLIENT)) {
-            // Preserve the established multiplayer/co-op respawn input path.
-            // Single-player NPCs are the only entities without a client
-            // command stream that use the dedicated native death thinker.
-            const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
-            if (g_engfuncs.pfnRunPlayerMove)
-                g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
-                    respawnButtons, 0, moveMsec);
-        } else {
-            bot->v.button = respawnButtons;
-            player->PlayerDeathThink();
-            bot->v.button = 0;
-        }
+        // Multiplayer and Co-op FakeClients retain the engine's normal
+        // edge-triggered respawn input path.
+        const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
+        if (g_engfuncs.pfnRunPlayerMove)
+            g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
+                respawnButtons, 0, moveMsec);
         return;
     }
     const bool justRespawned = state.respawnPending;
     state.respawnPending = false;
     state.nextRespawnPulse = 0.0f;
     state.deathChatSent = false;
-
-    if (justRespawned &&
-        GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
-        IsServerOwnedNpcBot(bot)) {
-        // Only single-player NPCs need their non-client physics identity
-        // restored after CBasePlayer::Spawn. Multiplayer keeps its original
-        // respawn lifecycle untouched.
-        bot->v.movetype = MOVETYPE_STEP;
-        bot->v.flags |= FL_CLIENT | FL_MONSTER;
-        bot->v.flags &= ~FL_FAKECLIENT;
-        const int botSlot = BotSlot(bot);
-        if (botSlot >= 0 && g_botPersistentModels[botSlot][0]) {
-            char modelPath[96] = {};
-            std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
-                g_botPersistentModels[botSlot], g_botPersistentModels[botSlot]);
-            SET_MODEL(bot, modelPath);
-        }
-    }
 
     const bool currentlyGrounded = (bot->v.flags & FL_ONGROUND) != 0;
     if (state.dropTracking && currentlyGrounded) {
@@ -5582,7 +5559,7 @@ void ThinkBot(BotState& state, float now) {
             clampedSide, buttons, moveMsec);
     } else if (IsServerOwnedNpcBot(bot)) {
         if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer) {
-            RunSinglePlayerNpcBotFrame(bot, player, viewAngles,
+            GunmodBot::RunSinglePlayerNpcBotFrame(bot, player, viewAngles,
                 clampedForward, clampedSide, buttons, moveMsec);
         } else {
             RunServerOwnedBotFrame(bot, player, viewAngles,
@@ -5851,6 +5828,51 @@ bool GunmodBot_IsBotEntity(edict_t* entity) {
     return IsLiveBotEntity(entity);
 }
 
+void GunmodBot_EndPlayerMove(edict_t* player) {
+    if (g_singlePlayerCollisionOwner && player &&
+        player != g_singlePlayerCollisionOwner)
+        return;
+
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        edict_t* bot = g_singlePlayerSuppressedBots[i];
+        if (bot && !bot->free &&
+            bot->serialnumber == g_singlePlayerSuppressedBotSerials[i] &&
+            g_bots[i].entity == bot && IsLiveBotEntity(bot)) {
+            bot->v.solid = g_singlePlayerSuppressedBotSolids[i];
+        }
+        g_singlePlayerSuppressedBots[i] = nullptr;
+        g_singlePlayerSuppressedBotSerials[i] = 0;
+        g_singlePlayerSuppressedBotSolids[i] = SOLID_NOT;
+    }
+    g_singlePlayerCollisionOwner = nullptr;
+}
+
+void GunmodBot_BeginPlayerMove(edict_t* player) {
+    // PlayerPreThink is immediately before the local player's movement.
+    // Hide only the NPC Bot hulls for this movement pass, then restore them
+    // at the start of PlayerPostThink, before weapon traces are performed.
+    if (!player || player->free || !gpGlobals || !g_pGameRules ||
+        g_pGameRules->IsMultiplayer() ||
+        !(player->v.flags & FL_CLIENT) ||
+        (player->v.flags & FL_FAKECLIENT))
+        return;
+
+    if (g_singlePlayerCollisionOwner)
+        GunmodBot_EndPlayerMove(g_singlePlayerCollisionOwner);
+
+    g_singlePlayerCollisionOwner = player;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
+        edict_t* bot = g_bots[i].entity;
+        if (!IsLiveBotEntity(bot) || (bot->v.flags & FL_FAKECLIENT))
+            continue;
+
+        g_singlePlayerSuppressedBots[i] = bot;
+        g_singlePlayerSuppressedBotSerials[i] = bot->serialnumber;
+        g_singlePlayerSuppressedBotSolids[i] = bot->v.solid;
+        bot->v.solid = SOLID_NOT;
+    }
+}
+
 int GunmodBot_GetBotSlot(edict_t* entity) {
     return BotSlot(entity);
 }
@@ -6039,6 +6061,11 @@ void GunmodBot_CaptureCoopLoadouts() {
 void GunmodBot_Think() {
     if (!gpGlobals)
         return;
+
+    // Restore any Bot hull left suppressed by an unusual player lifecycle
+    // path before the next physics frame begins.
+    if (g_singlePlayerCollisionOwner)
+        GunmodBot_EndPlayerMove(g_singlePlayerCollisionOwner);
 
     const float now = gpGlobals->time;
     // Keep entity cleanup active even when Cbot AI itself is disabled.

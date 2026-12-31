@@ -156,6 +156,8 @@ grep -q "int drawX = rgbaX;" "$POSIX_FONT_FILE" || { echo "Incorrect glyph atlas
 # uses Featureful's own weapon-info table, so its standard ammo collection is retained.
 # will then discover them through AccessWeaponInfo, as in the original build.
 python3 "$ROOT/scripts/apply-featureful-weapon-registry.py" "$GAME_FILE"
+# Select the mod-specific runtime defaults before Featureful reads server config.
+python3 "$ROOT/scripts/apply-featureful-mod-identity.py" "$GAME_FILE"
 # Register the five inherited placeholder weapons in the server DLL only.
 python3 "$ROOT/scripts/apply-featureful-weapon-placeholders.py" "$WEAPONS_SHARED_FILE"
 python3 - "$GAME_FILE" <<'PY'
@@ -204,6 +206,8 @@ python3 "$ROOT/scripts/apply-featureful-physics-api.py" "$CBASE_CPP"
 python3 "$ROOT/scripts/apply-featureful-dynamic-give.py" "$PLAYER_FILE"
 # Add server-owned player entities and the server-only Bot AI think loop.
 python3 "$ROOT/scripts/apply-featureful-bot-ai.py" "$CLIENT_FILE" "$GAME_FILE"
+# Extend Featureful native collision callback without redefining its export.
+python3 "$ROOT/scripts/apply-featureful-bot-collision.py" "$CBASE_CPP"
 # Server-owned CBasePlayer Bots must not index reserved client sound slots.
 python3 "$ROOT/scripts/apply-featureful-server-bot-sound.py" "$SOUNDENT_FILE"
 python3 "$ROOT/scripts/apply-featureful-server-bot-player.py" "$PLAYER_FILE"
@@ -356,6 +360,68 @@ for abi in $ABI_FILTERS; do
     exit 4
   fi
   echo "Verified $abi: $count native libraries packaged"
+
+  case "$abi" in
+    arm64-v8a) suffix="arm64" ;;
+    armeabi-v7a) suffix="arm" ;;
+    x86) suffix="x86" ;;
+    x86_64) suffix="x86_64" ;;
+    *) echo "Unsupported ABI while checking server shims: $abi" >&2; exit 5 ;;
+  esac
+  native_check_dir="$(mktemp -d)"
+  for library in \
+    "libhl_android_${suffix}.so" \
+    "libclient_android_${suffix}.so" \
+    "libopfor_android_${suffix}.so" \
+    "libbshift_android_${suffix}.so" \
+    "libspirit_android_${suffix}.so"; do
+    if ! grep -Fxq "lib/$abi/$library" "$ROOT/dist/apk-entries.txt"; then
+      echo "APK is missing required native library: lib/$abi/$library" >&2
+      rm -rf "$native_check_dir"
+      exit 6
+    fi
+  done
+
+  # The shim must resolve the canonical server beside itself after APK extraction.
+  # Require the literal $ORIGIN RUNPATH; a missing or escaped value is a loader failure.
+  server_library="libhl_android_${suffix}.so"
+  unzip -p "$ROOT/dist/$APK_NAME" "lib/$abi/$server_library" > "$native_check_dir/$server_library"
+  if ! readelf --dyn-syms --wide "$native_check_dir/$server_library" | grep -Fq "Gunmod_SetModIdentity"; then
+    echo "$server_library does not export the runtime mod identity setter" >&2
+    rm -rf "$native_check_dir"
+    exit 9
+  fi
+
+  for shim in \
+    "libopfor_android_${suffix}.so" \
+    "libbshift_android_${suffix}.so" \
+    "libspirit_android_${suffix}.so"; do
+    unzip -p "$ROOT/dist/$APK_NAME" "lib/$abi/$shim" > "$native_check_dir/$shim"
+    shim_dynamic="$(readelf -d "$native_check_dir/$shim")"
+    if ! readelf --dyn-syms --wide "$native_check_dir/$shim" | grep -Fq "Gunmod_SetModIdentity"; then
+      echo "$shim does not reference the canonical mod identity setter" >&2
+      rm -rf "$native_check_dir"
+      exit 10
+    fi
+    if ! readelf -S "$native_check_dir/$shim" | grep -Fq ".init_array"; then
+      echo "$shim is missing its runtime identity constructor" >&2
+      rm -rf "$native_check_dir"
+      exit 11
+    fi
+    if ! grep -Fq "Shared library: [libhl_android_${suffix}.so]" <<<"$shim_dynamic"; then
+      echo "$shim does not depend on the canonical Gunmod server library" >&2
+      rm -rf "$native_check_dir"
+      exit 7
+    fi
+    if ! grep -Eq 'Library (runpath|rpath): \[\$ORIGIN\]' <<<"$shim_dynamic"; then
+      echo "$shim is missing the exact RPATH/RUNPATH [\$ORIGIN] entry" >&2
+      printf '%s\n' "$shim_dynamic" >&2
+      rm -rf "$native_check_dir"
+      exit 8
+    fi
+  done
+  rm -rf "$native_check_dir"
+  echo "Verified canonical server, one client, and three APK shims with DT_NEEDED + ORIGIN path for $abi"
 done
 finish_featureful_build
 echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; all Gunmod gameplay extensions are server-only."
