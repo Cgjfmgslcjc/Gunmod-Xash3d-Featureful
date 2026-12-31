@@ -8,3 +8,5 @@ CGameRules* GunmodCTF_InstallGameRules();
 void GunmodCTF_RestoreTeamList();
 void GunmodCTF_DropPlayerFlag(CBasePlayer* player);
 void GunmodCTF_ResetFlags();
+
+bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other);
