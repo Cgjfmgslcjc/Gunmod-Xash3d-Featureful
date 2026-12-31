@@ -1,5 +1,6 @@
 #include "extdll.h"
 #include "gamerules.h"
+#include "ctf_mode.h"
 
 namespace GunmodBot {
 bool GunmodBot_IsBotEntity(edict_t* entity);
@@ -42,5 +43,8 @@ int ShouldFilterSinglePlayerBotCollision(edict_t* touched, edict_t* other) {
 
 // -1 means no Gunmod override; retain Featureful's native collision policy.
 int GunmodBot_ShouldCollide(edict_t* touched, edict_t* other) {
+    // CTF teammates pass through one another; leave enemy and world collision intact.
+    if (GunmodCTF_ShouldIgnoreTeammateCollision(touched, other))
+        return 0;
     return ShouldFilterSinglePlayerBotCollision(touched, other);
 }
