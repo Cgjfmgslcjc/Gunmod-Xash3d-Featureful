@@ -336,10 +336,24 @@ def main() -> int:
         'OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"',
         'BUILD_RPATH "$ORIGIN"',
         'INSTALL_RPATH "$ORIGIN"',
-        "-Wl,-rpath,\\$ORIGIN",
+        'add_custom_command(TARGET ${_shim_target} POST_BUILD',
+        '${_gunmod_repo_root}/scripts/relink-android-mod-shim.py',
+        '--server "$<TARGET_FILE:server>"',
+        '--output "$<TARGET_FILE:${_shim_target}>"',
     ):
         if token not in text:
             failures.append(f"Android APK server-shim target integration is missing: {token}")
+    shim_relinker = (ROOT / "scripts" / "relink-android-mod-shim.py").read_text(encoding="utf-8")
+    for token in (
+        '"-Wl,-rpath,$ORIGIN"',
+        "subprocess.run(command, check=True)",
+        "args.clang",
+        "args.target",
+        "args.server",
+        "args.output",
+    ):
+        if token not in shim_relinker:
+            failures.append(f"Android shim relinker is missing required behavior: {token}")
     apk_builder = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
     for token in (
         'libopfor_android_${suffix}.so',
