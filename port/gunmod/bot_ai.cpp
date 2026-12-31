@@ -81,7 +81,10 @@ extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon*
 class CGunmodServerBotPlayer : public CBasePlayer {
 public:
     bool IsNetClient() override { return false; }
-    bool IsPlayer() override { return false; }
+    // Keep this server-owned entity logically eligible for player-only
+    // item touch rules. IsNetClient() remains false, so it still consumes no
+    // client slot and receives no client messages.
+    bool IsPlayer() override { return true; }
     void UpdateClientData() override {}
 
     // A server-owned single-player companion is not a network player.
@@ -1173,6 +1176,12 @@ bool CreateBot(const char* requestedName) {
     }
     char selectedModel[32] = {};
     std::snprintf(selectedModel, sizeof(selectedModel), "%s", g_botPersistentModels[slot]);
+    // A server-owned NPC has no userinfo model key. Always assign a valid
+    // player model even when the optional VFS model scan returned no entries.
+    if (!selectedModel[0]) {
+        std::snprintf(selectedModel, sizeof(selectedModel), "%s", "gordon");
+        std::snprintf(g_botPersistentModels[slot], sizeof(g_botPersistentModels[slot]), "%s", selectedModel);
+    }
 
     edict_t* entity = nullptr;
     if (singlePlayerNpc) {
@@ -5147,6 +5156,13 @@ void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
     if (!bot || !player)
         return;
 
+    // Capture the attack edge before replacing pev->button. PostThink updates
+    // the player's button history and normally selects locomotion animation;
+    // replay the attack activity afterward so NPC weapon actions animate too.
+    const unsigned short attackMask = IN_ATTACK | IN_ATTACK2;
+    const bool attackPressed = (buttons & attackMask) != 0 &&
+        (bot->v.button & attackMask) == 0;
+
     bot->v.v_angle = viewAngles;
     bot->v.angles.x = 0.0f;
     bot->v.angles.y = viewAngles.y;
@@ -5178,6 +5194,8 @@ void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
         bot->v.flags &= ~FL_ONGROUND;
     }
     player->PostThink();
+    if (attackPressed)
+        player->SetAnimation(PLAYER_ATTACK1);
 }
 
 void ThinkBot(BotState& state, float now) {
