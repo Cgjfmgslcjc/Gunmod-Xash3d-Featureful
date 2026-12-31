@@ -11,6 +11,8 @@ class CGunmodServerBotPlayer : public CBasePlayer {
 public:
     bool IsNetClient() override { return false; }
     bool IsPlayer() override { return false; }
+    int DefaultClassify() override { return CLASS_PLAYER_ALLY; }
+    int Classify() override { return CLASS_PLAYER_ALLY; }
     void UpdateClientData() override {}
 
     TakeDamageResult TakeDamage(entvars_t* inflictor, entvars_t* attacker,
