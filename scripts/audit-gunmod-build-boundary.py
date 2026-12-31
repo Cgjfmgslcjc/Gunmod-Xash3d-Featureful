@@ -208,6 +208,9 @@ def main() -> int:
         failures.append("CTF team changes must reject unknown team names")
     if "if (!teamName || !teamName[0])" not in ctf_mode:
         failures.append("CTF team changes must preserve Featureful's spectator transition path")
+    for token in ("g_iPreviousTeamplay = g_teamplay;", "g_teamplay = g_iPreviousTeamplay;"):
+        if token not in ctf_mode:
+            failures.append(f"CTF must restore Featureful's previous teamplay state: {token}")
     if "ChangePlayerTeam(player, kCTFTeams[team], false, false);" not in ctf_mode:
         failures.append("CTF automatic team assignment must use the network-synchronized team-change path")
     if "void BaseThink()" not in ctf_entities or "flag.entity->IsHome() ? 0 : 1" not in ctf_entities:
