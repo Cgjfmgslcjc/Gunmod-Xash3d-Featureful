@@ -201,7 +201,7 @@ def main() -> int:
     # not inferred from the absence of FL_FAKECLIENT alone.
     bot_ai = (GUNMOD / "bot_ai.cpp").read_text(encoding="utf-8")
     identity_start = bot_ai.find("bool IsServerOwnedNpcBot(const edict_t* bot) {")
-    identity_end = bot_ai.find("\\n}", identity_start)
+    identity_end = bot_ai.find("\n}", identity_start)
     if identity_start < 0 or identity_end < 0:
         failures.append("Strict single-player NPC identity predicate is missing")
     else:
@@ -226,7 +226,12 @@ def main() -> int:
     ):
         if token not in singleplayer:
             failures.append(f"Single-player NPC lifecycle implementation is missing: {token}")
-    if "ClientPutInServer(entity)" in bot_ai[bot_ai.find("bool CreateBot("):bot_ai.find("bool IsValidPlayer(")]:
+    create_start = bot_ai.find("bool CreateBot(")
+    npc_start = bot_ai.find("if (singlePlayerNpc) {", create_start)
+    multiplayer_start = bot_ai.find("} else {", npc_start)
+    if create_start < 0 or npc_start < 0 or multiplayer_start < 0:
+        failures.append("Single-player and multiplayer Bot creation branches are not isolated")
+    elif "ClientPutInServer" in bot_ai[npc_start:multiplayer_start]:
         failures.append("Single-player NPC creation path must not enter ClientPutInServer")
 
     # Enforce the one-client/one-GameDLL/three-tiny-server-shim packaging contract.
@@ -238,11 +243,10 @@ def main() -> int:
     if any(name in native_workflow for name in ("libclient_opfor", "libclient_bshift", "libclient_spirit")) or "package-android-mod-gamedll-aliases.py" in native_workflow:
         failures.append("Native workflow must not create duplicate client libraries or call the old full-copy packager")
     for token in (
-        "libopfor_android_",
-        "libbshift_android_",
-        "libspirit_android_",
+        "for mod in opfor bshift spirit",
+        'shim="$OUT/lib${mod}_android_${suffix}.so"',
         'readelf -d "$shim"',
-        "Shared library: [$(basename \"$SERVER\")]",
+        'grep -Fq "$(basename "$SERVER")"',
         "libclient*_android_*.so",
         "client_count",
         "GunmodModLibraryShimAnchor",
