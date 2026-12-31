@@ -19,10 +19,11 @@ CALL = """#ifdef GUNMOD_EXTENSION_BUILD
 def transform(source: str) -> str:
     if "GunmodBot_ShouldCollide(pentTouched, pentOther)" in source:
         return source
-    anchor = '#include "cbase.h"'
-    if source.count(anchor) != 1:
+    matches = list(re.finditer(r'^\s*#include\s+"cbase\.h"\s*$', source, re.MULTILINE))
+    if len(matches) != 1:
         raise SystemExit("cbase.cpp: unique cbase.h include anchor not found")
-    source = source.replace(anchor, anchor + "\n\n" + DECL.rstrip(), 1)
+    match = matches[0]
+    source = source[:match.end()] + "\n\n" + DECL.rstrip() + source[match.end():]
     signature = "int ShouldCollide(edict_t *pentTouched, edict_t *pentOther)"
     start = source.find(signature)
     if start < 0:
