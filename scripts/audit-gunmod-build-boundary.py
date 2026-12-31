@@ -238,6 +238,8 @@ def main() -> int:
         if token not in ctf_powerups:
             failures.append(f"CTF powerup implementation is incomplete: {token}")
     ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    if "GunmodCTFPowerups_Reset();\n    g_bCTFActiveRules = false;" not in ctf_mode:
+        failures.append("CTF powerup state must be cleared when restoring non-CTF GameRules")
     for token in ("GunmodCTFPowerups_RegisterCVars();", "GunmodCTFPowerups_RunFrame();",
                   "GunmodCTFPowerups_DropPlayer(player, false);", "GunmodCTFPowerups_Reset();"):
         if token not in ctf_mode:
