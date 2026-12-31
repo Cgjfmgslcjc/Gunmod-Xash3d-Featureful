@@ -97,7 +97,61 @@ public:
 
     KilledResult Killed(entvars_t* inflictor, entvars_t* attacker,
         int gib) override {
-        return CBaseMonster::Killed(inflictor, attacker, gib);
+        KilledResult result = CBaseMonster::Killed(inflictor, attacker, gib);
+        // A single-player NPC must never enter CBasePlayer::PlayerDeathThink:
+        // that path is tied to the local player's save/respawn lifecycle.
+        // Schedule an NPC-owned respawn instead.
+        if (gpGlobals && g_pGameRules && !g_pGameRules->IsMultiplayer()) {
+            SetThink(&CGunmodServerBotPlayer::RespawnNpc);
+            pev->nextthink = gpGlobals->time + 5.2f;
+        }
+        return result;
+    }
+
+    void RespawnNpc() {
+        if (!gpGlobals || !g_pGameRules || g_pGameRules->IsMultiplayer())
+            return;
+
+        int savedAmmo[MAX_AMMO_TYPES];
+        int savedAmmoLast[MAX_AMMO_TYPES];
+        int savedMaxAmmo[MAX_AMMO_TYPES];
+        memcpy(savedAmmo, m_rgAmmo, sizeof(savedAmmo));
+        memcpy(savedAmmoLast, m_rgAmmoLast, sizeof(savedAmmoLast));
+        memcpy(savedMaxAmmo, m_maxAmmoOverride, sizeof(savedMaxAmmo));
+        const std::uint64_t savedWeaponBits = m_WeaponBits;
+        const int savedItemBits = m_iItemsBits;
+        CBasePlayerWeapon* savedActiveItem = m_pActiveItem;
+        const Vector savedOrigin = pev->origin;
+        const Vector savedAngles = pev->angles;
+        const Vector savedViewAngles = pev->v_angle;
+        const float savedMaxHealth = pev->max_health > 1.0f ? pev->max_health : 100.0f;
+
+        // Spawn resets player physics and ammo counters but does not allocate a
+        // client slot. Restore the NPC's own inventory immediately afterward.
+        Spawn();
+        memcpy(m_rgAmmo, savedAmmo, sizeof(savedAmmo));
+        memcpy(m_rgAmmoLast, savedAmmoLast, sizeof(savedAmmoLast));
+        memcpy(m_maxAmmoOverride, savedMaxAmmo, sizeof(savedMaxAmmo));
+        m_WeaponBits = savedWeaponBits;
+        m_iItemsBits = savedItemBits;
+        m_pActiveItem = savedActiveItem;
+        m_pClientActiveItem = nullptr;
+
+        pev->classname = ALLOC_STRING("gunmod_bot");
+        pev->flags |= FL_CLIENT | FL_MONSTER;
+        pev->flags &= ~FL_FAKECLIENT;
+        pev->movetype = MOVETYPE_STEP;
+        pev->solid = SOLID_SLIDEBOX;
+        pev->takedamage = DAMAGE_AIM;
+        pev->deadflag = DEAD_NO;
+        pev->health = pev->max_health = savedMaxHealth;
+        pev->effects &= ~EF_NODRAW;
+        UTIL_SetOrigin(pev, savedOrigin);
+        pev->angles = savedAngles;
+        pev->v_angle = savedViewAngles;
+        pev->velocity = g_vecZero;
+        SetThink(&CBaseEntity::SUB_DoNothing);
+        pev->nextthink = -1.0f;
     }
 };
 LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
@@ -5207,20 +5261,22 @@ void ThinkBot(BotState& state, float now) {
         state.weaponTacticSatchelPlaced = false;        state.weaponTacticClass = nullptr;
         // Let native player/game-rule respawn logic run. Do not teleport or
         // rewrite health/inventory from the bot controller.
-        if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer ||
-            (bot->v.flags & FL_FAKECLIENT)) {
-            // Preserve the established multiplayer/co-op respawn input path.
-            // Single-player NPCs are the only entities without a client
-            // command stream that use the dedicated native death thinker.
-            const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
-            if (g_engfuncs.pfnRunPlayerMove)
-                g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
-                    respawnButtons, 0, moveMsec);
-        } else {
-            bot->v.button = respawnButtons;
-            player->PlayerDeathThink();
+        if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer &&
+            IsServerOwnedNpcBot(bot)) {
+            // Respawn is scheduled by CGunmodServerBotPlayer::Killed().
+            // Never call PlayerDeathThink on an NPC: it manipulates the
+            // real single-player client's death/save state.
             bot->v.button = 0;
+            state.nextThink = now + BOT_THINK_INTERVAL;
+            return;
         }
+
+        // Multiplayer and Co-op FakeClients retain the engine's normal
+        // edge-triggered respawn input path.
+        const float angles[3] = {bot->v.v_angle.x, bot->v.v_angle.y, bot->v.v_angle.z};
+        if (g_engfuncs.pfnRunPlayerMove)
+            g_engfuncs.pfnRunPlayerMove(bot, angles, 0.0f, 0.0f, 0.0f,
+                respawnButtons, 0, moveMsec);
         return;
     }
     const bool justRespawned = state.respawnPending;
