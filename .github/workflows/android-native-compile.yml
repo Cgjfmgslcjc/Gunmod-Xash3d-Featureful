@@ -7,6 +7,7 @@ on:
       - "port/gunmod/**"
       - "cmake/**"
       - "scripts/audit-gunmod-build-boundary.py"
+      - "scripts/test-android-mod-shim-loader.py"
       - "patches/featureful/**"
       - "scripts/apply-gunmod-rules.py"
       - "scripts/apply-gunmod-crowbar.py"
@@ -72,6 +73,9 @@ jobs:
           git submodule update --init --depth 1 upstream/xash3d-fwgs
           git submodule update --init --recursive --depth 1 upstream/halflife-featureful
           git submodule update --init --depth 1 upstream/gunmod
+
+      - name: Smoke-test per-mod shim dynamic loading
+        run: python3 scripts/test-android-mod-shim-loader.py
 
       - name: Cache Gradle dependencies
         uses: actions/cache@v4
