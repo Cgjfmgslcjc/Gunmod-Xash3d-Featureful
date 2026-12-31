@@ -11,12 +11,13 @@ def transform(source: str) -> str:
             raise SystemExit("Could not locate Featureful game.h include")
         source = source.replace(anchor, anchor + include, 1)
 
-    register_call = "GunmodRules_RegisterCVars();\n"
-    if register_call not in source:
-        source = source.replace(function, function + "\t" + register_call, 1)
-
     call = "Gunmod_ApplyModDefaults();\n"
     function = "void GameDLLInit()\n{\n"
+    register_call = "GunmodRules_RegisterCVars();\n"
+    if register_call not in source:
+        if source.count(function) != 1:
+            raise SystemExit("Could not locate Featureful GameDLLInit for Gunmod CVar registration")
+        source = source.replace(function, function + "\t" + register_call, 1)
     if call not in source:
         if source.count(function) != 1:
             raise SystemExit("Could not locate Featureful GameDLLInit")
