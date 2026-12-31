@@ -259,6 +259,32 @@ private:
     int m_carrierSerial = 0;
 };
 
+class CGunmodCTFSpawnPoint : public CBaseEntity
+{
+public:
+    void Spawn() override
+    {
+        pev->team = MAKE_STRING(m_teamName);
+        pev->solid = SOLID_NOT;
+        pev->movetype = MOVETYPE_NONE;
+        pev->effects |= EF_NODRAW;
+    }
+
+    void KeyValue(KeyValueData* data) override
+    {
+        if (!stricmp(data->szKeyName, "team"))
+        {
+            strncpyEnsureTermination(m_teamName, data->szValue);
+            data->fHandled = TRUE;
+            return;
+        }
+        CBaseEntity::KeyValue(data);
+    }
+
+private:
+    char m_teamName[32] = {};
+};
+
 class CGunmodCTFBase : public CBaseEntity
 {
 public:
@@ -297,6 +323,7 @@ private:
     char m_teamName[32] = {};
 };
 
+LINK_ENTITY_TO_CLASS(info_ctf_team_spawn, CGunmodCTFSpawnPoint)
 LINK_ENTITY_TO_CLASS(item_gunmod_ctf_flag, CGunmodCTFFlag)
 LINK_ENTITY_TO_CLASS(info_ctf_team_base, CGunmodCTFBase)
 }
@@ -323,6 +350,26 @@ void GunmodCTF_SendState(CBasePlayer* player)
 void GunmodCTF_RunFrame()
 {
     // Flag return timers are owned by each flag entity's Think callback.
+}
+
+edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player)
+{
+    if (!player || !player->pev)
+        return nullptr;
+    const char* team = player->m_szTeamName;
+    edict_t* matches[64] = {};
+    int count = 0;
+    edict_t* spot = FIND_ENTITY_BY_CLASSNAME(nullptr, "info_ctf_team_spawn");
+    while (!FNullEnt(spot))
+    {
+        const char* spawnTeam = STRING(spot->v.team);
+        if (spawnTeam && !stricmp(spawnTeam, team) && count < static_cast<int>(ARRAYSIZE(matches)))
+            matches[count++] = spot;
+        spot = FIND_ENTITY_BY_CLASSNAME(spot, "info_ctf_team_spawn");
+    }
+    if (count <= 0)
+        return nullptr;
+    return matches[RANDOM_LONG(0, count - 1)];
 }
 
 void GunmodCTF_BroadcastState()
