@@ -206,6 +206,8 @@ def main() -> int:
         failures.append("CTF team changes must drop the carried flag before changing sides")
     if "if (!requestedTeam)" not in ctf_mode:
         failures.append("CTF team changes must reject unknown team names")
+    if "if (!teamName || !teamName[0])" not in ctf_mode:
+        failures.append("CTF team changes must preserve Featureful's spectator transition path")
     if "ChangePlayerTeam(player, kCTFTeams[team], false, false);" not in ctf_mode:
         failures.append("CTF automatic team assignment must use the network-synchronized team-change path")
     if "void BaseThink()" not in ctf_entities or "flag.entity->IsHome() ? 0 : 1" not in ctf_entities:
