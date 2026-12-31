@@ -5,6 +5,7 @@
 #include "gamerules.h"
 #include "ctf_entities.h"
 #include "ctf_mode.h"
+#include "ctf_powerups.h"
 
 void GunmodCTF_BroadcastState();
 extern int gmsgScoreInfo;
@@ -517,6 +518,8 @@ public:
             g_flCTFFlagReturnTime = m_flagReturnTime;
         if (m_scoreLimit > 0)
             g_iCTFMapScoreLimit = m_scoreLimit;
+        if (m_powerupRespawnTime > 0.0f)
+            GunmodCTFPowerups_SetMapRespawnTime(m_powerupRespawnTime);
     }
 
     void KeyValue(KeyValueData* data) override
@@ -537,11 +540,20 @@ public:
             data->fHandled = true;
             return;
         }
+        if (!stricmp(data->szKeyName, "poweruprespawntime"))
+        {
+            const float value = static_cast<float>(atof(data->szValue));
+            if (value > 0.0f && value <= 3600.0f)
+                m_powerupRespawnTime = value;
+            data->fHandled = true;
+            return;
+        }
         CBaseEntity::KeyValue(data);
     }
 
 private:
     float m_flagReturnTime = 0.0f;
+    float m_powerupRespawnTime = 0.0f;
     int m_scoreLimit = 0;
 };
 
