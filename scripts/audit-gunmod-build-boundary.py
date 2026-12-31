@@ -305,10 +305,21 @@ def main() -> int:
     if identity_patch.find("Gunmod_ApplyModDefaults();") > identity_patch.find("ReadServerFeatures();"):
         failures.append("Runtime mod defaults must be applied before Featureful server config is read")
     for token in (
+        '#include <dlfcn.h>',
         '#include "gunmod_mod_identity.h"',
         "__attribute__((constructor))",
-        "Gunmod_SetModIdentity(GUNMOD_SHIM_MOD_ID);",
+        "dlopen(GUNMOD_SERVER_LIBRARY_NAME, RTLD_NOW)",
+        'dlsym(server, "GiveFnptrsToDll")',
+        'dlsym(server, "GetEntityAPI2")',
+        'dlsym(server, "Gunmod_SetModIdentity")',
+        "set_identity(GUNMOD_SHIM_MOD_ID)",
+        "void GiveFnptrsToDll(",
+        "int GetEntityAPI(",
+        "int GetEntityAPI2(",
+        "int GetNewDLLFunctions(",
+        "int Server_GetPhysicsInterface(",
         '#error "Each per-mod shim must define GUNMOD_SHIM_MOD_ID"',
+        '#error "Each per-mod shim must define GUNMOD_SERVER_LIBRARY_NAME"',
     ):
         if token not in shim_source:
             failures.append(f"Per-mod shim identity constructor is missing: {token}")
@@ -332,7 +343,8 @@ def main() -> int:
     # them into the installed APK, not just into the separate CI artifact.
     for token in (
         'add_library(${_shim_target} SHARED "${_gunmod_root}/mod_library_shim.c")',
-        "target_link_libraries(${_shim_target} PRIVATE server)",
+        "target_link_libraries(${_shim_target} PRIVATE server dl)",
+        "GUNMOD_SERVER_LIBRARY_NAME=\\\"${_gunmod_server_library}\\\"",
         'OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"',
         'BUILD_RPATH "$ORIGIN"',
         'INSTALL_RPATH "$ORIGIN"',
@@ -368,7 +380,8 @@ def main() -> int:
         "Shared library: [libhl_android_",
         "grep -Eq 'Library (runpath|rpath): \[\$ORIGIN\]'",
         'readelf --dyn-syms --wide "$native_check_dir/$server_library" | grep -Fq "Gunmod_SetModIdentity"',
-        'readelf --dyn-syms --wide "$native_check_dir/$shim" | grep -Fq "Gunmod_SetModIdentity"',
+        'for symbol in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 GetNewDLLFunctions Server_GetPhysicsInterface; do',
+        'awk -v sym="$symbol" \'$7 != "UND" && $8 == sym { found=1 } END { exit !found }\'',
         'readelf -S "$native_check_dir/$shim" | grep -Fq ".init_array"',
     ):
         if token not in apk_builder:
@@ -388,7 +401,9 @@ def main() -> int:
         'bshift) mod_id=2 ;;',
         'spirit) mod_id=3 ;;',
         '-DGUNMOD_SHIM_MOD_ID="$mod_id"',
-        'readelf --dyn-syms --wide "$shim" | grep -Fq "Gunmod_SetModIdentity"',
+        '-DGUNMOD_SERVER_LIBRARY_NAME=\\"$(basename "$SERVER")\\" -fPIC -shared \\',
+        '-Wl,--no-as-needed "$SERVER" -ldl \\',
+        'for symbol in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 GetNewDLLFunctions Server_GetPhysicsInterface; do',
         'readelf -S "$shim" | grep -Fq ".init_array"',
         'for symbol in GiveFnptrsToDll GetEntityAPI2 Gunmod_SetModIdentity',
         'shim="$OUT/lib${mod}_android_${suffix}.so"',
