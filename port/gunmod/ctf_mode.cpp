@@ -13,6 +13,7 @@ namespace
 {
 cvar_t mp_ctf_scorelimit = {"mp_ctf_scorelimit", "5", FCVAR_SERVER};
 bool g_bCTFTeamListSaved = false;
+bool g_bCTFActiveRules = false;
 char g_szCTFPreviousTeamList[512] = {};
 int g_iPreviousTeamplay = 0;
 
@@ -184,6 +185,7 @@ void GunmodCTF_RegisterCVars()
 
 void GunmodCTF_RestoreTeamList()
 {
+    g_bCTFActiveRules = false;
     if (!g_bCTFTeamListSaved)
         return;
     CVAR_SET_STRING("teamlist", g_szCTFPreviousTeamList);
@@ -195,6 +197,7 @@ void GunmodCTF_RestoreTeamList()
 
 CGameRules* GunmodCTF_InstallGameRules()
 {
+    g_bCTFActiveRules = true;
     g_teamplay = 1;
     GunmodCTF_ResetFlags();
     RegisterCTFCVars();
@@ -207,4 +210,28 @@ CGameRules* GunmodCTF_InstallGameRules()
     }
     CVAR_SET_STRING("teamlist", "Black Mesa;Opposing Force");
     return new CGunmodCTFGameRules();
+}
+
+// Called from Featureful's existing ShouldCollide adapter. Keep this policy
+// active only while the dedicated Gunmod CTF GameRules instance is installed.
+bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other)
+{
+    if (!g_bCTFActiveRules || !touched || !other || touched == other ||
+        touched->free || other->free ||
+        !(touched->v.flags & (FL_CLIENT | FL_FAKECLIENT)) ||
+        !(other->v.flags & (FL_CLIENT | FL_FAKECLIENT)))
+        return false;
+
+    CBasePlayer* first = CBasePlayer::Instance(&touched->v);
+    CBasePlayer* second = CBasePlayer::Instance(&other->v);
+    if (!first || !second || !first->IsPlayer() || !second->IsPlayer())
+        return false;
+
+    const char* firstTeam = first->m_szTeamName;
+    const char* secondTeam = second->m_szTeamName;
+    const bool firstIsCTFTeam = firstTeam &&
+        (!stricmp(firstTeam, kCTFTeams[0]) || !stricmp(firstTeam, kCTFTeams[1]));
+    const bool secondIsCTFTeam = secondTeam &&
+        (!stricmp(secondTeam, kCTFTeams[0]) || !stricmp(secondTeam, kCTFTeams[1]));
+    return firstIsCTFTeam && secondIsCTFTeam && !stricmp(firstTeam, secondTeam);
 }
