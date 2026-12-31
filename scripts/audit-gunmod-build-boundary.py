@@ -165,6 +165,8 @@ def main() -> int:
             failures.append(f"Featureful Co-op callback adapter is missing: {token}")
 
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
+    if "GunmodCTF_RegisterCVars();" not in rules:
+        failures.append("CTF score-limit CVar must register during GameDLLInit before game.cfg")
     if "GameDLL_ExtensionImpulse101" in rules:
         failures.append("obsolete direct impulse-101 callback remains; use Featureful's native weapon registry")
     if "void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)" not in rules:
@@ -349,6 +351,7 @@ def main() -> int:
         "GunmodCTF_GetCaptures(1)",
         "GunmodCTF_GetCaptures(2)",
         "GunmodCTF_RestoreTeamList()",
+        "void GunmodCTF_RegisterCVars()",
     ):
         if token not in ctf_mode:
             failures.append(f"Independent CTF GameRules implementation is missing: {token}")
