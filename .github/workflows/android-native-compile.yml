@@ -28,7 +28,6 @@ on:
       - "scripts/apply-featureful-bot-collision.py"
       - "scripts/apply-featureful-server-bot-sound.py"
       - "scripts/apply-featureful-server-bot-player.py"
-      - "scripts/package-android-mod-gamedll-aliases.py"
       - "scripts/apply-featureful-physics-api.py"
       - "scripts/apply-featureful-dynamic-give.py"
       - "scripts/apply-featureful-hud-colorful.py"
@@ -146,6 +145,74 @@ jobs:
             echo "Verified $ABI/$name"
             sha256sum "$OUT/$name"
           done
+
+          # Exactly one client library is shipped. Never create client aliases.
+          suffix="${ABI#*-}"
+          case "$ABI" in arm64-v8a) suffix="arm64" ;; esac
+          SERVER="$OUT/libhl_android_${suffix}.so"
+          CLIENT="$OUT/libclient_android_${suffix}.so"
+          [[ -s "$SERVER" && -s "$CLIENT" ]] || {
+            echo "Missing canonical server/client library for $ABI" >&2; exit 1;
+          }
+          client_count="$(find "$OUT" -maxdepth 1 -type f -name 'libclient*_android_*.so' | wc -l)"
+          [[ "$client_count" -eq 1 ]] || {
+            echo "Expected exactly one client library; found $client_count" >&2; exit 1;
+          }
+
+          NDK="$ANDROID_SDK_ROOT/ndk/26.1.10909125"
+          HOST_TAG="linux-x86_64"
+          CLANG="$NDK/toolchains/llvm/prebuilt/$HOST_TAG/bin/clang"
+          [[ -x "$CLANG" ]] || { echo "Android NDK clang missing: $CLANG" >&2; exit 1; }
+
+          case "$ABI" in
+            arm64-v8a) target="aarch64-linux-android21" ;;
+            armeabi-v7a) target="armv7a-linux-androideabi21" ;;
+            x86) target="i686-linux-android21" ;;
+            x86_64) target="x86_64-linux-android21" ;;
+          esac
+
+          for mod in opfor bshift spirit; do
+            shim="$OUT/lib${mod}_android_${suffix}.so"
+            "$CLANG" --target="$target" -fPIC -shared \
+              "$GITHUB_WORKSPACE/port/gunmod/mod_library_shim.c" \
+              -Wl,--no-as-needed "$SERVER" \
+              -Wl,-soname,"$(basename "$shim")" -o "$shim"
+            readelf -h "$shim" | grep "Machine:" | grep -Fq "$expected_machine"
+            readelf -d "$shim" | grep -F "Shared library: [$(basename "$SERVER")]" >/dev/null || {
+              echo "$shim does not DT_NEEDED the canonical server library" >&2; exit 1;
+            }
+            readelf --dyn-syms --wide "$shim" | grep -E 'GLOBAL +DEFAULT +[0-9]+ +GunmodModLibraryShimAnchor
+      - name: Upload native libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: gunmod-native-${{ matrix.abi }}-${{ github.sha }}
+          path: dist/native/${{ matrix.abi }}/*.so
+          if-no-files-found: error
+          retention-days: 14
+ >/dev/null
+            if readelf --dyn-syms --wide "$shim" | grep -E 'GLOBAL +DEFAULT +[0-9]+ +(GiveFnptrsToDll|GetEntityAPI2?|worldspawn|player)
+      - name: Upload native libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: gunmod-native-${{ matrix.abi }}-${{ github.sha }}
+          path: dist/native/${{ matrix.abi }}/*.so
+          if-no-files-found: error
+          retention-days: 14
+; then
+              echo "$shim unexpectedly contains GameDLL implementation exports" >&2; exit 1
+            fi
+            echo "Verified minimal server shim: $(basename "$shim") ($(stat -c %s "$shim") bytes)"
+            sha256sum "$shim"
+          done
+
+          # Main implementation must expose the GameDLL bootstrap and entities.
+          symbols="$(readelf --dyn-syms --wide "$SERVER")"
+          for symbol in GiveFnptrsToDll GetEntityAPI2 worldspawn player weapon_pistol3 weapon_smg3 weapon_rifle3 weapon_shotgun3 weapon_sniperrifle3 gunmod_bot; do
+            grep -E "GLOBAL +DEFAULT +[0-9]+ +${symbol}$" <<<"$symbols" >/dev/null || {
+              echo "Canonical server library lacks required export: $symbol" >&2; exit 1;
+            }
+          done
+          echo "Verified single canonical GameDLL + three tiny server shims + one unchanged client library."
 
       - name: Upload native libraries
         uses: actions/upload-artifact@v4
