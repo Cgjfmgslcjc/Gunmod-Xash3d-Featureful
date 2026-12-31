@@ -201,13 +201,13 @@ public:
             return;
         }
 
-        Precache();
-        m_homeOrigin = pev->origin;
         if (!GunmodCTF_IsActive()) {
             pev->solid = SOLID_NOT;
             pev->effects |= EF_NODRAW;
             return;
         }
+        Precache();
+        m_homeOrigin = pev->origin;
         pev->movetype = MOVETYPE_TOSS;
         pev->solid = SOLID_TRIGGER;
         UTIL_SetSize(pev, Vector(-16, -16, 0), Vector(16, 16, 48));
