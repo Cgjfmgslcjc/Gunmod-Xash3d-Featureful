@@ -72,6 +72,35 @@ function(_gunmod_attach_extension_targets)
     target_compile_definitions(client PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_CLIENT=1)
     message(STATUS "Gunmod server sources: ${_gunmod_server_sources}")
     message(STATUS "Gunmod client metadata/shared-prediction sources: ${_gunmod_client_sources}")
+
+    # Xash3D Android resolves the server DLL name declared by liblist.gam.
+    # These compatibility aliases expose the same GameDLL entry points through
+    # ELF dependency lookup while keeping the implementation in libhl.
+    if(ANDROID)
+        if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+            set(_gunmod_xash_arch "arm64")
+        elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
+            set(_gunmod_xash_arch "armv7")
+        elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86")
+            set(_gunmod_xash_arch "i386")
+        elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86_64")
+            set(_gunmod_xash_arch "amd64")
+        else()
+            message(FATAL_ERROR "Unsupported Android ABI for Xash3D GameDLL shims: ${CMAKE_ANDROID_ARCH_ABI}")
+        endif()
+
+        foreach(_mod IN ITEMS opfor bshift spirit)
+            set(_shim_target "gunmod_${_mod}_android_shim")
+            add_library(${_shim_target} SHARED "${_gunmod_root}/mod_library_shim.c")
+            target_link_libraries(${_shim_target} PRIVATE server)
+            target_link_options(${_shim_target} PRIVATE "-Wl,--no-as-needed")
+            set_target_properties(${_shim_target} PROPERTIES
+                OUTPUT_NAME "${_mod}_android_${_gunmod_xash_arch}"
+                PREFIX "lib"
+                C_VISIBILITY_PRESET default
+            )
+        endforeach()
+    endif()
 endfunction()
 
 get_property(_gunmod_deferred GLOBAL PROPERTY GUNMOD_EXTENSION_DEFERRED)
