@@ -114,14 +114,14 @@ public:
         if (!stricmp(data->szKeyName, "team"))
         {
             strncpyEnsureTermination(m_teamName, data->szValue);
-            data->fHandled = TRUE;
+            data->fHandled = true;
             return;
         }
         if (!stricmp(data->szKeyName, "goal_no") || !stricmp(data->szKeyName, "team_no"))
         {
             const int goal = atoi(data->szValue);
             strncpyEnsureTermination(m_teamName, goal == 1 ? "Black Mesa" : goal == 2 ? "Opposing Force" : "");
-            data->fHandled = TRUE;
+            data->fHandled = true;
             return;
         }
         CBaseEntity::KeyValue(data);
@@ -323,14 +323,14 @@ public:
         if (!stricmp(data->szKeyName, "team"))
         {
             strncpyEnsureTermination(m_teamName, data->szValue);
-            data->fHandled = TRUE;
+            data->fHandled = true;
             return;
         }
         if (!stricmp(data->szKeyName, "team_no"))
         {
             const int goal = atoi(data->szValue);
             strncpyEnsureTermination(m_teamName, goal == 1 ? "Black Mesa" : goal == 2 ? "Opposing Force" : "");
-            data->fHandled = TRUE;
+            data->fHandled = true;
             return;
         }
         CBaseEntity::KeyValue(data);
@@ -361,7 +361,7 @@ public:
         if (!stricmp(data->szKeyName, "goal_no"))
         {
             m_goalNumber = atoi(data->szValue);
-            data->fHandled = TRUE;
+            data->fHandled = true;
             return;
         }
         CBaseEntity::KeyValue(data);
@@ -392,7 +392,7 @@ public:
             const float value = static_cast<float>(atof(data->szValue));
             if (value > 0.0f && value < 3600.0f)
                 m_flagReturnTime = value;
-            data->fHandled = TRUE;
+            data->fHandled = true;
             return;
         }
         if (!stricmp(data->szKeyName, "map_score_max"))
@@ -400,7 +400,7 @@ public:
             const float value = static_cast<float>(atof(data->szValue));
             if (value > 0.0f && value <= 10000.0f)
                 m_scoreLimit = static_cast<int>(value);
-            data->fHandled = TRUE;
+            data->fHandled = true;
             return;
         }
         CBaseEntity::KeyValue(data);
@@ -428,7 +428,7 @@ public:
         if (!stricmp(data->szKeyName, "team"))
         {
             strncpyEnsureTermination(m_teamName, data->szValue);
-            data->fHandled = TRUE;
+            data->fHandled = true;
             return;
         }
         CBaseEntity::KeyValue(data);
