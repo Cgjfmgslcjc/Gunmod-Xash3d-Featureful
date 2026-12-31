@@ -28,7 +28,7 @@ constexpr int kRandomSpawnFlag = 1 << 2;
 constexpr int kIgnoreSpawnTeamFlag = 1 << 3;
 float g_flMapPowerupRespawnTime = 0.0f;
 
-cvar_t mp_ctf_powerup_respawn = {"mp_ctf_powerup_respawn", "45", FCVAR_SERVER};
+cvar_t mp_ctf_powerup_respawn = {"mp_ctf_powerup_respawn", "30", FCVAR_SERVER};
 
 struct CTFPowerupPlayerState
 {
