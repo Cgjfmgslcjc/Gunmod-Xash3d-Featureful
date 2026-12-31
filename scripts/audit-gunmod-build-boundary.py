@@ -240,10 +240,13 @@ def main() -> int:
                   "models/w_jumppack.mdl", "models/w_porthev.mdl",
                   "models/w_health.mdl", "models/w_accelerator.mdl",
                   "models/w_backpack.mdl", "mp_ctf_powerup_respawn",
-                  "kIgnoreSpawnTeamFlag", "poweruprespawntime",
-                  "GunmodCTFPowerups_SetMapRespawnTime(m_powerupRespawnTime)"):
+                  "kIgnoreSpawnTeamFlag"):
         if token not in ctf_powerups:
             failures.append(f"CTF powerup implementation is incomplete: {token}")
+    ctf_entities_powerup = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    for token in ("poweruprespawntime", "GunmodCTFPowerups_SetMapRespawnTime(m_powerupRespawnTime)"):
+        if token not in ctf_entities_powerup:
+            failures.append(f"CTF map powerup respawn setting is missing: {token}")
     ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
     if "GunmodCTFPowerups_Reset();\n    g_bCTFActiveRules = false;" not in ctf_mode:
         failures.append("CTF powerup state must be cleared when restoring non-CTF GameRules")
