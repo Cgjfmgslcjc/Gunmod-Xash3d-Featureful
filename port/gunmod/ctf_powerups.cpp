@@ -126,9 +126,12 @@ void ClearStateForItem(edict_t* item)
         {
             CBasePlayer* player = nullptr;
             if (state.player && !state.player->free &&
-                state.player->serialnumber == state.playerSerial)
+                state.player->serialnumber == state.playerSerial) {
                 player = static_cast<CBasePlayer*>(CBaseEntity::Instance(state.player));
-            ClearPlayerState(player);
+                ClearPlayerState(player);
+            } else {
+                state = {};
+            }
             return;
         }
     }
