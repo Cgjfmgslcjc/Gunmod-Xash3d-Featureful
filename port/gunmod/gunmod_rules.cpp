@@ -198,8 +198,8 @@ static void GM_CTF()
             CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);
             CVAR_SET_STRING("coop", g_szCTFPreviousCoop);
             g_bCTFPreviousModeSaved = false;
-            g_szCTFPreviousDeathmatch[0] = '\\0';
-            g_szCTFPreviousCoop[0] = '\\0';
+            g_szCTFPreviousDeathmatch[0] = '\0';
+            g_szCTFPreviousCoop[0] = '\0';
         }
     }
 
