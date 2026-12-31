@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recompress existing DEFLATED APK entries at a moderate level without changing stored entries."""
+"""Recompress existing DEFLATED APK entries at a balanced level without changing stored entries."""
 from pathlib import Path
 import os
 import sys
@@ -26,9 +26,9 @@ try:
             for info in source.infolist():
                 data = source.read(info.filename)
                 # Preserve STORED entries (notably native .so libraries) and all
-                # other methods. Only DEFLATED entries are recompressed at level 6.
+                # other methods. Only DEFLATED entries are recompressed at level 8.
                 if info.compress_type == zipfile.ZIP_DEFLATED:
-                    target.writestr(info, data, compress_type=info.compress_type, compresslevel=6)
+                    target.writestr(info, data, compress_type=info.compress_type, compresslevel=8)
                 else:
                     target.writestr(info, data, compress_type=info.compress_type)
 
@@ -46,5 +46,5 @@ except Exception:
 after_size = apk.stat().st_size
 saved = before_size - after_size
 percent = (saved * 100.0 / before_size) if before_size else 0.0
-print(f"APK recompressed at DEFLATE level 6: {before_size:,} -> {after_size:,} bytes ({saved:+,}, {percent:.1f}%).")
+print(f"APK recompressed at DEFLATE level 8: {before_size:,} -> {after_size:,} bytes ({saved:+,}, {percent:.1f}%).")
 print("Stored entries, including uncompressed native libraries, retain their original compression method.")
