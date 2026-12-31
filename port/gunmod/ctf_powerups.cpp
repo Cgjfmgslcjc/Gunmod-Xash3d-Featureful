@@ -188,6 +188,7 @@ public:
             pev->model = MAKE_STRING(PowerupModel(m_type));
         PRECACHE_MODEL(const_cast<char*>(STRING(pev->model)));
         PRECACHE_SOUND("items/ammopickup1.wav");
+        PRECACHE_SOUND("ctf/itemthrow.wav");
     }
 
     void Spawn() override
@@ -213,6 +214,11 @@ public:
 
         if (g_engfuncs.pfnSetModel)
             g_engfuncs.pfnSetModel(edict(), STRING(pev->model));
+        pev->sequence = LookupSequence("idle");
+        if (pev->sequence != -1) {
+            ResetSequenceInfo();
+            pev->frame = 0;
+        }
         if (pev->spawnflags & kRandomSpawnFlag)
             MoveToSpawnPoint();
 
@@ -303,10 +309,13 @@ public:
             const float height = (player->pev->flags & FL_DUCKING) ? 34.0f : 16.0f;
             pev->origin = player->pev->origin + Vector(0, 0, height);
             pev->velocity = player->pev->velocity;
-            if (thrown)
+            if (thrown) {
                 pev->velocity = pev->velocity + gpGlobals->v_forward * 274.0f;
-            else
+                EMIT_SOUND_DYN(edict(), CHAN_VOICE, "ctf/itemthrow.wav",
+                    VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+            } else {
                 pev->velocity.z = -100.0f;
+            }
             m_lastTouched = player->entindex();
             m_nextTouchTime = gpGlobals->time + 5.0f;
         }
@@ -337,6 +346,11 @@ public:
             pev->origin = m_homeOrigin;
             UTIL_SetOrigin(pev, pev->origin);
             g_engfuncs.pfnDropToFloor(edict());
+        }
+        pev->sequence = LookupSequence("idle");
+        if (pev->sequence != -1) {
+            ResetSequenceInfo();
+            pev->frame = 0;
         }
         m_lastTouched = 0;
         m_nextTouchTime = 0.0f;
