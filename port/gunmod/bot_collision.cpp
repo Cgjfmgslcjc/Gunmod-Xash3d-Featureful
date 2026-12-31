@@ -19,19 +19,20 @@ bool IsPlayerCollisionEntity(edict_t* entity) {
         (entity->v.flags & (FL_CLIENT | FL_FAKECLIENT)) != 0;
 }
 
-// The second argument is the entity whose movement/trace is being tested.
-// Filter only traces initiated by a single-player NPC Bot. This preserves
-// player-to-Bot weapon traces, so the player can still damage companions.
-// Player movement against Bots is handled narrowly by the PreThink/PostThink
-// solid toggle in bot_ai.cpp; the Bot hull is restored before weapon frames.
+// Xash3D calls this with (touch, passedict). Apply the rule symmetrically:
+// whichever entity is moving, Bot-vs-player and Bot-vs-Bot are non-solid.
+// World geometry and all unrelated entity pairs retain normal collision.
 int GunmodBot_ShouldCollide(edict_t* touched, edict_t* other) {
-    if (!IsSinglePlayerNpcBot(other))
+    const bool touchedBot = IsSinglePlayerNpcBot(touched);
+    const bool otherBot = IsSinglePlayerNpcBot(other);
+    if (!touchedBot && !otherBot)
         return 1;
 
-    if (IsSinglePlayerNpcBot(touched) || IsPlayerCollisionEntity(touched))
+    if (touchedBot && otherBot)
         return 0;
 
-    return 1;
+    const edict_t* counterpart = touchedBot ? other : touched;
+    return IsPlayerCollisionEntity(const_cast<edict_t*>(counterpart)) ? 0 : 1;
 }
 
 } // namespace
