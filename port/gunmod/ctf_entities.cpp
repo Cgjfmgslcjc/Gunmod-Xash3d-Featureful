@@ -100,7 +100,7 @@ public:
             // overwrite the reference used by capture and reset logic.
             if (IsValidFlagRef(g_flags[team]) && g_flags[team].entity != this)
             {
-                ALERT(at_error, "Gunmod CTF: duplicate flag for team '%s'; disabling entity.\\n", m_teamName);
+                ALERT(at_error, "Gunmod CTF: duplicate flag for team '%s'; disabling entity.\n", m_teamName);
                 pev->solid = SOLID_NOT;
                 pev->movetype = MOVETYPE_NONE;
                 pev->effects |= EF_NODRAW;
@@ -117,7 +117,7 @@ public:
             pev->movetype = MOVETYPE_NONE;
             pev->effects |= EF_NODRAW;
             SetTouch(nullptr);
-            ALERT(at_error, "Gunmod CTF: flag requires team keyvalue (Black Mesa or Opposing Force).\\n");
+            ALERT(at_error, "Gunmod CTF: flag requires team keyvalue (Black Mesa or Opposing Force).\n");
         }
     }
 
