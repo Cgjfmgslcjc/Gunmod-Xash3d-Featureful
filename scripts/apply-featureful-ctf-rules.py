@@ -15,6 +15,7 @@ def transform(source: str) -> str:
     // CTF is an explicit mode and takes precedence over the stock DM/Co-op selector.
     if (CVAR_GET_FLOAT("mp_ctf") != 0.0f)
         return GunmodCTF_InstallGameRules();
+    GunmodCTF_RestoreTeamList();
 #endif
 '''
     if hook not in source:
