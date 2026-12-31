@@ -1286,6 +1286,14 @@ bool CreateBot(const char* requestedName) {
         return false;
     }
 
+    // PlayerSpawn may provide the ordinary campaign arsenal. NPC companions
+    // start with an empty, private inventory so the one-weapon pickup rule is
+    // meaningful instead of being blocked by default pistol/crowbar items.
+    if (singlePlayerNpc) {
+        player->RemoveAllWeapons();
+        player->RemoveAllAmmo();
+    }
+
     player->SwitchToBestWeapon();
     ResetState(g_bots[slot], entity);
     AssignBotHobby(g_bots[slot], player);
