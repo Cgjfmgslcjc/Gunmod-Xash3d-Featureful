@@ -217,7 +217,7 @@ jobs:
           done
 
           symbols="$(readelf --dyn-syms --wide "$SERVER")"
-          for symbol in GiveFnptrsToDll GetEntityAPI2 Gunmod_SetModIdentity worldspawn player weapon_pistol3 weapon_smg3 weapon_rifle3 weapon_shotgun3 weapon_sniperrifle3 gunmod_bot; do
+          for symbol in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 GetNewDLLFunctions Server_GetPhysicsInterface Gunmod_SetModIdentity worldspawn player weapon_pistol3 weapon_smg3 weapon_rifle3 weapon_shotgun3 weapon_sniperrifle3 gunmod_bot; do
             grep -Fq "$symbol" <<<"$symbols" || {
               echo "Canonical server library lacks required export: $symbol" >&2; exit 1;
             }
