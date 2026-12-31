@@ -75,49 +75,7 @@ extern void ClientDisconnect(edict_t* entity);
 extern void ClientUserInfoChanged(edict_t* entity, char* infobuffer);
 extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon* weapon);
 
-// A server-owned Bot is still a real CBasePlayer for inventory, damage,
-// weapon and monster-relationship logic, but it must never receive client HUD
-// or network messages. Featureful explicitly defines IsNetClient() for this.
-class CGunmodServerBotPlayer : public CBasePlayer {
-public:
-    bool IsNetClient() override { return false; }
-    bool IsPlayer() override { return true; }
-    void UpdateClientData() override {}
-
-    // A server-owned single-player companion is not a network player.
-    // CBasePlayer::TakeDamage/Killed emit MSG_ONE HUD updates and call
-    // GameRules::PlayerKilled; passing an NPC edict to those paths can route
-    // player-death state to the real local client. Keep damage/death on the
-    // monster lifecycle while retaining CBasePlayer's private inventory and
-    // weapon frame implementation for this NPC only.
-    TakeDamageResult TakeDamage(entvars_t* inflictor, entvars_t* attacker,
-        const DamageInfo& damageInfo) override {
-        return CBaseMonster::TakeDamage(inflictor, attacker, damageInfo);
-    }
-
-    KilledResult Killed(entvars_t* inflictor, entvars_t* attacker,
-        int gib) override {
-        // Drop the NPC's sole carried weapon before the monster death
-        // lifecycle changes its active-item state. Drop() detaches it from this
-        // NPC and leaves the normal world weapon entity available for pickup.
-        CBasePlayerWeapon* carried = m_pActiveItem;
-        if (!carried) {
-            for (int i = 0; i < MAX_WEAPONS; ++i) {
-                if (m_rgpPlayerWeapons[i]) {
-                    carried = m_rgpPlayerWeapons[i];
-                    break;
-                }
-            }
-        }
-        if (carried)
-            carried->Drop();
-
-        // Use the monster death path only. In single-player, no player death
-        // think, save/restore, or automatic respawn is allowed for this NPC.
-        return CBaseMonster::Killed(inflictor, attacker, gib);
-    }
-};
-LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
+#include "bot_singleplayer.h"
 
 namespace GunmodBot {
 bool IsCoopModeActive();
@@ -1208,17 +1166,14 @@ bool CreateBot(const char* requestedName) {
             }
         }
 
-        // CBasePlayer::Spawn assigns classname "player" and FL_CLIENT.
-        // This entity is an NPC, not a second client: keep it out of engine
-        // client/player-slot enumeration while retaining monster collision.
+        // This companion is a monster-side server entity, not a player.
+        // CBasePlayer inheritance supplies its private weapon/inventory frame,
+        // while clearing FL_CLIENT keeps it out of every player/client scan.
         entity->v.classname = ALLOC_STRING("gunmod_bot");
         entity->v.netname = ALLOC_STRING(name);
         entity->v.movetype = MOVETYPE_STEP;
-        // Keep FL_CLIENT so Xash3D uses the player hull and player-sized
-        // movement bounds, but IsNetClient/IsPlayer remain false at the game
-        // DLL level: this entity has no client slot or player identity.
-        entity->v.flags |= FL_CLIENT | FL_MONSTER;
-        entity->v.flags &= ~FL_FAKECLIENT;
+        entity->v.flags |= FL_MONSTER;
+        entity->v.flags &= ~(FL_CLIENT | FL_FAKECLIENT);
         entity->v.solid = SOLID_SLIDEBOX;
         entity->v.takedamage = DAMAGE_AIM;
         if (selectedModel[0]) {
@@ -5139,54 +5094,6 @@ void RunServerOwnedBotFrame(edict_t* bot, CBasePlayer* player,
     player->PostThink();
 }
 
-// Single-player companions are ordinary MOVETYPE_STEP server entities.
-// Use velocity and let engine step physics handle gravity, friction and collision;
-// WalkMove bypasses that pipeline and causes visibly abnormal movement.
-void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
-    const Vector& viewAngles, float forwardMove, float sideMove,
-    unsigned short buttons, unsigned char moveMsec) {
-    if (!bot || !player)
-        return;
-
-    const unsigned short attackMask = IN_ATTACK | IN_ATTACK2;
-    const bool attackPressed = (buttons & attackMask) != 0 &&
-        (bot->v.button & attackMask) == 0;
-
-    bot->v.v_angle = viewAngles;
-    bot->v.angles.x = 0.0f;
-    bot->v.angles.y = viewAngles.y;
-    bot->v.angles.z = 0.0f;
-    bot->v.button = buttons;
-    player->PreThink();
-
-    const float yaw = viewAngles.y * 0.017453292519943295f;
-    const float forwardX = std::cos(yaw);
-    const float forwardY = std::sin(yaw);
-    const float targetX = forwardX * forwardMove - forwardY * sideMove;
-    const float targetY = forwardY * forwardMove + forwardX * sideMove;
-    const float dt = static_cast<float>(moveMsec) * 0.001f;
-    const float maxDelta = 900.0f * dt;
-    const float dx = targetX - bot->v.velocity.x;
-    const float dy = targetY - bot->v.velocity.y;
-    const float delta = std::sqrt(dx * dx + dy * dy);
-    if (delta > maxDelta && delta > 0.001f) {
-        bot->v.velocity.x += dx * (maxDelta / delta);
-        bot->v.velocity.y += dy * (maxDelta / delta);
-    } else {
-        bot->v.velocity.x = targetX;
-        bot->v.velocity.y = targetY;
-    }
-
-    if ((buttons & IN_JUMP) && (bot->v.flags & FL_ONGROUND) &&
-        !(bot->v.flags & FL_DUCKING)) {
-        bot->v.velocity.z = 270.0f;
-        bot->v.flags &= ~FL_ONGROUND;
-    }
-    player->PostThink();
-    if (attackPressed)
-        player->SetAnimation(PLAYER_ATTACK1);
-}
-
 void ThinkBot(BotState& state, float now) {
     edict_t* bot = state.entity;
     if (!IsLiveBotEntity(bot)) {
@@ -5628,7 +5535,7 @@ void ThinkBot(BotState& state, float now) {
             clampedSide, buttons, moveMsec);
     } else if (IsServerOwnedNpcBot(bot)) {
         if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer) {
-            RunSinglePlayerNpcBotFrame(bot, player, viewAngles,
+            GunmodBot::RunSinglePlayerNpcBotFrame(bot, player, viewAngles,
                 clampedForward, clampedSide, buttons, moveMsec);
         } else {
             RunServerOwnedBotFrame(bot, player, viewAngles,
