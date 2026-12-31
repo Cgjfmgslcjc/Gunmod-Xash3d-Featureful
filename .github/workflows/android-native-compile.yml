@@ -122,7 +122,7 @@ jobs:
           ANDROID_DIR="$GITHUB_WORKSPACE/upstream/halflife-featureful/android"
           OUT="$GITHUB_WORKSPACE/dist/native/$ABI"
           mkdir -p "$OUT"
-          mapfile -t libraries < <(find "$ANDROID_DIR/app" -type f \\( -name 'libhl_android*.so' -o -name 'libclient_android*.so' -o -name 'libopfor_android*.so' -o -name 'libbshift_android*.so' -o -name 'libspirit_android*.so' \\) | sort)
+          mapfile -t libraries < <(find "$ANDROID_DIR/app" -type f \( -name 'libhl_android*.so' -o -name 'libclient_android*.so' -o -name 'libopfor_android*.so' -o -name 'libbshift_android*.so' -o -name 'libspirit_android*.so' \) | sort)
           [[ "${#libraries[@]}" -ge 5 ]] || {
             echo "Expected server/client plus three SoHL compatibility libraries for $ABI; found ${#libraries[@]}" >&2
             exit 1
