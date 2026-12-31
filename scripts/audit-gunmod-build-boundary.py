@@ -282,6 +282,7 @@ def main() -> int:
         if token not in identity_header:
             failures.append(f"Runtime mod identity interface is missing: {token}")
     for token in (
+        '#include "enginecallback.h"',
         "g_gunmodModIdentity = GUNMOD_MOD_ID_FEATUREFUL",
         "case GUNMOD_MOD_ID_OPFOR: return \"Opposing Force\"",
         "case GUNMOD_MOD_ID_BSHIFT: return \"Blue Shift\"",
