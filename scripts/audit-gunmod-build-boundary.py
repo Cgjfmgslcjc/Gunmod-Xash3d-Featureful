@@ -246,6 +246,10 @@ def main() -> int:
         failures.append("CTF team changes must reject unknown team names")
     if "if (!teamName || !teamName[0])" not in ctf_mode:
         failures.append("CTF team changes must preserve Featureful's spectator transition path")
+    save_order = ctf_mode.find("g_iPreviousTeamplay = g_teamplay;")
+    enable_order = ctf_mode.find("g_teamplay = 1;")
+    if save_order < 0 or enable_order < 0 or save_order > enable_order:
+        failures.append("CTF must save Featureful teamplay state before enabling CTF teamplay")
     for token in ("g_iPreviousTeamplay = g_teamplay;", "g_teamplay = g_iPreviousTeamplay;"):
         if token not in ctf_mode:
             failures.append(f"CTF must restore Featureful's previous teamplay state: {token}")
