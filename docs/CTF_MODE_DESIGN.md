@@ -195,7 +195,7 @@ CTF 模式下，Black Mesa 队员之间、Opposing Force 队员之间不发生�
 - 每名玩家同时只能携带一种强化道具；拾取另一种时会把旧道具抛出。
 - 原版 impulse 205 用于主动抛出当前强化道具，可用 `bind x "impulse 205"` 绑定到按键。
 - 死亡、断线和切换队伍时会掉落强化道具；地图重载会清理玩家持有状态。
-- `info_ctfspawn_powerup` 支持 `team_no`（0=随机，1=Black Mesa，2=Opposing Force）；物品的 `team_no` 决定优先使用哪一队的出生点，不限制敌队拾取。
+- `info_ctfspawn_powerup` 支持 `team_no`（0=随机，1=Black Mesa，2=Opposing Force）；物品的 `team_no` 可限制只有指定阵营能拾取；`info_ctfspawn_powerup` 的 `team_no` 决定随机重生点的阵营筛选。所有强化道具均要求玩家拥有 HEV 防护服。
 - 物品设置 Random Spawn 标志（bit 4）时，初始位置会从 `info_ctfspawn_powerup` 中随机选择；设置 Ignore Spawn Team 标志（bit 8）时忽略出生点队伍限制。掉落物会在 `info_ctfdetect.poweruprespawntime` 指定的时间后回到随机出生点；未配置时使用 `mp_ctf_powerup_respawn`（默认 30 秒）。
 - 以上实体只在 CTF GameRules 生效时可拾取，不影响 DM、Co-op 和单人剧情。
 
