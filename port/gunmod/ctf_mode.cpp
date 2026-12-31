@@ -235,3 +235,8 @@ bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other)
         (!stricmp(secondTeam, kCTFTeams[0]) || !stricmp(secondTeam, kCTFTeams[1]));
     return firstIsCTFTeam && secondIsCTFTeam && !stricmp(firstTeam, secondTeam);
 }
+
+bool GunmodCTF_IsActive()
+{
+    return g_bCTFActiveRules;
+}
