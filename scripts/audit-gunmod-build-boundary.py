@@ -374,6 +374,66 @@ def main() -> int:
         if token not in apk_builder:
             failures.append(f"APK packaging verification is missing: {token}")
 
+    # Verify the host ELF loader can resolve GameDLL exports through each shim's DT_NEEDED server dependency.
+    shim_loader_test = ROOT / "scripts" / "test-android-mod-shim-loader.py"
+    if not shim_loader_test.is_file():
+        failures.append("Android mod-shim dynamic-loader smoke test is missing")
+    else:
+        smoke_test_source = shim_loader_test.read_text(encoding="utf-8")
+        for token in (
+            "ctypes.CDLL",
+            "GiveFnptrsToDll",
+            "GetEntityAPI2",
+            "Gunmod_GetModIdentity",
+            '"-Wl,-rpath,$ORIGIN"',
+        ):
+            if token not in smoke_test_source:
+                failures.append(f"Android mod-shim loader smoke test is missing: {token}")
+    for token in (
+        "- name: Smoke-test per-mod shim dynamic loading",
+        "python3 scripts/test-android-mod-shim-loader.py",
+    ):
+        if token not in native_workflow:
+            failures.append(f"Native workflow is missing the mod-shim loader smoke test: {token}")
+
+    # Android must extract native libraries from the APK so Xash3D's dlopen path can reach them.
+    featureful_gradle = (ROOT / "upstream" / "halflife-featureful" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
+    for token in ("jniLibs", "useLegacyPackaging = true"):
+        if token not in featureful_gradle:
+            failures.append(f"Featureful Android APK native-library packaging contract is missing: {token}")
+
+    # Pin the upstream Xash3D loader contract relied on by the tiny per-mod DSO.
+    xash_root = ROOT / "upstream" / "xash3d-fwgs"
+    android_loader = (xash_root / "engine" / "platform" / "android" / "lib_android.c").read_text(encoding="utf-8")
+    server_loader = (xash_root / "engine" / "server" / "sv_game.c").read_text(encoding="utf-8")
+    common_library = (xash_root / "engine" / "common" / "lib_common.c").read_text(encoding="utf-8")
+    for token in (
+        "const char *name = COM_FileWithoutPath( path );",
+        'getenv( "XASH3D_GAMELIBDIR" )',
+        "dlopen( fullpath, RTLD_NOW )",
+        "FS_FindLibrary( path, false )",
+        "dlopen( name, RTLD_NOW )",
+        "void *p = dlsym( hInstance, name );",
+        "#ifndef XASH_64BIT",
+        "p = dlsym_weak( hInstance, name );",
+    ):
+        if token not in android_loader:
+            failures.append(f"Upstream Android library loader contract changed: {token}")
+    for token in (
+        'COM_GetProcAddress( svgame.hInstance, "GetEntityAPI2" )',
+        'COM_GetProcAddress( svgame.hInstance, "GiveFnptrsToDll" )',
+        "COM_GetProcAddress( svgame.hInstance, pszClassName )",
+    ):
+        if token not in server_loader:
+            failures.append(f"Upstream GameDLL symbol lookup contract changed: {token}")
+    for token in (
+        "COM_GenerateServerLibraryPath",
+        "GI->game_dll_linux",
+        "COM_GenerateCommonLibraryName( base_dllname, libname",
+    ):
+        if token not in common_library:
+            failures.append(f"Upstream Android GameDLL filename generation changed: {token}")
+
     # Enforce the one-client/one-GameDLL/three-tiny-server-shim packaging contract.
     shim_source = GUNMOD / "mod_library_shim.c"
     if not shim_source.is_file() or "GunmodModLibraryShimAnchor" not in shim_source.read_text(encoding="utf-8"):
