@@ -196,6 +196,58 @@ def main() -> int:
     for source in ("gunmod_entity_registry.cpp", "gunmod_script_entity.cpp"):
         if text.count('${_gunmod_root}/' + source) != 1:
             failures.append(f"Dynamic entity source must appear exactly once in CMake server list: {source}")
+
+    # Single-player companions must be positively identified as Gunmod NPCs,
+    # not inferred from the absence of FL_FAKECLIENT alone.
+    bot_ai = (GUNMOD / "bot_ai.cpp").read_text(encoding="utf-8")
+    identity_start = bot_ai.find("bool IsServerOwnedNpcBot(const edict_t* bot) {")
+    identity_end = bot_ai.find("\\n}", identity_start)
+    if identity_start < 0 or identity_end < 0:
+        failures.append("Strict single-player NPC identity predicate is missing")
+    else:
+        identity = bot_ai[identity_start:identity_end]
+        for token in (
+            "GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer",
+            "FL_CLIENT | FL_FAKECLIENT",
+            "FL_MONSTER",
+            '"gunmod_bot"',
+            "IsLiveBotEntity(bot)",
+        ):
+            if token not in identity:
+                failures.append(f"Single-player NPC identity check is missing: {token}")
+    singleplayer = (GUNMOD / "bot_singleplayer.cpp").read_text(encoding="utf-8")
+    for token in (
+        "class CGunmodServerBotPlayer : public CBasePlayer",
+        "bool IsNetClient() override { return false; }",
+        "bool IsPlayer() override { return false; }",
+        "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
+        "player->PreThink();",
+        "player->PostThink();",
+    ):
+        if token not in singleplayer:
+            failures.append(f"Single-player NPC lifecycle implementation is missing: {token}")
+    if "ClientPutInServer(entity)" in bot_ai[bot_ai.find("bool CreateBot("):bot_ai.find("bool IsValidPlayer(")]:
+        failures.append("Single-player NPC creation path must not enter ClientPutInServer")
+
+    # Enforce the one-client/one-GameDLL/three-tiny-server-shim packaging contract.
+    shim_source = GUNMOD / "mod_library_shim.c"
+    if not shim_source.is_file() or "GunmodModLibraryShimAnchor" not in shim_source.read_text(encoding="utf-8"):
+        failures.append("Minimal per-mod server shim source is missing")
+    if (ROOT / "scripts" / "package-android-mod-gamedll-aliases.py").exists():
+        failures.append("Obsolete full-library alias packager must be removed")
+    if "libclient_" in native_workflow or "package-android-mod-gamedll-aliases.py" in native_workflow:
+        failures.append("Native workflow must not create duplicate client libraries or call the old full-copy packager")
+    for token in (
+        "libopfor_android_",
+        "libbshift_android_",
+        "libspirit_android_",
+        "DT_NEEDED",
+        "libclient*_android_*.so",
+        "client_count",
+        "GunmodModLibraryShimAnchor",
+    ):
+        if token not in native_workflow:
+            failures.append(f"Native workflow shim/client packaging validation is missing: {token}")
     for relative in ("assets/cfg/gunmod/entities.cfg", "assets/cfg/gunmod/entities.json"):
         if not (GUNMOD / relative).is_file():
             failures.append(f"Packaged dynamic entity sample definition is missing: {relative}")
