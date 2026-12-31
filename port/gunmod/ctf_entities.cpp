@@ -5,6 +5,8 @@
 #include "gamerules.h"
 #include "ctf_entities.h"
 
+void GunmodCTF_BroadcastState();
+
 #include <cstring>
 
 namespace
