@@ -77,6 +77,9 @@ GunmodAmmoRule g_ammo[] =
 
 cvar_t mp_gunmod = {"mp_gunmod", "1", FCVAR_SERVER};
 cvar_t mp_ctf = {"mp_ctf", "0", FCVAR_SERVER};
+char g_szCTFPreviousDeathmatch[16] = {};
+char g_szCTFPreviousCoop[16] = {};
+bool g_bCTFPreviousModeSaved = false;
 cvar_t mp_tolchock = {"mp_tolchock", "0", FCVAR_SERVER};
 cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
 cvar_t mp_semclip = {"mp_semclip", "0", FCVAR_SERVER};
@@ -169,12 +172,35 @@ static void GM_CTF()
         return;
     }
 
-    CVAR_SET_STRING("mp_ctf", enabled ? "1" : "0");
     if (enabled)
     {
+        if (CVAR_GET_FLOAT("mp_ctf") == 0.0f && !g_bCTFPreviousModeSaved)
+        {
+            const char* previousDeathmatch = CVAR_GET_STRING("deathmatch");
+            const char* previousCoop = CVAR_GET_STRING("coop");
+            strncpyEnsureTermination(g_szCTFPreviousDeathmatch,
+                previousDeathmatch ? previousDeathmatch : "0");
+            strncpyEnsureTermination(g_szCTFPreviousCoop,
+                previousCoop ? previousCoop : "0");
+            g_bCTFPreviousModeSaved = true;
+        }
+
+        CVAR_SET_STRING("mp_ctf", "1");
         // CTF is a team-based deathmatch mode, never a Co-op or story override.
         CVAR_SET_STRING("deathmatch", "1");
         CVAR_SET_STRING("coop", "0");
+    }
+    else
+    {
+        CVAR_SET_STRING("mp_ctf", "0");
+        if (g_bCTFPreviousModeSaved)
+        {
+            CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);
+            CVAR_SET_STRING("coop", g_szCTFPreviousCoop);
+            g_bCTFPreviousModeSaved = false;
+            g_szCTFPreviousDeathmatch[0] = '\\0';
+            g_szCTFPreviousCoop[0] = '\\0';
+        }
     }
 
     const char* mapName = gpGlobals ? STRING(gpGlobals->mapname) : nullptr;
