@@ -159,6 +159,14 @@ def main() -> int:
     for token in ("IMPLEMENT_SAVERESTORE(CGunmodCoopCheckpointState, CPointEntity)", "FCAP_ACROSS_TRANSITION", "DEFINE_ARRAY(CGunmodCoopCheckpointState, m_vecOrigins"):
         if token not in checkpoint_state:
             failures.append(f"Co-op checkpoint save/transition persistence is missing: {token}")
+    semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
+    for token in ("GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)",
+                  "if (pe && pe->player && (pe->iuser4 & 0x40000000))"):
+        if token not in semclip_patch:
+            failures.append(f"Featureful PM CTF teammate collision filter is missing: {token}")
+    ctf_mode_source = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    if "bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex)" not in ctf_mode_source:
+        failures.append("CTF PM player-index collision adapter is missing")
     coop_patch = (ROOT / "scripts" / "apply-featureful-coop-pickups.py").read_text(encoding="utf-8")
     for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);", "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);", "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);", "GunmodCoop_OnPlayerSpawn(pPlayer);", "GunmodCoop_ClientCommand(pPlayer, pcmd)", "GunmodCoop_OnPlayerKilled(pVictim);", "GunmodCoop_OnBeforeChangeLevel();"):
         if token not in coop_patch:
