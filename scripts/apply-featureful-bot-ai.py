@@ -70,7 +70,7 @@ def hook_function_at_start(source: str, signature: str, call: str, label: str) -
     opening = source.find("{", start)
     if opening < 0:
         raise SystemExit(f"{label}: function opening brace was not found")
-    insertion = "\\n#ifdef GUNMOD_EXTENSION_BUILD\\n\\t" + call + "\\n#endif\\n"
+    insertion = "\n#ifdef GUNMOD_EXTENSION_BUILD\n\t" + call + "\n#endif\n"
     return source[:opening + 1] + insertion + source[opening + 1:]
 
 def transform_client(source: str) -> str:
