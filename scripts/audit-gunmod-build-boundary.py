@@ -367,6 +367,9 @@ def main() -> int:
         'readelf -d "$native_check_dir/$shim"',
         "Shared library: [libhl_android_",
         "grep -Eq 'Library (runpath|rpath): \[\$ORIGIN\]'",
+        'readelf --dyn-syms --wide "$native_check_dir/$server_library" | grep -Fq "Gunmod_SetModIdentity"',
+        'readelf --dyn-syms --wide "$native_check_dir/$shim" | grep -Fq "Gunmod_SetModIdentity"',
+        'readelf -S "$native_check_dir/$shim" | grep -Fq ".init_array"',
     ):
         if token not in apk_builder:
             failures.append(f"APK packaging verification is missing: {token}")
