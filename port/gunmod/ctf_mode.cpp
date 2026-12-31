@@ -14,6 +14,7 @@ namespace
 cvar_t mp_ctf_scorelimit = {"mp_ctf_scorelimit", "5", FCVAR_SERVER};
 bool g_bCTFTeamListSaved = false;
 char g_szCTFPreviousTeamList[512] = {};
+int g_iPreviousTeamplay = 0;
 
 void RegisterCTFCVars()
 {
@@ -188,6 +189,8 @@ void GunmodCTF_RestoreTeamList()
     CVAR_SET_STRING("teamlist", g_szCTFPreviousTeamList);
     g_bCTFTeamListSaved = false;
     g_szCTFPreviousTeamList[0] = '\0';
+    g_teamplay = g_iPreviousTeamplay;
+    g_iPreviousTeamplay = 0;
 }
 
 CGameRules* GunmodCTF_InstallGameRules()
@@ -199,6 +202,7 @@ CGameRules* GunmodCTF_InstallGameRules()
     {
         const char* current = CVAR_GET_STRING("teamlist");
         strncpyEnsureTermination(g_szCTFPreviousTeamList, current ? current : "");
+        g_iPreviousTeamplay = g_teamplay;
         g_bCTFTeamListSaved = true;
     }
     CVAR_SET_STRING("teamlist", "Black Mesa;Opposing Force");
