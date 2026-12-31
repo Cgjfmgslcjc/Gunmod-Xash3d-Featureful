@@ -21,6 +21,8 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/ar2.cpp"
         "${_gunmod_root}/big_cock.cpp"
         "${_gunmod_root}/gunmod_rules.cpp"
+        "${_gunmod_root}/ctf_mode.cpp"
+        "${_gunmod_root}/ctf_entities.cpp"
         "${_gunmod_root}/gunmod_mod_identity.cpp"
         "${_gunmod_root}/gunmod_entity_registry.cpp"
         "${_gunmod_root}/gunmod_script_entity.cpp"
