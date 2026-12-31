@@ -138,7 +138,8 @@ public:
     {
         CHalfLifeTeamplay::Think();
         GunmodCTF_RunFrame();
-        const int scoreLimit = static_cast<int>(mp_ctf_scorelimit.value);
+        const int mapScoreLimit = GunmodCTF_GetMapScoreLimit();
+        const int scoreLimit = mapScoreLimit > 0 ? mapScoreLimit : static_cast<int>(mp_ctf_scorelimit.value);
         if (!m_bCTFEndTriggered && scoreLimit > 0 &&
             (GunmodCTF_GetCaptures(1) >= scoreLimit || GunmodCTF_GetCaptures(2) >= scoreLimit))
         {
