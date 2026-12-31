@@ -8,6 +8,7 @@
 #include "ctf_powerups.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 namespace
