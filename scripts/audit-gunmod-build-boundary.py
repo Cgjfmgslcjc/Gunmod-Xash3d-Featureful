@@ -11,7 +11,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_mod_identity.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -263,6 +263,69 @@ def main() -> int:
         failures.append("Single-player and multiplayer Bot creation branches are not isolated")
     elif "ClientPutInServer" in bot_ai[npc_start:multiplayer_start]:
         failures.append("Single-player NPC creation path must not enter ClientPutInServer")
+
+    # The per-mod shim constructor selects a runtime identity in the one
+    # canonical server DSO before Xash3D resolves GameDLL exports.
+    identity_header = (GUNMOD / "gunmod_mod_identity.h").read_text(encoding="utf-8")
+    identity_source = (GUNMOD / "gunmod_mod_identity.cpp").read_text(encoding="utf-8")
+    identity_patch = (ROOT / "scripts" / "apply-featureful-mod-identity.py").read_text(encoding="utf-8")
+    shim_source = (GUNMOD / "mod_library_shim.c").read_text(encoding="utf-8")
+    for token in (
+        "#define GUNMOD_MOD_ID_FEATUREFUL 0",
+        "#define GUNMOD_MOD_ID_OPFOR 1",
+        "#define GUNMOD_MOD_ID_BSHIFT 2",
+        "#define GUNMOD_MOD_ID_SPIRIT 3",
+        "Gunmod_SetModIdentity",
+        "Gunmod_GetModIdentity",
+        "Gunmod_ApplyModDefaults",
+    ):
+        if token not in identity_header:
+            failures.append(f"Runtime mod identity interface is missing: {token}")
+    for token in (
+        "g_gunmodModIdentity = GUNMOD_MOD_ID_FEATUREFUL",
+        "case GUNMOD_MOD_ID_OPFOR: return \"Opposing Force\"",
+        "case GUNMOD_MOD_ID_BSHIFT: return \"Blue Shift\"",
+        "case GUNMOD_MOD_ID_SPIRIT: return \"Spirit\"",
+        "g_modFeatures.tripmines_solid = false;",
+        "g_modFeatures.opfor_grunts_dislike_civilians = true;",
+        "g_modFeatures.opfor_deadhaz = true;",
+        "g_modFeatures.tentacle_opfor_height = true;",
+        "Gunmod_GetModName()",
+    ):
+        if token not in identity_source:
+            failures.append(f"Runtime mod identity implementation is missing: {token}")
+    for token in (
+        'include = \'#include "gunmod_mod_identity.h"\\n\'',
+        "Gunmod_ApplyModDefaults();",
+        "ReadServerFeatures();",
+    ):
+        if token not in identity_patch:
+            failures.append(f"Featureful runtime identity adapter is missing: {token}")
+    if identity_patch.find("Gunmod_ApplyModDefaults();") > identity_patch.find("ReadServerFeatures();"):
+        failures.append("Runtime mod defaults must be applied before Featureful server config is read")
+    for token in (
+        '#include "gunmod_mod_identity.h"',
+        "__attribute__((constructor))",
+        "Gunmod_SetModIdentity(GUNMOD_SHIM_MOD_ID);",
+        '#error "Each per-mod shim must define GUNMOD_SHIM_MOD_ID"',
+    ):
+        if token not in shim_source:
+            failures.append(f"Per-mod shim identity constructor is missing: {token}")
+    if "gunmod_mod_identity.cpp" not in lists["server"] or "gunmod_mod_identity.cpp" in lists["client"]:
+        failures.append("Runtime mod identity implementation must be server-only")
+    for token in (
+        'target_include_directories(${_shim_target} PRIVATE "${_gunmod_root}")',
+        "GUNMOD_SHIM_MOD_ID=${_gunmod_mod_identity}",
+        'if(_mod STREQUAL "opfor")',
+        "set(_gunmod_mod_identity 1)",
+        'elseif(_mod STREQUAL "bshift")',
+        "set(_gunmod_mod_identity 2)",
+        "set(_gunmod_mod_identity 3)",
+    ):
+        if token not in text:
+            failures.append(f"CMake per-mod identity selection is missing: {token}")
+    if "apply-featureful-mod-identity.py" not in build_script:
+        failures.append("Android build must inject the runtime mod identity defaults")
 
     # Per-mod shims must be real CMake targets so Android Gradle packages
     # them into the installed APK, not just into the separate CI artifact.
