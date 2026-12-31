@@ -24,6 +24,16 @@ The Featureful Android project builds the Featureful mod extension and its game 
 
 Android builds must produce ELF shared objects, not Windows DLLs. Gunmod extension code is compiled into the server game library only. The client game library is built from the unmodified Featureful SDK sources, with no Gunmod client translation units, metadata mirrors, include paths or compile definitions. APK packaging targets `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64` where upstream builds succeed. See [ANDROID_BUILD.md](ANDROID_BUILD.md) for the build gate and runtime relationship.
 
+## SoHL Android GameDLL compatibility aliases
+
+The Android server build also emits three small Xash3D GameDLL aliases for common Spirit of Half-Life family game directories:
+
+- `libopfor_android_arm64.so` — Opposing Force (`gamedll_linux` normally names `opfor.so`).
+- `libbshift_android_arm64.so` — Blue Shift (`gamedll_linux` normally names `bshift.so`).
+- `libspirit_android_arm64.so` — Spirit of Half-Life (`gamedll_linux` normally names `spirit.so`).
+
+These are ELF dependency shims, not copied GameDLLs: each alias records `libhl_android_arm64.so` as a dynamic dependency so Xash3D's symbol lookup can resolve the shared GameDLL entry points from the main Featureful/Gunmod server library. CI verifies the alias filenames, architecture, `DT_NEEDED` dependency and required GameDLL exports. This is a compatibility mechanism for these three ABI-compatible games, not a guarantee that arbitrary third-party GameDLLs can be replaced by the Half-Life server library.
+
 ## Android launcher
 
 The Chinese Gunmod launcher uses a black/gray theme and starts the installed Xash3D FWGS runtime directly. It does not extract or mount a resource archive, request shared-storage permissions for that purpose, or block startup when resources are unavailable. Gunmod resource files must be supplied separately in the game data directory; missing resources may affect in-game models, sounds, sprites or HUD elements, but do not prevent the launcher from starting the engine.
