@@ -296,7 +296,7 @@ def main() -> int:
         if token not in identity_source:
             failures.append(f"Runtime mod identity implementation is missing: {token}")
     for token in (
-        'include = \'#include "gunmod_mod_identity.h"\\n\'',
+        'identity_include = \'#include "gunmod_mod_identity.h"\\n\'',
         "Gunmod_ApplyModDefaults();",
         "ReadServerFeatures();",
     ):
