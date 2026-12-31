@@ -430,6 +430,10 @@ void GunmodCTFPowerups_RunFrame()
         if (!player || !player->IsAlive() || !state ||
             state->type == CTFPowerupType::None)
             continue;
+        if (!StateHasItem(*state, state->item)) {
+            ClearPlayerState(player);
+            continue;
+        }
 
         if (state->type == CTFPowerupType::LongJump)
             player->m_fLongJump = true;
@@ -501,6 +505,6 @@ float GunmodCTFPowerups_ScaleDamage(entvars_t* attacker, float damage)
         return damage;
     CBasePlayer* player = static_cast<CBasePlayer*>(entity);
     CTFPowerupPlayerState* state = FindPlayerState(player);
-    return state && state->type == CTFPowerupType::Accelerator
-        ? damage * 2.0f : damage;
+    return state && state->type == CTFPowerupType::Accelerator &&
+        StateHasItem(*state, state->item) ? damage * 2.0f : damage;
 }
