@@ -16,6 +16,7 @@ enum CTFTeam { CTF_TEAM_NONE = 0, CTF_TEAM_BLACKMESA = 1, CTF_TEAM_OPFOR = 2 };
 enum CTFFlagState { CTF_FLAG_HOME = 0, CTF_FLAG_CARRIED = 1, CTF_FLAG_DROPPED = 2 };
 
 float g_flCTFFlagReturnTime = 30.0f;
+int g_iCTFMapScoreLimit = 0;
 constexpr const char* kFlagModel = "models/w_longjump.mdl";
 
 class CGunmodCTFFlag;
@@ -386,8 +387,8 @@ public:
         if (!stricmp(data->szKeyName, "map_score_max"))
         {
             const float value = static_cast<float>(atof(data->szValue));
-            if (value > 0.0f)
-                CVAR_SET_FLOAT("mp_ctf_scorelimit", value);
+            if (value > 0.0f && value <= 10000.0f)
+                g_iCTFMapScoreLimit = static_cast<int>(value);
             data->fHandled = TRUE;
             return;
         }
@@ -450,6 +451,8 @@ void GunmodCTF_DropPlayerFlag(CBasePlayer* player)
 void GunmodCTF_ResetFlags()
 {
     CGunmodCTFFlag::ResetAll();
+    g_flCTFFlagReturnTime = 30.0f;
+    g_iCTFMapScoreLimit = 0;
 }
 
 void GunmodCTF_SendState(CBasePlayer* player)
@@ -484,6 +487,11 @@ edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player)
     if (count <= 0)
         return nullptr;
     return matches[RANDOM_LONG(0, count - 1)];
+}
+
+int GunmodCTF_GetMapScoreLimit()
+{
+    return g_iCTFMapScoreLimit;
 }
 
 int GunmodCTF_GetCaptures(int team)
