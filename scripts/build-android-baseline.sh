@@ -156,6 +156,8 @@ grep -q "int drawX = rgbaX;" "$POSIX_FONT_FILE" || { echo "Incorrect glyph atlas
 # uses Featureful's own weapon-info table, so its standard ammo collection is retained.
 # will then discover them through AccessWeaponInfo, as in the original build.
 python3 "$ROOT/scripts/apply-featureful-weapon-registry.py" "$GAME_FILE"
+# Select the mod-specific runtime defaults before Featureful reads server config.
+python3 "$ROOT/scripts/apply-featureful-mod-identity.py" "$GAME_FILE"
 # Register the five inherited placeholder weapons in the server DLL only.
 python3 "$ROOT/scripts/apply-featureful-weapon-placeholders.py" "$WEAPONS_SHARED_FILE"
 python3 - "$GAME_FILE" <<'PY'
