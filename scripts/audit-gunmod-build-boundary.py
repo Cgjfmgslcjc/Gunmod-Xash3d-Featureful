@@ -210,6 +210,8 @@ def main() -> int:
         if token not in bot_ai_ctf:
             failures.append(f"CTF Bot objective behavior is missing: {token}")
 
+    if "kFlagAlarmSound" in ctf_entities:
+        failures.append("Obsolete generic CTF alarm sound reference remains")
     for token in ('"ctf/bm_flagtaken.wav"', '"ctf/soldier_flagtaken.wav"',
                   "PRECACHE_SOUND(kBlackMesaFlagTakenSound);",
                   "PRECACHE_SOUND(kOpposingForceFlagTakenSound);",
