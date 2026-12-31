@@ -339,6 +339,8 @@ static void GM_RunGarbageCollector_f()
 
 void GunmodRules_RegisterCVars()
 {
+    extern void GunmodCTF_RegisterCVars();
+    GunmodCTF_RegisterCVars();
     static bool registered = false;
     if (registered)
         return;
