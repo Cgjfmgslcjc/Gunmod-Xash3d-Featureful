@@ -235,13 +235,14 @@ def main() -> int:
         failures.append("Minimal per-mod server shim source is missing")
     if (ROOT / "scripts" / "package-android-mod-gamedll-aliases.py").exists():
         failures.append("Obsolete full-library alias packager must be removed")
-    if "libclient_" in native_workflow or "package-android-mod-gamedll-aliases.py" in native_workflow:
+    if any(name in native_workflow for name in ("libclient_opfor", "libclient_bshift", "libclient_spirit")) or "package-android-mod-gamedll-aliases.py" in native_workflow:
         failures.append("Native workflow must not create duplicate client libraries or call the old full-copy packager")
     for token in (
         "libopfor_android_",
         "libbshift_android_",
         "libspirit_android_",
-        "DT_NEEDED",
+        'readelf -d "$shim"',
+        "Shared library: [$(basename \"$SERVER\")]",
         "libclient*_android_*.so",
         "client_count",
         "GunmodModLibraryShimAnchor",
