@@ -72,7 +72,7 @@ public:
         for (int& maxAmmo : m_maxAmmoOverride)
             maxAmmo = 0;
 
-        // Deliberately do not call CBasePlayer::Spawn(): it assigns the
+        // Deliberately do not call the base player spawn implementation: it assigns the
         // "player" classname, FL_CLIENT, a player spawn spot/team, SET_VIEW,
         // and GameRules::PlayerSpawn() for the real local player.
     }
