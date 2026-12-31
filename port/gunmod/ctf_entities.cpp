@@ -15,7 +15,7 @@ namespace
 enum CTFTeam { CTF_TEAM_NONE = 0, CTF_TEAM_BLACKMESA = 1, CTF_TEAM_OPFOR = 2 };
 enum CTFFlagState { CTF_FLAG_HOME = 0, CTF_FLAG_CARRIED = 1, CTF_FLAG_DROPPED = 2 };
 
-constexpr float kFlagReturnTime = 30.0f;
+float g_flCTFFlagReturnTime = 30.0f;
 constexpr const char* kFlagModel = "models/w_longjump.mdl";
 
 class CGunmodCTFFlag;
@@ -193,7 +193,7 @@ public:
         pev->velocity = player->pev->velocity;
         m_state = CTF_FLAG_DROPPED;
         SetThink(&CGunmodCTFFlag::ReturnThink);
-        pev->nextthink = gpGlobals->time + kFlagReturnTime;
+        pev->nextthink = gpGlobals->time + (g_flCTFFlagReturnTime > 0.0f ? g_flCTFFlagReturnTime : 30.0f);
         NotifyAll("A CTF flag has been dropped!\n");
         GunmodCTF_BroadcastState();
     }
@@ -333,6 +333,68 @@ private:
     char m_teamName[32] = {};
 };
 
+class CGunmodCTFBaseModel : public CBaseEntity
+{
+public:
+    void Spawn() override
+    {
+        pev->movetype = MOVETYPE_NONE;
+        pev->solid = SOLID_NOT;
+        const char* model = STRING(pev->model);
+        if (model && model[0])
+        {
+            PRECACHE_MODEL(model);
+            SET_MODEL(ENT(pev), model);
+        }
+        UTIL_SetOrigin(pev, pev->origin);
+    }
+
+    void KeyValue(KeyValueData* data) override
+    {
+        if (!stricmp(data->szKeyName, "goal_no"))
+        {
+            m_goalNumber = atoi(data->szValue);
+            data->fHandled = TRUE;
+            return;
+        }
+        CBaseEntity::KeyValue(data);
+    }
+
+private:
+    int m_goalNumber = 0;
+};
+
+class CGunmodCTFDetect : public CBaseEntity
+{
+public:
+    void Spawn() override
+    {
+        pev->solid = SOLID_NOT;
+        pev->movetype = MOVETYPE_NONE;
+    }
+
+    void KeyValue(KeyValueData* data) override
+    {
+        if (!stricmp(data->szKeyName, "flagreturntime"))
+        {
+            const float value = static_cast<float>(atof(data->szValue));
+            if (value > 0.0f && value < 3600.0f)
+                g_flCTFFlagReturnTime = value;
+            data->fHandled = TRUE;
+            return;
+        }
+        if (!stricmp(data->szKeyName, "map_score_max"))
+        {
+            const float value = static_cast<float>(atof(data->szValue));
+            if (value > 0.0f)
+                CVAR_SET_FLOAT("mp_ctf_scorelimit", value);
+            data->fHandled = TRUE;
+            return;
+        }
+        CBaseEntity::KeyValue(data);
+    }
+};
+
 class CGunmodCTFBase : public CBaseEntity
 {
 public:
@@ -373,8 +435,11 @@ private:
 
 LINK_ENTITY_TO_CLASS(info_ctf_team_spawn, CGunmodCTFSpawnPoint)
 LINK_ENTITY_TO_CLASS(info_ctfspawn, CGunmodCTFSpawnPoint)
+LINK_ENTITY_TO_CLASS(info_ctfspawn, CGunmodCTFSpawnPoint)
 LINK_ENTITY_TO_CLASS(item_gunmod_ctf_flag, CGunmodCTFFlag)
 LINK_ENTITY_TO_CLASS(item_ctfflag, CGunmodCTFFlag)
+LINK_ENTITY_TO_CLASS(item_ctfbase, CGunmodCTFBaseModel)
+LINK_ENTITY_TO_CLASS(info_ctfdetect, CGunmodCTFDetect)
 LINK_ENTITY_TO_CLASS(info_ctf_team_base, CGunmodCTFBase)
 }
 
