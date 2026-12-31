@@ -216,11 +216,6 @@ public:
 
         if (g_engfuncs.pfnSetModel)
             g_engfuncs.pfnSetModel(edict(), STRING(pev->model));
-        pev->sequence = LookupSequence("idle");
-        if (pev->sequence != -1) {
-            ResetSequenceInfo();
-            pev->frame = 0;
-        }
         if (pev->spawnflags & kRandomSpawnFlag)
             MoveToSpawnPoint();
 
@@ -350,11 +345,6 @@ public:
             UTIL_SetOrigin(pev, pev->origin);
             g_engfuncs.pfnDropToFloor(edict());
         }
-        pev->sequence = LookupSequence("idle");
-        if (pev->sequence != -1) {
-            ResetSequenceInfo();
-            pev->frame = 0;
-        }
         m_lastTouched = 0;
         m_nextTouchTime = 0.0f;
         SetTouch(&CGunmodCTFPowerup::ItemTouch);
@@ -477,7 +467,7 @@ void GunmodCTFPowerups_RunFrame()
             const float maxHealth = player->pev->max_health > 0.0f
                 ? player->pev->max_health : 100.0f;
             if (player->pev->health < maxHealth)
-                player->TakeHealth(1.0f, DMG_GENERIC);
+                player->TakeHealth(player, 1.0f, 0);
             state->nextEffectTime = gpGlobals->time + 0.5f;
             break;
         }
