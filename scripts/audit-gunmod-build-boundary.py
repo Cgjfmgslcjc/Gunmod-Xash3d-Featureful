@@ -206,6 +206,10 @@ def main() -> int:
         failures.append("CTF team changes must drop the carried flag before changing sides")
     if "if (!requestedTeam)" not in ctf_mode:
         failures.append("CTF team changes must reject unknown team names")
+    if "ChangePlayerTeam(player, kCTFTeams[team], false, false);" not in ctf_mode:
+        failures.append("CTF automatic team assignment must use the network-synchronized team-change path")
+    if "void BaseThink()" not in ctf_entities or "flag.entity->IsHome() ? 0 : 1" not in ctf_entities:
+        failures.append("OP4 CTF base model must reflect its flag's home/carried/dropped state")
     if "GameDLL_ExtensionImpulse101" in rules:
         failures.append("obsolete direct impulse-101 callback remains; use Featureful's native weapon registry")
     if "void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)" not in rules:
