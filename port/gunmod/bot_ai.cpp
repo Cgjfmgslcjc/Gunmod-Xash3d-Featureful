@@ -5094,6 +5094,12 @@ void RunServerOwnedBotFrame(edict_t* bot, CBasePlayer* player,
     if (!bot || !player)
         return;
 
+    // PostThink chooses locomotion sequences and updates button history.
+    // Preserve the rising edge so server-owned NPC weapon attacks also animate.
+    const unsigned short attackMask = IN_ATTACK | IN_ATTACK2;
+    const bool attackPressed = (buttons & attackMask) != 0 &&
+        (bot->v.button & attackMask) == 0;
+
     bot->v.v_angle = viewAngles;
     bot->v.angles.x = 0.0f;
     bot->v.angles.y = viewAngles.y;
@@ -5161,6 +5167,8 @@ void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
         bot->v.flags &= ~FL_ONGROUND;
     }
     player->PostThink();
+    if (attackPressed)
+        player->SetAnimation(PLAYER_ATTACK1);
 }
 
 void ThinkBot(BotState& state, float now) {
