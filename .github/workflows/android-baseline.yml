@@ -15,6 +15,7 @@ on:
       - feature/singleplayer-npc-bots
       - feature/dynamic-entity-formats
       - fix/coop-bot-collision-singleplayer-respawn
+      - update/featureful-2026-12-31
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
