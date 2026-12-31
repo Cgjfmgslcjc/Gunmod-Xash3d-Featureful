@@ -15,7 +15,7 @@ from pathlib import Path
 
 MODS = ("opfor", "bshift", "spirit")
 SERVER_REQUIRED = {
-    "GiveFnptrsToDll", "GetEntityAPI", "GetEntityAPI2",
+    "GiveFnptrsToDll",
     "worldspawn", "player", "weapon_pistol3", "weapon_smg3",
     "weapon_rifle3", "weapon_shotgun3", "weapon_sniperrifle3",
     "gunmod_bot",
@@ -54,6 +54,8 @@ def make_alias(source: Path, destination: Path, required: set[str]) -> None:
     missing = required - actual
     if missing:
         raise SystemExit(f"{destination.name} lacks implementation exports: {sorted(missing)}")
+    if not destination.name.startswith("libclient_") and not ({"GetEntityAPI", "GetEntityAPI2"} & actual):
+        raise SystemExit(f"{destination.name} exports neither GetEntityAPI nor GetEntityAPI2")
     if soname(destination) != destination.name:
         raise SystemExit(f"{destination.name} has an incorrect DT_SONAME")
     dynamic = output("readelf", "-d", str(destination))
