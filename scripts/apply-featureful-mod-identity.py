@@ -5,11 +5,16 @@ import argparse
 
 def transform(source: str) -> str:
     include = '#include "gunmod_mod_identity.h"\n'
+    rules_include = '#include "gunmod_rules.h"\n'
     anchor = '#include "game.h"\n'
     if include not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate Featureful game.h include")
         source = source.replace(anchor, anchor + include, 1)
+    if rules_include not in source:
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not locate Featureful game.h include for Gunmod rules")
+        source = source.replace(anchor, anchor + rules_include, 1)
 
     call = "Gunmod_ApplyModDefaults();\n"
     function = "void GameDLLInit()\n{\n"
@@ -23,7 +28,7 @@ def transform(source: str) -> str:
             raise SystemExit("Could not locate Featureful GameDLLInit")
         source = source.replace(function, function + "\t" + call, 1)
 
-    if source.count(include) != 1 or source.count(call) != 1 or source.count(register_call) != 1:
+    if source.count(include) != 1 or source.count(rules_include) != 1 or source.count(call) != 1 or source.count(register_call) != 1:
         raise SystemExit("Runtime GameDLL identity injection is not unique")
     if source.index(register_call) > source.index("ReadServerFeatures();") or source.index(call) > source.index("ReadServerFeatures();"):
         raise SystemExit("GameDLL identity defaults must run before server feature config")
