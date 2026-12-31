@@ -8,6 +8,7 @@ on:
       - "docs/GUNMOD_FEATURE_GUIDE.md"
       - "cmake/**"
       - "scripts/audit-gunmod-build-boundary.py"
+      - "scripts/verify-android-mod-shims.py"
       - "patches/featureful/**"
       - "scripts/apply-gunmod-rules.py"
       - "scripts/apply-gunmod-crowbar.py"
