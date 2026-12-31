@@ -122,11 +122,26 @@ public:
 
         const int team = TeamFromName(player->m_szTeamName);
         const int flagTeam = TeamFromName(m_teamName);
-        if (team == CTF_TEAM_NONE || flagTeam == CTF_TEAM_NONE || team == flagTeam)
+        if (team == CTF_TEAM_NONE || flagTeam == CTF_TEAM_NONE)
             return;
 
+        // A teammate touching their own dropped flag returns it immediately.
+        if (team == flagTeam)
+        {
+            if (m_state == CTF_FLAG_DROPPED)
+            {
+                ReturnHome();
+                NotifyAll("A team has recovered its dropped flag!\n");
+            }
+            return;
+        }
+
         const int index = PlayerIndex(player);
-        if (!index || g_playerFlags[index].entity)
+        if (!index)
+            return;
+        if (g_playerFlags[index].entity && !IsValidFlagRef(g_playerFlags[index]))
+            g_playerFlags[index] = {};
+        if (g_playerFlags[index].entity)
             return;
 
         m_state = CTF_FLAG_CARRIED;
@@ -242,6 +257,14 @@ public:
         g_playerFlags[index] = {};
         ++g_teamCaptures[baseTeam];
         player->pev->frags += 10.0f;
+        extern int gmsgScoreInfo;
+        MESSAGE_BEGIN(MSG_ALL, gmsgScoreInfo);
+            WRITE_BYTE(ENTINDEX(player->edict()));
+            WRITE_SHORT(static_cast<int>(player->pev->frags));
+            WRITE_SHORT(player->m_iDeaths);
+            WRITE_SHORT(0);
+            WRITE_SHORT(g_pGameRules ? g_pGameRules->GetTeamIndex(player->m_szTeamName) + 1 : 0);
+        MESSAGE_END();
         char message[128];
         snprintf(message, sizeof(message), "%s captured the flag for %s!\n",
             STRING(player->pev->netname), baseTeam == CTF_TEAM_BLACKMESA ? "Black Mesa" : "Opposing Force");
