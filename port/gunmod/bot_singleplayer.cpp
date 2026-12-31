@@ -48,7 +48,6 @@ public:
         m_flFlashLightTime = 1.0f;
         m_flFallVelocity = 0.0f;
 
-        pev->sequence = LookupActivity(ACT_IDLE);
         if (FBitSet(pev->flags, FL_DUCKING))
             UTIL_SetSize(pev, VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX);
         else
@@ -80,7 +79,10 @@ public:
     }
 
     bool IsNetClient() override { return false; }
-    bool IsPlayer() override { return false; }
+    // IsPlayer is a gameplay capability used by weapon touch/pickup and
+    // several player-item rules. This NPC still has no FL_CLIENT bit and
+    // therefore consumes no engine client/player slot.
+    bool IsPlayer() override { return true; }
     int DefaultClassify() override { return CLASS_PLAYER_ALLY; }
     int Classify() override { return CLASS_PLAYER_ALLY; }
     void UpdateClientData() override {}
