@@ -9,11 +9,99 @@
 
 class CGunmodServerBotPlayer : public CBasePlayer {
 public:
+    // A server-owned NPC borrows the player inventory/weapon implementation,
+    // but it must never execute the player spawn or per-frame game-rule path.
+    void Spawn() override {
+        pev->classname = MAKE_STRING("gunmod_bot");
+        pev->armorvalue = 0;
+        pev->takedamage = DAMAGE_AIM;
+        pev->solid = SOLID_SLIDEBOX;
+        pev->movetype = MOVETYPE_STEP;
+        pev->health = pev->max_health = 100.0f;
+        pev->flags &= FL_PROXY;
+        pev->flags |= FL_MONSTER;
+        pev->air_finished = gpGlobals->time + AIRTIME;
+        pev->dmg = 2;
+        pev->effects = 0;
+        pev->deadflag = DEAD_NO;
+        pev->dmg_take = 0;
+        pev->dmg_save = 0;
+        pev->friction = 1.0f;
+        pev->gravity = 1.0f;
+
+        m_bitsHUDDamage = -1;
+        m_bitsDamageType = 0;
+        m_afPhysicsFlags = 0;
+        m_fLongJump = false;
+        pev->fov = m_iFOV = 0;
+        m_iClientFOV = -1;
+        m_ClientSndRoomtype = -1;
+        m_flNextDecalTime = 0.0f;
+        m_flgeigerDelay = gpGlobals->time + 2.0f;
+        m_flTimeStepSound = 0.0f;
+        m_iStepLeft = 0;
+        SetMyFieldOfView(0.5f);
+        m_flNextAttack = UTIL_WeaponTimeBase();
+        m_iFlashBattery = 99;
+        m_flFlashLightTime = 1.0f;
+        m_flFallVelocity = 0.0f;
+
+        pev->sequence = LookupActivity(ACT_IDLE);
+        if (FBitSet(pev->flags, FL_DUCKING))
+            UTIL_SetSize(pev, VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX);
+        else
+            UTIL_SetSize(pev, VEC_HULL_MIN, VEC_HULL_MAX);
+        pev->view_ofs = VEC_VIEW;
+        Precache();
+        m_HackedGunPos = Vector(0, 32, 0);
+
+        m_pLastItem = nullptr;
+        m_fInitHUD = true; // SetMovementMode must never emit MSG_ONE for this NPC.
+        m_iClientHideHUD = -1;
+        m_fWeapon = false;
+        m_pClientActiveItem = nullptr;
+        MarkClientValuesForUpdate();
+
+        for (int i = 0; i < MAX_AMMO_TYPES; ++i) {
+            m_rgAmmo[i] = 0;
+            m_rgAmmoLast[i] = 0;
+        }
+        m_lastx = m_lasty = 0.0f;
+        m_flNextChatTime = gpGlobals->time;
+        m_fInXen = false;
+        for (int& maxAmmo : m_maxAmmoOverride)
+            maxAmmo = 0;
+
+        // Deliberately do not call CBasePlayer::Spawn(): it assigns the
+        // "player" classname, FL_CLIENT, a player spawn spot/team, SET_VIEW,
+        // and GameRules::PlayerSpawn() for the real local player.
+    }
+
     bool IsNetClient() override { return false; }
     bool IsPlayer() override { return false; }
     int DefaultClassify() override { return CLASS_PLAYER_ALLY; }
     int Classify() override { return CLASS_PLAYER_ALLY; }
     void UpdateClientData() override {}
+
+    void PreThink() override {
+        // Keep only the input edge bookkeeping needed by ItemPostFrame().
+        // CBasePlayer::PreThink() calls GameRules::PlayerThink() and performs
+        // player-only movement/HUD work, which is invalid for this NPC.
+        const int buttonsChanged = m_afButtonLast ^ pev->button;
+        m_afButtonPressed = buttonsChanged & pev->button;
+        m_afButtonReleased = buttonsChanged & ~pev->button;
+    }
+
+    void PostThink() override {
+        if (IsFullyAlive())
+            ItemPostFrame();
+
+        // Preserve the model animation clock without invoking the player
+        // PostThink path (powerups, player sounds, fall/player HUD side effects).
+        if (IsFullyAlive())
+            StudioFrameAdvance();
+        m_afButtonLast = pev->button;
+    }
 
     TakeDamageResult TakeDamage(entvars_t* inflictor, entvars_t* attacker,
         const DamageInfo& damageInfo) override {
@@ -85,9 +173,8 @@ void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
         bot->v.flags &= ~FL_ONGROUND;
     }
 
-    // Player PostThink advances weapon logic, but the NPC animation is
-    // explicitly driven here so it does not depend on a client prediction
-    // or network-player update callback.
+    // Only the NPC override advances inventory weapons. Its animation is
+    // driven explicitly here and does not rely on client prediction.
     player->PostThink();
     if (attackPressed)
         player->SetAnimation(PLAYER_ATTACK1);
