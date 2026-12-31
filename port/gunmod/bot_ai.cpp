@@ -156,6 +156,35 @@ public:
 };
 LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)
 
+// Xash3D's NEW_DLL_FUNCTIONS pair filter is the server-side collision gate.
+// FakeClients are the multiplayer/co-op Bots; ignore only Bot/player pairs.
+// World brushes, doors, monsters and ordinary props remain collidable.
+static int GunmodBot_ShouldCollide(edict_t* touched, edict_t* other) {
+    if (gpGlobals && gpGlobals->coop && !gpGlobals->deathmatch &&
+        touched && other) {
+        const bool touchedBot = (touched->v.flags & FL_FAKECLIENT) != 0;
+        const bool otherBot = (other->v.flags & FL_FAKECLIENT) != 0;
+        const bool touchedPlayer = (touched->v.flags & FL_CLIENT) != 0;
+        const bool otherPlayer = (other->v.flags & FL_CLIENT) != 0;
+        if ((touchedBot && otherPlayer) || (otherBot && touchedPlayer))
+            return 0;
+    }
+    return 1;
+}
+
+extern "C" int GetNewDLLFunctions(NEW_DLL_FUNCTIONS* functions,
+    int* interfaceVersion) {
+    if (!functions || !interfaceVersion)
+        return 0;
+    if (*interfaceVersion != NEW_DLL_FUNCTIONS_VERSION) {
+        *interfaceVersion = NEW_DLL_FUNCTIONS_VERSION;
+        return 0;
+    }
+    memset(functions, 0, sizeof(*functions));
+    functions->pfnShouldCollide = GunmodBot_ShouldCollide;
+    return 1;
+}
+
 namespace GunmodBot {
 bool IsCoopModeActive();
 namespace {
