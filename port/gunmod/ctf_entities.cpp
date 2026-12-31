@@ -363,7 +363,7 @@ class CGunmodCTFBaseModel : public CBaseEntity
 public:
     void Spawn() override
     {
-        pev->movetype = MOVETYPE_NONE;
+        pev->movetype = MOVETYPE_TOSS;
         pev->solid = SOLID_NOT;
         const char* model = STRING(pev->model);
         if (model && model[0])
@@ -371,18 +371,36 @@ public:
             PRECACHE_MODEL(model);
             SET_MODEL(ENT(pev), model);
         }
+        UTIL_SetSize(pev, Vector(-16, -16, 0), Vector(16, 16, 16));
+        if (g_engfuncs.pfnDropToFloor)
+            g_engfuncs.pfnDropToFloor(edict());
         UTIL_SetOrigin(pev, pev->origin);
+        SetThink(&CGunmodCTFBaseModel::BaseThink);
+        pev->nextthink = gpGlobals->time + 0.2f;
     }
 
     void KeyValue(KeyValueData* data) override
     {
-        if (!stricmp(data->szKeyName, "goal_no"))
+        if (!stricmp(data->szKeyName, "goal_no") ||
+            !stricmp(data->szKeyName, "team_no"))
         {
             m_goalNumber = atoi(data->szValue);
             data->fHandled = true;
             return;
         }
         CBaseEntity::KeyValue(data);
+    }
+
+    void BaseThink()
+    {
+        if (m_goalNumber == CTF_TEAM_BLACKMESA || m_goalNumber == CTF_TEAM_OPFOR)
+        {
+            const FlagReference& flag = g_flags[m_goalNumber];
+            // OP4-style base models use skin 0 while their flag is home and
+            // skin 1 while it is carried or dropped.
+            pev->skin = IsValidFlagRef(flag) && flag.entity->IsHome() ? 0 : 1;
+        }
+        pev->nextthink = gpGlobals->time + 0.25f;
     }
 
 private:
