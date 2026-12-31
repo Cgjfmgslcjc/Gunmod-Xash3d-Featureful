@@ -211,6 +211,8 @@ python3 "$ROOT/scripts/apply-featureful-bot-collision.py" "$CBASE_CPP"
 # Server-owned CBasePlayer Bots must not index reserved client sound slots.
 python3 "$ROOT/scripts/apply-featureful-server-bot-sound.py" "$SOUNDENT_FILE"
 python3 "$ROOT/scripts/apply-featureful-server-bot-player.py" "$PLAYER_FILE"
+# Add OP4-style CTF powerup drop, damage and regeneration hooks.
+python3 "$ROOT/scripts/apply-featureful-ctf-powerups.py" "$CBASE_CPP" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-rules.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
