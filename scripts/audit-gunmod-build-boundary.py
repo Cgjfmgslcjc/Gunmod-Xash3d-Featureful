@@ -11,7 +11,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_mod_identity.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "ctf_mode.cpp", "ctf_entities.cpp", "gunmod_mod_identity.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -338,6 +338,49 @@ def main() -> int:
             failures.append(f"CMake per-mod identity selection is missing: {token}")
     if "apply-featureful-mod-identity.py" not in build_script:
         failures.append("Android build must inject the runtime mod identity defaults")
+    ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    ctf_hook = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
+    for token in (
+        "class CGunmodCTFGameRules : public CHalfLifeTeamplay",
+        "bool IsMultiplayer() override { return true; }",
+        "bool IsTeamplay() override { return true; }",
+        "mp_ctf_scorelimit",
+        "GunmodCTF_GetCaptures(1)",
+        "GunmodCTF_GetCaptures(2)",
+        "GunmodCTF_RestoreTeamList()",
+    ):
+        if token not in ctf_mode:
+            failures.append(f"Independent CTF GameRules implementation is missing: {token}")
+    for token in (
+        "LINK_ENTITY_TO_CLASS(item_gunmod_ctf_flag, CGunmodCTFFlag)",
+        "LINK_ENTITY_TO_CLASS(item_ctfflag, CGunmodCTFFlag)",
+        "LINK_ENTITY_TO_CLASS(info_ctfspawn, CGunmodCTFSpawnPoint)",
+        "LINK_ENTITY_TO_CLASS(item_ctfbase, CGunmodCTFBaseModel)",
+        "LINK_ENTITY_TO_CLASS(info_ctfdetect, CGunmodCTFDetect)",
+        "goal_no",
+        "team_no",
+        "flagreturntime",
+        "map_score_max",
+        "TryCapture(player, team)",
+        "m_state == CTF_FLAG_DROPPED",
+        "GunmodCTF_FindTeamSpawn",
+    ):
+        if token not in ctf_entities:
+            failures.append(f"OP4-compatible CTF entity/state implementation is missing: {token}")
+    for token in (
+        'CVAR_GET_FLOAT("mp_ctf")',
+        "GunmodCTF_InstallGameRules()",
+        "GunmodCTF_RestoreTeamList()",
+    ):
+        if token not in ctf_hook:
+            failures.append(f"Featureful CTF GameRules selector hook is missing: {token}")
+    if "apply-featureful-ctf-rules.py" not in build_script:
+        failures.append("Android build must inject the independent CTF GameRules selector")
+    if "ctf_mode.cpp" not in lists["server"] or "ctf_mode.cpp" in lists["client"]:
+        failures.append("CTF GameRules must be compiled into the server only")
+    if "ctf_entities.cpp" not in lists["server"] or "ctf_entities.cpp" in lists["client"]:
+        failures.append("CTF entities must be compiled into the server only")
 
     # Per-mod shims must be real CMake targets so Android Gradle packages
     # them into the installed APK, not just into the separate CI artifact.
