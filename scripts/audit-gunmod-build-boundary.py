@@ -284,7 +284,7 @@ def main() -> int:
         'grep -Fxq "lib/$abi/$library"',
         'readelf -d "$native_check_dir/$shim"',
         "Shared library: [libhl_android_",
-        "grep -Eq 'Library (runpath|rpath): \\[\\$ORIGIN\\]'",
+        "grep -Eq 'Library (runpath|rpath): \[\$ORIGIN\]' ",
     ):
         if token not in apk_builder:
             failures.append(f"APK packaging verification is missing: {token}")
