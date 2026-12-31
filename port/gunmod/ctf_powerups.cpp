@@ -25,6 +25,8 @@ enum class CTFPowerupType
 
 constexpr int kMaxPowerupPlayers = 33;
 constexpr int kRandomSpawnFlag = 1 << 2;
+constexpr int kIgnoreSpawnTeamFlag = 1 << 3;
+float g_flMapPowerupRespawnTime = 0.0f;
 
 cvar_t mp_ctf_powerup_respawn = {"mp_ctf_powerup_respawn", "45", FCVAR_SERVER};
 
@@ -244,7 +246,7 @@ public:
 
         CBasePlayer* player = static_cast<CBasePlayer*>(other);
         const int team = PlayerTeam(player);
-        if (team == 0 || (m_teamNo != 0 && m_teamNo != team))
+        if (team == 0)
             return;
         if (m_lastTouched == player->entindex() && m_nextTouchTime > gpGlobals->time)
             return;
@@ -329,8 +331,9 @@ public:
         UTIL_SetOrigin(pev, pev->origin);
         SetTouch(&CGunmodCTFPowerup::ItemTouch);
         SetThink(&CGunmodCTFPowerup::RespawnThink);
-        pev->nextthink = gpGlobals->time +
-            std::max(5.0f, mp_ctf_powerup_respawn.value);
+        const float respawnTime = g_flMapPowerupRespawnTime > 0.0f
+            ? g_flMapPowerupRespawnTime : mp_ctf_powerup_respawn.value;
+        pev->nextthink = gpGlobals->time + std::max(5.0f, respawnTime);
     }
 
     void RespawnThink()
@@ -362,7 +365,8 @@ public:
 private:
     void MoveToSpawnPoint()
     {
-        edict_t* spawn = FindPowerupSpawnPoint(m_teamNo);
+        const int spawnTeam = (pev->spawnflags & kIgnoreSpawnTeamFlag) ? 0 : m_teamNo;
+        edict_t* spawn = FindPowerupSpawnPoint(spawnTeam);
         if (spawn)
             pev->origin = spawn->v.origin;
         else
@@ -421,6 +425,7 @@ void GunmodCTFPowerups_RegisterCVars()
 
 void GunmodCTFPowerups_Reset()
 {
+    g_flMapPowerupRespawnTime = 0.0f;
     for (int i = 1; i < kMaxPowerupPlayers; ++i)
     {
         CTFPowerupPlayerState& state = g_playerPowerups[i];
@@ -431,6 +436,12 @@ void GunmodCTFPowerups_Reset()
         }
         state = {};
     }
+}
+
+void GunmodCTFPowerups_SetMapRespawnTime(float seconds)
+{
+    if (seconds > 0.0f && seconds <= 3600.0f)
+        g_flMapPowerupRespawnTime = seconds;
 }
 
 void GunmodCTFPowerups_RunFrame()
