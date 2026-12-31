@@ -76,6 +76,12 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
         choice.serial != player->edict()->serialnumber || !choice.model[0]) {
         const int team = !stricmp(player->m_szTeamName, kCTFTeams[0])
             ? 1 : (!stricmp(player->m_szTeamName, kCTFTeams[1]) ? 2 : 0);
+        if (team == 0) {
+            choice.entity = player->edict();
+            choice.serial = player->edict()->serialnumber;
+            choice.model[0] = '\0';
+            return;
+        }
         const char* const* models = team == 1 ? kBlackMesaModels : kOpposingForceModels;
         const int modelCount = team == 1
             ? static_cast<int>(ARRAYSIZE(kBlackMesaModels))
@@ -96,8 +102,9 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
         std::snprintf(choice.model, sizeof(choice.model), "%s", selected);
     }
 
-    g_engfuncs.pfnSetClientKeyValue(player->entindex(),
-        g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", choice.model);
+    if (choice.model[0])
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", choice.model);
 }
 
 }
@@ -264,16 +271,17 @@ void GunmodCTF_RestoreTeamList()
 CGameRules* GunmodCTF_InstallGameRules()
 {
     g_bCTFActiveRules = true;
-    g_teamplay = 1;
     GunmodCTF_ResetFlags();
     RegisterCTFCVars();
     if (!g_bCTFTeamListSaved)
     {
         const char* current = CVAR_GET_STRING("teamlist");
         strncpyEnsureTermination(g_szCTFPreviousTeamList, current ? current : "");
+        // Save Featureful's value before CTF enables teamplay.
         g_iPreviousTeamplay = g_teamplay;
         g_bCTFTeamListSaved = true;
     }
+    g_teamplay = 1;
     CVAR_SET_STRING("teamlist", "Black Mesa;Opposing Force");
     return new CGunmodCTFGameRules();
 }
@@ -288,8 +296,8 @@ bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other)
         !(other->v.flags & (FL_CLIENT | FL_FAKECLIENT)))
         return false;
 
-    CBasePlayer* first = CBasePlayer::Instance(&touched->v);
-    CBasePlayer* second = CBasePlayer::Instance(&other->v);
+    CBasePlayer* first = static_cast<CBasePlayer*>(CBaseEntity::Instance(&touched->v));
+    CBasePlayer* second = static_cast<CBasePlayer*>(CBaseEntity::Instance(&other->v));
     if (!first || !second || !first->IsPlayer() || !second->IsPlayer())
         return false;
 
