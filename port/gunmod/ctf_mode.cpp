@@ -50,6 +50,13 @@ public:
     {
         if (!player || !teamName)
             return;
+        const int requestedTeam = !stricmp(teamName, kCTFTeams[0]) ? 1 :
+            !stricmp(teamName, kCTFTeams[1]) ? 2 : 0;
+        if (!requestedTeam)
+            return;
+
+        // A player changing sides must not carry the previous team's flag.
+        GunmodCTF_DropPlayerFlag(player);
         CHalfLifeTeamplay::ChangePlayerTeam(player, teamName, kill, gib);
         const char* model = !stricmp(teamName, kCTFTeams[0]) ? "gordon" : "hgrunt";
         g_engfuncs.pfnSetClientKeyValue(player->entindex(),
