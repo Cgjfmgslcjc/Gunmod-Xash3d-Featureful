@@ -174,6 +174,10 @@ def main() -> int:
         'CVAR_SET_STRING("mp_ctf", enabled ? "1" : "0");',
         'CVAR_SET_STRING("deathmatch", "1");',
         'CVAR_SET_STRING("coop", "0");',
+        'CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);',
+        'CVAR_SET_STRING("coop", g_szCTFPreviousCoop);',
+        "g_bCTFPreviousModeSaved = true;",
+        "g_bCTFPreviousModeSaved = false;",
         'SERVER_COMMAND(command);',
         'SERVER_EXECUTE();',
     ):
