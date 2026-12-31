@@ -91,17 +91,25 @@ def patch_pm_shared(source: str) -> str:
 \t\treturn 1;
 \treturn 0;
 }"""
-    new = """int PM_Ignore(physent_t *pe)
+    new = """#ifndef CLIENT_DLL
+bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex);
+#endif
+
+int PM_Ignore(physent_t *pe)
 {
-\t// Each player carries the Co-op no-collision marker in its own
-\t// edict user field. Xash3D copies edict iuser fields into physent_t,
-\t// so filter the other player directly instead of relying on the local
-\t// player's pmove user fields being synchronized at the right stage.
-\tif (pe && pe->player && (pe->iuser4 & 0x40000000))
-\t\treturn 1;
-\tif (pe && pe->iuser3 == -1)
-\t\treturn 1;
-\treturn 0;
+#ifndef CLIENT_DLL
+	// Player movement uses PM_Ignore rather than the server's entity-pair
+	// ShouldCollide callback. Resolve both indices and apply CTF team rules.
+	if (pe && pe->player &&
+		GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info))
+		return 1;
+#endif
+	// Co-op FakeClient/player semiclip remains independent of CTF.
+	if (pe && pe->player && (pe->iuser4 & 0x40000000))
+		return 1;
+	if (pe && pe->iuser3 == -1)
+		return 1;
+	return 0;
 }"""
     if new not in source:
         if source.count(old) != 1:
