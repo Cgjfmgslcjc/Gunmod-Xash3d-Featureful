@@ -6,6 +6,7 @@
 #include "ctf_entities.h"
 
 void GunmodCTF_BroadcastState();
+extern int gmsgScoreInfo;
 
 #include <cstring>
 #include <cstdio>
@@ -278,7 +279,6 @@ public:
         g_playerFlags[index] = {};
         ++g_teamCaptures[baseTeam];
         player->pev->frags += 10.0f;
-        extern int gmsgScoreInfo;
         MESSAGE_BEGIN(MSG_ALL, gmsgScoreInfo);
             WRITE_BYTE(ENTINDEX(player->edict()));
             WRITE_SHORT(static_cast<int>(player->pev->frags));
