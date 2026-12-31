@@ -54,7 +54,6 @@ public:
 
     void InitHUD(CBasePlayer* player) override
     {
-        SetDefaultPlayerTeam(player);
         CHalfLifeTeamplay::InitHUD(player);
         GunmodCTF_SendState(player);
     }
@@ -88,6 +87,7 @@ public:
 
 CGameRules* GunmodCTF_InstallGameRules()
 {
+    GunmodCTF_ResetFlags();
     CVAR_SET_STRING("teamlist", "Black Mesa;Opposing Force");
     return new CGunmodCTFGameRules();
 }
