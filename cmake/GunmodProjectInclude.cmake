@@ -72,6 +72,37 @@ function(_gunmod_attach_extension_targets)
         "${CMAKE_SOURCE_DIR}/game_shared" "${CMAKE_SOURCE_DIR}/public")
     target_compile_definitions(server PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_SERVER=1)
     target_compile_definitions(client PRIVATE GUNMOD_EXTENSION_BUILD=1 GUNMOD_EXTENSION_CLIENT=1)
+
+    # Build one tiny server entry library per mod. Each one depends on the
+    # single canonical Featureful/Gunmod server target; Android packages all
+    # externalNativeBuild shared targets into lib/<abi>, so these are present
+    # in the installed APK rather than only in a CI artifact.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+        if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+            set(_gunmod_server_suffix "arm64")
+        elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
+            set(_gunmod_server_suffix "arm")
+        elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86")
+            set(_gunmod_server_suffix "x86")
+        elseif(CMAKE_ANDROID_ARCH_ABI STREQUAL "x86_64")
+            set(_gunmod_server_suffix "x86_64")
+        else()
+            message(FATAL_ERROR "Unsupported Android ABI for Gunmod server shims: ${CMAKE_ANDROID_ARCH_ABI}")
+        endif()
+
+        foreach(_mod IN ITEMS opfor bshift spirit)
+            set(_shim_target "gunmod_server_shim_${_mod}")
+            add_library(${_shim_target} SHARED "${_gunmod_root}/mod_library_shim.c")
+            target_link_libraries(${_shim_target} PRIVATE server)
+            target_link_options(${_shim_target} PRIVATE "-Wl,--no-as-needed")
+            set_target_properties(${_shim_target} PROPERTIES
+                OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"
+                BUILD_RPATH "$ORIGIN"
+                INSTALL_RPATH "$ORIGIN"
+            )
+        endforeach()
+    endif()
+
     message(STATUS "Gunmod server sources: ${_gunmod_server_sources}")
     message(STATUS "Gunmod client metadata/shared-prediction sources: ${_gunmod_client_sources}")
 endfunction()
