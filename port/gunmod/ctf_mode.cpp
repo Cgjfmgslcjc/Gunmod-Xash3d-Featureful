@@ -95,7 +95,9 @@ public:
         }
 
         const int team = counts[0] <= counts[1] ? 0 : 1;
-        strncpyEnsureTermination(player->m_szTeamName, kCTFTeams[team]);
+        // Use the normal team-change path so userinfo, player model and
+        // TeamInfo/ScoreInfo synchronization are applied for first-time joins.
+        ChangePlayerTeam(player, kCTFTeams[team], false, false);
         return player->m_szTeamName;
     }
 
