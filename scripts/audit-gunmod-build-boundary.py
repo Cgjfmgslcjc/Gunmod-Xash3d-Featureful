@@ -235,7 +235,7 @@ def main() -> int:
         if token not in singleplayer:
             failures.append(f"Single-player NPC lifecycle implementation is missing: {token}")
     for forbidden in (
-        "CBasePlayer::Spawn()",
+        "CBasePlayer::Spawn(",
         "g_pGameRules->PlayerSpawn(",
         "g_pGameRules->GetPlayerSpawnSpot(",
         "g_pGameRules->SetDefaultPlayerTeam(",
