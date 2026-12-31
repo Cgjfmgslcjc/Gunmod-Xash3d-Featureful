@@ -167,6 +167,45 @@ def main() -> int:
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
     if "GunmodCTF_RegisterCVars();" not in rules:
         failures.append("CTF score-limit CVar must register during GameDLLInit before game.cfg")
+
+    for token in (
+        'g_engfuncs.pfnAddServerCommand("ctf", GM_CTF);',
+        'static void GM_CTF()',
+        'CVAR_SET_STRING("mp_ctf", enabled ? "1" : "0");',
+        'CVAR_SET_STRING("deathmatch", "1");',
+        'CVAR_SET_STRING("coop", "0");',
+        'SERVER_COMMAND(command);',
+        'SERVER_EXECUTE();',
+    ):
+        if token not in rules:
+            failures.append(f"CTF console activation command is incomplete: {token}")
+
+    ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
+    for token in (
+        'gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f',
+        "GunmodCTF_InstallGameRules()",
+        "GunmodCTF_RestoreTeamList()",
+    ):
+        if token not in ctf_rules_patch:
+            failures.append(f"CTF GameRules selection or mode isolation is missing: {token}")
+
+    ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    for token in (
+        "duplicate flag for team",
+        "g_playerFlags[index] = {};",
+        "g_teamCaptures[CTF_TEAM_BLACKMESA] = 0;",
+        "g_teamCaptures[CTF_TEAM_OPFOR] = 0;",
+        "carried.entity->Team() == baseTeam",
+        "g_flags[ownFlagTeam].entity->IsHome()",
+    ):
+        if token not in ctf_entities:
+            failures.append(f"CTF flag state safety/capture rule is missing: {token}")
+
+    ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    if "GunmodCTF_DropPlayerFlag(player);" not in ctf_mode:
+        failures.append("CTF team changes must drop the carried flag before changing sides")
+    if "if (!requestedTeam)" not in ctf_mode:
+        failures.append("CTF team changes must reject unknown team names")
     if "GameDLL_ExtensionImpulse101" in rules:
         failures.append("obsolete direct impulse-101 callback remains; use Featureful's native weapon registry")
     if "void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)" not in rules:
