@@ -1,4 +1,5 @@
 #include "extdll.h"
+#include "exportdef.h"
 #include "gamerules.h"
 
 namespace GunmodBot {
