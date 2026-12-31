@@ -4,6 +4,7 @@
 #include "player.h"
 #include "gamerules.h"
 #include "ctf_entities.h"
+#include "ctf_mode.h"
 
 void GunmodCTF_BroadcastState();
 extern int gmsgScoreInfo;
@@ -274,6 +275,19 @@ public:
         return m_state == CTF_FLAG_CARRIED && player && m_carrier == player->edict() &&
             m_carrierSerial == player->edict()->serialnumber;
     }
+    bool IsCarried() const { return m_state == CTF_FLAG_CARRIED; }
+    bool IsDropped() const { return m_state == CTF_FLAG_DROPPED; }
+    edict_t* Carrier() const
+    {
+        return m_carrier && !m_carrier->free &&
+            m_carrier->serialnumber == m_carrierSerial ? m_carrier : nullptr;
+    }
+    Vector HomeOrigin() const { return m_homeOrigin; }
+    Vector CurrentObjectiveOrigin() const
+    {
+        edict_t* carrier = Carrier();
+        return carrier ? carrier->v.origin : pev->origin;
+    }
 
     static void DropForPlayer(CBasePlayer* player)
     {
@@ -339,6 +353,75 @@ private:
     edict_t* m_carrier = nullptr;
     int m_carrierSerial = 0;
 };
+
+
+bool GunmodCTF_GetBotObjective(CBasePlayer* player, Vector& target,
+    edict_t** priorityEnemy, int* role)
+{
+    if (priorityEnemy) *priorityEnemy = nullptr;
+    if (role) *role = 0;
+    if (!GunmodCTF_IsActive() || !player || !player->pev)
+        return false;
+
+    const int team = TeamFromName(player->m_szTeamName);
+    if (team == CTF_TEAM_NONE)
+        return false;
+    const int enemyTeam = team == CTF_TEAM_BLACKMESA
+        ? CTF_TEAM_OPFOR : CTF_TEAM_BLACKMESA;
+    const int index = PlayerIndex(player);
+
+    // A flag carrier's primary objective is to return to the origin of their
+    // own flag/base, even while engaging nearby opponents.
+    if (index && IsValidFlagRef(g_playerFlags[index]) &&
+        g_playerFlags[index].entity->Team() == enemyTeam) {
+        if (!IsValidFlagRef(g_flags[team]))
+            return false;
+        target = g_flags[team].entity->HomeOrigin();
+        if (role) *role = GUNMOD_CTF_BOT_RETURN_FLAG;
+        return true;
+    }
+
+    if (IsValidFlagRef(g_flags[team])) {
+        CGunmodCTFFlag* ownFlag = g_flags[team].entity;
+        if (ownFlag->IsCarried()) {
+            edict_t* carrier = ownFlag->Carrier();
+            if (carrier && carrier != player->edict()) {
+                target = carrier->v.origin;
+                if (priorityEnemy) *priorityEnemy = carrier;
+                if (role) *role = GUNMOD_CTF_BOT_HUNT_CARRIER;
+                return true;
+            }
+        } else if (ownFlag->IsDropped()) {
+            target = ownFlag->CurrentObjectiveOrigin();
+            if (role) *role = GUNMOD_CTF_BOT_RECOVER_FLAG;
+            return true;
+        }
+    }
+
+    if (!IsValidFlagRef(g_flags[enemyTeam]))
+        return false;
+
+    CGunmodCTFFlag* enemyFlag = g_flags[enemyTeam].entity;
+    if (enemyFlag->IsCarried()) {
+        edict_t* carrier = enemyFlag->Carrier();
+        if (carrier && carrier != player->edict()) {
+            // Split the squad: most teammates escort the carrier while a
+            // minority keeps pressure on the opposing base.
+            if ((ENTINDEX(player->edict()) % 3) != 0) {
+                target = carrier->v.origin;
+                if (role) *role = GUNMOD_CTF_BOT_ESCORT_CARRIER;
+            } else {
+                target = enemyFlag->HomeOrigin();
+                if (role) *role = GUNMOD_CTF_BOT_ATTACK_FLAG;
+            }
+            return true;
+        }
+    }
+
+    target = enemyFlag->CurrentObjectiveOrigin();
+    if (role) *role = GUNMOD_CTF_BOT_ATTACK_FLAG;
+    return true;
+}
 
 class CGunmodCTFSpawnPoint : public CBaseEntity
 {
