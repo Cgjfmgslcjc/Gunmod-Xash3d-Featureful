@@ -82,7 +82,8 @@ public:
         pev->solid = SOLID_TRIGGER;
         pev->sequence = 0;
         pev->team = MAKE_STRING(m_teamName);
-        SET_MODEL(ENT(pev), kFlagModel);
+        const char* model = STRING(pev->model);
+        SET_MODEL(ENT(pev), model && model[0] ? model : kFlagModel);
         UTIL_SetSize(pev, Vector(-16, -16, 0), Vector(16, 16, 32));
         m_homeOrigin = pev->origin;
         m_homeAngles = pev->angles;
@@ -100,13 +101,24 @@ public:
             ALERT(at_error, "Gunmod CTF: flag requires team keyvalue (Black Mesa or Opposing Force).\n");
     }
 
-    void Precache() override { PRECACHE_MODEL(kFlagModel); }
+    void Precache() override
+    {
+        const char* model = STRING(pev->model);
+        PRECACHE_MODEL(model && model[0] ? model : kFlagModel);
+    }
 
     void KeyValue(KeyValueData* data) override
     {
         if (!stricmp(data->szKeyName, "team"))
         {
             strncpyEnsureTermination(m_teamName, data->szValue);
+            data->fHandled = TRUE;
+            return;
+        }
+        if (!stricmp(data->szKeyName, "goal_no") || !stricmp(data->szKeyName, "team_no"))
+        {
+            const int goal = atoi(data->szValue);
+            strncpyEnsureTermination(m_teamName, goal == 1 ? "Black Mesa" : goal == 2 ? "Opposing Force" : "");
             data->fHandled = TRUE;
             return;
         }
@@ -133,6 +145,11 @@ public:
             {
                 ReturnHome();
                 NotifyAll("A team has recovered its dropped flag!\n");
+            }
+            else if (m_state == CTF_FLAG_HOME)
+            {
+                // In the OP4 map contract, the home flag itself is the capture touchpoint.
+                TryCapture(player, team);
             }
             return;
         }
@@ -302,6 +319,13 @@ public:
             data->fHandled = TRUE;
             return;
         }
+        if (!stricmp(data->szKeyName, "team_no"))
+        {
+            const int goal = atoi(data->szValue);
+            strncpyEnsureTermination(m_teamName, goal == 1 ? "Black Mesa" : goal == 2 ? "Opposing Force" : "");
+            data->fHandled = TRUE;
+            return;
+        }
         CBaseEntity::KeyValue(data);
     }
 
@@ -348,7 +372,9 @@ private:
 };
 
 LINK_ENTITY_TO_CLASS(info_ctf_team_spawn, CGunmodCTFSpawnPoint)
+LINK_ENTITY_TO_CLASS(info_ctfspawn, CGunmodCTFSpawnPoint)
 LINK_ENTITY_TO_CLASS(item_gunmod_ctf_flag, CGunmodCTFFlag)
+LINK_ENTITY_TO_CLASS(item_ctfflag, CGunmodCTFFlag)
 LINK_ENTITY_TO_CLASS(info_ctf_team_base, CGunmodCTFBase)
 }
 
