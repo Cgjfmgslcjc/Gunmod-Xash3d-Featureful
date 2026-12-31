@@ -234,14 +234,18 @@ def main() -> int:
                   "item_ctfaccelerator", "item_ctfbackpack", "info_ctfspawn_powerup",
                   "GunmodCTFPowerups_ScaleDamage", "GunmodCTFPowerups_DropPlayer",
                   "CTFPowerupType::PortableHEV", "CTFPowerupType::Regeneration",
-                  "CTFPowerupType::Accelerator", "CTFPowerupType::Backpack"):
+                  "CTFPowerupType::Accelerator", "CTFPowerupType::Backpack",
+                  "models/w_jumppack.mdl", "models/w_porthev.mdl",
+                  "models/w_health.mdl", "models/w_accelerator.mdl",
+                  "models/w_backpack.mdl", "mp_ctf_powerup_respawn"):
         if token not in ctf_powerups:
             failures.append(f"CTF powerup implementation is incomplete: {token}")
     ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
     if "GunmodCTFPowerups_Reset();\n    g_bCTFActiveRules = false;" not in ctf_mode:
         failures.append("CTF powerup state must be cleared when restoring non-CTF GameRules")
     for token in ("GunmodCTFPowerups_RegisterCVars();", "GunmodCTFPowerups_RunFrame();",
-                  "GunmodCTFPowerups_DropPlayer(player, false);", "GunmodCTFPowerups_Reset();"):
+                  "GunmodCTFPowerups_DropPlayer(player, false);", "GunmodCTFPowerups_Reset();",
+                  "GunmodCTFPowerups_DropPlayer(player, false);"):
         if token not in ctf_mode:
             failures.append(f"CTF powerup GameRules integration is missing: {token}")
     powerup_patch = (ROOT / "scripts" / "apply-featureful-ctf-powerups.py").read_text(encoding="utf-8")
