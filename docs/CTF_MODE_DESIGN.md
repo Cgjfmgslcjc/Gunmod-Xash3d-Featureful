@@ -103,7 +103,7 @@ GameRules 选择需要在 `scripts/build-android-baseline.sh` 的临时 Featuref
 
 已经落地的第一轮服务器端骨架：
 
-- 新增服务器控制台命令 `ctf 1` / `ctf 0`：启用或关闭 `mp_ctf`，并重载当前地图，让 GameRules 在地图初始化时重新选择；`ctf 1` 同时设置 `deathmatch 1`、`coop 0`。手动修改 `mp_ctf` 仍需重新加载地图，不能在当前 GameRules 实例上热切换。
+- 新增服务器控制台命令 `ctf 1` / `ctf 0`：启用或关闭 `mp_ctf`，并重载当前地图，让 GameRules 在地图初始化时重新选择；启用时暂存原 `deathmatch` / `coop` 值并设置 `deathmatch 1`、`coop 0`，关闭时恢复原值。手动修改 `mp_ctf` 仍需重新加载地图，不能在当前 GameRules 实例上热切换。
 - `mp_ctf 1` 在 `InstallGameRules()` 中优先选择独立的 `CGunmodCTFGameRules`，继承 Featureful 的团队规则基类；默认关闭，不影响其他模式。
 - 两队固定为 `Black Mesa` 与 `Opposing Force`，自动按人数较少的一队分配；队伍模型分别映射到基础游戏已有的 `gordon` 与 `hgrunt`，避免把队伍显示名误当成模型名。
 - `info_ctf_team_spawn`：KeyValue `team` 指定队伍，玩家优先从本队出生点重生；缺少对应出生点时回退 Featureful 原生出生点。
