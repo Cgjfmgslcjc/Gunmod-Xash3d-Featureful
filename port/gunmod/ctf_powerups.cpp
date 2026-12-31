@@ -161,19 +161,18 @@ edict_t* FindPowerupSpawnPoint(int team)
 void GiveBackpackAmmo(CBasePlayer* player)
 {
     if (!player) return;
-    // One pickup grants a fixed mixed-ammo bundle, matching the OP4
-    // backpack's one-shot pickup behavior rather than infinite regeneration.
-    player->GiveAmmo(20, "uranium");
-    player->GiveAmmo(17, "9mm");
-    player->GiveAmmo(6, "357");
-    player->GiveAmmo(12, "buckshot");
-    player->GiveAmmo(5, "bolts");
-    player->GiveAmmo(1, "rockets");
-    player->GiveAmmo(1, "Hand Grenade");
-    player->GiveAmmo(5, "Snarks");
-    player->GiveAmmo(5, "spores");
-    player->GiveAmmo(5, "762");
-    player->GiveAmmo(50, "556");
+
+    // The backpack supplies one round of every supported ammunition type
+    // each second while it is carried. GiveAmmo applies each ammo registry's
+    // configured maximum, so custom maxammo.cfg limits remain authoritative.
+    static const char* const ammoTypes[] = {
+        "9mm", "357", "buckshot", "bolts", "rockets", "uranium",
+        "ARgrenades", "hornets", "556", "762", "spores",
+        "Hand Grenade", "Snarks", "Satchel Charge", "Trip Mine",
+        "Penguins", "shock", "medkit"
+    };
+    for (const char* ammo : ammoTypes)
+        player->GiveAmmo(1, ammo);
 }
 
 class CGunmodCTFPowerup : public CBaseEntity
@@ -269,9 +268,6 @@ public:
 
         if (m_type == CTFPowerupType::LongJump)
             player->m_fLongJump = true;
-        else if (m_type == CTFPowerupType::Backpack)
-            GiveBackpackAmmo(player);
-
         pev->owner = player->edict();
         pev->aiment = player->edict();
         pev->movetype = MOVETYPE_FOLLOW;
@@ -480,9 +476,8 @@ void GunmodCTFPowerups_RunFrame()
             break;
         }
         case CTFPowerupType::Backpack:
-            // Ammo is granted once at pickup; the carried backpack has no
-            // periodic effect.
-            state->nextEffectTime = gpGlobals->time + 3600.0f;
+            GiveBackpackAmmo(player);
+            state->nextEffectTime = gpGlobals->time + 1.0f;
             break;
         default:
             state->nextEffectTime = gpGlobals->time + 0.5f;
