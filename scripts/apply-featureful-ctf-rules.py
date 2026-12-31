@@ -9,7 +9,7 @@ def transform(source: str) -> str:
     if declaration not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate the global GameRules definition in gamerules.cpp")
-        source = source.replace(anchor, declaration + anchor, 1)
+        source = source.replace(anchor, declaration + restore_declaration + anchor, 1)
 
     hook = '''#ifdef GUNMOD_EXTENSION_BUILD
     // CTF is an explicit mode and takes precedence over the stock DM/Co-op selector.
@@ -25,7 +25,7 @@ def transform(source: str) -> str:
             raise SystemExit("Could not locate the existing transition restore hook in InstallGameRules")
         source = source.replace(anchor, hook + '\n' + anchor, 1)
 
-    if source.count(declaration) != 1 or source.count(hook) != 1:
+    if source.count(declaration) != 1 or source.count(restore_declaration) != 1 or source.count(hook) != 1:
         raise SystemExit("CTF GameRules selection hook is not unique")
     return source
 
