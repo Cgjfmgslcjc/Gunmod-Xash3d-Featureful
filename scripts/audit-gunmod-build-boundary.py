@@ -233,6 +233,9 @@ def main() -> int:
 
     ctf_powerups = (GUNMOD / "ctf_powerups.cpp").read_text(encoding="utf-8")
     for token in ("item_ctflongjump", "item_ctfportablehev", "item_ctfregeneration",
+    for token in ("ApplyBackpackClipSizes(player, *state)", "RestoreBackpackClipSizes(*state)", "GiveBackpackAmmo(player)"):
+        if token not in ctf_powerups:
+            failures.append(f"CTF backpack behavior is missing: {token}")
                   "item_ctfaccelerator", "item_ctfbackpack", "info_ctfspawn_powerup",
                   "GunmodCTFPowerups_ScaleDamage", "GunmodCTFPowerups_DropPlayer",
                   "CTFPowerupType::PortableHEV", "CTFPowerupType::Regeneration",
