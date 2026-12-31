@@ -396,6 +396,38 @@ def main() -> int:
         if token not in native_workflow:
             failures.append(f"Native workflow is missing the mod-shim loader smoke test: {token}")
 
+    # Pin the upstream Xash3D loader contract relied on by the tiny per-mod DSO.
+    xash_root = ROOT / "upstream" / "xash3d-fwgs"
+    android_loader = (xash_root / "engine" / "platform" / "android" / "lib_android.c").read_text(encoding="utf-8")
+    server_loader = (xash_root / "engine" / "server" / "sv_game.c").read_text(encoding="utf-8")
+    common_library = (xash_root / "engine" / "common" / "lib_common.c").read_text(encoding="utf-8")
+    for token in (
+        "const char *name = COM_FileWithoutPath( path );",
+        'getenv( "XASH3D_GAMELIBDIR" )',
+        "dlopen( fullpath, RTLD_NOW )",
+        "FS_FindLibrary( path, false )",
+        "dlopen( name, RTLD_NOW )",
+        "void *p = dlsym( hInstance, name );",
+        "#ifndef XASH_64BIT",
+        "p = dlsym_weak( hInstance, name );",
+    ):
+        if token not in android_loader:
+            failures.append(f"Upstream Android library loader contract changed: {token}")
+    for token in (
+        'COM_GetProcAddress( svgame.hInstance, "GetEntityAPI2" )',
+        'COM_GetProcAddress( svgame.hInstance, "GiveFnptrsToDll" )',
+        "COM_GetProcAddress( svgame.hInstance, pszClassName )",
+    ):
+        if token not in server_loader:
+            failures.append(f"Upstream GameDLL symbol lookup contract changed: {token}")
+    for token in (
+        "COM_GenerateServerLibraryPath",
+        "GI->game_dll_linux",
+        "COM_GenerateCommonLibraryName( base_dllname, libname",
+    ):
+        if token not in common_library:
+            failures.append(f"Upstream Android GameDLL filename generation changed: {token}")
+
     # Enforce the one-client/one-GameDLL/three-tiny-server-shim packaging contract.
     shim_source = GUNMOD / "mod_library_shim.c"
     if not shim_source.is_file() or "GunmodModLibraryShimAnchor" not in shim_source.read_text(encoding="utf-8"):
