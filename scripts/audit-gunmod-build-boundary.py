@@ -272,6 +272,7 @@ def main() -> int:
         'OUTPUT_NAME "${_mod}_android_${_gunmod_server_suffix}"',
         'BUILD_RPATH "$ORIGIN"',
         'INSTALL_RPATH "$ORIGIN"',
+        '"-Wl,-rpath,\'$ORIGIN\'"',
     ):
         if token not in text:
             failures.append(f"Android APK server-shim target integration is missing: {token}")
@@ -281,6 +282,9 @@ def main() -> int:
         'libbshift_android_${suffix}.so',
         'libspirit_android_${suffix}.so',
         'grep -Fxq "lib/$abi/$library"',
+        'readelf -d "$native_check_dir/$shim"',
+        "Shared library: [libhl_android_",
+        "grep -Fq '$ORIGIN'",
     ):
         if token not in apk_builder:
             failures.append(f"APK packaging verification is missing: {token}")
