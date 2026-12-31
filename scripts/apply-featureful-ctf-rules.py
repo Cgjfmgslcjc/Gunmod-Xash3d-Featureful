@@ -5,6 +5,7 @@ import argparse
 
 def transform(source: str) -> str:
     declaration = 'extern CGameRules* GunmodCTF_InstallGameRules();\n'
+    restore_declaration = 'extern void GunmodCTF_RestoreTeamList();\\n'
     anchor = 'DLL_GLOBAL CGameRules *g_pGameRules = NULL;\n'
     if declaration not in source:
         if source.count(anchor) != 1:
