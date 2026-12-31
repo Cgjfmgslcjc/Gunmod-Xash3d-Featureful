@@ -185,10 +185,14 @@ jobs:
             "$CLANG" --target="$target" -fPIC -shared \
               "$GITHUB_WORKSPACE/port/gunmod/mod_library_shim.c" \
               -Wl,--no-as-needed "$SERVER" \
+              -Wl,-rpath,'$ORIGIN' \
               -Wl,-soname,"$(basename "$shim")" -o "$shim"
             readelf -h "$shim" | grep "Machine:" | grep -Fq "$expected_machine"
             readelf -d "$shim" | grep -Fq "$(basename "$SERVER")" || {
               echo "$shim is missing its canonical server DT_NEEDED entry" >&2; exit 1;
+            }
+            readelf -d "$shim" | grep -Fq '$ORIGIN' || {
+              echo "$shim is missing its same-directory dependency search path" >&2; exit 1;
             }
             readelf --dyn-syms --wide "$shim" | grep -Fq "GunmodModLibraryShimAnchor" || {
               echo "$shim is missing its shim anchor export" >&2; exit 1;
