@@ -2,5 +2,7 @@
 
 class CBasePlayer;
 
+void GunmodCTF_DropPlayerFlag(CBasePlayer* player);
+void GunmodCTF_ResetFlags();
 void GunmodCTF_SendState(CBasePlayer* player);
 void GunmodCTF_RunFrame();
