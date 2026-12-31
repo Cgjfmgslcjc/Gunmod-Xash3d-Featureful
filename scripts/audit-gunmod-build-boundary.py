@@ -228,7 +228,26 @@ def main() -> int:
         if token not in ctf_entities:
             failures.append(f"CTF flag state safety/capture rule is missing: {token}")
 
+    ctf_powerups = (GUNMOD / "ctf_powerups.cpp").read_text(encoding="utf-8")
+    for token in ("item_ctflongjump", "item_ctfportablehev", "item_ctfregeneration",
+                  "item_ctfaccelerator", "item_ctfbackpack", "info_ctfspawn_powerup",
+                  "GunmodCTFPowerups_ScaleDamage", "GunmodCTFPowerups_DropPlayer",
+                  "CTFPowerupType::PortableHEV", "CTFPowerupType::Regeneration",
+                  "CTFPowerupType::Accelerator", "CTFPowerupType::Backpack"):
+        if token not in ctf_powerups:
+            failures.append(f"CTF powerup implementation is incomplete: {token}")
     ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    for token in ("GunmodCTFPowerups_RegisterCVars();", "GunmodCTFPowerups_RunFrame();",
+                  "GunmodCTFPowerups_DropPlayer(player, false);", "GunmodCTFPowerups_Reset();"):
+        if token not in ctf_mode:
+            failures.append(f"CTF powerup GameRules integration is missing: {token}")
+    powerup_patch = (ROOT / "scripts" / "apply-featureful-ctf-powerups.py").read_text(encoding="utf-8")
+    for token in ("GunmodCTFPowerups_ScaleDamage(pevAttacker, damageInfo.damage)",
+                  "GunmodCTFPowerups_ScaleDamage(pevAttacker, flDamage)",
+                  "GunmodCTFPowerups_DropPlayer(this, true)", "case 205:"):
+        if token not in powerup_patch:
+            failures.append(f"Featureful CTF powerup hook is missing: {token}")
+
     for token in ("kBlackMesaModels", "kOpposingForceModels",
                   '"cl_suit"', '"beret"', '"ctf_barney"', '"shephard"', "CTFPlayerModelExists",
                   "SetCTFPlayerModel(player, true)", "SetCTFPlayerModel(player, false)"):
