@@ -126,6 +126,16 @@ OP4 地图实体兼容层也已开始接入：`item_ctfflag`（读取 `goal_no=1
 
 这只是首轮可编译目标，不代表已经完成游戏内验证。必须先通过 Android ARM64 编译，再用至少两名真人玩家在含有上述实体的测试地图中验证拾旗、回旗、掉旗、夺旗、重生和换图。
 
+### OP4 地图兼容约定
+
+首轮适配按公开 OP4 CTF 地图实体的行为契约实现，不复制其受限源码：
+
+- `item_ctfflag`：兼容 `goal_no` / `team_no`（1 = Black Mesa，2 = Opposing Force），并使用地图实体自身的 `model`。
+- `info_ctfspawn`：兼容 `team_no`，转换为本地出生点索引并按队伍选择；OP4 运行时会将出生点 classname 改为 `ctfs1` / `ctfs2`，Gunmod 查找逻辑也兼容这两个 classname。
+- `item_ctfbase`：作为基地模型显示实体；夺旗触发点按 OP4 地图契约由己方旗帜在基地时的触碰判定承担。
+- `info_ctfdetect`：读取 `flagreturntime` 和 `map_score_max`，分别控制掉旗回归时间与地图夺旗上限。
+- Gunmod 模式开关为 `mp_ctf 1`，并要求 `deathmatch 1`、`coop 0`。CTF 选择钩子明确排除 Co-op 和单人剧情，不会因 CTF CVar 被误设而覆盖它们。
+
 ## 实施顺序与验收标准
 
 ### 阶段 A：架构与编译接入
