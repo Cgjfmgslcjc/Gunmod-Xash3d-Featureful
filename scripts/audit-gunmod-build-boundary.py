@@ -367,6 +367,8 @@ def main() -> int:
         "args.target",
         "args.server",
         "args.output",
+        '-ldl',
+        '-DGUNMOD_SERVER_LIBRARY_NAME="{Path(args.server).name}"',
     ):
         if token not in shim_relinker:
             failures.append(f"Android shim relinker is missing required behavior: {token}")
@@ -405,7 +407,7 @@ def main() -> int:
         '-Wl,--no-as-needed "$SERVER" -ldl \\',
         'for symbol in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 GetNewDLLFunctions Server_GetPhysicsInterface; do',
         'readelf -S "$shim" | grep -Fq ".init_array"',
-        'for symbol in GiveFnptrsToDll GetEntityAPI2 Gunmod_SetModIdentity',
+        'for symbol in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 GetNewDLLFunctions Server_GetPhysicsInterface; do',
         'shim="$OUT/lib${mod}_android_${suffix}.so"',
         'readelf -d "$shim"',
         'grep -Fq "$(basename "$SERVER")"',
