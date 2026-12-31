@@ -366,6 +366,7 @@ for abi in $ABI_FILTERS; do
     x86_64) suffix="x86_64" ;;
     *) echo "Unsupported ABI while checking server shims: $abi" >&2; exit 5 ;;
   esac
+  native_check_dir="$(mktemp -d)"
   for library in \
     "libhl_android_${suffix}.so" \
     "libclient_android_${suffix}.so" \
@@ -374,10 +375,30 @@ for abi in $ABI_FILTERS; do
     "libspirit_android_${suffix}.so"; do
     if ! grep -Fxq "lib/$abi/$library" "$ROOT/dist/apk-entries.txt"; then
       echo "APK is missing required native library: lib/$abi/$library" >&2
+      rm -rf "$native_check_dir"
       exit 6
     fi
   done
-  echo "Verified canonical server, one client, and all three per-mod server shims in APK for $abi"
+
+  for shim in \
+    "libopfor_android_${suffix}.so" \
+    "libbshift_android_${suffix}.so" \
+    "libspirit_android_${suffix}.so"; do
+    unzip -p "$ROOT/dist/$APK_NAME" "lib/$abi/$shim" > "$native_check_dir/$shim"
+    shim_dynamic="$(readelf -d "$native_check_dir/$shim")"
+    if ! grep -Fq "Shared library: [libhl_android_${suffix}.so]" <<<"$shim_dynamic"; then
+      echo "$shim does not depend on the canonical Gunmod server library" >&2
+      rm -rf "$native_check_dir"
+      exit 7
+    fi
+    if ! grep -Fq '$ORIGIN' <<<"$shim_dynamic"; then
+      echo "$shim is missing its $ORIGIN dependency search path" >&2
+      rm -rf "$native_check_dir"
+      exit 8
+    fi
+  done
+  rm -rf "$native_check_dir"
+  echo "Verified canonical server, one client, and three APK shims with DT_NEEDED + ORIGIN path for $abi"
 done
 finish_featureful_build
 echo "Gunmod APK built for ABI set [${ABI_FILTERS}]; all Gunmod gameplay extensions are server-only."
