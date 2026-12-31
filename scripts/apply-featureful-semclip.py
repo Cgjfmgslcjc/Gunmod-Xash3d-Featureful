@@ -12,6 +12,12 @@ OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
 \t\tif (pOther && gpGlobals->coop) {
+\t\t\t// Use Featureful's existing pairwise collision callback. Ignore only
+\t\t\t// Co-op FakeClient Bot/human-player pairs; world and prop collisions
+\t\t\t// continue through the normal engine collision path.
+\t\t\tif (((pev->flags & FL_FAKECLIENT) && pOther->IsPlayer()) ||
+\t\t\t\t((pOther->pev->flags & FL_FAKECLIENT) && IsPlayer()))
+\t\t\t\treturn false;
 \t\t\tif (IsPlayer() && pOther->IsPlayer() && GunmodRules_CoopPlayerNoCollisionEnabled())
 \t\t\t\treturn false;
 \t\t\tif (GunmodCoop_IsSpawnCollisionProtected(this) ||
