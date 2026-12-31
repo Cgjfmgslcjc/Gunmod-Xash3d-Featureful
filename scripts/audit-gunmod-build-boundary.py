@@ -15,7 +15,7 @@ EXPECTED = {
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
-        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai.cpp", "bot_collision.cpp",
+        "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai.cpp", "bot_collision.cpp", "bot_singleplayer.cpp",
     },
     "client": {"gunmod_client_weapons.cpp"},
 }
@@ -657,12 +657,11 @@ def main() -> int:
     # lifecycle so their normal multiplayer spawn and client-frame behavior
     # cannot be replaced by the single-player implementation.
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
+    bot_singleplayer = (ROOT / "port" / "gunmod" / "bot_singleplayer.cpp").read_text(encoding="utf-8")
     for token in (
         "pfnCreateNamedEntity",
         'ALLOC_STRING("gunmod_bot")',
         "DispatchSpawn(entity)",
-        "CGunmodServerBotPlayer",
-        "bool IsNetClient() override { return false; }",
         "pfnCreateFakeClient",
         "ClientConnect(entity, name",
         "ClientPutInServer(entity)",
@@ -682,8 +681,20 @@ def main() -> int:
             failures.append(f"Mode-separated server Bot AI runtime is missing: {token}")
     if "const bool singlePlayerNpc = !g_pGameRules->IsMultiplayer();" not in bot_ai:
         failures.append("Single-player NPC creation is not explicitly isolated from multiplayer")
-    if "bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"]:
-        failures.append("Bot AI runtime must be compiled into the server DLL only")
+    for token in (
+        "class CGunmodServerBotPlayer : public CBasePlayer",
+        "bool IsNetClient() override { return false; }",
+        "bool IsPlayer() override { return false; }",
+        "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
+        "player->SetAnimation(PLAYER_ATTACK1)",
+        "player->SetAnimation(PLAYER_WALK)",
+        "player->SetAnimation(PLAYER_IDLE)",
+    ):
+        if token not in bot_singleplayer:
+            failures.append(f"Single-player NPC runtime is missing: {token}")
+    if ("bot_ai.cpp" not in lists["server"] or "bot_ai.cpp" in lists["client"] or
+        "bot_singleplayer.cpp" not in lists["server"] or "bot_singleplayer.cpp" in lists["client"]):
+        failures.append("Bot AI and the isolated single-player NPC module must be compiled into the server DLL only")
     bot_sound_patch = (ROOT / "scripts" / "apply-featureful-server-bot-sound.py").read_text(encoding="utf-8")
     if "apply-featureful-server-bot-sound.py" not in build_script or "SOUNDENT_BACKUP" not in build_script or "ClientSoundIndex" not in bot_sound_patch:
         failures.append("Server-owned Bot sound-slot guard must be applied and restored by the Android build")
