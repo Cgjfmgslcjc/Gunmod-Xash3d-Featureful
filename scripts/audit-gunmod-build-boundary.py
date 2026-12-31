@@ -195,6 +195,17 @@ def main() -> int:
             failures.append(f"CTF GameRules selection or mode isolation is missing: {token}")
 
     ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    ctf_bot_api = (GUNMOD / "ctf_entities.h").read_text(encoding="utf-8")
+    for token in ("GunmodCTF_GetBotObjective", "GUNMOD_CTF_BOT_RETURN_FLAG",
+                  "GUNMOD_CTF_BOT_HUNT_CARRIER", "GUNMOD_CTF_BOT_ESCORT_CARRIER"):
+        if token not in ctf_bot_api:
+            failures.append(f"CTF Bot objective interface is missing: {token}")
+    bot_ai_ctf = (GUNMOD / "bot_ai.cpp").read_text(encoding="utf-8")
+    for token in ("GunmodCTF_GetBotObjective(botPlayer", "GUNMOD_CTF_BOT_RETURN_FLAG",
+                  "GUNMOD_CTF_BOT_ESCORT_CARRIER", "GunmodCTF_IsActive()"):
+        if token not in bot_ai_ctf:
+            failures.append(f"CTF Bot objective behavior is missing: {token}")
+
     for token in ("kFlagAlarmSound = \"buttons/blip1.wav\"",
                   "PRECACHE_SOUND(kFlagAlarmSound);",
                   "EMIT_SOUND_DYN(source, CHAN_ITEM, kFlagAlarmSound",
