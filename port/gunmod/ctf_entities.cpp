@@ -355,7 +355,7 @@ private:
 };
 
 
-bool GunmodCTF_GetBotObjective(CBasePlayer* player, Vector& target,
+bool GetBotObjectiveInternal(CBasePlayer* player, Vector& target,
     edict_t** priorityEnemy, int* role)
 {
     if (priorityEnemy) *priorityEnemy = nullptr;
@@ -594,6 +594,13 @@ LINK_ENTITY_TO_CLASS(item_ctfflag, CGunmodCTFFlag)
 LINK_ENTITY_TO_CLASS(item_ctfbase, CGunmodCTFBaseModel)
 LINK_ENTITY_TO_CLASS(info_ctfdetect, CGunmodCTFDetect)
 LINK_ENTITY_TO_CLASS(info_ctf_team_base, CGunmodCTFBase)
+
+}
+
+bool GunmodCTF_GetBotObjective(CBasePlayer* player, Vector& target,
+    edict_t** priorityEnemy, int* role)
+{
+    return GetBotObjectiveInternal(player, target, priorityEnemy, role);
 }
 
 void GunmodCTF_DropPlayerFlag(CBasePlayer* player)
