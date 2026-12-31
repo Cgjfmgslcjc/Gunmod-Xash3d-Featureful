@@ -18,6 +18,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/ar2.cpp"
         "${_gunmod_root}/big_cock.cpp"
         "${_gunmod_root}/gunmod_rules.cpp"
+        "${_gunmod_root}/gunmod_mod_identity.cpp"
         "${_gunmod_root}/gunmod_entity_registry.cpp"
         "${_gunmod_root}/gunmod_script_entity.cpp"
         "${_gunmod_root}/coop.cpp"
@@ -93,6 +94,16 @@ function(_gunmod_attach_extension_targets)
         foreach(_mod IN ITEMS opfor bshift spirit)
             set(_shim_target "gunmod_server_shim_${_mod}")
             add_library(${_shim_target} SHARED "${_gunmod_root}/mod_library_shim.c")
+            target_include_directories(${_shim_target} PRIVATE "${_gunmod_root}")
+            if(_mod STREQUAL "opfor")
+                set(_gunmod_mod_identity 1)
+            elseif(_mod STREQUAL "bshift")
+                set(_gunmod_mod_identity 2)
+            else()
+                set(_gunmod_mod_identity 3)
+            endif()
+            target_compile_definitions(${_shim_target} PRIVATE
+                GUNMOD_SHIM_MOD_ID=${_gunmod_mod_identity})
             target_link_libraries(${_shim_target} PRIVATE server)
             target_link_options(${_shim_target} PRIVATE
                 "-Wl,--no-as-needed"
