@@ -1,4 +1,5 @@
 #include "extdll.h"
+#include "enginecallback.h"
 #include "game.h"
 #include "gunmod_mod_identity.h"
 
