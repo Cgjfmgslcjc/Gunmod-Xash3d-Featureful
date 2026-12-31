@@ -212,35 +212,3 @@ jobs:
           path: dist/native/${{ matrix.abi }}/*.so
           if-no-files-found: error
           retention-days: 14
- >/dev/null
-            if readelf --dyn-syms --wide "$shim" | grep -E 'GLOBAL +DEFAULT +[0-9]+ +(GiveFnptrsToDll|GetEntityAPI2?|worldspawn|player)
-      - name: Upload native libraries
-        uses: actions/upload-artifact@v4
-        with:
-          name: gunmod-native-${{ matrix.abi }}-${{ github.sha }}
-          path: dist/native/${{ matrix.abi }}/*.so
-          if-no-files-found: error
-          retention-days: 14
-; then
-              echo "$shim unexpectedly contains GameDLL implementation exports" >&2; exit 1
-            fi
-            echo "Verified minimal server shim: $(basename "$shim") ($(stat -c %s "$shim") bytes)"
-            sha256sum "$shim"
-          done
-
-          # Main implementation must expose the GameDLL bootstrap and entities.
-          symbols="$(readelf --dyn-syms --wide "$SERVER")"
-          for symbol in GiveFnptrsToDll GetEntityAPI2 worldspawn player weapon_pistol3 weapon_smg3 weapon_rifle3 weapon_shotgun3 weapon_sniperrifle3 gunmod_bot; do
-            grep -E "GLOBAL +DEFAULT +[0-9]+ +${symbol}$" <<<"$symbols" >/dev/null || {
-              echo "Canonical server library lacks required export: $symbol" >&2; exit 1;
-            }
-          done
-          echo "Verified single canonical GameDLL + three tiny server shims + one unchanged client library."
-
-      - name: Upload native libraries
-        uses: actions/upload-artifact@v4
-        with:
-          name: gunmod-native-${{ matrix.abi }}-${{ github.sha }}
-          path: dist/native/${{ matrix.abi }}/*.so
-          if-no-files-found: error
-          retention-days: 14
