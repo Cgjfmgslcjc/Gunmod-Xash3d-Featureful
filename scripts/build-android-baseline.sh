@@ -386,11 +386,13 @@ for abi in $ABI_FILTERS; do
   # Require the literal $ORIGIN RUNPATH; a missing or escaped value is a loader failure.
   server_library="libhl_android_${suffix}.so"
   unzip -p "$ROOT/dist/$APK_NAME" "lib/$abi/$server_library" > "$native_check_dir/$server_library"
-  if ! readelf --dyn-syms --wide "$native_check_dir/$server_library" | grep -Fq "Gunmod_SetModIdentity"; then
-    echo "$server_library does not export the runtime mod identity setter" >&2
-    rm -rf "$native_check_dir"
-    exit 9
-  fi
+  for symbol in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 GetNewDLLFunctions Server_GetPhysicsInterface Gunmod_SetModIdentity; do
+    if ! readelf --dyn-syms --wide "$native_check_dir/$server_library" | awk -v sym="$symbol" '$7 != "UND" && $8 == sym { found=1 } END { exit !found }'; then
+      echo "$server_library does not export the canonical GameDLL function: $symbol" >&2
+      rm -rf "$native_check_dir"
+      exit 9
+    fi
+  done
 
   for shim in \
     "libopfor_android_${suffix}.so" \
