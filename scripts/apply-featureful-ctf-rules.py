@@ -5,12 +5,17 @@ import argparse
 
 def transform(source: str) -> str:
     declaration = 'extern CGameRules* GunmodCTF_InstallGameRules();\n'
-    restore_declaration = 'extern void GunmodCTF_RestoreTeamList();\\n'
+    restore_declaration = 'extern void GunmodCTF_RestoreTeamList();\n'
     anchor = 'DLL_GLOBAL CGameRules *g_pGameRules = NULL;\n'
-    if declaration not in source:
+    if declaration not in source or restore_declaration not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate the global GameRules definition in gamerules.cpp")
-        source = source.replace(anchor, declaration + restore_declaration + anchor, 1)
+        insert = ""
+        if declaration not in source:
+            insert += declaration
+        if restore_declaration not in source:
+            insert += restore_declaration
+        source = source.replace(anchor, insert + anchor, 1)
 
     hook = '''#ifdef GUNMOD_EXTENSION_BUILD
     // CTF is an explicit mode and takes precedence over the stock DM/Co-op selector.
