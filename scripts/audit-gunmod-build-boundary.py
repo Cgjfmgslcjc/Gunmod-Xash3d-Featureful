@@ -223,11 +223,28 @@ def main() -> int:
         "int DefaultClassify() override { return CLASS_PLAYER_ALLY; }",
         "int Classify() override { return CLASS_PLAYER_ALLY; }",
         "LINK_ENTITY_TO_CLASS(gunmod_bot, CGunmodServerBotPlayer)",
+        "void Spawn() override",
+        "void PreThink() override",
+        "void PostThink() override",
+        "ItemPostFrame();",
+        "m_afButtonPressed = buttonsChanged & pev->button;",
+        "m_afButtonReleased = buttonsChanged & ~pev->button;",
         "player->PreThink();",
         "player->PostThink();",
     ):
         if token not in singleplayer:
             failures.append(f"Single-player NPC lifecycle implementation is missing: {token}")
+    for forbidden in (
+        "CBasePlayer::Spawn()",
+        "g_pGameRules->PlayerSpawn(",
+        "g_pGameRules->GetPlayerSpawnSpot(",
+        "g_pGameRules->SetDefaultPlayerTeam(",
+        "SET_VIEW(edict(), edict())",
+        "g_pGameRules->PlayerThink(",
+        "MESSAGE_BEGIN(MSG_ONE",
+    ):
+        if forbidden in singleplayer:
+            failures.append(f"Single-player NPC must not execute player-only lifecycle code: {forbidden}")
     create_start = bot_ai.find("bool CreateBot(")
     npc_start = bot_ai.find("if (singlePlayerNpc) {", create_start)
     multiplayer_start = bot_ai.find("} else {", npc_start)
