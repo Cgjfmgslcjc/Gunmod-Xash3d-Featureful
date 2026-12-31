@@ -192,9 +192,10 @@ jobs:
             esac
             shim="$OUT/lib${mod}_android_${suffix}.so"
             "$CLANG" --target="$target" -I"$GITHUB_WORKSPACE/port/gunmod" \
-              -DGUNMOD_SHIM_MOD_ID="$mod_id" -fPIC -shared \
+              -DGUNMOD_SHIM_MOD_ID="$mod_id" \
+              -DGUNMOD_SERVER_LIBRARY_NAME=\"$(basename "$SERVER")\" -fPIC -shared \
               "$GITHUB_WORKSPACE/port/gunmod/mod_library_shim.c" \
-              -Wl,--no-as-needed "$SERVER" \
+              -Wl,--no-as-needed "$SERVER" -ldl \
               -Wl,-rpath,'$ORIGIN' \
               -Wl,-soname,"$(basename "$shim")" -o "$shim"
             readelf -h "$shim" | grep "Machine:" | grep -Fq "$expected_machine"
@@ -207,15 +208,12 @@ jobs:
             readelf --dyn-syms --wide "$shim" | grep -Fq "GunmodModLibraryShimAnchor" || {
               echo "$shim is missing its shim anchor export" >&2; exit 1;
             }
-            readelf --dyn-syms --wide "$shim" | grep -Fq "Gunmod_SetModIdentity" || {
-              echo "$shim is missing its runtime mod identity dependency" >&2; exit 1;
-            }
             readelf -S "$shim" | grep -Fq ".init_array" || {
-              echo "$shim is missing its constructor registration" >&2; exit 1;
+              echo "$shim is missing its runtime identity constructor" >&2; exit 1;
             }
-            for forbidden in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 worldspawn player; do
-              if readelf --dyn-syms --wide "$shim" | grep -Fq "$forbidden"; then
-                echo "$shim unexpectedly exports GameDLL implementation symbol $forbidden" >&2; exit 1;
+            for symbol in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 GetNewDLLFunctions Server_GetPhysicsInterface; do
+              if ! readelf --dyn-syms --wide "$shim" | awk -v sym="$symbol" '$7 != "UND" && $8 == sym { found=1 } END { exit !found }'; then
+                echo "$shim does not export its own GameDLL entry point: $symbol" >&2; exit 1;
               fi
             done
             echo "Verified minimal server shim: $(basename "$shim") ($(stat -c %s "$shim") bytes)"
@@ -223,7 +221,7 @@ jobs:
           done
 
           symbols="$(readelf --dyn-syms --wide "$SERVER")"
-          for symbol in GiveFnptrsToDll GetEntityAPI2 Gunmod_SetModIdentity worldspawn player weapon_pistol3 weapon_smg3 weapon_rifle3 weapon_shotgun3 weapon_sniperrifle3 gunmod_bot; do
+          for symbol in GiveFnptrsToDll GetEntityAPI GetEntityAPI2 GetNewDLLFunctions Server_GetPhysicsInterface Gunmod_SetModIdentity worldspawn player weapon_pistol3 weapon_smg3 weapon_rifle3 weapon_shotgun3 weapon_sniperrifle3 gunmod_bot; do
             grep -Fq "$symbol" <<<"$symbols" || {
               echo "Canonical server library lacks required export: $symbol" >&2; exit 1;
             }
