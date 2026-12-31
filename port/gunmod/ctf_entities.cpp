@@ -21,22 +21,17 @@ float g_flCTFFlagReturnTime = 30.0f;
 int g_iCTFMapScoreLimit = 0;
 char g_szCTFCurrentMap[64] = {};
 constexpr const char* kFlagModel = "models/w_longjump.mdl";
-constexpr const char* kFlagAlarmSound = "buttons/blip1.wav";
+constexpr const char* kBlackMesaFlagTakenSound = "ctf/bm_flagtaken.wav";
+constexpr const char* kOpposingForceFlagTakenSound = "ctf/soldier_flagtaken.wav";
 
-void PlayFlagAlarm()
+void PlayFlagAlarm(edict_t* flag, int pickerTeam)
 {
-    // One non-attenuated world-wide alert, not one sound per connected player.
-    edict_t* source = nullptr;
-    for (int i = 1; i <= gpGlobals->maxClients; ++i)
-    {
-        source = g_engfuncs.pfnPEntityOfEntIndex(i);
-        if (source && !source->free && source->pvPrivateData)
-            break;
-        source = nullptr;
-    }
-    if (source)
-        EMIT_SOUND_DYN(source, CHAN_ITEM, kFlagAlarmSound,
-            VOL_NORM, ATTN_NONE, 0, PITCH_NORM);
+    if (!flag || flag->free)
+        return;
+    const char* sound = pickerTeam == CTF_TEAM_BLACKMESA
+        ? kBlackMesaFlagTakenSound : kOpposingForceFlagTakenSound;
+    // ATTN_NONE makes the faction-specific flag alarm audible map-wide.
+    EMIT_SOUND_DYN(flag, CHAN_STATIC, sound, VOL_NORM, ATTN_NONE, 0, PITCH_NORM);
 }
 
 class CGunmodCTFFlag;
@@ -143,6 +138,8 @@ public:
     {
         const char* model = STRING(pev->model);
         PRECACHE_MODEL(model && model[0] ? model : kFlagModel);
+        PRECACHE_SOUND(kBlackMesaFlagTakenSound);
+        PRECACHE_SOUND(kOpposingForceFlagTakenSound);
         PRECACHE_SOUND(kFlagAlarmSound);
     }
 
@@ -215,7 +212,7 @@ public:
         std::snprintf(message, sizeof(message), "%s has taken the %s flag!\n",
             STRING(player->pev->netname), m_teamName);
         NotifyAll(message);
-        PlayFlagAlarm();
+        PlayFlagAlarm(edict(), team);
         GunmodCTF_BroadcastState();
     }
 
