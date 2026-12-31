@@ -351,6 +351,7 @@ def main() -> int:
         "GunmodCTF_GetCaptures(1)",
         "GunmodCTF_GetCaptures(2)",
         "GunmodCTF_RestoreTeamList()",
+        "GunmodCTF_OnMapChanged()",
         "void GunmodCTF_RegisterCVars()",
     ):
         if token not in ctf_mode:
@@ -365,6 +366,7 @@ def main() -> int:
         "team_no",
         "flagreturntime",
         "map_score_max",
+        "GunmodCTF_OnMapChanged()",
         "TryCapture(player, team)",
         "m_state == CTF_FLAG_DROPPED",
         "GunmodCTF_FindTeamSpawn",
