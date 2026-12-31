@@ -204,6 +204,8 @@ python3 "$ROOT/scripts/apply-featureful-physics-api.py" "$CBASE_CPP"
 python3 "$ROOT/scripts/apply-featureful-dynamic-give.py" "$PLAYER_FILE"
 # Add server-owned player entities and the server-only Bot AI think loop.
 python3 "$ROOT/scripts/apply-featureful-bot-ai.py" "$CLIENT_FILE" "$GAME_FILE"
+# Extend Featureful native collision callback without redefining its export.
+python3 "$ROOT/scripts/apply-featureful-bot-collision.py" "$CBASE_CPP"
 # Server-owned CBasePlayer Bots must not index reserved client sound slots.
 python3 "$ROOT/scripts/apply-featureful-server-bot-sound.py" "$SOUNDENT_FILE"
 python3 "$ROOT/scripts/apply-featureful-server-bot-player.py" "$PLAYER_FILE"
