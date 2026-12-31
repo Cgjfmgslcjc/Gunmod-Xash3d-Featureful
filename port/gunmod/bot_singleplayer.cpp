@@ -90,6 +90,12 @@ public:
         const int buttonsChanged = m_afButtonLast ^ pev->button;
         m_afButtonPressed = buttonsChanged & pev->button;
         m_afButtonReleased = buttonsChanged & ~pev->button;
+
+        // Preserve the weapon pre-frame and underwater damage behavior that
+        // does not require a client slot or player HUD messages.
+        UTIL_MakeVectors(pev->v_angle);
+        ItemPreFrame();
+        WaterMove();
     }
 
     void PostThink() override {
