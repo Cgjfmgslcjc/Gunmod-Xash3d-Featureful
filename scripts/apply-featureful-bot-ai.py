@@ -70,7 +70,7 @@ def hook_function_at_start(source: str, signature: str, call: str, label: str) -
     opening = source.find("{", start)
     if opening < 0:
         raise SystemExit(f"{label}: function opening brace was not found")
-    insertion = "\\n#ifdef GUNMOD_EXTENSION_BUILD\\n\\t" + call + "\\n#endif\\n"
+    insertion = "\n#ifdef GUNMOD_EXTENSION_BUILD\n\t" + call + "\n#endif\n"
     return source[:opening + 1] + insertion + source[opening + 1:]
 
 def transform_client(source: str) -> str:
@@ -102,7 +102,7 @@ def main() -> int:
     game = args.game_cpp.read_text(encoding="utf-8")
     args.client_cpp.write_text(transform_client(client), encoding="utf-8")
     args.game_cpp.write_text(transform_game(game), encoding="utf-8")
-    print("Applied temporary server-side Gunmod Bot StartFrame and GameDLLInit hooks.")
+    print("Applied temporary server-side Gunmod Bot player-movement and frame hooks.")
     return 0
 
 if __name__ == "__main__":
