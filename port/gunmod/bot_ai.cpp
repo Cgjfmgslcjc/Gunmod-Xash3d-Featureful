@@ -2258,7 +2258,19 @@ bool SelectForwardNavigationGoal(edict_t* bot, float forwardYaw,
          sampleIndex += 3) {
         const BotForwardFanSample& sample = samples[sampleIndex];
         const float offset = -90.0f + static_cast<float>(sampleIndex) * 5.0f;
-        const float maxDistance = std::min(sample.distance - 56.0f, 416.0f);
+
+        // The eye-level ray often terminates on a stair riser or ramp face.
+        // Do not discard that bearing immediately: ask the ground-profile
+        // solver whether the obstruction is actually a walkable ascent.
+        bool terrainBlocked = false;
+        bool terrainFloorSafe = false;
+        TraceForwardAndFloor(bot, sample.yaw,
+            terrainBlocked, terrainFloorSafe);
+        const bool walkableAscent = !terrainBlocked && terrainFloorSafe;
+        const float visibleDistance = sample.distance - 56.0f;
+        const float maxDistance = std::min(
+            std::max(visibleDistance, walkableAscent ? 304.0f : 0.0f),
+            416.0f);
         if (maxDistance < 144.0f)
             continue;
 
@@ -2293,12 +2305,26 @@ bool SelectForwardNavigationGoal(edict_t* bot, float forwardYaw,
             if (floorDelta < -112.0f || floorDelta > safeDrop)
                 continue;
 
-            // Sweep the actual player hull toward the candidate. A visible
-            // floor point behind a wall is not a valid navigation destination.
+            // First try the ordinary full-hull route. On stairs and ramps,
+            // a level sweep collides with the riser even though GoldSrc's
+            // step movement can climb it. In that case verify a raised hull
+            // corridor and require the ground-profile test to confirm a
+            // continuous, walkable ascent in this direction.
             TraceResult route;
             UTIL_TraceHull(bot->v.origin, goal,
                 dont_ignore_monsters, 1, bot, &route);
-            if (route.fStartSolid || route.fAllSolid || route.flFraction < 0.94f)
+            bool routeValid = !route.fStartSolid && !route.fAllSolid &&
+                route.flFraction >= 0.94f;
+            if (!routeValid && walkableAscent) {
+                const Vector raisedStart = bot->v.origin + Vector(0, 0, 18.0f);
+                const Vector raisedGoal = goal + Vector(0, 0, 18.0f);
+                TraceResult raisedRoute;
+                UTIL_TraceHull(raisedStart, raisedGoal,
+                    dont_ignore_monsters, 1, bot, &raisedRoute);
+                routeValid = !raisedRoute.fStartSolid &&
+                    !raisedRoute.fAllSolid && raisedRoute.flFraction >= 0.94f;
+            }
+            if (!routeValid)
                 continue;
 
             const float forwardBias = direction.x * forward.x +
