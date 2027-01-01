@@ -33,6 +33,14 @@ extern bool GunmodCoop_IsTransitionObserver(CBasePlayer* player);
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+// Runtime mode is used by early Bot navigation helpers; define it before
+// those helpers rather than below them in the implementation file.
+enum class BotRuntimeMode {
+Multiplayer,
+Coop,
+SinglePlayer
+};
+BotRuntimeMode GetBotRuntimeMode();
 
 // Xash3D PhysicsAPI v6 prefix through pfnGetFilesList.
 // The API pointer passed by Server_GetPhysicsInterface points directly to
@@ -5504,16 +5512,6 @@ bool UpdateNearbyLadderTraversal(BotState& state, float now,
     state.ladderDecisionUntil = now + 7.0f;
     return true;
 }
-
-// Bot runtime modes are deliberately explicit. Deathmatch retains its own
-// hostile-player combat policy. Co-op and single-player share only ally tactics
-// (enemy selection, leader following and navigation); mode-specific lifecycle,
-// transitions and respawn handling remain behind explicit mode checks.
-enum class BotRuntimeMode {
-    Multiplayer,
-    Coop,
-    SinglePlayer
-};
 
 bool IsCoopModeActiveImpl() {
     // IsCoOp() alone reads the coop cvar. Deathmatch must win if both flags
