@@ -21,8 +21,16 @@ def transform(source: str) -> str:
     // CTF selection must run after the previous map's transition snapshot is
     // restored; Gunmod_RestoreTransitionRules gives explicit CTF activation
     // priority and clears that snapshot before returning.
+    ALERT(at_console, "[CTFTRACE] CTF selector reached dm=%d coop=%d mp_ctf=%g\n",
+        (int)gpGlobals->deathmatch, (int)gpGlobals->coop, CVAR_GET_FLOAT("mp_ctf"));
     if (gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f)
-        return GunmodCTF_InstallGameRules();
+    {
+        ALERT(at_console, "[CTFTRACE] entering CTF rules factory\n");
+        CGameRules* ctfRules = GunmodCTF_InstallGameRules();
+        ALERT(at_console, "[CTFTRACE] CTF rules factory returned\n");
+        return ctfRules;
+    }
+    ALERT(at_console, "[CTFTRACE] CTF not selected; restoring CTF globals\n");
     GunmodCTF_RestoreTeamList();
 #endif
 '''
