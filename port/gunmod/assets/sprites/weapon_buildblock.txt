@@ -1,0 +1,4 @@
+5
+6
+weapon_buildblock
+640 640 80 20
