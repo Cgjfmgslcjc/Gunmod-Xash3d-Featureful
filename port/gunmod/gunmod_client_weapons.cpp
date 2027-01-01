@@ -74,3 +74,33 @@ public:
 };
 
 LINK_WEAPON_TO_CLASS(weapon_portalgun, CPortalGunClient)
+
+// Build Block metadata only: placement and collision are server-authoritative.
+class CBuildBlockClient final : public CConfigurableWeapon
+{
+public:
+    int WeaponId() const override { return WEAPON_BUILDBLOCK; }
+    bool IsEnabledInMod() override { return true; }
+    bool UseDecrement() const override { return false; }
+    bool GetItemInfo(ItemInfo* info) override
+    {
+        if (!info) return false;
+        info->iSlot = 5;
+        info->iPosition = 6;
+        return true;
+    }
+    WeaponParameters GetDefaultParameters() const override
+    {
+        WeaponParameters params;
+        params.maxClip = WEAPON_NOCLIP;
+        params.viewModel = "models/v_gauss.mdl";
+        params.playerModel = "models/p_gauss.mdl";
+        params.worldModel = "models/w_gauss.mdl";
+        params.playerAnimExt = "gauss";
+        params.priority = 45;
+        params.secondaryFireType = SecondaryFireType::ALTERNATIVE_FIRE;
+        return params;
+    }
+};
+
+LINK_WEAPON_TO_CLASS(weapon_buildblock, CBuildBlockClient)
