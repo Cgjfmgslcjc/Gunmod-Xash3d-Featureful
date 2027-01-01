@@ -764,6 +764,74 @@ edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player)
     return matches[best[RANDOM_LONG(0, bestCount - 1)]];
 }
 
+bool GunmodCTF_GetSpawnOrigin(CBasePlayer* player, edict_t* spot, Vector& origin)
+{
+    if (!player || !player->pev || !spot || spot->free)
+        return false;
+
+    const float yaw = spot->v.angles.y * 0.01745329252f;
+    const Vector forward(std::cos(yaw), std::sin(yaw), 0.0f);
+    const Vector right(std::sin(yaw), -std::cos(yaw), 0.0f);
+    const Vector offsets[] = {
+        right * 56.0f, right * -56.0f,
+        forward * -64.0f, forward * 64.0f,
+        right * 88.0f, right * -88.0f,
+        forward * -96.0f, forward * 96.0f,
+        (right + forward) * 72.0f,
+        (right - forward) * 72.0f,
+        (right * -1.0f + forward) * 72.0f,
+        (right * -1.0f - forward) * 72.0f
+    };
+
+    // Score each collision-free point by its distance from the nearest living
+    // player. This spreads simultaneous respawns even on maps with one spawn
+    // entity per team, while keeping all placements close to the team spawn.
+    float bestScore = -1.0f;
+    Vector bestOrigin = spot->v.origin + Vector(0, 0, 1);
+    bool found = false;
+    for (unsigned int i = 0; i < ARRAYSIZE(offsets); ++i)
+    {
+        const Vector candidate = spot->v.origin + offsets[i] + Vector(0, 0, 1);
+        TraceResult placement;
+        UTIL_TraceHull(candidate, candidate, dont_ignore_monsters,
+            1, player->edict(), &placement);
+        if (placement.fStartSolid || placement.fAllSolid ||
+            placement.flFraction < 1.0f)
+            continue;
+
+        float nearestPlayer = 1024.0f * 1024.0f;
+        CBaseEntity* nearby = nullptr;
+        while ((nearby = UTIL_FindEntityInSphere(nearby, candidate, 160.0f)) != nullptr)
+        {
+            if (!nearby->IsPlayer() || nearby == player || !nearby->IsAlive())
+                continue;
+            const Vector delta = nearby->pev->origin - candidate;
+            const float distance = delta.x * delta.x + delta.y * delta.y;
+            if (distance < nearestPlayer)
+                nearestPlayer = distance;
+        }
+
+        if (!found || nearestPlayer > bestScore)
+        {
+            found = true;
+            bestScore = nearestPlayer;
+            bestOrigin = candidate;
+        }
+    }
+
+    if (found)
+    {
+        origin = bestOrigin;
+        return true;
+    }
+
+    // Last-resort fallback: retain the map's authored spawn position. Same-
+    // team collision filtering remains active, so a crowded spawn must not
+    // cause teammate hulls to crush one another.
+    origin = spot->v.origin + Vector(0, 0, 1);
+    return true;
+}
+
 int GunmodCTF_GetMapScoreLimit()
 {
     return g_iCTFMapScoreLimit;
