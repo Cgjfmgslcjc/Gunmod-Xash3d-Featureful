@@ -4,6 +4,7 @@ name: Gunmod Android ARM64 APK
 # Pushes to this workflow file also rebuild the current main branch APK.
 # Immediate 3/5 real-player co-op transition restored; rebuild ARM64 APK.
 # Balanced DEFLATE level 8 APK packaging enabled.
+# Multiplayer player-ID and GameRules-aware corpse-fade regression rebuild.
 
 on:
   workflow_dispatch:
