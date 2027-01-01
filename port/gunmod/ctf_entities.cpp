@@ -47,7 +47,6 @@ struct FlagReference
 
 FlagReference g_flags[3] = {};
 FlagReference g_playerFlags[33] = {};
-int g_teamCaptures[3] = {0, 0, 0};
 
 int TeamFromName(const char* name)
 {
@@ -320,8 +319,6 @@ public:
         // each new-map flag register itself from Spawn().
         memset(g_playerFlags, 0, sizeof(g_playerFlags));
         memset(g_flags, 0, sizeof(g_flags));
-        g_teamCaptures[CTF_TEAM_BLACKMESA] = 0;
-        g_teamCaptures[CTF_TEAM_OPFOR] = 0;
     }
 
     static bool TryCapture(CBasePlayer* player, int baseTeam)
@@ -339,7 +336,7 @@ public:
 
         carried.entity->ReturnHome();
         g_playerFlags[index] = {};
-        ++g_teamCaptures[baseTeam];
+        GunmodCTF_AddCapture(baseTeam);
         player->pev->frags += 10.0f;
         MESSAGE_BEGIN(MSG_ALL, gmsgScoreInfo);
             WRITE_BYTE(ENTINDEX(player->edict()));
@@ -659,7 +656,7 @@ void GunmodCTF_SendState(CBasePlayer* player)
     if (!player || !player->pev) return;
     char text[128];
     std::snprintf(text, sizeof(text), "CTF | Black Mesa: %d | Opposing Force: %d\n",
-        g_teamCaptures[CTF_TEAM_BLACKMESA], g_teamCaptures[CTF_TEAM_OPFOR]);
+        GunmodCTF_GetCaptures(CTF_TEAM_BLACKMESA), GunmodCTF_GetCaptures(CTF_TEAM_OPFOR));
     UTIL_SayText(text, player);
 }
 
@@ -676,8 +673,7 @@ void GunmodCTF_OnMapChanged()
 
     strncpyEnsureTermination(g_szCTFCurrentMap, mapName);
     memset(g_playerFlags, 0, sizeof(g_playerFlags));
-    g_teamCaptures[CTF_TEAM_BLACKMESA] = 0;
-    g_teamCaptures[CTF_TEAM_OPFOR] = 0;
+    GunmodCTF_ResetMatchScores();
     g_flCTFFlagReturnTime = 30.0f;
     g_iCTFMapScoreLimit = 0;
 }
@@ -714,17 +710,10 @@ int GunmodCTF_GetMapScoreLimit()
     return g_iCTFMapScoreLimit;
 }
 
-int GunmodCTF_GetCaptures(int team)
-{
-    if (team != CTF_TEAM_BLACKMESA && team != CTF_TEAM_OPFOR)
-        return 0;
-    return g_teamCaptures[team];
-}
-
 void GunmodCTF_BroadcastState()
 {
     char text[128];
     std::snprintf(text, sizeof(text), "CTF | Black Mesa: %d | Opposing Force: %d\n",
-        g_teamCaptures[CTF_TEAM_BLACKMESA], g_teamCaptures[CTF_TEAM_OPFOR]);
+        GunmodCTF_GetCaptures(CTF_TEAM_BLACKMESA), GunmodCTF_GetCaptures(CTF_TEAM_OPFOR));
     NotifyAll(text);
 }
