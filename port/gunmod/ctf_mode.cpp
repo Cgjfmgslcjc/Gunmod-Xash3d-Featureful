@@ -239,7 +239,6 @@ public:
             WRITE_STRING(kCTFTeams[0]);
             WRITE_STRING(kCTFTeams[1]);
         MESSAGE_END();
-        ChangePlayerTeam(player, player->m_szTeamName, false, false);
         for (int i = 1; i <= gpGlobals->maxClients; ++i)
         {
             CBasePlayer* other = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
