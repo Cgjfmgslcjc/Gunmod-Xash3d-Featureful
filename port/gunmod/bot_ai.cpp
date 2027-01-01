@@ -5296,6 +5296,26 @@ void ThinkBot(BotState& state, float now) {
     float forwardMove = 0.0f;
     float sideMove = 0.0f;
     unsigned short buttons = 0;
+    // In CTF, an enemy carrying our flag is a strategic combat target.
+    // Promote that carrier before UpdateCombat so the normal weapon/aim/fire
+    // controller attacks the actual objective carrier rather than an unrelated
+    // nearby opponent. Other modes never enter this branch.
+    if (GunmodCTF_IsActive()) {
+        Vector ctfObjective = g_vecZero;
+        edict_t* ctfPriorityEnemy = nullptr;
+        int ctfPriorityRole = 0;
+        if (GunmodCTF_GetBotObjective(player, ctfObjective,
+                &ctfPriorityEnemy, &ctfPriorityRole) &&
+            ctfPriorityRole == GUNMOD_CTF_BOT_HUNT_CARRIER &&
+            ctfPriorityEnemy && !ctfPriorityEnemy->free &&
+            ctfPriorityEnemy->pvPrivateData &&
+            ctfPriorityEnemy->v.deadflag == DEAD_NO &&
+            ctfPriorityEnemy->v.health > 0.0f) {
+            state.enemy = ctfPriorityEnemy;
+            state.nextEnemyScan = now;
+        }
+    }
+
     const bool pickupIsNearby = state.pickupTarget && !state.pickupTarget->free &&
         DistanceSquared(bot->v.origin, state.pickupTarget->v.origin) < 420.0f * 420.0f;
     const bool enemyIsDistant = !state.enemy || state.enemy->free ||
@@ -5571,7 +5591,8 @@ void ThinkBot(BotState& state, float now) {
             const bool objectiveCombat = state.enemy && !state.enemy->free &&
                 state.enemy->pvPrivateData && state.enemy->v.deadflag == DEAD_NO &&
                 state.enemy->v.health > 0.0f;
-            if (carrying || !objectiveCombat) {
+            if (carrying || ctfRole == GUNMOD_CTF_BOT_HUNT_CARRIER ||
+                !objectiveCombat) {
                 Vector route = objective - bot->v.origin;
                 route.z = 0.0f;
                 const float distance = route.Length();
