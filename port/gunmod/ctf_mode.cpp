@@ -15,10 +15,7 @@ namespace
 {
 cvar_t mp_ctf_scorelimit = {"mp_ctf_scorelimit", "5", FCVAR_SERVER};
 cvar_t mp_ctf_friendlyfire = {"mp_ctf_friendlyfire", "0", FCVAR_SERVER};
-bool g_bCTFTeamListSaved = false;
 bool g_bCTFActiveRules = false;
-char g_szCTFPreviousTeamList[512] = {};
-int g_iPreviousTeamplay = 0;
 
 void RegisterCTFCVars()
 {
@@ -112,15 +109,13 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
 
 }
 
-class CGunmodCTFGameRules : public CHalfLifeTeamplay
+class CGunmodCTFGameRules : public CHalfLifeMultiplay
 {
 public:
     CGunmodCTFGameRules()
     {
-        // CHalfLifeTeamplay builds its team table in its constructor.
-        // The factory sets teamlist before construction.
-        ALERT(at_console, "[CTFTRACE] CGunmodCTFGameRules constructor body reached\n");
-        ALERT(at_console, "Gunmod CTF: two-team rules initialized.\n");
+        // CTF owns a fixed two-team table; avoid global teamlist parsing.
+        ALERT(at_console, "Gunmod CTF: isolated two-team rules initialized.\n");
     }
 
     bool IsMultiplayer() override { return true; }
@@ -135,7 +130,7 @@ public:
             PlayerRelationship(player, attacker) == GR_TEAMMATE &&
             mp_ctf_friendlyfire.value == 0.0f)
             return false;
-        return CHalfLifeTeamplay::FPlayerCanTakeDamage(player, attacker);
+        return CHalfLifeMultiplay::FPlayerCanTakeDamage(player, attacker);
     }
 
     void ChangePlayerTeam(CBasePlayer* player, const char* teamName, bool kill, bool gib) override
@@ -150,7 +145,14 @@ public:
         {
             GunmodCTFPowerups_DropPlayer(player, false);
             GunmodCTF_DropPlayerFlag(player);
-            CHalfLifeTeamplay::ChangePlayerTeam(player, teamName, kill, gib);
+            player->m_iTeamNum = 0;
+            player->m_szTeamName[0] = '\0';
+            g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+                g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", "");
+            MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
+                WRITE_BYTE(player->entindex());
+                WRITE_STRING("");
+            MESSAGE_END();
             return;
         }
 
@@ -162,10 +164,26 @@ public:
         // A player changing sides must not carry the previous team's flag.
         GunmodCTFPowerups_DropPlayer(player, false);
         GunmodCTF_DropPlayerFlag(player);
-        CHalfLifeTeamplay::ChangePlayerTeam(player, teamName, kill, gib);
+        if (kill)
+            player->TakeDamage(CWorld::World->pev, CWorld::World->pev, 900.0f, DMG_NEVERGIB);
+        player->m_iTeamNum = requestedTeam;
+        strncpyEnsureTermination(player->m_szTeamName, teamName);
         SetCTFPlayerModel(player, true);
         g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", STRING(player->pev->model));
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
             g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", teamName);
+        MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
+            WRITE_BYTE(player->entindex());
+            WRITE_STRING(teamName);
+        MESSAGE_END();
+        MESSAGE_BEGIN(MSG_ALL, gmsgScoreInfo);
+            WRITE_BYTE(player->entindex());
+            WRITE_SHORT(static_cast<int>(player->pev->frags));
+            WRITE_SHORT(player->m_iDeaths);
+            WRITE_SHORT(0);
+            WRITE_SHORT(requestedTeam);
+        MESSAGE_END();
     }
 
     void ClientUserInfoChanged(CBasePlayer* player, char* info) override
@@ -175,7 +193,10 @@ public:
         SetCTFPlayerModel(player, false);
         g_engfuncs.pfnSetClientKeyValue(player->entindex(),
             g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", player->m_szTeamName);
-        player->SetPrefsFromUserinfo(info);
+        CHalfLifeMultiplay::ClientUserInfoChanged(player, info);
+        SetCTFPlayerModel(player, false);
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", player->m_szTeamName);
     }
 
     const char* SetDefaultPlayerTeam(CBasePlayer* player) override
@@ -195,24 +216,90 @@ public:
                 ++counts[1];
         }
 
+        if (IsValidTeam(player->m_szTeamName))
+            return player->m_szTeamName;
         const int team = counts[0] <= counts[1] ? 0 : 1;
-        // Use the normal team-change path so userinfo, player model and
-        // TeamInfo/ScoreInfo synchronization are applied for first-time joins.
         ChangePlayerTeam(player, kCTFTeams[team], false, false);
         return player->m_szTeamName;
     }
 
     void InitHUD(CBasePlayer* player) override
     {
-        CHalfLifeTeamplay::InitHUD(player);
+        if (!player)
+            return;
+        SetDefaultPlayerTeam(player);
+        CHalfLifeMultiplay::InitHUD(player);
+        MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames, nullptr, player->edict());
+            WRITE_BYTE(2);
+            WRITE_STRING(kCTFTeams[0]);
+            WRITE_STRING(kCTFTeams[1]);
+        MESSAGE_END();
+        ChangePlayerTeam(player, player->m_szTeamName, false, false);
+        for (int i = 1; i <= gpGlobals->maxClients; ++i)
+        {
+            CBasePlayer* other = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+            if (!other || !IsValidTeam(other->m_szTeamName))
+                continue;
+            MESSAGE_BEGIN(MSG_ONE, gmsgTeamInfo, nullptr, player->edict());
+                WRITE_BYTE(other->entindex());
+                WRITE_STRING(other->m_szTeamName);
+            MESSAGE_END();
+        }
         GunmodCTF_SendState(player);
+    }
+
+    void UpdateGameMode(CBasePlayer* player) override
+    {
+        if (!player)
+            return;
+        MESSAGE_BEGIN(MSG_ONE, gmsgGameMode, nullptr, player->edict());
+            WRITE_BYTE(1);
+        MESSAGE_END();
+    }
+
+    const char* GetTeamID(CBaseEntity* entity) override
+    {
+        if (!entity || !entity->IsPlayer())
+            return "";
+        return static_cast<CBasePlayer*>(entity)->m_szTeamName;
+    }
+
+    int PlayerRelationship(CBaseEntity* player, CBaseEntity* target) override
+    {
+        if (!player || !target || !player->IsPlayer() || !target->IsPlayer())
+            return GR_NOTTEAMMATE;
+        const CBasePlayer* first = static_cast<CBasePlayer*>(player);
+        const CBasePlayer* second = static_cast<CBasePlayer*>(target);
+        return first->m_iTeamNum != 0 && first->m_iTeamNum == second->m_iTeamNum
+            ? GR_TEAMMATE : GR_NOTTEAMMATE;
+    }
+
+    int GetTeamIndex(const char* teamName) override
+    {
+        if (!teamName)
+            return -1;
+        if (!stricmp(teamName, kCTFTeams[0]))
+            return 0;
+        if (!stricmp(teamName, kCTFTeams[1]))
+            return 1;
+        return -1;
+    }
+
+    const char* GetIndexedTeamName(int teamIndex) override
+    {
+        return teamIndex >= 0 && teamIndex < 2 ? kCTFTeams[teamIndex] : "";
+    }
+
+    bool IsValidTeam(const char* teamName) override
+    {
+        return GetTeamIndex(teamName) >= 0;
     }
 
     edict_t* GetPlayerSpawnSpot(CBasePlayer* player) override
     {
         edict_t* spot = GunmodCTF_FindTeamSpawn(player);
         if (!spot)
-            return CHalfLifeTeamplay::GetPlayerSpawnSpot(player);
+            return CHalfLifeMultiplay::GetPlayerSpawnSpot(player);
 
         player->pev->origin = spot->v.origin + Vector(0, 0, 1);
         player->pev->v_angle = g_vecZero;
@@ -228,13 +315,13 @@ public:
     void PlayerSpawn(CBasePlayer* player) override
     {
         GunmodCTF_DropPlayerFlag(player);
-        CHalfLifeTeamplay::PlayerSpawn(player);
+        CHalfLifeMultiplay::PlayerSpawn(player);
     }
 
     void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
     {
         GunmodCTF_DropPlayerFlag(victim);
-        CHalfLifeTeamplay::PlayerKilled(victim, killer, inflictor);
+        CHalfLifeMultiplay::PlayerKilled(victim, killer, inflictor);
     }
 
     void ClientDisconnected(edict_t* client) override
@@ -244,13 +331,13 @@ public:
             GunmodCTFPowerups_DropPlayer(player, false);
             GunmodCTF_DropPlayerFlag(player);
         }
-        CHalfLifeTeamplay::ClientDisconnected(client);
+        CHalfLifeMultiplay::ClientDisconnected(client);
     }
 
     void Think() override
     {
         GunmodCTF_OnMapChanged();
-        CHalfLifeTeamplay::Think();
+        CHalfLifeMultiplay::Think();
         GunmodCTF_RunFrame();
         GunmodCTFPowerups_RunFrame();
         const int mapScoreLimit = GunmodCTF_GetMapScoreLimit();
@@ -267,8 +354,6 @@ private:
     bool m_bCTFEndTriggered = false;
 };
 
-extern int g_teamplay;
-
 void GunmodCTF_RegisterCVars()
 {
     RegisterCTFCVars();
@@ -277,15 +362,10 @@ void GunmodCTF_RegisterCVars()
 
 void GunmodCTF_RestoreTeamList()
 {
+    // Compatibility name for the selector hook. CTF no longer mutates
+    // Featureful's global teamlist/teamplay state.
     GunmodCTFPowerups_Reset();
     g_bCTFActiveRules = false;
-    if (!g_bCTFTeamListSaved)
-        return;
-    CVAR_SET_STRING("teamlist", g_szCTFPreviousTeamList);
-    g_bCTFTeamListSaved = false;
-    g_szCTFPreviousTeamList[0] = '\0';
-    g_teamplay = g_iPreviousTeamplay;
-    g_iPreviousTeamplay = 0;
 }
 
 CGameRules* GunmodCTF_InstallGameRules()
@@ -299,18 +379,8 @@ CGameRules* GunmodCTF_InstallGameRules()
     ALERT(at_console, "[CTFTRACE] after flag reset\n");
     RegisterCTFCVars();
     ALERT(at_console, "[CTFTRACE] after CTF cvar registration\n");
-    if (!g_bCTFTeamListSaved)
-    {
-        const char* current = CVAR_GET_STRING("teamlist");
-        strncpyEnsureTermination(g_szCTFPreviousTeamList, current ? current : "");
-        // Save Featureful's value before CTF enables teamplay.
-        g_iPreviousTeamplay = g_teamplay;
-        g_bCTFTeamListSaved = true;
-    }
-    g_teamplay = 1;
-    ALERT(at_console, "[CTFTRACE] before teamlist assignment\n");
-    CVAR_SET_STRING("teamlist", "Black Mesa;Opposing Force");
-    ALERT(at_console, "[CTFTRACE] before CTF rules allocation; teamlist=%s\n", CVAR_GET_STRING("teamlist"));
+    // CTF owns its own team interface; do not alter global teamlist state.
+    ALERT(at_console, "[CTFTRACE] allocating isolated CTF rules\n");
     CGameRules* rules = new CGunmodCTFGameRules();
     ALERT(at_console, "[CTFTRACE] CTF rules allocation completed\n");
     return rules;
