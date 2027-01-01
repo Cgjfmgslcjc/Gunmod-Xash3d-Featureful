@@ -228,3 +228,56 @@ CTF 机器人沿用现有 Bot 移动和战斗执行器，但目标决策由 CTF 
 ## CTF 启动卡死修复
 
 `ctf 1` / `ctf 0` 只向服务器命令缓冲区排入 `changelevel`，不在命令回调内调用 `SERVER_EXECUTE()`。这样地图卸载和重建由正常服务器命令循环执行，避免在当前命令栈内重入地图切换导致卡死。
+
+
+## OP4 CTF 深入源码研究记录（2027-01-01）
+
+本轮逐文件核对了公开 OP4 Updated 的 `ctfplay_gamerules.cpp`、`CTFGoalFlag.cpp`、`CTFGoalBase.cpp`、`CTFGoal.cpp`、`CTFSpawn.cpp`、`CTFDetect.cpp` 和五类 `CItem*CTF.cpp`。这里只记录行为契约和与 Gunmod 的差异，不复制受限实现。
+
+### GameRules 与队伍流程
+
+- OP4 的 CTF GameRules 不只是 teamplay 包装：玩家进入时先处于 spectator，之后明确选择 Black Mesa、Opposing Force、Spectator 或 Auto Assign。
+- CTF 玩家重生时确保 HEV suit，并在地图没有 `game_player_equip` 时发放 Pipe Wrench、Desert Eagle、Barnacle Grapple 和对应弹药；如果地图放置了 `game_player_equip`，则由地图负责装备。
+- `friendlyfire` 关闭时阻止队友伤害；自动瞄准也会跳过队友。
+- GameRules 管理时间限制、frag limit、队伍分数、个人进攻/防守/护送统计，以及结束后的统计菜单。
+- 目前 Gunmod 已有自动分队、CTF 独立规则和基础重生，但尚未完整复现 OP4 的入场选队、装备策略、队友伤害/自动瞄准策略和统计阶段。
+
+### 旗帜与基地状态机
+
+- OP4 旗帜状态明确为：1=在基地、2=被携带、3=掉落。
+- 旗帜初次放置有短延迟，设置模型和碰撞盒后执行 DropToFloor；掉落时保留携带者信息清理、按玩家站立/蹲伏高度放置旗帜，并使用物理运动。
+- 旗帜回归会清理玩家身上的旗帜状态、恢复触碰和模型动画、更新基地皮肤，并刷新全队旗帜状态信息。
+- 基地不只是静态模型：OP4 会更新动态灯光，旗帜状态也会改变基地 skin。
+- Gunmod 已实现服务器权威 home/carried/dropped 状态与基地 skin，但还缺少完整旗帜状态 HUD、动态灯光、原版动画状态和统计反馈。
+
+### 地图配置契约
+
+`info_ctfdetect` 的已知 KeyValue 不止当前 Gunmod 已支持的三个字段，还包括：
+
+- `is_ctf`
+- `flagreturntime`
+- `basedefenddist`
+- `defendcarriertime`
+- `captureassisttime`
+- `poweruprespawntime`
+- `score_icon_namebm` / `score_icon_nameof`
+- `map_score_max`
+
+Gunmod 当前读取 `flagreturntime`、`poweruprespawntime`、`map_score_max`。其余字段可作为后续地图兼容和助攻/防守逻辑的输入；在实现前需要先确定 Gunmod 的语义和客户端消息能力。
+
+### 五类强化道具的原版差异
+
+- Jump Pack：OP4 CTF 的特殊冲刺跳，不等同于普通 Half-Life Long Jump Module；公开说明描述为前进时按住蹲伏并快速按跳跃，历史上该道具曾有失效问题。Gunmod 当前仅设置标准 Long Jump 标志，尚非完整 OP4 Jump Pack 行为。
+- Shield：每 0.5 秒恢复 1 点护甲，允许上限 150；丢弃时若超过普通上限，会逐步衰减回 100。
+- Health：按类似 Shield 的持续恢复方式恢复生命。
+- Accelerator：所有武器造成的伤害提高，包含自伤。
+- Backpack：OP4 原版拾取时先给予各弹药箱；之后主要为当前选中武器补弹（通常每 0.5 秒 1 发，SMG 榴弹间隔更长），并只翻倍当前活动武器的弹匣容量；RPG 等单发/不可补弹武器不适用。Gunmod 按用户明确要求采用不同规则：每秒所有弹药各补 1 发，并把所有弹匣武器容量翻倍。此差异是有意设计，不应被“还原 OP4”覆盖。
+- 通用道具基类处理 team_no、HasSuit、单道具持有限制、拾取冷却、丢弃/抛出、随机出生点和重生；地图随机出生点使用 spawnflag bit 2，忽略阵营筛选使用 bit 3。
+
+### 下一轮优先级
+
+1. 先完成 `ctf 1` 卡死修复并在运行时验证模式切换。
+2. 补齐 CTF 入场/队伍切换和地图装备规则，确保 spectator 不会以无队伍状态拾旗。
+3. 补齐队友伤害和自动瞄准过滤。
+4. 再做完整旗帜状态反馈、护送/防守/助攻统计和 Jump Pack 特殊移动。
+5. 对缺失的 `info_ctfdetect` KeyValue 逐项决定支持范围，避免仅为兼容而解析却不产生实际效果。
