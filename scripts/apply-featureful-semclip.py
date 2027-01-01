@@ -37,6 +37,7 @@ NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t}"""
 DECL = "bool GunmodRules_SemClipEnabled();"
 COOP_PLAYER_DECL = "bool GunmodRules_CoopPlayerNoCollisionEnabled();"
+CTF_COLLISION_DECL = "bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other);"
 COOP_DECL = "class CBaseEntity;\nbool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
 PLAYER_FLAG = "0x40000000"
 
@@ -53,10 +54,9 @@ def patch_cbase(source: str) -> str:
             declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n" + CTF_COLLISION_DECL + "\n#endif"
             source = source.replace(anchor, anchor + declarations, 1)
         else:
-            if COOP_DECL not in source:
-                source = source.replace(DECL, DECL + "\n" + COOP_DECL, 1)
-            if COOP_PLAYER_DECL not in source:
-                source = source.replace(DECL, DECL + "\n" + COOP_PLAYER_DECL, 1)
+            for declaration in (COOP_DECL, COOP_PLAYER_DECL, CTF_COLLISION_DECL):
+                if declaration not in source:
+                    source = source.replace(DECL, DECL + "\n" + declaration, 1)
     return source
 
 def patch_player_cpp(source: str) -> str:
