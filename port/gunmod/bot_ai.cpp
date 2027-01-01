@@ -129,6 +129,13 @@ struct BotState {
     float coopPersonalSpaceYaw;
     float nextThink;
     float nextForwardFanScan;
+    // Persistent destination for multiplayer free-roam navigation.
+    // Single-player NPC navigation deliberately never reads these fields.
+    Vector navigationGoal;
+    Vector navigationGoalLastOrigin;
+    float navigationGoalUntil;
+    float navigationGoalLastProgress;
+    bool navigationGoalValid;
     float lastThinkTime;
     float nextEnemyScan;
     float nextWander;
@@ -2200,6 +2207,88 @@ void ScanBotForwardFan(edict_t* bot, float forwardYaw,
     }
 }
 
+// Select a persistent ground destination from the existing forward fan.
+// Horizontal fan rays identify open corridors; a separate downward trace
+// supplies the actual walkable floor point, and a player-hull sweep verifies
+// that the candidate can be reached without crossing solid geometry.
+bool SelectForwardNavigationGoal(edict_t* bot, float forwardYaw,
+    const BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES],
+    Vector& selectedGoal) {
+    if (!bot || !(bot->v.flags & FL_ONGROUND))
+        return false;
+
+    const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
+    const float yawRadians = forwardYaw * 0.01745329252f;
+    const Vector forward(std::cos(yawRadians), std::sin(yawRadians), 0.0f);
+    float bestScore = -1.0e30f;
+    bool found = false;
+
+    // 15-degree spacing keeps the number of floor and hull traces bounded.
+    for (int sampleIndex = 0; sampleIndex < BOT_FORWARD_FAN_SAMPLES;
+         sampleIndex += 3) {
+        const BotForwardFanSample& sample = samples[sampleIndex];
+        const float offset = -90.0f + static_cast<float>(sampleIndex) * 5.0f;
+        const float maxDistance = std::min(sample.distance - 56.0f, 416.0f);
+        if (maxDistance < 144.0f)
+            continue;
+
+        const float radians = sample.yaw * 0.01745329252f;
+        const Vector direction(std::cos(radians), std::sin(radians), 0.0f);
+        const float candidateDistances[] = {
+            std::min(maxDistance, 192.0f),
+            std::min(maxDistance, 304.0f),
+            maxDistance
+        };
+
+        for (int distanceIndex = 0; distanceIndex < 3; ++distanceIndex) {
+            const float distance = candidateDistances[distanceIndex];
+            if (distance < 128.0f ||
+                (distanceIndex > 0 &&
+                 distance <= candidateDistances[distanceIndex - 1] + 24.0f))
+                continue;
+
+            const Vector probeXY = bot->v.origin + direction * distance;
+            const Vector floorStart = probeXY + Vector(0.0f, 0.0f, 96.0f);
+            TraceResult floor;
+            UTIL_TraceLine(floorStart,
+                floorStart - Vector(0.0f, 0.0f, safeDrop + 224.0f),
+                dont_ignore_monsters, bot, &floor);
+            if (floor.fStartSolid || floor.fAllSolid ||
+                floor.flFraction >= 0.995f || floor.vecPlaneNormal[2] < 0.65f)
+                continue;
+
+            Vector goal = floor.vecEndPos;
+            goal.z -= bot->v.mins.z;
+            const float floorDelta = bot->v.origin.z - goal.z;
+            if (floorDelta < -112.0f || floorDelta > safeDrop)
+                continue;
+
+            // Sweep the actual player hull toward the candidate. A visible
+            // floor point behind a wall is not a valid navigation destination.
+            TraceResult route;
+            UTIL_TraceHull(bot->v.origin + Vector(0.0f, 0.0f, 18.0f),
+                goal + Vector(0.0f, 0.0f, 18.0f),
+                dont_ignore_monsters, 1, bot, &route);
+            if (route.fStartSolid || route.fAllSolid || route.flFraction < 0.94f)
+                continue;
+
+            const float forwardBias = direction.x * forward.x +
+                direction.y * forward.y;
+            const float score = distance * 0.30f +
+                forwardBias * 92.0f -
+                std::fabs(offset) * 0.42f +
+                sample.doorwayHint * 0.18f +
+                g_engfuncs.pfnRandomFloat(0.0f, 5.0f);
+            if (!found || score > bestScore) {
+                found = true;
+                bestScore = score;
+                selectedGoal = goal;
+            }
+        }
+    }
+    return found;
+}
+
 bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
     if (!bot)
         return false;
@@ -2283,6 +2372,53 @@ bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
 void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMove, unsigned short& buttons) {
     edict_t* bot = state.entity;
 
+    // Persistent goal navigation is for multiplayer free roaming only.
+    // Combat, Co-op leader following, objective movement and single-player
+    // NPC behavior use their existing dedicated controllers.
+    if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer) {
+        const float goalDistance = state.navigationGoalValid
+            ? std::sqrt(DistanceSquared(bot->v.origin, state.navigationGoal))
+            : 0.0f;
+        if (state.navigationGoalValid) {
+            const float moved = std::sqrt(DistanceSquared(
+                bot->v.origin, state.navigationGoalLastOrigin));
+            if (moved >= 20.0f) {
+                state.navigationGoalLastOrigin = bot->v.origin;
+                state.navigationGoalLastProgress = now;
+            }
+
+            bool goalBlocked = false;
+            bool goalFloorSafe = false;
+            const Vector toGoal = state.navigationGoal - bot->v.origin;
+            const float horizontalGoalDistance =
+                std::sqrt(toGoal.x * toGoal.x + toGoal.y * toGoal.y);
+            const float goalYaw = horizontalGoalDistance > 1.0f
+                ? std::atan2(toGoal.y, toGoal.x) * 57.29577951f
+                : state.yaw;
+            TraceForwardAndFloor(bot, goalYaw, goalBlocked, goalFloorSafe);
+
+            if (goalDistance < 76.0f ||
+                now >= state.navigationGoalUntil ||
+                now - state.navigationGoalLastProgress > 1.65f ||
+                (goalBlocked && !goalFloorSafe)) {
+                state.navigationGoalValid = false;
+            } else {
+                const float yawError = NormalizeAngle(goalYaw - state.yaw);
+                state.yaw = NormalizeAngle(state.yaw +
+                    ClampFloat(yawError, -22.0f, 22.0f));
+                if (std::fabs(yawError) > 65.0f) {
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                } else {
+                    forwardMove = BOT_MOVE_SPEED * 0.72f;
+                    sideMove = 0.0f;
+                }
+                (void)buttons;
+                return;
+            }
+        }
+    }
+
     // Proactively inspect the forward 180-degree sector at a throttled rate.
     // The center ray reaches 512 units, so route selection can begin well
     // before the 72-unit player-hull obstacle check would report contact.
@@ -2291,9 +2427,22 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
         state.nextForwardFanScan = now + 0.25f;
         BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
         ScanBotForwardFan(bot, state.yaw, samples);
+
+        // Choose and lock a ground destination instead of changing the
+        // movement heading every Bot think. Replanning happens only after
+        // arrival, obstruction or a measured lack of progress.
+        Vector newGoal = g_vecZero;
+        if (SelectForwardNavigationGoal(bot, state.yaw, samples, newGoal)) {
+            state.navigationGoal = newGoal;
+            state.navigationGoalValid = true;
+            state.navigationGoalUntil = now + 8.0f;
+            state.navigationGoalLastProgress = now;
+            state.navigationGoalLastOrigin = bot->v.origin;
+        }
+
         const BotForwardFanSample& forwardSample =
             samples[BOT_FORWARD_FAN_SAMPLES / 2];
-        if (forwardSample.distance < 240.0f) {
+        if (!state.navigationGoalValid && forwardSample.distance < 240.0f) {
             float earlyEscapeYaw = state.yaw;
             if (FindSafeHeading(bot, state.yaw, earlyEscapeYaw)) {
                 state.yaw = earlyEscapeYaw;
@@ -2306,6 +2455,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
     }
 
     if (now >= state.nextWander) {
+        state.navigationGoalValid = false;
         state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(-105.0f, 105.0f));
         state.nextWander = now + g_engfuncs.pfnRandomFloat(1.5f, 4.5f);
     }
