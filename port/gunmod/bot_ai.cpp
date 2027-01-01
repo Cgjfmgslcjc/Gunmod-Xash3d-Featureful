@@ -2170,6 +2170,9 @@ struct BotForwardFanSample {
     float upwardDistance;
     float downwardDistance;
     float doorwayHint;
+    // Estimated lateral clearance of the continuous opening around this ray.
+    // This is a ranking hint only; the player-hull trace remains authoritative.
+    float openingWidth;
 };
 
 const int BOT_FORWARD_FAN_SAMPLES = 37; // -90..+90 degrees, 5-degree spacing
@@ -2223,17 +2226,39 @@ void ScanBotForwardFan(edict_t* bot, float forwardYaw,
             (downwardTrace.fStartSolid || downwardTrace.flFraction <= 0.0f)
             ? 0.0f : BOT_FORWARD_FAN_RANGE * downwardTrace.flFraction;
         samples[i].doorwayHint = 0.0f;
+        samples[i].openingWidth = 0.0f;
     }
 
     // A long central sightline bordered by shorter side sightlines is a
-    // doorway-like opening between solid map geometry. This is only a route
-    // preference hint; hull validation below remains authoritative.
-    for (int i = 2; i < BOT_FORWARD_FAN_SAMPLES - 2; ++i) {
-        const float sideDistance = std::max(
-            samples[i - 2].distance, samples[i + 2].distance);
-        const float openingDepth = samples[i].distance - sideDistance;
-        if (samples[i].distance >= 192.0f && openingDepth >= 72.0f)
-            samples[i].doorwayHint = std::min(openingDepth, 192.0f);
+    // doorway-like opening between solid map geometry. Estimate its usable
+    // angular width as well: a single long ray may be a crack, not a passage.
+    // This remains a heuristic; full player-hull validation is authoritative.
+    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; ++i) {
+        const float probeDistance = std::min(samples[i].distance, 256.0f);
+        if (probeDistance < 96.0f)
+            continue;
+
+        int left = i;
+        int right = i;
+        while (left > 0 &&
+               samples[left - 1].distance >= probeDistance - 24.0f)
+            --left;
+        while (right + 1 < BOT_FORWARD_FAN_SAMPLES &&
+               samples[right + 1].distance >= probeDistance - 24.0f)
+            ++right;
+
+        const float halfAngle =
+            static_cast<float>(right - left) * 2.5f * 0.01745329252f;
+        samples[i].openingWidth =
+            2.0f * probeDistance * std::sin(halfAngle);
+
+        if (i >= 2 && i < BOT_FORWARD_FAN_SAMPLES - 2) {
+            const float sideDistance = std::max(
+                samples[i - 2].distance, samples[i + 2].distance);
+            const float openingDepth = samples[i].distance - sideDistance;
+            if (samples[i].distance >= 192.0f && openingDepth >= 72.0f)
+                samples[i].doorwayHint = std::min(openingDepth, 192.0f);
+        }
     }
 }
 
@@ -2329,10 +2354,16 @@ bool SelectForwardNavigationGoal(edict_t* bot, float forwardYaw,
 
             const float forwardBias = direction.x * forward.x +
                 direction.y * forward.y;
+            // Prefer openings wide enough for the player hull. Narrow
+            // cracks remain candidates only when the later hull sweep proves
+            // that the route is actually traversable.
+            const float widthScore = ClampFloat(
+                (sample.openingWidth - 32.0f) * 0.30f, -24.0f, 36.0f);
             const float score = distance * 0.30f +
                 forwardBias * 92.0f -
                 std::fabs(offset) * 0.42f +
                 sample.doorwayHint * 0.18f +
+                widthScore +
                 g_engfuncs.pfnRandomFloat(0.0f, 5.0f);
             if (!found || score > bestScore) {
                 found = true;
@@ -2394,8 +2425,11 @@ bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
             const float offset = -90.0f + static_cast<float>(i) * 5.0f;
             // Favor routes with more visible clearance. A doorway-like
             // opening receives a modest bonus, while sharp turns cost score.
+            const float widthScore = ClampFloat(
+                (samples[i].openingWidth - 32.0f) * 0.22f, -18.0f, 28.0f);
             const float score = samples[i].distance * 0.20f +
-                samples[i].doorwayHint * 0.35f -
+                samples[i].doorwayHint * 0.35f +
+                widthScore -
                 std::fabs(offset) * 0.55f;
             if (score > candidateScore) {
                 candidateScore = score;
