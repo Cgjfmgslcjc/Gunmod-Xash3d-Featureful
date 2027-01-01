@@ -60,13 +60,17 @@ def patch_combat(source: str) -> str:
 }"""
     new = """void CBaseMonster::FadeMonster()
 {
-	// Stop corpse motion/animation, but never start the fade/remove think.
+	// Freeze every corpse. Multiplayer still uses Featureful's normal
+	// fade/removal policy; single-player ShouldFadeOnDeath() always returns false.
 	StopAnimation();
 	pev->velocity = g_vecZero;
 	pev->movetype = MOVETYPE_NONE;
 	pev->avelocity = g_vecZero;
 	pev->animtime = gpGlobals->time;
 	pev->effects |= EF_NOINTERP;
+
+	if (ShouldFadeOnDeath())
+		SUB_StartFadeOut();
 }"""
     return once(source, old, new, "CBaseMonster::FadeMonster")
 
@@ -188,8 +192,8 @@ def main() -> int:
             raise SystemExit("Single-player NPC corpse fade policy is not disabled")
         if "SF_MONSTER_FADECORPSE" not in monster_source or "!FNullEnt( pev->owner )" not in monster_source:
             raise SystemExit("Featureful multiplayer corpse fade conditions were not preserved")
-        if not fade_body or "SUB_StartFadeOut" in fade_body:
-            raise SystemExit("CBaseMonster::FadeMonster still schedules corpse removal")
+        if not fade_body or "if (ShouldFadeOnDeath())" not in fade_body or "SUB_StartFadeOut();" not in fade_body:
+            raise SystemExit("CBaseMonster::FadeMonster does not respect the mode-specific corpse policy")
         if "npc_corpse_fade" in updated[0] or "npc_corpse_fade" in updated[1]:
             raise SystemExit("Obsolete npc_corpse_fade CVar must not be registered")
         print("OK: single-player NPC corpses remain permanently; multiplayer corpse fading is preserved")
