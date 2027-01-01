@@ -351,13 +351,15 @@ def main() -> int:
         failures.append("CTF team changes must reject unknown team names")
     if "if (!teamName || !teamName[0])" not in ctf_mode:
         failures.append("CTF team changes must preserve Featureful's spectator transition path")
-    save_order = ctf_mode.find("g_iPreviousTeamplay = g_teamplay;")
-    enable_order = ctf_mode.find("g_teamplay = 1;")
-    if save_order < 0 or enable_order < 0 or save_order > enable_order:
-        failures.append("CTF must save Featureful teamplay state before enabling CTF teamplay")
-    for token in ("g_iPreviousTeamplay = g_teamplay;", "g_teamplay = g_iPreviousTeamplay;"):
+    if "class CGunmodCTFGameRules : public CHalfLifeMultiplay" not in ctf_mode:
+        failures.append("CTF must use its isolated CHalfLifeMultiplay rules base")
+    if "g_teamplay" in ctf_mode or 'CVAR_SET_STRING("teamlist"' in ctf_mode:
+        failures.append("CTF must not mutate Featureful's global teamlist/teamplay state")
+    for token in ("GetTeamID(CBaseEntity* entity)", "GetTeamIndex(const char* teamName)",
+                  "GetIndexedTeamName(int teamIndex)", "PlayerRelationship(CBaseEntity* player, CBaseEntity* target)",
+                  "MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames"):
         if token not in ctf_mode:
-            failures.append(f"CTF must restore Featureful's previous teamplay state: {token}")
+            failures.append(f"CTF isolated team interface is incomplete: {token}")
     if "ChangePlayerTeam(player, kCTFTeams[team], false, false);" not in ctf_mode:
         failures.append("CTF automatic team assignment must use the network-synchronized team-change path")
     if "void BaseThink()" not in ctf_entities or "flag.entity->IsHome() ? 0 : 1" not in ctf_entities:
@@ -539,7 +541,7 @@ def main() -> int:
     ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
     ctf_hook = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
     for token in (
-        "class CGunmodCTFGameRules : public CHalfLifeTeamplay",
+        "class CGunmodCTFGameRules : public CHalfLifeMultiplay",
         "bool IsMultiplayer() override { return true; }",
         "bool IsTeamplay() override { return true; }",
         "mp_ctf_scorelimit",
