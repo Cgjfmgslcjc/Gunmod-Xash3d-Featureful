@@ -223,6 +223,13 @@ def main() -> int:
             failures.append(f"CTF GameRules selection or mode isolation is missing: {token}")
 
     ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    reset_start = ctf_entities.find("static void ResetAll()")
+    reset_end = ctf_entities.find("\n    }", reset_start)
+    reset_body = ctf_entities[reset_start:reset_end] if reset_start >= 0 and reset_end >= 0 else ""
+    if "memset(g_flags, 0, sizeof(g_flags));" not in reset_body:
+        failures.append("CTF ResetAll must clear stale map flag references")
+    if "ReturnHome()" in reset_body:
+        failures.append("CTF ResetAll must not call old-map flag entities during GameRules installation")
     ctf_entities_source = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
     if ("bool GetBotObjectiveInternal(" not in ctf_entities_source or
         "bool GunmodCTF_GetBotObjective(" not in ctf_entities_source):
