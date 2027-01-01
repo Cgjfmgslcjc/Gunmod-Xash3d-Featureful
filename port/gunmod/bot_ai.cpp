@@ -5524,16 +5524,17 @@ void ThinkBot(BotState& state, float now) {
                     Vector secondRoute = followTarget->v.origin - projected;
                     secondRoute.z = 0.0f;
                     const float secondLength = secondRoute.Length();
+                    const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
+                    Vector secondEnd = projected;
                     float lookAheadBonus = 0.0f;
                     if (secondLength > 48.0f) {
                         const float secondYaw = std::atan2(secondRoute.y, secondRoute.x);
                         const Vector secondDirection(std::cos(secondYaw),
                             std::sin(secondYaw), 0.0f);
-                        const Vector secondEnd = projected + secondDirection * 72.0f;
+                        secondEnd = projected + secondDirection * 72.0f;
                         TraceResult secondHull;
                         UTIL_TraceHull(projected, secondEnd, ignore_monsters,
                             1, bot, &secondHull);
-                        const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
                         TraceResult secondFloor;
                         UTIL_TraceLine(secondEnd + Vector(0, 0, 64),
                             secondEnd - Vector(0, 0, safeDrop + 96.0f),
