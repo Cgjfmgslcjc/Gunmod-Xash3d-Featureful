@@ -84,27 +84,18 @@ void NotifyAll(const char* text)
     if (!text || !text[0])
         return;
 
-    // Use the GoldSrc center-screen text message effect instead of chat.
-    MESSAGE_BEGIN(MSG_ALL, SVC_TEMPENTITY);
-        WRITE_BYTE(TE_TEXTMESSAGE);
-        WRITE_BYTE(4); // Dedicated CTF notification channel.
-        WRITE_SHORT(-8192); // Center horizontally.
-        WRITE_SHORT(static_cast<int>(0.38f * 8192.0f));
-        WRITE_BYTE(0);
-        WRITE_BYTE(255);
-        WRITE_BYTE(220);
-        WRITE_BYTE(96);
-        WRITE_BYTE(0);
-        WRITE_BYTE(255);
-        WRITE_BYTE(255);
-        WRITE_BYTE(255);
-        WRITE_BYTE(0);
-        WRITE_SHORT(5 * 256);
-        WRITE_SHORT(5 * 256);
-        WRITE_SHORT(3 * 256);
-        WRITE_SHORT(0);
-        WRITE_STRING(text);
-    MESSAGE_END();
+    // Preserve the original CTF chat notifications. The previous
+    // TE_TEXTMESSAGE path was not visible in the current client HUD.
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        edict_t* entity = INDEXENT(i);
+        if (!entity || entity->free || !entity->pvPrivateData ||
+            !(entity->v.flags & FL_CLIENT))
+            continue;
+        CBasePlayer* player = static_cast<CBasePlayer*>(CBaseEntity::Instance(entity));
+        if (player && player->IsNetClient())
+            UTIL_SayText(text, player);
+    }
 }
 
 class CGunmodCTFFlag : public CBaseEntity
