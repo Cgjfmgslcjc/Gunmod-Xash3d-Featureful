@@ -2523,7 +2523,8 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
             if (found) {
                 blocked = false;
                 safeFloor = true;
-                state.followRouteGoal = followPoint;
+                state.followRouteGoal = leader->v.origin +
+                    (leader->v.mins + leader->v.maxs) * 0.5f;
                 state.followRouteYaw = state.yaw;
                 state.followRouteUntil = now + 1.15f;
             }
@@ -2802,6 +2803,7 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
             if (found) {
                 blocked = false;
                 safeFloor = true;
+            }
             }
         }
 
