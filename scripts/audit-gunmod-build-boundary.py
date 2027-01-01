@@ -259,6 +259,17 @@ def main() -> int:
     for token in ("poweruprespawntime", "GunmodCTFPowerups_SetMapRespawnTime(m_powerupRespawnTime)"):
         if token not in ctf_entities_powerup:
             failures.append(f"CTF map powerup respawn setting is missing: {token}")
+    gunmod_rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
+    ctf_command_start = gunmod_rules.find("static void GM_CTF()")
+    ctf_command_end = gunmod_rules.find("\nenum\n{", ctf_command_start)
+    if ctf_command_start < 0 or ctf_command_end < 0:
+        failures.append("CTF command handler could not be isolated for audit")
+    else:
+        ctf_command = gunmod_rules[ctf_command_start:ctf_command_end]
+        if "SERVER_EXECUTE()" in ctf_command:
+            failures.append("CTF command must defer changelevel instead of synchronously executing it")
+        if "SERVER_COMMAND(command)" not in ctf_command:
+            failures.append("CTF command must queue the current-map reload")
     ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
     if "GunmodCTFPowerups_Reset();\n    g_bCTFActiveRules = false;" not in ctf_mode:
         failures.append("CTF powerup state must be cleared when restoring non-CTF GameRules")
