@@ -70,6 +70,8 @@ POSIX_FONT_FILE="$FEATUREFUL/freevgui/platform/posix/font.cpp"
 POSIX_STB_HEADER="$FEATUREFUL/freevgui/platform/posix/stb_truetype.h"
 UNICODE_SURFACE_FILE="$FEATUREFUL/freevgui/platform/xash3d-fwgs/surface.cpp"
 UNICODE_SUPPORT_FILE="$FEATUREFUL/freevgui/platform/xash3d-fwgs/support.h"
+SCORE_PANEL_FILE="$FEATUREFUL/cl_dll/vgui_ScorePanel.cpp"
+SCORE_PANEL_HEADER="$FEATUREFUL/cl_dll/vgui_ScorePanel.h"
 GAME_BACKUP="$(mktemp)"
 GAME_HEADER_BACKUP="$(mktemp)"
 MONSTERS_BACKUP="$(mktemp)"
@@ -93,6 +95,8 @@ HUD_MSG_BACKUP="$(mktemp)"
 POSIX_FONT_BACKUP="$(mktemp)"
 UNICODE_SURFACE_BACKUP="$(mktemp)"
 UNICODE_SUPPORT_BACKUP="$(mktemp)"
+SCORE_PANEL_BACKUP="$(mktemp)"
+SCORE_PANEL_HEADER_BACKUP="$(mktemp)"
 [[ ! -e "$POSIX_STB_HEADER" ]] || { echo "Unexpected existing FreeVGUI stb_truetype.h; refusing to overwrite it" >&2; exit 9; }
 cp "$GRADLE_FILE" "$GRADLE_BACKUP"
 cp "$ROOT_GRADLE_FILE" "$ROOT_GRADLE_BACKUP"
@@ -119,6 +123,8 @@ cp "$HUD_MSG_FILE" "$HUD_MSG_BACKUP"
 cp "$POSIX_FONT_FILE" "$POSIX_FONT_BACKUP"
 cp "$UNICODE_SURFACE_FILE" "$UNICODE_SURFACE_BACKUP"
 cp "$UNICODE_SUPPORT_FILE" "$UNICODE_SUPPORT_BACKUP"
+cp "$SCORE_PANEL_FILE" "$SCORE_PANEL_BACKUP"
+cp "$SCORE_PANEL_HEADER" "$SCORE_PANEL_HEADER_BACKUP"
 restore_featureful_gradle() {
   cp "$GRADLE_BACKUP" "$GRADLE_FILE"
   cp "$ROOT_GRADLE_BACKUP" "$ROOT_GRADLE_FILE"
@@ -145,6 +151,8 @@ restore_featureful_gradle() {
   cp "$POSIX_FONT_BACKUP" "$POSIX_FONT_FILE"
   cp "$UNICODE_SURFACE_BACKUP" "$UNICODE_SURFACE_FILE"
   cp "$UNICODE_SUPPORT_BACKUP" "$UNICODE_SUPPORT_FILE"
+  cp "$SCORE_PANEL_BACKUP" "$SCORE_PANEL_FILE"
+  cp "$SCORE_PANEL_HEADER_BACKUP" "$SCORE_PANEL_HEADER"
   rm -f "$POSIX_STB_HEADER"
 }
 trap restore_featureful_gradle EXIT
@@ -241,6 +249,8 @@ python3 "$ROOT/scripts/apply-featureful-coop-transition-barrier.py" "$TRIGGERS_F
 # Preserve coop/mp_allowmonsters across map transitions and expose npc_corpse_fade policy (0=off, 1=multiplayer, 2=all).
 python3 "$ROOT/scripts/apply-featureful-gameplay-rules.py" "$GAME_FILE" "$GAME_HEADER" "$MONSTERS_FILE" "$MULTIPLAY_FILE" "$GAMERULES_FILE" "$CLIENT_FILE" "$COMBAT_FILE"
 python3 "$ROOT/scripts/apply-featureful-ctf-rules.py" "$GAMERULES_FILE"
+# Render multiplayer scoreboard text with Xash3D engine console fonts.
+python3 "$ROOT/scripts/apply-featureful-scoreboard-engine-font.py" "$SCORE_PANEL_FILE" "$SCORE_PANEL_HEADER"
 
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
