@@ -311,7 +311,7 @@ public:
                 WRITE_STRING(other->m_szTeamName);
             MESSAGE_END();
         }
-        GunmodCTF_SendState(player);
+        m_ctfMatch.InitializePlayerHud(player);
     }
 
     void UpdateGameMode(CBasePlayer* player) override
