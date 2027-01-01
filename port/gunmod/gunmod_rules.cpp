@@ -214,8 +214,11 @@ static void GM_CTF()
     std::snprintf(command, sizeof(command), "changelevel %s\n", mapName);
     ALERT(at_console, "Gunmod CTF: %s; reloading map %s.\n",
         enabled ? "enabled" : "disabled", mapName);
+    // Queue the level transition for the normal server command loop.
+    // Executing it synchronously from inside this server-command callback can
+    // re-enter map shutdown/initialization while the current command stack is
+    // still active, freezing the game when CTF is enabled.
     SERVER_COMMAND(command);
-    SERVER_EXECUTE();
 }
 
 enum
