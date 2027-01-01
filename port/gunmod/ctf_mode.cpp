@@ -109,6 +109,11 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
 
 }
 
+extern int gmsgGameMode;
+extern int gmsgTeamInfo;
+extern int gmsgTeamNames;
+extern int gmsgScoreInfo;
+
 class CGunmodCTFGameRules : public CHalfLifeMultiplay
 {
 public:
@@ -191,9 +196,6 @@ public:
     {
         if (!player || !info)
             return;
-        SetCTFPlayerModel(player, false);
-        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
-            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", player->m_szTeamName);
         CHalfLifeMultiplay::ClientUserInfoChanged(player, info);
         SetCTFPlayerModel(player, false);
         g_engfuncs.pfnSetClientKeyValue(player->entindex(),
