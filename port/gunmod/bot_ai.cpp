@@ -128,6 +128,7 @@ struct BotState {
     float coopPersonalSpaceUntil;
     float coopPersonalSpaceYaw;
     float nextThink;
+    float nextForwardFanScan;
     float lastThinkTime;
     float nextEnemyScan;
     float nextWander;
@@ -2256,6 +2257,28 @@ bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
 
 void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMove, unsigned short& buttons) {
     edict_t* bot = state.entity;
+
+    // Proactively inspect the forward 180-degree sector at a throttled rate.
+    // The center ray reaches 512 units, so route selection can begin well
+    // before the 72-unit player-hull obstacle check would report contact.
+    if (now >= state.nextForwardFanScan) {
+        state.nextForwardFanScan = now + 0.25f;
+        BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
+        ScanBotForwardFan(bot, state.yaw, samples);
+        const BotForwardFanSample& forwardSample =
+            samples[BOT_FORWARD_FAN_SAMPLES / 2];
+        if (forwardSample.distance < 240.0f) {
+            float earlyEscapeYaw = state.yaw;
+            if (FindSafeHeading(bot, state.yaw, earlyEscapeYaw)) {
+                state.yaw = earlyEscapeYaw;
+                state.nextWander = now + 0.6f;
+                forwardMove = BOT_MOVE_SPEED * 0.48f;
+                sideMove = 0.0f;
+                return;
+            }
+        }
+    }
+
     if (now >= state.nextWander) {
         state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(-105.0f, 105.0f));
         state.nextWander = now + g_engfuncs.pfnRandomFloat(1.5f, 4.5f);
