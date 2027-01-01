@@ -157,6 +157,7 @@ static void GM_LightStyle()
 
 static void GM_CTF()
 {
+    ALERT(at_console, "[CTFTRACE] GM_CTF entered argc=%d\n", CMD_ARGC());
     if (CMD_ARGC() != 2)
     {
         ALERT(at_console, "Usage: ctf <0|1>\n");
@@ -218,7 +219,9 @@ static void GM_CTF()
     // Executing it synchronously from inside this server-command callback can
     // re-enter map shutdown/initialization while the current command stack is
     // still active, freezing the game when CTF is enabled.
+    ALERT(at_console, "[CTFTRACE] queue changelevel command: %s", command);
     SERVER_COMMAND(command);
+    ALERT(at_console, "[CTFTRACE] changelevel command queued\n");
 }
 
 enum
