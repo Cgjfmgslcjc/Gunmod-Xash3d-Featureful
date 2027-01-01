@@ -5845,6 +5845,10 @@ bool IsCoopModeActive() {
     return IsCoopModeActiveImpl();
 }
 
+bool IsAIStopped() {
+    return g_aiPaused;
+}
+
 bool GunmodBot_IsBotEntity(edict_t* entity) {
     return IsLiveBotEntity(entity);
 }
