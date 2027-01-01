@@ -66,9 +66,23 @@ void Gunmod_RestoreTransitionRules()
     if (!g_bGunmodTransitionRulesPending)
         return;
 
-    gpGlobals->coop = g_bGunmodTransitionCoop ? 1 : 0;
-    CVAR_SET_STRING("coop", g_bGunmodTransitionCoop ? "1" : "0");
+    // Explicit CTF activation overrides the previous map's Co-op snapshot.
+    // Otherwise the first StartFrame restore can turn coop back on after
+    // CTF GameRules have already been selected.
+    if (CVAR_GET_FLOAT("mp_ctf") != 0.0f)
+    {
+        gpGlobals->deathmatch = 1;
+        gpGlobals->coop = 0;
+        CVAR_SET_STRING("deathmatch", "1");
+        CVAR_SET_STRING("coop", "0");
+    }
+    else
+    {
+        gpGlobals->coop = g_bGunmodTransitionCoop ? 1 : 0;
+        CVAR_SET_STRING("coop", g_bGunmodTransitionCoop ? "1" : "0");
+    }
     CVAR_SET_STRING("mp_allowmonsters", g_bGunmodTransitionAllowMonsters ? "1" : "0");
+    g_bGunmodTransitionRulesPending = false;
 }
 
 void Gunmod_CompleteTransitionRulesRestore()
