@@ -2523,6 +2523,10 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
             if (found) {
                 blocked = false;
                 safeFloor = true;
+                state.followRouteGoal = followPoint;
+                state.followRouteYaw = state.yaw;
+                state.followRouteUntil = now + 1.15f;
+            }
             }
         }
 
@@ -2698,6 +2702,22 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
         bool safeFloor = false;
         TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
         if (blocked || !safeFloor) {
+            bool cachedFollowRoute = false;
+            if (state.followRouteUntil > now &&
+                DistanceSquared(state.followRouteGoal, followPoint) < 192.0f * 192.0f) {
+                bool cachedBlocked = false;
+                bool cachedFloor = false;
+                TraceForwardAndFloor(bot, state.followRouteYaw, cachedBlocked, cachedFloor);
+                if (!cachedBlocked && cachedFloor) {
+                    state.yaw = state.followRouteYaw;
+                    blocked = false;
+                    safeFloor = true;
+                    cachedFollowRoute = true;
+                } else {
+                    state.followRouteUntil = 0.0f;
+                }
+            }
+            if (!cachedFollowRoute) {
             static const float offsets[] = {
                 20.0f, -20.0f, 40.0f, -40.0f, 65.0f, -65.0f,
                 95.0f, -95.0f, 130.0f, -130.0f, 165.0f, -165.0f, 180.0f
@@ -2720,8 +2740,60 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
                 const float recoveryBias = state.stuckCount >= 2
                     ? offsets[i] * state.strafeSign * 0.85f : 0.0f;
                 const float turnPenalty = state.stuckCount >= 2 ? 0.28f : 0.62f;
+                const Vector firstDirection(std::cos(radians),
+                    std::sin(radians), 0.0f);
+                const Vector projected = bot->v.origin + firstDirection * 72.0f;
+                Vector secondRoute = followPoint - projected;
+                secondRoute.z = 0.0f;
+                float lookAheadBonus = 0.0f;
+                const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
+                Vector secondEnd = projected;
+                if (secondRoute.Length() > 48.0f) {
+                    const float secondYaw = std::atan2(secondRoute.y, secondRoute.x);
+                    const Vector secondDirection(std::cos(secondYaw),
+                        std::sin(secondYaw), 0.0f);
+                    secondEnd = projected + secondDirection * 72.0f;
+                    TraceResult secondHull;
+                    UTIL_TraceHull(projected, secondEnd, ignore_monsters,
+                        1, bot, &secondHull);
+                    TraceResult secondFloor;
+                    UTIL_TraceLine(secondEnd + Vector(0, 0, 64),
+                        secondEnd - Vector(0, 0, safeDrop + 96.0f),
+                        dont_ignore_monsters, bot, &secondFloor);
+                    const float floorDelta = projected.z - secondFloor.vecEndPos.z;
+                    if (!secondHull.fStartSolid && secondHull.flFraction >= 0.82f &&
+                        !secondFloor.fStartSolid && secondFloor.flFraction < 0.98f &&
+                        secondFloor.vecPlaneNormal[2] > 0.55f &&
+                        floorDelta >= -80.0f && floorDelta <= safeDrop)
+                        lookAheadBonus = 180.0f;
+                }
+                float thirdLegBonus = 0.0f;
+                if (lookAheadBonus > 0.0f) {
+                    Vector thirdRoute = followPoint - secondEnd;
+                    thirdRoute.z = 0.0f;
+                    if (thirdRoute.Length() > 48.0f) {
+                        const float thirdYaw = std::atan2(thirdRoute.y, thirdRoute.x);
+                        const Vector thirdDirection(std::cos(thirdYaw),
+                            std::sin(thirdYaw), 0.0f);
+                        const Vector thirdEnd = secondEnd + thirdDirection * 72.0f;
+                        TraceResult thirdHull;
+                        UTIL_TraceHull(secondEnd, thirdEnd, ignore_monsters,
+                            1, bot, &thirdHull);
+                        TraceResult thirdFloor;
+                        UTIL_TraceLine(thirdEnd + Vector(0, 0, 64),
+                            thirdEnd - Vector(0, 0, safeDrop + 96.0f),
+                            dont_ignore_monsters, bot, &thirdFloor);
+                        const float floorDelta = secondEnd.z - thirdFloor.vecEndPos.z;
+                        if (!thirdHull.fStartSolid && thirdHull.flFraction >= 0.82f &&
+                            !thirdFloor.fStartSolid && thirdFloor.flFraction < 0.98f &&
+                            thirdFloor.vecPlaneNormal[2] > 0.55f &&
+                            floorDelta >= -80.0f && floorDelta <= safeDrop)
+                            thirdLegBonus = 120.0f;
+                    }
+                }
                 const float score = progress -
-                    std::fabs(offsets[i]) * turnPenalty + recoveryBias;
+                    std::fabs(offsets[i]) * turnPenalty + recoveryBias +
+                    lookAheadBonus + thirdLegBonus;
                 if (!found || score > bestScore) {
                     found = true;
                     bestScore = score;
