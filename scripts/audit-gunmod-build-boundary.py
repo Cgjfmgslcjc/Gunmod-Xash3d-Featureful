@@ -202,6 +202,15 @@ def main() -> int:
             failures.append("CTF map reload must not execute synchronously inside its command callback")
 
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
+    gameplay_rules_patch = (ROOT / "scripts" / "apply-featureful-gameplay-rules.py").read_text(encoding="utf-8")
+    if "CVAR_GET_FLOAT(\"mp_ctf\") != 0.0f" not in gameplay_rules_patch:
+        failures.append("CTF activation must override a saved Co-op transition snapshot")
+    if "g_bGunmodTransitionRulesPending = false;" not in gameplay_rules_patch:
+        failures.append("CTF transition override must clear the pending snapshot before StartFrame")
+    restore_call = "Gunmod_RestoreTransitionRules();"
+    ctf_selection = "return GunmodCTF_InstallGameRules();"
+    if ctf_rules_patch.find(restore_call) < 0 or ctf_rules_patch.find(ctf_selection) < ctf_rules_patch.find(restore_call):
+        failures.append("CTF GameRules selection must run after transition-rule restoration")
     for token in (
         'gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f',
         "GunmodCTF_InstallGameRules()",
