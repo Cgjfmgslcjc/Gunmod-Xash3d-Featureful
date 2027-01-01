@@ -160,6 +160,8 @@ def main() -> int:
         if token not in checkpoint_state:
             failures.append(f"Co-op checkpoint save/transition persistence is missing: {token}")
     semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
+    if "CTF_COLLISION_DECL =" not in semclip_patch:
+        failures.append("Featureful CTF pairwise collision declaration is missing from the semclip patch")
     for token in ("GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)",
                   "if (pe && pe->player && (pe->iuser4 & 0x40000000))"):
         if token not in semclip_patch:
@@ -226,6 +228,10 @@ def main() -> int:
 
     ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
     ctf_powerups = (GUNMOD / "ctf_powerups.cpp").read_text(encoding="utf-8")
+    if "constexpr bool kCTFPowerupsEnabled = false;" not in ctf_powerups:
+        failures.append("OP4 CTF powerups must remain disabled until their map entities are validated")
+    if "if (!kCTFPowerupsEnabled)" not in ctf_powerups:
+        failures.append("Disabled OP4 CTF powerups must be inert during entity Spawn")
     powerup_reset_start = ctf_powerups.find("void GunmodCTFPowerups_Reset()")
     powerup_reset_end = ctf_powerups.find("\n}", powerup_reset_start)
     powerup_reset_body = ctf_powerups[powerup_reset_start:powerup_reset_end] if powerup_reset_start >= 0 and powerup_reset_end >= 0 else ""
