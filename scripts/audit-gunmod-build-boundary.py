@@ -225,6 +225,14 @@ def main() -> int:
             failures.append(f"CTF GameRules selection or mode isolation is missing: {token}")
 
     ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    ctf_powerups = (GUNMOD / "ctf_powerups.cpp").read_text(encoding="utf-8")
+    powerup_reset_start = ctf_powerups.find("void GunmodCTFPowerups_Reset()")
+    powerup_reset_end = ctf_powerups.find("\n}", powerup_reset_start)
+    powerup_reset_body = ctf_powerups[powerup_reset_start:powerup_reset_end] if powerup_reset_start >= 0 and powerup_reset_end >= 0 else ""
+    if "state.player" in powerup_reset_body or "CBaseEntity::Instance" in powerup_reset_body:
+        failures.append("CTF powerup reset must not dereference previous-map players")
+    if "g_playerPowerups[i] = {};" not in powerup_reset_body:
+        failures.append("CTF powerup reset must clear each cached player state")
     reset_start = ctf_entities.find("static void ResetAll()")
     reset_end = ctf_entities.find("\n    }", reset_start)
     reset_body = ctf_entities[reset_start:reset_end] if reset_start >= 0 and reset_end >= 0 else ""
