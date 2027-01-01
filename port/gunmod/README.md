@@ -174,9 +174,9 @@ A per-map limit of 96 blocks prevents unrestricted edict growth. Each block
 uses one invisible `SOLID_BBOX` manager entity and six oriented visual-face
 entities.
 
-The face model path is intentionally a replaceable placeholder:
-`sprites/buildblock_error.spr`. It is not supplied yet and must be replaced
-with the black/purple checker sprite before expecting visible faces. The
+The face model currently reuses the stock `sprites/laserbeam.spr` resource
+with alternating magenta and dark-purple tint as a temporary checker-style
+placeholder. Replace this with a dedicated black/purple checker sprite later. The
 weapon currently borrows the Gauss view/player/world models. This is an initial
 implementation; overlap rejection, placement preview, and runtime validation
 are still pending.
