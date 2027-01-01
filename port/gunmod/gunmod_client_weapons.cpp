@@ -81,7 +81,7 @@ class CBuildBlockClient final : public CConfigurableWeapon
 public:
     int WeaponId() const override { return WEAPON_BUILDBLOCK; }
     bool IsEnabledInMod() override { return true; }
-    bool UseDecrement() const override { return false; }
+    bool UseDecrement() override { return false; }
     bool GetItemInfo(ItemInfo* info) override
     {
         if (!info) return false;
