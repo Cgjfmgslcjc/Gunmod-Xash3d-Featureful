@@ -210,10 +210,10 @@ def main() -> int:
     restore_hook = "Gunmod_RestoreTransitionRules();"
     if restore_hook not in gameplay_rules_patch:
         failures.append("Featureful transition restore hook is missing")
-    if "restore_hook = '''#ifdef GUNMOD_EXTENSION_BUILD" not in ctf_rules_patch:
-        failures.append("CTF selector must locate the existing transition restore hook")
-    if "source.replace(restore_hook, restore_hook +" not in ctf_rules_patch or "hook, 1)" not in ctf_rules_patch:
-        failures.append("CTF selector must be inserted after the transition restore hook")
+    if 'restore_call = "\\\\tGunmod_RestoreTransitionRules();"' not in ctf_rules_patch:
+        failures.append("CTF selector must locate the unique transition restore call")
+    if 'source.index("#endif", source.index(restore_call))' not in ctf_rules_patch:
+        failures.append("CTF selector must be inserted after transition restoration")
     for token in (
         'gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f',
         "GunmodCTF_InstallGameRules()",
