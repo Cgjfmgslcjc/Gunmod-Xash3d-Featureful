@@ -12,6 +12,7 @@ extern int gmsgScoreInfo;
 
 #include <cstring>
 #include <cstdio>
+#include <cmath>
 
 namespace
 {
