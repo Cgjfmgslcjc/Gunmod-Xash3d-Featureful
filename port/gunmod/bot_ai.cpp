@@ -2266,8 +2266,7 @@ bool SelectForwardNavigationGoal(edict_t* bot, float forwardYaw,
             // Sweep the actual player hull toward the candidate. A visible
             // floor point behind a wall is not a valid navigation destination.
             TraceResult route;
-            UTIL_TraceHull(bot->v.origin + Vector(0.0f, 0.0f, 18.0f),
-                goal + Vector(0.0f, 0.0f, 18.0f),
+            UTIL_TraceHull(bot->v.origin, goal,
                 dont_ignore_monsters, 1, bot, &route);
             if (route.fStartSolid || route.fAllSolid || route.flFraction < 0.94f)
                 continue;
