@@ -148,6 +148,16 @@ void RunSinglePlayerNpcBotFrame(edict_t* bot, CBasePlayer* player,
     if (!bot || !player)
         return;
 
+    // Match the global bot_stop switch without bypassing the NPC's normal
+    // damage, gravity, inventory and death lifecycle.
+    if (IsAIStopped()) {
+        forwardMove = 0.0f;
+        sideMove = 0.0f;
+        buttons = 0;
+        bot->v.velocity.x = 0.0f;
+        bot->v.velocity.y = 0.0f;
+    }
+
     const unsigned short attackMask = IN_ATTACK | IN_ATTACK2;
     const bool attackPressed = (buttons & attackMask) != 0 &&
         (bot->v.button & attackMask) == 0;
