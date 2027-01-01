@@ -112,13 +112,18 @@ def patch_gamerules(source: str) -> str:
 \tSERVER_EXECUTE();
 
 \tif( !gpGlobals->deathmatch"""
-    new = """\tSERVER_COMMAND( "exec game.cfg\\n" );
+    new = """\tALERT(at_console, "[CTFTRACE] InstallGameRules entered; executing game.cfg\\\\n");
+\tSERVER_COMMAND( "exec game.cfg\\n" );
 \tSERVER_EXECUTE();
+\tALERT(at_console, "[CTFTRACE] game.cfg execution returned\\\\n");
 
 #ifdef GUNMOD_EXTENSION_BUILD
 \t// Restore the previous game mode only when a map transition snapshot exists.
+\tALERT(at_console, "[CTFTRACE] before transition mode restore\\\\n");
 \textern void Gunmod_RestoreTransitionRules();
 \tGunmod_RestoreTransitionRules();
+\tALERT(at_console, "[CTFTRACE] after transition mode restore dm=%d coop=%d ctf=%g\\\\n",
+\t\t(int)gpGlobals->deathmatch, (int)gpGlobals->coop, CVAR_GET_FLOAT("mp_ctf"));
 #endif
 
 \tif( !gpGlobals->deathmatch"""
