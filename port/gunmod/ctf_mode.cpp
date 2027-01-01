@@ -119,6 +119,7 @@ public:
     {
         // CHalfLifeTeamplay builds its team table in its constructor.
         // The factory sets teamlist before construction.
+        ALERT(at_console, "[CTFTRACE] CGunmodCTFGameRules constructor body reached\n");
         ALERT(at_console, "Gunmod CTF: two-team rules initialized.\n");
     }
 
@@ -289,10 +290,15 @@ void GunmodCTF_RestoreTeamList()
 
 CGameRules* GunmodCTF_InstallGameRules()
 {
+    ALERT(at_console, "[CTFTRACE] InstallGameRules factory entered\n");
     g_bCTFActiveRules = true;
+    ALERT(at_console, "[CTFTRACE] before powerup reset\n");
     GunmodCTFPowerups_Reset();
+    ALERT(at_console, "[CTFTRACE] after powerup reset\n");
     GunmodCTF_ResetFlags();
+    ALERT(at_console, "[CTFTRACE] after flag reset\n");
     RegisterCTFCVars();
+    ALERT(at_console, "[CTFTRACE] after CTF cvar registration\n");
     if (!g_bCTFTeamListSaved)
     {
         const char* current = CVAR_GET_STRING("teamlist");
@@ -302,8 +308,12 @@ CGameRules* GunmodCTF_InstallGameRules()
         g_bCTFTeamListSaved = true;
     }
     g_teamplay = 1;
+    ALERT(at_console, "[CTFTRACE] before teamlist assignment\n");
     CVAR_SET_STRING("teamlist", "Black Mesa;Opposing Force");
-    return new CGunmodCTFGameRules();
+    ALERT(at_console, "[CTFTRACE] before CTF rules allocation; teamlist=%s\n", CVAR_GET_STRING("teamlist"));
+    CGameRules* rules = new CGunmodCTFGameRules();
+    ALERT(at_console, "[CTFTRACE] CTF rules allocation completed\n");
+    return rules;
 }
 
 // Called from Featureful's existing ShouldCollide adapter. Keep this policy
