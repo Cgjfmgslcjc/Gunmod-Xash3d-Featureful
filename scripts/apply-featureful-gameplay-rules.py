@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preserve gameplay rules across map transitions and configure NPC corpse fading."""
+"""Preserve gameplay rules across map transitions and permanently retain NPC corpses."""
 from __future__ import annotations
 import argparse
 from pathlib import Path
@@ -12,21 +12,12 @@ def once(source: str, old: str, new: str, label: str) -> str:
     return source.replace(old, new, 1)
 
 def patch_game_cpp(source: str) -> str:
-    source = once(source,
-        'cvar_t allowmonsters\t= { "mp_allowmonsters","0", FCVAR_SERVER };',
-        'cvar_t allowmonsters\t= { "mp_allowmonsters","0", FCVAR_SERVER };\ncvar_t npc_corpse_fade = { "npc_corpse_fade", "1", FCVAR_SERVER };',
-        "mp_allowmonsters declaration")
-    source = once(source,
-        '\tCVAR_REGISTER( &allowmonsters );',
-        '\tCVAR_REGISTER( &allowmonsters );\n\tCVAR_REGISTER( &npc_corpse_fade );',
-        "mp_allowmonsters registration")
+    # NPC corpse fading is deliberately not exposed as a CVar: it is disabled
+    # unconditionally so no map config or server setting can re-enable it.
     return source
 
 def patch_game_h(source: str) -> str:
-    return once(source,
-        "extern cvar_t allowmonsters;",
-        "extern cvar_t allowmonsters;\nextern cvar_t npc_corpse_fade;",
-        "allowmonsters declaration in game.h")
+    return source
 
 def patch_monsters(source: str) -> str:
     old = """bool CBaseMonster::ShouldFadeOnDeath()
@@ -39,15 +30,8 @@ def patch_monsters(source: str) -> str:
 }"""
     new = """bool CBaseMonster::ShouldFadeOnDeath()
 {
-	// 0: never fade NPC corpses; 1: fade only in multiplayer; 2+: fade in all modes.
-	if (npc_corpse_fade.value <= 0.0f)
-		return false;
-
-	if (npc_corpse_fade.value < 2.0f &&
-		!(gpGlobals->deathmatch || (gpGlobals->coop && gpGlobals->maxClients > 1)))
-		return false;
-
-	return true;
+	// Gunmod policy: NPC corpses never fade or get removed after death.
+	return false;
 }"""
     source = once(source, old, new, "CBaseMonster::ShouldFadeOnDeath")
     return once(source,
@@ -68,17 +52,13 @@ def patch_combat(source: str) -> str:
 }"""
     new = """void CBaseMonster::FadeMonster()
 {
-	// Freeze the dead monster in place in every mode. Only the final fade/removal
-	// is conditional; returning early here would leave a corpse moving/animating.
+	// Stop corpse motion/animation, but never start the fade/remove think.
 	StopAnimation();
 	pev->velocity = g_vecZero;
 	pev->movetype = MOVETYPE_NONE;
 	pev->avelocity = g_vecZero;
 	pev->animtime = gpGlobals->time;
 	pev->effects |= EF_NOINTERP;
-
-	if (ShouldFadeOnDeath())
-		SUB_StartFadeOut();
 }"""
     return once(source, old, new, "CBaseMonster::FadeMonster")
 
@@ -195,7 +175,7 @@ def main() -> int:
     else:
         for path, text in zip(paths, updated):
             path.write_text(text, encoding="utf-8")
-        print("Applied transition-only coop/mp_allowmonsters restore plus npc_corpse_fade rules")
+        print("Applied transition-only coop/mp_allowmonsters restore; NPC corpse fading is disabled in every mode")
     return 0
 
 if __name__ == "__main__":
