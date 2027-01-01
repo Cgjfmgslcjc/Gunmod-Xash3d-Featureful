@@ -102,6 +102,19 @@ public:
         const char* model = STRING(pev->model);
         SET_MODEL(ENT(pev), model && model[0] ? model : kFlagModel);
         UTIL_SetSize(pev, Vector(-16, -16, 0), Vector(16, 16, 72));
+
+        // Match the OP4 map contract: flags are placed on the floor during
+        // entity initialization, before their home position is recorded.
+        // This also prevents a slightly misaligned map origin from leaving
+        // the flag suspended or embedded in the floor.
+        if (g_engfuncs.pfnDropToFloor && !g_engfuncs.pfnDropToFloor(edict()))
+        {
+            ALERT(at_error, "Gunmod CTF: flag '%s' could not be placed on the floor at %f %f %f.\\n",
+                m_teamName, pev->origin.x, pev->origin.y, pev->origin.z);
+            UTIL_Remove(this);
+            return;
+        }
+
         m_homeOrigin = pev->origin;
         m_homeAngles = pev->angles;
         m_state = CTF_FLAG_HOME;
