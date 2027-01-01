@@ -314,7 +314,9 @@ public:
         for (int i = 1; i <= gpGlobals->maxClients; ++i)
         {
             CBasePlayer* other = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-            if (!other || other == player || !other->IsNetClient())
+            // Count FakeClient bots as well as human clients. Bots are assigned
+            // one at a time during creation and must be balanced across teams.
+            if (!other || other == player || !other->IsPlayer())
                 continue;
             if (!stricmp(other->m_szTeamName, kCTFTeams[0]))
                 ++counts[0];
