@@ -268,8 +268,8 @@ def main() -> int:
     for token in (
         "duplicate flag for team",
         "g_playerFlags[index] = {};",
-        "g_teamCaptures[CTF_TEAM_BLACKMESA] = 0;",
-        "g_teamCaptures[CTF_TEAM_OPFOR] = 0;",
+        "GunmodCTF_AddCapture(baseTeam);",
+        "GunmodCTF_ResetMatchScores();",
         "carried.entity->Team() == baseTeam",
         "g_flags[ownFlagTeam].entity->IsHome()",
     ):
