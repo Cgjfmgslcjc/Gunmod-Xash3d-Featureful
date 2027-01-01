@@ -3,7 +3,6 @@
 #include "cbase.h"
 #include "player.h"
 #include "gamerules.h"
-#include "teamplay_gamerules.h"
 #include "ctf_mode.h"
 #include "ctf_entities.h"
 #include "ctf_powerups.h"
