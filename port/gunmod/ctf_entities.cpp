@@ -445,8 +445,18 @@ public:
         pev->effects |= EF_NODRAW;
         const char* classname = STRING(pev->classname);
         const int team = TeamFromName(m_teamName);
-        if (classname && !stricmp(classname, "info_ctfspawn") && team != CTF_TEAM_NONE)
-            pev->classname = MAKE_STRING(team == CTF_TEAM_BLACKMESA ? "ctfs1" : "ctfs2");
+        if (classname && !stricmp(classname, "info_ctfspawn"))
+        {
+            // OP4 spawn points retain their master name in netname after
+            // changing classname to the team's ctfsN target.
+            if (FStringNull(pev->netname))
+                pev->netname = MAKE_STRING(classname);
+            else if (m_masterName[0])
+                pev->netname = MAKE_STRING(m_masterName);
+
+            if (team != CTF_TEAM_NONE)
+                pev->classname = MAKE_STRING(team == CTF_TEAM_BLACKMESA ? "ctfs1" : "ctfs2");
+        }
     }
 
     void KeyValue(KeyValueData* data) override
@@ -464,11 +474,18 @@ public:
             data->fHandled = true;
             return;
         }
+        if (!stricmp(data->szKeyName, "master"))
+        {
+            strncpyEnsureTermination(m_masterName, data->szValue);
+            data->fHandled = true;
+            return;
+        }
         CBaseEntity::KeyValue(data);
     }
 
 private:
     char m_teamName[32] = {};
+    char m_masterName[64] = {};
 };
 
 class CGunmodCTFBaseModel : public CBaseEntity
@@ -679,7 +696,10 @@ edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player)
         while (!FNullEnt(spot))
         {
             const char* spawnTeam = STRING(spot->v.team);
-            if (spawnTeam && !stricmp(spawnTeam, team) && count < static_cast<int>(ARRAYSIZE(matches)))
+            const bool masterTriggered = FStringNull(spot->v.netname) ||
+                UTIL_IsMasterTriggered(spot->v.netname, player);
+            if (spawnTeam && !stricmp(spawnTeam, team) && masterTriggered &&
+                count < static_cast<int>(ARRAYSIZE(matches)))
                 matches[count++] = spot;
             spot = FIND_ENTITY_BY_CLASSNAME(spot, spawnClass);
         }
