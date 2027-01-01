@@ -14,6 +14,7 @@
 namespace
 {
 cvar_t mp_ctf_scorelimit = {"mp_ctf_scorelimit", "5", FCVAR_SERVER};
+cvar_t mp_ctf_friendlyfire = {"mp_ctf_friendlyfire", "0", FCVAR_SERVER};
 bool g_bCTFTeamListSaved = false;
 bool g_bCTFActiveRules = false;
 char g_szCTFPreviousTeamList[512] = {};
@@ -26,6 +27,7 @@ void RegisterCTFCVars()
         return;
     registered = true;
     CVAR_REGISTER(&mp_ctf_scorelimit);
+    CVAR_REGISTER(&mp_ctf_friendlyfire);
 }
 }
 
@@ -125,6 +127,15 @@ public:
     bool IsCoOp() override { return false; }
     bool IsTeamplay() override { return true; }
     const char* GetGameDescription() override { return "Gunmod CTF"; }
+
+    bool FPlayerCanTakeDamage(CBasePlayer* player, CBaseEntity* attacker) override
+    {
+        if (player && attacker && attacker != player &&
+            PlayerRelationship(player, attacker) == GR_TEAMMATE &&
+            mp_ctf_friendlyfire.value == 0.0f)
+            return false;
+        return CHalfLifeTeamplay::FPlayerCanTakeDamage(player, attacker);
+    }
 
     void ChangePlayerTeam(CBasePlayer* player, const char* teamName, bool kill, bool gib) override
     {
