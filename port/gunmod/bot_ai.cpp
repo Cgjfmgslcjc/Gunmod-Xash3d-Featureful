@@ -6060,7 +6060,7 @@ void GunmodBot_RegisterCommands() {
     g_engfuncs.pfnAddServerCommand("bot_quota", BotQuotaCommand);
     g_engfuncs.pfnAddServerCommand("bot_pause", BotPauseCommand);
     g_engfuncs.pfnAddServerCommand("bot_resume", BotResumeCommand);
-    // ZBot-compatible global AI stop toggle: 1 stops, 0 resumes.
+    // ZBot-compatible global AI stop toggle: 1 stops, 0 resumes. This state is also queried by the single-player NPC frame.
     g_engfuncs.pfnAddServerCommand("bot_stop", BotStopCommand);
     g_engfuncs.pfnAddServerCommand("bot_status", BotStatusCommand);
     CVAR_REGISTER(&gm_bot_hobby_enabled);
