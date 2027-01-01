@@ -436,24 +436,38 @@ class CGunmodCTFSpawnPoint : public CBaseEntity
 public:
     void Spawn() override
     {
-        pev->team = MAKE_STRING(m_teamName);
+        const char* classname = STRING(pev->classname);
+
+        // AG66 maps use team1/team2 and several legacy blue/red aliases.
+        // OP4 maps instead use info_ctfspawn + team_no. Normalize both
+        // families into the same internal ctfs1/ctfs2 registry.
+        if (classname)
+        {
+            if (!stricmp(classname, "info_player_team1") ||
+                !stricmp(classname, "ctf_bluespawn") ||
+                !stricmp(classname, "info_player_ctf_blue"))
+                strncpyEnsureTermination(m_teamName, "Black Mesa");
+            else if (!stricmp(classname, "info_player_team2") ||
+                !stricmp(classname, "ctf_redspawn") ||
+                !stricmp(classname, "info_player_ctf_red"))
+                strncpyEnsureTermination(m_teamName, "Opposing Force");
+        }
+
+        const int team = TeamFromName(m_teamName);
+        pev->team = team == CTF_TEAM_NONE ? 0 :
+            MAKE_STRING(team == CTF_TEAM_BLACKMESA ? "Black Mesa" : "Opposing Force");
         pev->solid = SOLID_NOT;
         pev->movetype = MOVETYPE_NONE;
         pev->effects |= EF_NODRAW;
-        const char* classname = STRING(pev->classname);
-        const int team = TeamFromName(m_teamName);
-        if (classname && !stricmp(classname, "info_ctfspawn"))
-        {
-            // OP4 spawn points retain their master name in netname after
-            // changing classname to the team's ctfsN target.
-            if (FStringNull(pev->netname))
-                pev->netname = MAKE_STRING(classname);
-            else if (m_masterName[0])
-                pev->netname = MAKE_STRING(m_masterName);
 
-            if (team != CTF_TEAM_NONE)
-                pev->classname = MAKE_STRING(team == CTF_TEAM_BLACKMESA ? "ctfs1" : "ctfs2");
-        }
+        // Preserve only a real master. A synthetic "info_ctfspawn" netname
+        // is not a master and can incorrectly make an otherwise valid spawn
+        // fail UTIL_IsMasterTriggered().
+        if (m_masterName[0])
+            pev->netname = MAKE_STRING(m_masterName);
+
+        if (team != CTF_TEAM_NONE)
+            pev->classname = MAKE_STRING(team == CTF_TEAM_BLACKMESA ? "ctfs1" : "ctfs2");
     }
 
     void KeyValue(KeyValueData* data) override
@@ -682,27 +696,65 @@ edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player)
 {
     if (!player || !player->pev)
         return nullptr;
-    const char* team = player->m_szTeamName;
-    edict_t* matches[64] = {};
+
+    const int playerTeam = TeamFromName(player->m_szTeamName);
+    if (playerTeam == CTF_TEAM_NONE)
+        return nullptr;
+
+    edict_t* matches[128] = {};
+    int occupancy[128] = {};
     int count = 0;
-    const char* spawnClasses[] = {"info_ctf_team_spawn", "info_ctfspawn", "ctfs1", "ctfs2"};
+    const char* spawnClasses[] = {
+        "info_ctf_team_spawn", "info_ctfspawn", "ctfs1", "ctfs2"
+    };
+
     for (const char* spawnClass : spawnClasses)
     {
         edict_t* spot = FIND_ENTITY_BY_CLASSNAME(nullptr, spawnClass);
         while (!FNullEnt(spot))
         {
-            const char* spawnTeam = STRING(spot->v.team);
+            const int spawnTeam = TeamFromName(STRING(spot->v.team));
             const bool masterTriggered = FStringNull(spot->v.netname) ||
                 UTIL_IsMasterTriggered(spot->v.netname, player);
-            if (spawnTeam && !stricmp(spawnTeam, team) && masterTriggered &&
+            if (spawnTeam == playerTeam && masterTriggered &&
                 count < static_cast<int>(ARRAYSIZE(matches)))
-                matches[count++] = spot;
+            {
+                matches[count] = spot;
+                int nearbyPlayers = 0;
+                CBaseEntity* nearby = nullptr;
+                while ((nearby = UTIL_FindEntityInSphere(nearby,
+                    spot->v.origin, 72.0f)) != nullptr)
+                {
+                    if (!nearby->IsPlayer() || nearby == player || !nearby->IsAlive())
+                        continue;
+                    ++nearbyPlayers;
+                }
+                occupancy[count] = nearbyPlayers;
+                ++count;
+            }
             spot = FIND_ENTITY_BY_CLASSNAME(spot, spawnClass);
         }
     }
+
     if (count <= 0)
         return nullptr;
-    return matches[RANDOM_LONG(0, count - 1)];
+
+    // Prefer a spawn with no living player nearby. If all team spawns are
+    // occupied, choose the least crowded one instead of stacking every
+    // respawn at the same origin. Randomize ties to avoid deterministic
+    // spawn camping while preserving safe spacing.
+    int bestOccupancy = occupancy[0];
+    for (int i = 1; i < count; ++i)
+        if (occupancy[i] < bestOccupancy)
+            bestOccupancy = occupancy[i];
+
+    int best[128] = {};
+    int bestCount = 0;
+    for (int i = 0; i < count; ++i)
+        if (occupancy[i] == bestOccupancy)
+            best[bestCount++] = i;
+
+    return matches[best[RANDOM_LONG(0, bestCount - 1)]];
 }
 
 int GunmodCTF_GetMapScoreLimit()
