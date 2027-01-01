@@ -15,6 +15,8 @@ namespace
 cvar_t mp_ctf_scorelimit = {"mp_ctf_scorelimit", "5", FCVAR_SERVER};
 cvar_t mp_ctf_friendlyfire = {"mp_ctf_friendlyfire", "0", FCVAR_SERVER};
 bool g_bCTFActiveRules = false;
+bool g_bCTFPreviousTeamplaySaved = false;
+int g_iPreviousTeamplay = 0;
 
 void RegisterCTFCVars()
 {
@@ -108,6 +110,7 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
 
 }
 
+extern int g_teamplay;
 extern int gmsgGameMode;
 extern int gmsgTeamInfo;
 extern int gmsgTeamNames;
@@ -370,6 +373,12 @@ void GunmodCTF_RestoreTeamList()
     // Featureful's global teamlist/teamplay state.
     GunmodCTFPowerups_Reset();
     g_bCTFActiveRules = false;
+    if (g_bCTFPreviousTeamplaySaved)
+    {
+        g_teamplay = g_iPreviousTeamplay;
+        g_iPreviousTeamplay = 0;
+        g_bCTFPreviousTeamplaySaved = false;
+    }
 }
 
 CGameRules* GunmodCTF_InstallGameRules()
@@ -383,7 +392,14 @@ CGameRules* GunmodCTF_InstallGameRules()
     ALERT(at_console, "[CTFTRACE] after flag reset\n");
     RegisterCTFCVars();
     ALERT(at_console, "[CTFTRACE] after CTF cvar registration\n");
-    // CTF owns its own team interface; do not alter global teamlist state.
+    // CTF owns its own team table. Only set the legacy logging flag while
+    // this rules object is active; never touch teamlist or team_names.
+    if (!g_bCTFPreviousTeamplaySaved)
+    {
+        g_iPreviousTeamplay = g_teamplay;
+        g_bCTFPreviousTeamplaySaved = true;
+    }
+    g_teamplay = 1;
     ALERT(at_console, "[CTFTRACE] allocating isolated CTF rules\n");
     CGameRules* rules = new CGunmodCTFGameRules();
     ALERT(at_console, "[CTFTRACE] CTF rules allocation completed\n");
