@@ -5491,7 +5491,42 @@ void ThinkBot(BotState& state, float now) {
                     const float radians = candidateYaw * 0.01745329252f;
                     const float progress = std::cos(radians) * route.x +
                         std::sin(radians) * route.y;
-                    const float score = progress - std::fabs(offsets[oi]) * 0.62f;
+
+                    // Evaluate a second movement segment from the candidate
+                    // position. A route is preferred only when it remains
+                    // traversable after the immediate obstacle, reducing
+                    // oscillation and dead-end detours during follow orders.
+                    const Vector firstDirection(std::cos(radians),
+                        std::sin(radians), 0.0f);
+                    const Vector projected = bot->v.origin + firstDirection * 72.0f;
+                    Vector secondRoute = followTarget->v.origin - projected;
+                    secondRoute.z = 0.0f;
+                    const float secondLength = secondRoute.Length();
+                    float lookAheadBonus = 0.0f;
+                    if (secondLength > 48.0f) {
+                        const float secondYaw = std::atan2(secondRoute.y, secondRoute.x);
+                        const Vector secondDirection(std::cos(secondYaw),
+                            std::sin(secondYaw), 0.0f);
+                        const Vector secondEnd = projected + secondDirection * 72.0f;
+                        TraceResult secondHull;
+                        UTIL_TraceHull(projected, secondEnd, ignore_monsters,
+                            1, bot, &secondHull);
+                        const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
+                        TraceResult secondFloor;
+                        UTIL_TraceLine(secondEnd + Vector(0, 0, 64),
+                            secondEnd - Vector(0, 0, safeDrop + 96.0f),
+                            dont_ignore_monsters, bot, &secondFloor);
+                        const float secondFloorDelta =
+                            projected.z - secondFloor.vecEndPos.z;
+                        if (!secondHull.fStartSolid && secondHull.flFraction >= 0.82f &&
+                            !secondFloor.fStartSolid && secondFloor.flFraction < 0.98f &&
+                            secondFloor.vecPlaneNormal[2] > 0.55f &&
+                            secondFloorDelta >= -80.0f && secondFloorDelta <= safeDrop)
+                            lookAheadBonus = 180.0f;
+                    }
+
+                    const float score = progress - std::fabs(offsets[oi]) * 0.62f +
+                        lookAheadBonus;
                     if (!found || score > bestScore) {
                         found = true;
                         bestScore = score;
