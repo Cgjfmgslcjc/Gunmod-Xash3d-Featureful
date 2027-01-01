@@ -184,6 +184,11 @@ struct BotState {
     float lastProgressCheck;
     Vector lastOrigin;
     int stuckCount;
+    // Short-lived CTF detour memory prevents the local obstacle solver from
+    // choosing a different side of the same obstacle every Bot think.
+    Vector ctfRouteGoal;
+    float ctfRouteYaw;
+    float ctfRouteUntil;
     unsigned int serial;
     int entitySerialNumber;
     bool wasGrounded;
@@ -5604,31 +5609,59 @@ void ThinkBot(BotState& state, float now) {
                     bool safeFloor = false;
                     TraceForwardAndFloor(bot, desiredYaw, blocked, safeFloor);
                     if (blocked || !safeFloor) {
-                        static const float offsets[] = {22.0f, -22.0f, 45.0f, -45.0f,
-                            70.0f, -70.0f, 100.0f, -100.0f, 135.0f, -135.0f, 180.0f};
-                        float bestScore = -1.0e30f;
-                        bool found = false;
-                        for (unsigned int oi = 0; oi < sizeof(offsets) / sizeof(offsets[0]); ++oi) {
-                            const float candidateYaw = NormalizeAngle(desiredYaw + offsets[oi]);
-                            bool candidateBlocked = false;
-                            bool candidateFloor = false;
-                            TraceForwardAndFloor(bot, candidateYaw, candidateBlocked, candidateFloor);
-                            if (candidateBlocked || !candidateFloor)
-                                continue;
-                            const float radians = candidateYaw * 0.01745329252f;
-                            const float progress = std::cos(radians) * route.x +
-                                std::sin(radians) * route.y;
-                            const float score = progress - std::fabs(offsets[oi]) * 0.55f;
-                            if (!found || score > bestScore) {
-                                found = true;
-                                bestScore = score;
-                                moveYaw = candidateYaw;
+                        bool cachedDetour = false;
+                        if (state.ctfRouteUntil > now &&
+                            DistanceSquared(state.ctfRouteGoal, objective) < 160.0f * 160.0f) {
+                            bool detourBlocked = false;
+                            bool detourFloor = false;
+                            TraceForwardAndFloor(bot, state.ctfRouteYaw,
+                                detourBlocked, detourFloor);
+                            if (!detourBlocked && detourFloor) {
+                                moveYaw = state.ctfRouteYaw;
+                                cachedDetour = true;
+                            } else {
+                                state.ctfRouteUntil = 0.0f;
                             }
                         }
-                        if (!found) {
-                            forwardMove = 0.0f;
-                            sideMove = 0.0f;
+
+                        if (!cachedDetour) {
+                            static const float offsets[] = {22.0f, -22.0f, 45.0f, -45.0f,
+                                70.0f, -70.0f, 100.0f, -100.0f, 135.0f, -135.0f, 180.0f};
+                            float bestScore = -1.0e30f;
+                            bool found = false;
+                            for (unsigned int oi = 0; oi < sizeof(offsets) / sizeof(offsets[0]); ++oi) {
+                                const float candidateYaw = NormalizeAngle(desiredYaw + offsets[oi]);
+                                bool candidateBlocked = false;
+                                bool candidateFloor = false;
+                                TraceForwardAndFloor(bot, candidateYaw, candidateBlocked, candidateFloor);
+                                if (candidateBlocked || !candidateFloor)
+                                    continue;
+                                const float radians = candidateYaw * 0.01745329252f;
+                                const float progress = std::cos(radians) * route.x +
+                                    std::sin(radians) * route.y;
+                                const float score = progress - std::fabs(offsets[oi]) * 0.55f;
+                                if (!found || score > bestScore) {
+                                    found = true;
+                                    bestScore = score;
+                                    moveYaw = candidateYaw;
+                                }
+                            }
+                            if (found && moveYaw != desiredYaw) {
+                                state.ctfRouteGoal = objective;
+                                state.ctfRouteYaw = moveYaw;
+                                state.ctfRouteUntil = now + 1.1f;
+                            } else {
+                                state.ctfRouteUntil = 0.0f;
+                            }
+                            if (!found) {
+                                forwardMove = 0.0f;
+                                sideMove = 0.0f;
+                            }
                         }
+                    } else {
+                        // The direct corridor is clear again; discard any
+                        // stale detour and resume the shortest objective route.
+                        state.ctfRouteUntil = 0.0f;
                     }
                     if (!blocked || safeFloor || moveYaw != desiredYaw) {
                         bool finalBlocked = false;
@@ -5753,6 +5786,8 @@ void ThinkBot(BotState& state, float now) {
         if ((std::fabs(forwardMove) > 80.0f || std::fabs(sideMove) > 80.0f) &&
             moved < 18.0f * 18.0f) {
             ++state.stuckCount;
+            if (GunmodCTF_IsActive() && state.stuckCount >= 1)
+                state.ctfRouteUntil = 0.0f;
             state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(105.0f, 175.0f));
             state.nextWander = now + 0.5f;
         } else if (state.stuckCount > 0) {
