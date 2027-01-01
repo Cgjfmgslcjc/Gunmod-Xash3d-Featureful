@@ -236,6 +236,8 @@ def main() -> int:
         'strncpyEnsureTermination(m_teamName, "Opposing Force")',
         "bool GunmodCTF_GetSpawnOrigin(CBasePlayer* player, edict_t* spot, Vector& origin)",
         "UTIL_TraceHull(candidate, candidate, dont_ignore_monsters",
+        "UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters",
+        "floor.vecPlaneNormal[2] <= 0.55f",
         "nearestPlayer > bestScore",
     ):
         if token not in ctf_entities:
