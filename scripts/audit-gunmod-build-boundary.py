@@ -210,7 +210,7 @@ def main() -> int:
     restore_hook = "Gunmod_RestoreTransitionRules();"
     if restore_hook not in gameplay_rules_patch:
         failures.append("Featureful transition restore hook is missing")
-    if 'restore_call = "\\\\tGunmod_RestoreTransitionRules();"' not in ctf_rules_patch:
+    if 'restore_call = "\\tGunmod_RestoreTransitionRules();"' not in ctf_rules_patch:
         failures.append("CTF selector must locate the unique transition restore call")
     if 'source.index("#endif", source.index(restore_call))' not in ctf_rules_patch:
         failures.append("CTF selector must be inserted after transition restoration")
