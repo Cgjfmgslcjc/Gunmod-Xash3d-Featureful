@@ -20,6 +20,7 @@ on:
       - update/featureful-2026-12-31-clean
       - fix/android-mod-shim-explicit-exports
       - fix/npc-corpses-and-mp-bot-identification
+      - fix/multiplayer-runtime-hud-and-corpse-fade
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
