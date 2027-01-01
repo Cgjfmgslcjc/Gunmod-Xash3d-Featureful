@@ -23,6 +23,7 @@ enum class CTFPowerupType
     Backpack
 };
 
+constexpr bool kCTFPowerupsEnabled = false; // OP4 powerups remain disabled until their map entities are validated.
 constexpr int kMaxPowerupPlayers = 33;
 constexpr int kRandomSpawnFlag = 1 << 2;
 constexpr int kIgnoreSpawnTeamFlag = 1 << 3;
@@ -270,6 +271,18 @@ public:
 
     void Spawn() override
     {
+        if (!kCTFPowerupsEnabled)
+        {
+            // Keep OP4 map entity names registered, but do not precache,
+            // move, drop-to-floor, touch, or run any powerup logic.
+            pev->solid = SOLID_NOT;
+            pev->movetype = MOVETYPE_NONE;
+            pev->effects |= EF_NODRAW;
+            SetTouch(nullptr);
+            SetThink(nullptr);
+            pev->nextthink = 0;
+            return;
+        }
         m_type = PowerupTypeFromClassname(STRING(pev->classname));
         if (m_type == CTFPowerupType::None)
         {
@@ -480,6 +493,8 @@ LINK_ENTITY_TO_CLASS(info_ctfspawn_powerup, CGunmodCTFPowerupSpawn)
 
 void GunmodCTFPowerups_RegisterCVars()
 {
+    if (!kCTFPowerupsEnabled)
+        return;
     static bool registered = false;
     if (registered) return;
     registered = true;
@@ -498,13 +513,15 @@ void GunmodCTFPowerups_Reset()
 
 void GunmodCTFPowerups_SetMapRespawnTime(float seconds)
 {
+    if (!kCTFPowerupsEnabled)
+        return;
     if (seconds > 0.0f && seconds <= 3600.0f)
         g_flMapPowerupRespawnTime = seconds;
 }
 
 void GunmodCTFPowerups_RunFrame()
 {
-    if (!GunmodCTF_IsActive()) return;
+    if (!kCTFPowerupsEnabled || !GunmodCTF_IsActive()) return;
 
     for (int i = 1; i <= gpGlobals->maxClients && i < kMaxPowerupPlayers; ++i)
     {
@@ -553,6 +570,8 @@ void GunmodCTFPowerups_RunFrame()
 
 bool GunmodCTFPowerups_DropPlayer(CBasePlayer* player, bool thrown)
 {
+    if (!kCTFPowerupsEnabled)
+        return false;
     CTFPowerupPlayerState* state = FindPlayerState(player);
     if (!state || state->type == CTFPowerupType::None)
         return false;
@@ -576,7 +595,7 @@ bool GunmodCTFPowerups_DropPlayer(CBasePlayer* player, bool thrown)
 
 float GunmodCTFPowerups_ScaleDamage(entvars_t* attacker, float damage)
 {
-    if (!GunmodCTF_IsActive() || !attacker || damage <= 0.0f)
+    if (!kCTFPowerupsEnabled || !GunmodCTF_IsActive() || !attacker || damage <= 0.0f)
         return damage;
     CBaseEntity* entity = CBaseEntity::Instance(attacker);
     if (!entity || !entity->IsPlayer())
