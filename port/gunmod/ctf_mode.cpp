@@ -110,6 +110,7 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
 
 }
 
+extern DLL_GLOBAL CGameRules *g_pGameRules;
 extern int g_teamplay;
 extern int gmsgGameMode;
 extern int gmsgTeamInfo;
