@@ -238,7 +238,7 @@ python3 "$ROOT/scripts/apply-featureful-coop-ai.py" "$TALKMONSTER_FILE"
 # Preserve checkpoint positions when Featureful's native trigger_autosave fires.
 python3 "$ROOT/scripts/apply-featureful-coop-autosave.py" "$TRIGGERS_FILE"
 python3 "$ROOT/scripts/apply-featureful-coop-transition-barrier.py" "$TRIGGERS_FILE"
-# Preserve coop/mp_allowmonsters across map transitions and expose npc_corpse_fade policy (0=off, 1=multiplayer, 2=all).
+# Preserve coop/mp_allowmonsters across map transitions; NPC corpse handling remains Featureful-native.
 python3 "$ROOT/scripts/apply-featureful-gameplay-rules.py" "$GAME_FILE" "$GAME_HEADER" "$MONSTERS_FILE" "$MULTIPLAY_FILE" "$GAMERULES_FILE" "$CLIENT_FILE" "$COMBAT_FILE"
 python3 "$ROOT/scripts/apply-featureful-ctf-rules.py" "$GAMERULES_FILE"
 
