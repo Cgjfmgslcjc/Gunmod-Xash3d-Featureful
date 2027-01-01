@@ -30,7 +30,15 @@ def patch_monsters(source: str) -> str:
 }"""
     new = """bool CBaseMonster::ShouldFadeOnDeath()
 {
-	// Gunmod policy: NPC corpses never fade or get removed after death.
+	// Preserve Featureful's corpse cleanup in multiplayer, but never fade
+	// single-player NPC corpses (including monsters created by map spawners).
+	if (!gpGlobals->deathmatch && !gpGlobals->coop)
+		return false;
+
+	// if flagged to fade out or I have an owner (I came from a monster spawner)
+	if( ( pev->spawnflags & SF_MONSTER_FADECORPSE ) || !FNullEnt( pev->owner ) )
+		return true;
+
 	return false;
 }"""
     source = once(source, old, new, "CBaseMonster::ShouldFadeOnDeath")
@@ -176,17 +184,19 @@ def main() -> int:
         fade_start = combat_source.find("void CBaseMonster::FadeMonster()")
         fade_end = combat_source.find("//=========================================================", fade_start)
         fade_body = combat_source[fade_start:fade_end] if fade_start >= 0 and fade_end >= 0 else ""
-        if "bool CBaseMonster::ShouldFadeOnDeath()" not in monster_source or "return false;" not in monster_source:
-            raise SystemExit("NPC corpse fade policy is not disabled")
+        if "bool CBaseMonster::ShouldFadeOnDeath()" not in monster_source or "!gpGlobals->deathmatch && !gpGlobals->coop" not in monster_source:
+            raise SystemExit("Single-player NPC corpse fade policy is not disabled")
+        if "SF_MONSTER_FADECORPSE" not in monster_source or "!FNullEnt( pev->owner )" not in monster_source:
+            raise SystemExit("Featureful multiplayer corpse fade conditions were not preserved")
         if not fade_body or "SUB_StartFadeOut" in fade_body:
             raise SystemExit("CBaseMonster::FadeMonster still schedules corpse removal")
         if "npc_corpse_fade" in updated[0] or "npc_corpse_fade" in updated[1]:
             raise SystemExit("Obsolete npc_corpse_fade CVar must not be registered")
-        print("OK: NPC corpses remain permanently; no fade/remove think is scheduled")
+        print("OK: single-player NPC corpses remain permanently; multiplayer corpse fading is preserved")
     else:
         for path, text in zip(paths, updated):
             path.write_text(text, encoding="utf-8")
-        print("Applied transition-only coop/mp_allowmonsters restore; NPC corpses are permanent in every mode")
+        print("Applied transition-only coop/mp_allowmonsters restore; single-player NPC corpses are permanent and multiplayer corpse fading is preserved")
     return 0
 
 if __name__ == "__main__":
