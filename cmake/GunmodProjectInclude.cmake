@@ -30,6 +30,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/coop.cpp"
         "${_gunmod_root}/coop_checkpoint_state.cpp"
         "${_gunmod_root}/prop.cpp"
+        "${_gunmod_root}/buildblock.cpp"
         "${_gunmod_root}/gravgun.cpp"
         "${_gunmod_root}/ar2ball.cpp"
         "${_gunmod_root}/ar2_ammo.cpp"
