@@ -2152,23 +2152,103 @@ void ApplyKZAirControl(BotState& state, float now, float& forwardMove,
     }
 }
 
+// Lightweight 180-degree forward fan used when the current route is blocked.
+// It samples world geometry before the Bot commits to a turn, rather than
+// waiting for the player hull to touch the obstacle. This is intentionally a
+// local sensor, not a persistent waypoint system.
+struct BotForwardFanSample {
+    float yaw;
+    float distance;
+    float doorwayHint;
+};
+
+const int BOT_FORWARD_FAN_SAMPLES = 37; // -90..+90 degrees, 5-degree spacing
+const float BOT_FORWARD_FAN_RANGE = 512.0f;
+
+void ScanBotForwardFan(edict_t* bot, float forwardYaw,
+    BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES]) {
+    if (!bot)
+        return;
+
+    const Vector eyeStart = bot->v.origin + Vector(0.0f, 0.0f, 36.0f);
+    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; ++i) {
+        const float offset = -90.0f + static_cast<float>(i) * 5.0f;
+        const float yaw = NormalizeAngle(forwardYaw + offset);
+        const float radians = yaw * 0.01745329252f;
+        const Vector direction(std::cos(radians), std::sin(radians), 0.0f);
+        TraceResult trace;
+        UTIL_TraceLine(eyeStart,
+            eyeStart + direction * BOT_FORWARD_FAN_RANGE,
+            dont_ignore_monsters, bot, &trace);
+
+        samples[i].yaw = yaw;
+        samples[i].distance = (trace.fStartSolid || trace.flFraction <= 0.0f)
+            ? 0.0f : BOT_FORWARD_FAN_RANGE * trace.flFraction;
+        samples[i].doorwayHint = 0.0f;
+    }
+
+    // A long central sightline bordered by shorter side sightlines is a
+    // doorway-like opening between solid map geometry. This is only a route
+    // preference hint; hull validation below remains authoritative.
+    for (int i = 2; i < BOT_FORWARD_FAN_SAMPLES - 2; ++i) {
+        const float sideDistance = std::max(
+            samples[i - 2].distance, samples[i + 2].distance);
+        const float openingDepth = samples[i].distance - sideDistance;
+        if (samples[i].distance >= 192.0f && openingDepth >= 72.0f)
+            samples[i].doorwayHint = std::min(openingDepth, 192.0f);
+    }
+}
+
 bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
-    static const float offsets[] = {45.0f, -45.0f, 90.0f, -90.0f, 135.0f, -135.0f, 180.0f};
+    if (!bot)
+        return false;
+
+    BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
+    ScanBotForwardFan(bot, currentYaw, samples);
+
+    // Test the most promising fan directions first. A point ray can see an
+    // opening that the player cannot fit through, so every selected direction
+    // is still checked by TraceForwardAndFloor's full player hull and floor
+    // probes before it can become a movement heading.
+    bool tested[BOT_FORWARD_FAN_SAMPLES] = {};
     float bestScore = -1.0f;
     bool found = false;
-    for (unsigned int i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
-        const float candidateYaw = NormalizeAngle(currentYaw + offsets[i]);
+
+    for (int attempt = 0; attempt < 6; ++attempt) {
+        int bestIndex = -1;
+        float candidateScore = -1.0f;
+        for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; ++i) {
+            if (tested[i] || samples[i].distance < 96.0f)
+                continue;
+
+            const float offset = -90.0f + static_cast<float>(i) * 5.0f;
+            // Favor routes with more visible clearance. A doorway-like
+            // opening receives a modest bonus, while sharp turns cost score.
+            const float score = samples[i].distance * 0.20f +
+                samples[i].doorwayHint * 0.35f -
+                std::fabs(offset) * 0.55f;
+            if (score > candidateScore) {
+                candidateScore = score;
+                bestIndex = i;
+            }
+        }
+
+        if (bestIndex < 0)
+            break;
+        tested[bestIndex] = true;
+
         bool blocked = false;
         bool safeFloor = false;
-        TraceForwardAndFloor(bot, candidateYaw, blocked, safeFloor);
+        TraceForwardAndFloor(bot, samples[bestIndex].yaw, blocked, safeFloor);
         if (blocked || !safeFloor)
             continue;
-        const float score = 100.0f - std::fabs(offsets[i]) +
-            g_engfuncs.pfnRandomFloat(0.0f, 8.0f);
+
+        const float score = candidateScore +
+            g_engfuncs.pfnRandomFloat(0.0f, 4.0f);
         if (!found || score > bestScore) {
             found = true;
             bestScore = score;
-            resultYaw = candidateYaw;
+            resultYaw = samples[bestIndex].yaw;
         }
     }
     return found;
