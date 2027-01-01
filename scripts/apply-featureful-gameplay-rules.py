@@ -171,11 +171,22 @@ def main() -> int:
     originals = [p.read_text(encoding="utf-8-sig") for p in paths]
     updated = [fn(text) for fn, text in zip(transforms, originals)]
     if args.check:
-        print("OK: transition-only coop/mp_allowmonsters restore hooks can be applied")
+        monster_source = updated[2]
+        combat_source = updated[6]
+        fade_start = combat_source.find("void CBaseMonster::FadeMonster()")
+        fade_end = combat_source.find("//=========================================================", fade_start)
+        fade_body = combat_source[fade_start:fade_end] if fade_start >= 0 and fade_end >= 0 else ""
+        if "bool CBaseMonster::ShouldFadeOnDeath()" not in monster_source or "return false;" not in monster_source:
+            raise SystemExit("NPC corpse fade policy is not disabled")
+        if not fade_body or "SUB_StartFadeOut" in fade_body:
+            raise SystemExit("CBaseMonster::FadeMonster still schedules corpse removal")
+        if "npc_corpse_fade" in updated[0] or "npc_corpse_fade" in updated[1]:
+            raise SystemExit("Obsolete npc_corpse_fade CVar must not be registered")
+        print("OK: NPC corpses remain permanently; no fade/remove think is scheduled")
     else:
         for path, text in zip(paths, updated):
             path.write_text(text, encoding="utf-8")
-        print("Applied transition-only coop/mp_allowmonsters restore; NPC corpse fading is disabled in every mode")
+        print("Applied transition-only coop/mp_allowmonsters restore; NPC corpses are permanent in every mode")
     return 0
 
 if __name__ == "__main__":
