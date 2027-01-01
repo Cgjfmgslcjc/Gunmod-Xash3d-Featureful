@@ -18,18 +18,26 @@ def transform(source: str) -> str:
         source = source.replace(anchor, insert + anchor, 1)
 
     hook = '''#ifdef GUNMOD_EXTENSION_BUILD
-    // CTF is an explicit mode and takes precedence over the stock DM/Co-op selector.
+    // CTF selection must run after the previous map's transition snapshot is
+    // restored; Gunmod_RestoreTransitionRules gives explicit CTF activation
+    // priority and clears that snapshot before returning.
     if (gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f)
         return GunmodCTF_InstallGameRules();
     GunmodCTF_RestoreTeamList();
 #endif
 '''
-    if hook not in source:
-        anchor = '''#ifdef GUNMOD_EXTENSION_BUILD
-	// Restore the previous game mode only when a map transition snapshot exists.'''
-        if source.count(anchor) != 1:
-            raise SystemExit("Could not locate the existing transition restore hook in InstallGameRules")
-        source = source.replace(anchor, hook + '\n' + anchor, 1)
+    # Move/insert CTF selection after the transition snapshot restore hook.
+    restore_hook = '''#ifdef GUNMOD_EXTENSION_BUILD
+	// Restore the previous game mode only when a map transition snapshot exists.
+	extern void Gunmod_RestoreTransitionRules();
+	Gunmod_RestoreTransitionRules();
+#endif
+'''
+    if hook in source:
+        source = source.replace(hook, "")
+    if source.count(restore_hook) != 1:
+        raise SystemExit("Could not locate the unique transition restore hook in InstallGameRules")
+    source = source.replace(restore_hook, restore_hook + '\n' + hook, 1)
 
     if source.count(declaration) != 1 or source.count(restore_declaration) != 1 or source.count(hook) != 1:
         raise SystemExit("CTF GameRules selection hook is not unique")
