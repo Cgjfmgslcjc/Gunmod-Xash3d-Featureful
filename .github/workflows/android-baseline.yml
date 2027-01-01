@@ -18,6 +18,7 @@ on:
       - feature/dynamic-entity-formats
       - fix/coop-bot-collision-singleplayer-respawn
       - update/featureful-2026-12-31-clean
+      - feature/ctf-engine-scoreboard-font
       - fix/android-mod-shim-explicit-exports
     paths:
       - 'port/gunmod/**'
