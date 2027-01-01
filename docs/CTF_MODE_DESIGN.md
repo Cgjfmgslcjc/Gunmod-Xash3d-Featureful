@@ -281,3 +281,8 @@ Gunmod 当前读取 `flagreturntime`、`poweruprespawntime`、`map_score_max`。
 3. 补齐队友伤害和自动瞄准过滤。
 4. 再做完整旗帜状态反馈、护送/防守/助攻统计和 Jump Pack 特殊移动。
 5. 对缺失的 `info_ctfdetect` KeyValue 逐项决定支持范围，避免仅为兼容而解析却不产生实际效果。
+
+
+### CTF 队友伤害控制
+
+新增服务器 CVar `mp_ctf_friendlyfire`，默认值为 0。默认禁止 Black Mesa 队友互相伤害，也禁止 Opposing Force 队友互相伤害；设为 1 时允许队友伤害。敌对阵营之间的伤害不受此开关影响。自动瞄准沿用 Featureful `CHalfLifeTeamplay::ShouldAutoAim`，本身已经排除队友目标。
