@@ -221,8 +221,7 @@ static void GM_CTF()
     // still active, freezing the game when CTF is enabled.
     ALERT(at_console, "[CTFTRACE] queue changelevel command: %s", command);
     SERVER_COMMAND(command);
-    SERVER_EXECUTE();
-    ALERT(at_console, "[CTFTRACE] changelevel command execution returned\n");
+    ALERT(at_console, "[CTFTRACE] changelevel command queued\n");
 }
 
 enum
