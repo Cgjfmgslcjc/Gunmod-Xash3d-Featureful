@@ -90,6 +90,14 @@ extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon*
 namespace GunmodBot {
 bool IsCoopModeActive();
 namespace {
+// Runtime mode is shared by the internal navigation and lifecycle helpers.
+enum class BotRuntimeMode {
+    Multiplayer,
+    Coop,
+    SinglePlayer
+};
+BotRuntimeMode GetBotRuntimeMode();
+
 const int MAX_GUNMOD_BOTS = 32;
 const float BOT_THINK_INTERVAL = 0.05f;
 const float BOT_MOVE_SPEED = 260.0f;
