@@ -353,8 +353,12 @@ def main() -> int:
         failures.append("CTF team changes must preserve Featureful's spectator transition path")
     if "class CGunmodCTFGameRules : public CHalfLifeMultiplay" not in ctf_mode:
         failures.append("CTF must use its isolated CHalfLifeMultiplay rules base")
-    if "g_teamplay" in ctf_mode or 'CVAR_SET_STRING("teamlist"' in ctf_mode:
-        failures.append("CTF must not mutate Featureful's global teamlist/teamplay state")
+    if 'CVAR_SET_STRING("teamlist"' in ctf_mode:
+        failures.append("CTF must not mutate Featureful's global teamlist")
+    if ("g_iPreviousTeamplay = g_teamplay;" not in ctf_mode or
+        "g_teamplay = 1;" not in ctf_mode or
+        "g_teamplay = g_iPreviousTeamplay;" not in ctf_mode):
+        failures.append("CTF must scope and restore the legacy teamplay logging flag")
     for token in ("GetTeamID(CBaseEntity* entity)", "GetTeamIndex(const char* teamName)",
                   "GetIndexedTeamName(int teamIndex)", "PlayerRelationship(CBaseEntity* player, CBaseEntity* target)",
                   "MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames"):
