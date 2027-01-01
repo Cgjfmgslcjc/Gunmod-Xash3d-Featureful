@@ -428,9 +428,12 @@ bool GetBotObjectiveInternal(CBasePlayer* player, Vector& target,
     if (enemyFlag->IsCarried()) {
         edict_t* carrier = enemyFlag->Carrier();
         if (carrier && carrier != player->edict()) {
-            // Split the squad: most teammates escort the carrier while a
-            // minority keeps pressure on the opposing base.
-            if ((ENTINDEX(player->edict()) % 3) != 0) {
+            // A live flag carrier becomes the dominant team objective:
+            // 90% of teammates converge on the carrier to escort them, while
+            // a small 10% reserve keeps pressure on the enemy base. The
+            // carrier itself was handled above and always routes to its own
+            // flag's home position.
+            if ((ENTINDEX(player->edict()) % 10) != 0) {
                 target = carrier->v.origin;
                 if (role) *role = GUNMOD_CTF_BOT_ESCORT_CARRIER;
             } else {
