@@ -34,18 +34,19 @@ def transform(source: str) -> str:
     GunmodCTF_RestoreTeamList();
 #endif
 '''
-    # Move/insert CTF selection after the transition snapshot restore hook.
-    restore_hook = '''#ifdef GUNMOD_EXTENSION_BUILD
-	// Restore the previous game mode only when a map transition snapshot exists.
-	extern void Gunmod_RestoreTransitionRules();
-	Gunmod_RestoreTransitionRules();
-#endif
-'''
-    if hook in source:
-        source = source.replace(hook, "")
-    if source.count(restore_hook) != 1:
-        raise SystemExit("Could not locate the unique transition restore hook in InstallGameRules")
-    source = source.replace(restore_hook, restore_hook + '\n' + hook, 1)
+    # Place CTF selection after the transition restore call. Match the call
+    # itself rather than a whole formatted block so diagnostics/comments in
+    # the gameplay patch cannot break this patch's insertion point.
+    selector_marker = "// CTF selection must run after the previous map's transition snapshot is"
+    if selector_marker in source:
+        selector_start = source.rfind("#ifdef GUNMOD_EXTENSION_BUILD", 0, source.index(selector_marker))
+        selector_end = source.index("#endif", source.index(selector_marker)) + len("#endif")
+        source = source[:selector_start] + source[selector_end:]
+    restore_call = "Gunmod_RestoreTransitionRules();"
+    if source.count(restore_call) != 1:
+        raise SystemExit("Could not locate the unique transition restore call in InstallGameRules")
+    restore_end = source.index("#endif", source.index(restore_call)) + len("#endif")
+    source = source[:restore_end] + "\n\n" + hook.rstrip() + source[restore_end:]
 
     if source.count(declaration) != 1 or source.count(restore_declaration) != 1 or source.count(hook) != 1:
         raise SystemExit("CTF GameRules selection hook is not unique")
