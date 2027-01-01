@@ -16,7 +16,7 @@ constexpr float BUILDBLOCK_SIZE = 38.0f;
 constexpr float BUILDBLOCK_HALF = BUILDBLOCK_SIZE * 0.5f;
 constexpr float BUILDBLOCK_REACH = 160.0f;
 constexpr int BUILDBLOCK_MAX_PER_MAP = 96;
-constexpr const char* BUILDBLOCK_SPRITE = "sprites/buildblock_error.spr";
+constexpr const char* BUILDBLOCK_SPRITE = "sprites/laserbeam.spr";
 int g_buildBlockCount = 0;
 
 float SnapGrid(float value)
@@ -33,7 +33,7 @@ public:
         SET_MODEL(ENT(pev), BUILDBLOCK_SPRITE);
         pev->movetype = MOVETYPE_NONE;
         pev->solid = SOLID_NOT;
-        pev->rendermode = kRenderNormal;
+        pev->rendermode = kRenderTransColor;
         pev->renderamt = 255.0f;
         pev->scale = 2.375f; // Placeholder sprite is expected to be 16x16.
         UTIL_SetSize(pev, Vector(0, 0, 0), Vector(0, 0, 0));
@@ -103,6 +103,7 @@ private:
             face->pev->classname = MAKE_STRING("buildblock_face");
             face->pev->origin = pev->origin + offsets[i];
             face->pev->angles = angles[i];
+            face->pev->rendercolor = (i & 1) ? Vector(48, 0, 80) : Vector(190, 0, 255);
             face->Spawn();
             m_hFaces[i] = face;
         }
