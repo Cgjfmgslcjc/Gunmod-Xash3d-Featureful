@@ -2407,57 +2407,77 @@ bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
     BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
     ScanBotForwardFan(bot, currentYaw, samples);
 
-    // Test the most promising fan directions first. A point ray can see an
-    // opening that the player cannot fit through, so every selected direction
-    // is still checked by TraceForwardAndFloor's full player hull and floor
-    // probes before it can become a movement heading.
-    bool tested[BOT_FORWARD_FAN_SAMPLES] = {};
-    float bestScore = -1.0f;
+    // A clear first step is not enough: corner traps usually have a short
+    // opening followed by a wall. Score each candidate through three
+    // consecutive player-hull segments and reject paths that end in a pocket.
+    const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
+    const Vector directionBase(bot->v.origin.x, bot->v.origin.y, bot->v.origin.z);
+    float bestScore = -1.0e30f;
     bool found = false;
 
-    for (int attempt = 0; attempt < 6; ++attempt) {
-        int bestIndex = -1;
-        float candidateScore = -1.0f;
-        for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; ++i) {
-            if (tested[i] || samples[i].distance < 96.0f)
-                continue;
-
-            const float offset = -90.0f + static_cast<float>(i) * 5.0f;
-            // Favor routes with more visible clearance. A doorway-like
-            // opening receives a modest bonus, while sharp turns cost score.
-            const float widthScore = ClampFloat(
-                (samples[i].openingWidth - 32.0f) * 0.22f, -18.0f, 28.0f);
-            const float score = samples[i].distance * 0.20f +
-                samples[i].doorwayHint * 0.35f +
-                widthScore -
-                std::fabs(offset) * 0.55f;
-            if (score > candidateScore) {
-                candidateScore = score;
-                bestIndex = i;
-            }
-        }
-
-        if (bestIndex < 0)
-            break;
-        tested[bestIndex] = true;
-
-        bool blocked = false;
-        bool safeFloor = false;
-        TraceForwardAndFloor(bot, samples[bestIndex].yaw, blocked, safeFloor);
-        if (blocked || !safeFloor)
+    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; ++i) {
+        if (samples[i].distance < 72.0f)
             continue;
 
-        const float score = candidateScore +
-            g_engfuncs.pfnRandomFloat(0.0f, 4.0f);
+        const float offset = -90.0f + static_cast<float>(i) * 5.0f;
+        const float radians = samples[i].yaw * 0.01745329252f;
+        const Vector direction(std::cos(radians), std::sin(radians), 0.0f);
+        Vector segmentStart = directionBase;
+        float routeDepth = 0.0f;
+        float clearanceScore = 0.0f;
+        bool routeValid = true;
+
+        for (int leg = 0; leg < 3; ++leg) {
+            const Vector segmentEnd = segmentStart + direction * 96.0f;
+            TraceResult hull;
+            UTIL_TraceHull(segmentStart, segmentEnd,
+                ignore_monsters, 1, bot, &hull);
+            if (hull.fStartSolid || hull.fAllSolid || hull.flFraction < 0.84f) {
+                routeValid = false;
+                break;
+            }
+
+            TraceResult floor;
+            UTIL_TraceLine(segmentEnd + Vector(0, 0, 64),
+                segmentEnd - Vector(0, 0, safeDrop + 96.0f),
+                dont_ignore_monsters, bot, &floor);
+            if (floor.fStartSolid || floor.flFraction >= 0.98f ||
+                floor.vecPlaneNormal[2] <= 0.55f) {
+                routeValid = false;
+                break;
+            }
+
+            const float floorDelta = segmentEnd.z - floor.vecEndPos.z;
+            if (floorDelta < -80.0f || floorDelta > safeDrop) {
+                routeValid = false;
+                break;
+            }
+
+            // Follow the sampled floor height for the next look-ahead leg.
+            segmentStart = Vector(segmentEnd.x, segmentEnd.y, floor.vecEndPos.z);
+            routeDepth += 96.0f;
+            clearanceScore += hull.flFraction * 12.0f;
+        }
+
+        if (!routeValid)
+            continue;
+
+        const float widthScore = ClampFloat(
+            (samples[i].openingWidth - 32.0f) * 0.22f, -18.0f, 28.0f);
+        const float score = routeDepth * 0.72f +
+            samples[i].distance * 0.12f +
+            samples[i].doorwayHint * 0.30f +
+            widthScore + clearanceScore -
+            std::fabs(offset) * 0.48f +
+            g_engfuncs.pfnRandomFloat(0.0f, 2.0f);
         if (!found || score > bestScore) {
             found = true;
             bestScore = score;
-            resultYaw = samples[bestIndex].yaw;
+            resultYaw = samples[i].yaw;
         }
     }
     return found;
 }
-
 void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMove, unsigned short& buttons) {
     edict_t* bot = state.entity;
 
@@ -6372,8 +6392,29 @@ void ThinkBot(BotState& state, float now) {
             ++state.stuckCount;
             if (GunmodCTF_IsActive() && state.stuckCount >= 1)
                 state.ctfRouteUntil = 0.0f;
-            state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(105.0f, 175.0f));
-            state.nextWander = now + 0.5f;
+
+            if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer) {
+                // Invalidate every short-lived route cache after real movement
+                // failure. Otherwise a follow/CTF detour can keep sending the
+                // Bot back into the same corner after its heading changes.
+                state.navigationGoalValid = false;
+                state.followRouteUntil = 0.0f;
+                state.ctfRouteUntil = 0.0f;
+                state.nextForwardFanScan = now + 0.45f;
+
+                float escapeYaw = state.yaw;
+                if (FindSafeHeading(bot, state.yaw, escapeYaw)) {
+                    state.yaw = escapeYaw;
+                } else {
+                    state.yaw = NormalizeAngle(state.yaw + 180.0f);
+                }
+                state.nextWander = now + 0.75f;
+            } else {
+                // Keep the legacy single-player NPC movement policy unchanged.
+                state.yaw = NormalizeAngle(state.yaw +
+                    g_engfuncs.pfnRandomFloat(105.0f, 175.0f));
+                state.nextWander = now + 0.5f;
+            }
         } else if (state.stuckCount > 0) {
             --state.stuckCount;
         }
