@@ -38,7 +38,12 @@ def transform(source: str) -> str:
     source = replace_once(source, OLD_GATE, NEW_GATE, "teamplay target HUD gate")
     source = replace_once(source, OLD_DECLARATIONS, NEW_DECLARATIONS, "teammate player detection")
     source = replace_once(source, OLD_VALID, NEW_VALID, "teammate target eligibility")
-    source = replace_once(source, OLD_DUPLICATE, NEW_DUPLICATE, "duplicate teammate declarations")
+    # NEW_DUPLICATE is a prefix of the retained isFriendMonster declaration,
+    # so it cannot be used as an idempotence marker by replace_once().
+    if OLD_DUPLICATE in source:
+        source = source.replace(OLD_DUPLICATE, NEW_DUPLICATE, 1)
+    elif source.count("const bool isFriendPlayer") > 1:
+        raise SystemExit("Duplicate teammate target declarations remain")
     return source
 
 
