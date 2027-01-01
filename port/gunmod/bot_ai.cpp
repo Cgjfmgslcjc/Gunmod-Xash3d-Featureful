@@ -2400,7 +2400,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
             if (goalDistance < 76.0f ||
                 now >= state.navigationGoalUntil ||
                 now - state.navigationGoalLastProgress > 1.65f ||
-                (goalBlocked && !goalFloorSafe)) {
+                goalBlocked) {
                 state.navigationGoalValid = false;
             } else {
                 const float yawError = NormalizeAngle(goalYaw - state.yaw);
@@ -2438,6 +2438,19 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
             state.navigationGoalUntil = now + 8.0f;
             state.navigationGoalLastProgress = now;
             state.navigationGoalLastOrigin = bot->v.origin;
+
+            // Begin following the newly selected destination immediately;
+            // do not fall through to the old random-heading timer this frame.
+            const Vector route = state.navigationGoal - bot->v.origin;
+            const float routeYaw = std::atan2(route.y, route.x) * 57.29577951f;
+            const float yawError = NormalizeAngle(routeYaw - state.yaw);
+            state.yaw = NormalizeAngle(state.yaw +
+                ClampFloat(yawError, -22.0f, 22.0f));
+            forwardMove = std::fabs(yawError) > 65.0f
+                ? 0.0f : BOT_MOVE_SPEED * 0.72f;
+            sideMove = 0.0f;
+            (void)buttons;
+            return;
         }
 
         const BotForwardFanSample& forwardSample =
