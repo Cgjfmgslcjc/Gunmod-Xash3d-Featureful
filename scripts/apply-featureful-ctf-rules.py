@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Select Gunmod's independent CTF GameRules before normal DM/Co-op rules."""
+from pathlib import Path
+import argparse
+
+def transform(source: str) -> str:
+    declaration = 'extern CGameRules* GunmodCTF_InstallGameRules();\n'
+    restore_declaration = 'extern void GunmodCTF_RestoreTeamList();\n'
+    anchor = 'DLL_GLOBAL CGameRules *g_pGameRules = NULL;\n'
+    if declaration not in source or restore_declaration not in source:
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not locate the global GameRules definition in gamerules.cpp")
+        insert = ""
+        if declaration not in source:
+            insert += declaration
+        if restore_declaration not in source:
+            insert += restore_declaration
+        source = source.replace(anchor, insert + anchor, 1)
+
+    hook = '''#ifdef GUNMOD_EXTENSION_BUILD
+    // CTF selection must run after the previous map's transition snapshot is
+    // restored; Gunmod_RestoreTransitionRules gives explicit CTF activation
+    // priority and clears that snapshot before returning.
+    ALERT(at_console, "[CTFTRACE] CTF selector reached dm=%d coop=%d mp_ctf=%g\\n",
+        (int)gpGlobals->deathmatch, (int)gpGlobals->coop, CVAR_GET_FLOAT("mp_ctf"));
+    if (gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f)
+    {
+        ALERT(at_console, "[CTFTRACE] entering CTF rules factory\\n");
+        CGameRules* ctfRules = GunmodCTF_InstallGameRules();
+        ALERT(at_console, "[CTFTRACE] CTF rules factory returned\\n");
+        return ctfRules;
+    }
+    ALERT(at_console, "[CTFTRACE] CTF not selected; restoring CTF globals\\n");
+    GunmodCTF_RestoreTeamList();
+#endif
+'''
+    # Place CTF selection after the transition restore call. Match the call
+    # itself rather than a whole formatted block so diagnostics/comments in
+    # the gameplay patch cannot break this patch's insertion point.
+    selector_marker = "// CTF selection must run after the previous map's transition snapshot is"
+    if selector_marker in source:
+        selector_start = source.rfind("#ifdef GUNMOD_EXTENSION_BUILD", 0, source.index(selector_marker))
+        selector_end = source.index("#endif", source.index(selector_marker)) + len("#endif")
+        source = source[:selector_start] + source[selector_end:]
+    restore_call = "\tGunmod_RestoreTransitionRules();"
+    if source.count(restore_call) != 1:
+        raise SystemExit("Could not locate the unique transition restore call in InstallGameRules")
+    restore_end = source.index("#endif", source.index(restore_call)) + len("#endif")
+    source = source[:restore_end] + "\n\n" + hook.rstrip() + source[restore_end:]
+
+    if source.count(declaration) != 1 or source.count(restore_declaration) != 1 or source.count(hook) != 1:
+        raise SystemExit("CTF GameRules selection hook is not unique")
+    return source
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("gamerules_cpp", type=Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    original = args.gamerules_cpp.read_text(encoding="utf-8-sig")
+    updated = transform(original)
+    if args.check:
+        print("OK: mp_ctf selects independent Gunmod CTF GameRules before stock mode selection")
+    else:
+        args.gamerules_cpp.write_text(updated, encoding="utf-8")
+        print("Applied Gunmod CTF GameRules selection")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -20,6 +20,7 @@ void GunmodCoop_OnPlayerGotAmmo(CBasePlayer* player, const char* ammoName, int a
 void GunmodCoop_OnPlayerKilled(CBasePlayer* player);
 void GunmodCoop_OnBeforeChangeLevel();
 bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command);
+bool GunmodCTF_ClientCommand(CBasePlayer* player, const char* command);
 #endif
 """
 
@@ -92,7 +93,7 @@ client_command_original = """bool CHalfLifeMultiplay::ClientCommand( CBasePlayer
 client_command_replacement = """bool CHalfLifeMultiplay::ClientCommand( CBasePlayer *pPlayer, const char *pcmd )
 {
 #ifdef GUNMOD_EXTENSION_BUILD
-\tif (GunmodCoop_ClientCommand(pPlayer, pcmd))
+\tif (GunmodCoop_ClientCommand(pPlayer, pcmd) || GunmodCTF_ClientCommand(pPlayer, pcmd))
 \t\treturn true;
 #endif
 \tif( g_VoiceGameMgr.ClientCommand( pPlayer, pcmd ) )

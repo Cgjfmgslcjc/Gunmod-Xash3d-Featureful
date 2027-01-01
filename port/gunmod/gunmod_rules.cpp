@@ -1,5 +1,6 @@
 #include "extdll.h"
 #include <math.h>
+#include <cstdio>
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
@@ -75,6 +76,10 @@ GunmodAmmoRule g_ammo[] =
 };
 
 cvar_t mp_gunmod = {"mp_gunmod", "1", FCVAR_SERVER};
+cvar_t mp_ctf = {"mp_ctf", "0", FCVAR_SERVER};
+char g_szCTFPreviousDeathmatch[16] = {};
+char g_szCTFPreviousCoop[16] = {};
+bool g_bCTFPreviousModeSaved = false;
 cvar_t mp_tolchock = {"mp_tolchock", "0", FCVAR_SERVER};
 cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
 cvar_t mp_semclip = {"mp_semclip", "0", FCVAR_SERVER};
@@ -148,6 +153,75 @@ static void GM_LightStyle()
         return;
 
     LIGHT_STYLE(style, CMD_ARGV(2));
+}
+
+static void GM_CTF()
+{
+    ALERT(at_console, "[CTFTRACE] GM_CTF entered argc=%d\n", CMD_ARGC());
+    if (CMD_ARGC() != 2)
+    {
+        ALERT(at_console, "Usage: ctf <0|1>\n");
+        ALERT(at_console, "ctf 1: enable CTF and restart the current map.\n");
+        ALERT(at_console, "ctf 0: disable CTF and restart the current map.\n");
+        return;
+    }
+
+    const int enabled = atoi(CMD_ARGV(1));
+    if (enabled != 0 && enabled != 1)
+    {
+        ALERT(at_console, "Usage: ctf <0|1>\n");
+        return;
+    }
+
+    if (enabled)
+    {
+        if (CVAR_GET_FLOAT("mp_ctf") == 0.0f && !g_bCTFPreviousModeSaved)
+        {
+            const char* previousDeathmatch = CVAR_GET_STRING("deathmatch");
+            const char* previousCoop = CVAR_GET_STRING("coop");
+            strncpyEnsureTermination(g_szCTFPreviousDeathmatch,
+                previousDeathmatch ? previousDeathmatch : "0");
+            strncpyEnsureTermination(g_szCTFPreviousCoop,
+                previousCoop ? previousCoop : "0");
+            g_bCTFPreviousModeSaved = true;
+        }
+
+        CVAR_SET_STRING("mp_ctf", "1");
+        // CTF is a team-based deathmatch mode, never a Co-op or story override.
+        CVAR_SET_STRING("deathmatch", "1");
+        CVAR_SET_STRING("coop", "0");
+    }
+    else
+    {
+        CVAR_SET_STRING("mp_ctf", "0");
+        if (g_bCTFPreviousModeSaved)
+        {
+            CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);
+            CVAR_SET_STRING("coop", g_szCTFPreviousCoop);
+            g_bCTFPreviousModeSaved = false;
+            g_szCTFPreviousDeathmatch[0] = '\0';
+            g_szCTFPreviousCoop[0] = '\0';
+        }
+    }
+
+    const char* mapName = gpGlobals ? STRING(gpGlobals->mapname) : nullptr;
+    if (!mapName || !mapName[0])
+    {
+        ALERT(at_console, "Gunmod CTF: mode flag updated; load a map to apply it.\n");
+        return;
+    }
+
+    char command[128];
+    std::snprintf(command, sizeof(command), "changelevel %s\n", mapName);
+    ALERT(at_console, "Gunmod CTF: %s; reloading map %s.\n",
+        enabled ? "enabled" : "disabled", mapName);
+    // Queue the level transition for the normal server command loop.
+    // Executing it synchronously from inside this server-command callback can
+    // re-enter map shutdown/initialization while the current command stack is
+    // still active, freezing the game when CTF is enabled.
+    ALERT(at_console, "[CTFTRACE] queue changelevel command: %s", command);
+    SERVER_COMMAND(command);
+    ALERT(at_console, "[CTFTRACE] changelevel command queued\n");
 }
 
 enum
@@ -338,11 +412,14 @@ static void GM_RunGarbageCollector_f()
 
 void GunmodRules_RegisterCVars()
 {
+    extern void GunmodCTF_RegisterCVars();
+    GunmodCTF_RegisterCVars();
     static bool registered = false;
     if (registered)
         return;
     registered = true;
     CVAR_REGISTER(&mp_gunmod);
+    CVAR_REGISTER(&mp_ctf);
     CVAR_REGISTER(&mp_tolchock);
     CVAR_REGISTER(&mp_gravgun_players);
     CVAR_REGISTER(&mp_semclip);
@@ -363,6 +440,7 @@ void GunmodRules_RegisterCVars()
     g_engfuncs.pfnAddServerCommand("mp_allow_weapon", GM_AllowWeapon);
     g_engfuncs.pfnAddServerCommand("mp_allow_ammo", GM_AllowAmmo);
     g_engfuncs.pfnAddServerCommand("mp_lightstyle", GM_LightStyle);
+    g_engfuncs.pfnAddServerCommand("ctf", GM_CTF);
     g_engfuncs.pfnAddServerCommand("ent_rungc", GM_RunGarbageCollector_f);
 }
 

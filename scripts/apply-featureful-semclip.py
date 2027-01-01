@@ -11,7 +11,7 @@ OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t}"""
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
-\t\tif (pOther && gpGlobals->coop) {
+\t\t// CTF teammate noclip uses the server pairwise collision callback.\n\t\tif (pOther && GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict()))\n\t\t\treturn false;\n\t\tif (pOther && gpGlobals->coop) {
 \t\t\t// Use Featureful's existing pairwise collision callback. Ignore only
 \t\t\t// Co-op FakeClient Bot/human-player pairs; world and prop collisions
 \t\t\t// continue through the normal engine collision path.
@@ -37,6 +37,7 @@ NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t}"""
 DECL = "bool GunmodRules_SemClipEnabled();"
 COOP_PLAYER_DECL = "bool GunmodRules_CoopPlayerNoCollisionEnabled();"
+CTF_COLLISION_DECL = "bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other);"
 COOP_DECL = "class CBaseEntity;\nbool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
 PLAYER_FLAG = "0x40000000"
 
@@ -46,17 +47,16 @@ def patch_cbase(source: str) -> str:
             raise SystemExit("Could not uniquely locate Featureful ShouldCollide implementation")
         source = source.replace(OLD, NEW, 1)
     anchor = '#include "extdll.h"'
-    if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source:
+    if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source or CTF_COLLISION_DECL not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate CBaseEntity header declaration anchor")
         if DECL not in source:
-            declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n#endif"
+            declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n" + CTF_COLLISION_DECL + "\n#endif"
             source = source.replace(anchor, anchor + declarations, 1)
         else:
-            if COOP_DECL not in source:
-                source = source.replace(DECL, DECL + "\n" + COOP_DECL, 1)
-            if COOP_PLAYER_DECL not in source:
-                source = source.replace(DECL, DECL + "\n" + COOP_PLAYER_DECL, 1)
+            for declaration in (COOP_DECL, COOP_PLAYER_DECL, CTF_COLLISION_DECL):
+                if declaration not in source:
+                    source = source.replace(DECL, DECL + "\n" + declaration, 1)
     return source
 
 def patch_player_cpp(source: str) -> str:
@@ -91,17 +91,25 @@ def patch_pm_shared(source: str) -> str:
 \t\treturn 1;
 \treturn 0;
 }"""
-    new = """int PM_Ignore(physent_t *pe)
+    new = """#ifndef CLIENT_DLL
+bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex);
+#endif
+
+int PM_Ignore(physent_t *pe)
 {
-\t// Each player carries the Co-op no-collision marker in its own
-\t// edict user field. Xash3D copies edict iuser fields into physent_t,
-\t// so filter the other player directly instead of relying on the local
-\t// player's pmove user fields being synchronized at the right stage.
-\tif (pe && pe->player && (pe->iuser4 & 0x40000000))
-\t\treturn 1;
-\tif (pe && pe->iuser3 == -1)
-\t\treturn 1;
-\treturn 0;
+#ifndef CLIENT_DLL
+	// Player movement uses PM_Ignore rather than the server's entity-pair
+	// ShouldCollide callback. Resolve both indices and apply CTF team rules.
+	if (pe && pe->player &&
+		GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info))
+		return 1;
+#endif
+	// Co-op FakeClient/player semiclip remains independent of CTF.
+	if (pe && pe->player && (pe->iuser4 & 0x40000000))
+		return 1;
+	if (pe && pe->iuser3 == -1)
+		return 1;
+	return 0;
 }"""
     if new not in source:
         if source.count(old) != 1:

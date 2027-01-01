@@ -31,25 +31,56 @@ def patch_game_h(source: str) -> str:
 def patch_monsters(source: str) -> str:
     old = """bool CBaseMonster::ShouldFadeOnDeath()
 {
-\t// if flagged to fade out or I have an owner (I came from a monster spawner)
-\tif( ( pev->spawnflags & SF_MONSTER_FADECORPSE ) || !FNullEnt( pev->owner ) )
-\t\treturn true;
+	// if flagged to fade out or I have an owner (I came from a monster spawner)
+	if( ( pev->spawnflags & SF_MONSTER_FADECORPSE ) || !FNullEnt( pev->owner ) )
+		return true;
 
-\treturn false;
+	return false;
 }"""
     new = """bool CBaseMonster::ShouldFadeOnDeath()
 {
-\t// 0: never fade NPC corpses; 1: fade only in multiplayer; 2+: fade in all modes.
-\tif (npc_corpse_fade.value <= 0.0f)
-\t\treturn false;
+	// 0: never fade NPC corpses; 1: fade only in multiplayer; 2+: fade in all modes.
+	if (npc_corpse_fade.value <= 0.0f)
+		return false;
 
-\tif (npc_corpse_fade.value < 2.0f &&
-\t\t!(gpGlobals->deathmatch || (gpGlobals->coop && gpGlobals->maxClients > 1)))
-\t\treturn false;
+	if (npc_corpse_fade.value < 2.0f &&
+		!(gpGlobals->deathmatch || (gpGlobals->coop && gpGlobals->maxClients > 1)))
+		return false;
 
-\treturn true;
+	return true;
 }"""
-    return once(source, old, new, "CBaseMonster::ShouldFadeOnDeath")
+    source = once(source, old, new, "CBaseMonster::ShouldFadeOnDeath")
+    return once(source,
+        "if (g_modFeatures.DoorsFadeCorpsesWhenBlocked())",
+        "if (g_modFeatures.DoorsFadeCorpsesWhenBlocked() && ShouldFadeOnDeath())",
+        "single-player corpse protection in HandleDoorBlockage")
+
+def patch_combat(source: str) -> str:
+    old = """void CBaseMonster::FadeMonster()
+{
+	StopAnimation();
+	pev->velocity = g_vecZero;
+	pev->movetype = MOVETYPE_NONE;
+	pev->avelocity = g_vecZero;
+	pev->animtime = gpGlobals->time;
+	pev->effects |= EF_NOINTERP;
+	SUB_StartFadeOut();
+}"""
+    new = """void CBaseMonster::FadeMonster()
+{
+	// Freeze the dead monster in place in every mode. Only the final fade/removal
+	// is conditional; returning early here would leave a corpse moving/animating.
+	StopAnimation();
+	pev->velocity = g_vecZero;
+	pev->movetype = MOVETYPE_NONE;
+	pev->avelocity = g_vecZero;
+	pev->animtime = gpGlobals->time;
+	pev->effects |= EF_NOINTERP;
+
+	if (ShouldFadeOnDeath())
+		SUB_StartFadeOut();
+}"""
+    return once(source, old, new, "CBaseMonster::FadeMonster")
 
 def patch_multiplay(source: str) -> str:
     state = """static bool g_bGunmodTransitionRulesPending = false;
@@ -66,9 +97,23 @@ void Gunmod_RestoreTransitionRules()
     if (!g_bGunmodTransitionRulesPending)
         return;
 
-    gpGlobals->coop = g_bGunmodTransitionCoop ? 1 : 0;
-    CVAR_SET_STRING("coop", g_bGunmodTransitionCoop ? "1" : "0");
+    // Explicit CTF activation overrides the previous map's Co-op snapshot.
+    // Otherwise the first StartFrame restore can turn coop back on after
+    // CTF GameRules have already been selected.
+    if (CVAR_GET_FLOAT("mp_ctf") != 0.0f)
+    {
+        gpGlobals->deathmatch = 1;
+        gpGlobals->coop = 0;
+        CVAR_SET_STRING("deathmatch", "1");
+        CVAR_SET_STRING("coop", "0");
+    }
+    else
+    {
+        gpGlobals->coop = g_bGunmodTransitionCoop ? 1 : 0;
+        CVAR_SET_STRING("coop", g_bGunmodTransitionCoop ? "1" : "0");
+    }
     CVAR_SET_STRING("mp_allowmonsters", g_bGunmodTransitionAllowMonsters ? "1" : "0");
+    g_bGunmodTransitionRulesPending = false;
 }
 
 void Gunmod_CompleteTransitionRulesRestore()
@@ -98,13 +143,18 @@ def patch_gamerules(source: str) -> str:
 \tSERVER_EXECUTE();
 
 \tif( !gpGlobals->deathmatch"""
-    new = """\tSERVER_COMMAND( "exec game.cfg\\n" );
+    new = """\tALERT(at_console, "[CTFTRACE] InstallGameRules entered; executing game.cfg\\\\n");
+\tSERVER_COMMAND( "exec game.cfg\\n" );
 \tSERVER_EXECUTE();
+\tALERT(at_console, "[CTFTRACE] game.cfg execution returned\\\\n");
 
 #ifdef GUNMOD_EXTENSION_BUILD
 \t// Restore the previous game mode only when a map transition snapshot exists.
+\tALERT(at_console, "[CTFTRACE] before transition mode restore\\\\n");
 \textern void Gunmod_RestoreTransitionRules();
 \tGunmod_RestoreTransitionRules();
+\tALERT(at_console, "[CTFTRACE] after transition mode restore dm=%d coop=%d ctf=%g\\\\n",
+\t\t(int)gpGlobals->deathmatch, (int)gpGlobals->coop, CVAR_GET_FLOAT("mp_ctf"));
 #endif
 
 \tif( !gpGlobals->deathmatch"""
@@ -133,10 +183,11 @@ def main() -> int:
     parser.add_argument("multiplay_cpp", type=Path)
     parser.add_argument("gamerules_cpp", type=Path)
     parser.add_argument("client_cpp", type=Path)
+    parser.add_argument("combat_cpp", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    paths = [args.game_cpp, args.game_h, args.monsters_cpp, args.multiplay_cpp, args.gamerules_cpp, args.client_cpp]
-    transforms = [patch_game_cpp, patch_game_h, patch_monsters, patch_multiplay, patch_gamerules, patch_client]
+    paths = [args.game_cpp, args.game_h, args.monsters_cpp, args.multiplay_cpp, args.gamerules_cpp, args.client_cpp, args.combat_cpp]
+    transforms = [patch_game_cpp, patch_game_h, patch_monsters, patch_multiplay, patch_gamerules, patch_client, patch_combat]
     originals = [p.read_text(encoding="utf-8-sig") for p in paths]
     updated = [fn(text) for fn, text in zip(transforms, originals)]
     if args.check:

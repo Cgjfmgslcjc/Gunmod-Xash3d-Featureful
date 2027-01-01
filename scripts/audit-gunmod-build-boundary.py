@@ -11,7 +11,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "gunmod_mod_identity.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "ctf_mode.cpp", "ctf_entities.cpp", "ctf_powerups.cpp", "gunmod_mod_identity.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -159,12 +159,248 @@ def main() -> int:
     for token in ("IMPLEMENT_SAVERESTORE(CGunmodCoopCheckpointState, CPointEntity)", "FCAP_ACROSS_TRANSITION", "DEFINE_ARRAY(CGunmodCoopCheckpointState, m_vecOrigins"):
         if token not in checkpoint_state:
             failures.append(f"Co-op checkpoint save/transition persistence is missing: {token}")
+    semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
+    if "CTF_COLLISION_DECL =" not in semclip_patch:
+        failures.append("Featureful CTF pairwise collision declaration is missing from the semclip patch")
+    for token in ("GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)",
+                  "if (pe && pe->player && (pe->iuser4 & 0x40000000))"):
+        if token not in semclip_patch:
+            failures.append(f"Featureful PM CTF teammate collision filter is missing: {token}")
+    ctf_mode_source = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    if "bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex)" not in ctf_mode_source:
+        failures.append("CTF PM player-index collision adapter is missing")
     coop_patch = (ROOT / "scripts" / "apply-featureful-coop-pickups.py").read_text(encoding="utf-8")
     for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);", "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);", "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);", "GunmodCoop_OnPlayerSpawn(pPlayer);", "GunmodCoop_ClientCommand(pPlayer, pcmd)", "GunmodCoop_OnPlayerKilled(pVictim);", "GunmodCoop_OnBeforeChangeLevel();"):
         if token not in coop_patch:
             failures.append(f"Featureful Co-op callback adapter is missing: {token}")
 
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
+    if "GunmodCTF_RegisterCVars();" not in rules:
+        failures.append("CTF score-limit CVar must register during GameDLLInit before game.cfg")
+
+    for token in (
+        'g_engfuncs.pfnAddServerCommand("ctf", GM_CTF);',
+        'static void GM_CTF()',
+        'CVAR_SET_STRING("mp_ctf", "1");',
+        'CVAR_SET_STRING("mp_ctf", "0");',
+        'CVAR_SET_STRING("deathmatch", "1");',
+        'CVAR_SET_STRING("coop", "0");',
+        'CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);',
+        'CVAR_SET_STRING("coop", g_szCTFPreviousCoop);',
+        "g_bCTFPreviousModeSaved = true;",
+        "g_bCTFPreviousModeSaved = false;",
+        'SERVER_COMMAND(command);',
+    ):
+        if token not in rules:
+            failures.append(f"CTF console activation command is incomplete: {token}")
+
+    ctf_command_start = rules.find("static void GM_CTF()")
+    ctf_command_end = rules.find("\nenum\n{", ctf_command_start)
+    if ctf_command_start < 0 or ctf_command_end < 0:
+        failures.append("CTF command handler could not be isolated for audit")
+    else:
+        ctf_command = rules[ctf_command_start:ctf_command_end]
+        if "SERVER_EXECUTE();" in ctf_command:
+            failures.append("CTF map reload must not execute synchronously inside its command callback")
+
+    ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
+    gameplay_rules_patch = (ROOT / "scripts" / "apply-featureful-gameplay-rules.py").read_text(encoding="utf-8")
+    if "CVAR_GET_FLOAT(\"mp_ctf\") != 0.0f" not in gameplay_rules_patch:
+        failures.append("CTF activation must override a saved Co-op transition snapshot")
+    if "g_bGunmodTransitionRulesPending = false;" not in gameplay_rules_patch:
+        failures.append("CTF transition override must clear the pending snapshot before StartFrame")
+    restore_hook = "Gunmod_RestoreTransitionRules();"
+    if restore_hook not in gameplay_rules_patch:
+        failures.append("Featureful transition restore hook is missing")
+    if "restore_call =" not in ctf_rules_patch:
+        failures.append("CTF selector must define a transition restore call matcher")
+    if "source.count(restore_call) != 1" not in ctf_rules_patch:
+        failures.append("CTF selector must require exactly one transition restore call")
+    if 'source.index("#endif", source.index(restore_call))' not in ctf_rules_patch:
+        failures.append("CTF selector must be inserted after transition restoration")
+    for token in (
+        'gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f',
+        "GunmodCTF_InstallGameRules()",
+        "GunmodCTF_RestoreTeamList()",
+    ):
+        if token not in ctf_rules_patch:
+            failures.append(f"CTF GameRules selection or mode isolation is missing: {token}")
+
+    ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    for token in (
+        'LINK_ENTITY_TO_CLASS(info_player_team1, CGunmodCTFSpawnPoint)',
+        'LINK_ENTITY_TO_CLASS(info_player_team2, CGunmodCTFSpawnPoint)',
+        'LINK_ENTITY_TO_CLASS(ctf_bluespawn, CGunmodCTFSpawnPoint)',
+        'LINK_ENTITY_TO_CLASS(ctf_redspawn, CGunmodCTFSpawnPoint)',
+        'strncpyEnsureTermination(m_teamName, "Black Mesa")',
+        'strncpyEnsureTermination(m_teamName, "Opposing Force")',
+        "bool GunmodCTF_GetSpawnOrigin(CBasePlayer* player, edict_t* spot, Vector& origin)",
+        "UTIL_TraceHull(candidate, candidate, dont_ignore_monsters",
+        "UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters",
+        "floor.vecPlaneNormal[2] <= 0.55f",
+        "nearestPlayer > bestScore",
+    ):
+        if token not in ctf_entities:
+            failures.append(f"AG66/OP4 CTF spawn compatibility or safe placement is missing: {token}")
+    ctf_mode_spawn = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    if "GunmodCTF_GetSpawnOrigin(player, spot, spawnOrigin);" not in ctf_mode_spawn:
+        failures.append("CTF GameRules does not apply the collision-safe spawn position")
+    ctf_powerups = (GUNMOD / "ctf_powerups.cpp").read_text(encoding="utf-8")
+    if "constexpr bool kCTFPowerupsEnabled = false;" not in ctf_powerups:
+        failures.append("OP4 CTF powerups must remain disabled until their map entities are validated")
+    if "if (!kCTFPowerupsEnabled)" not in ctf_powerups:
+        failures.append("Disabled OP4 CTF powerups must be inert during entity Spawn")
+    powerup_reset_start = ctf_powerups.find("void GunmodCTFPowerups_Reset()")
+    powerup_reset_end = ctf_powerups.find("\n}", powerup_reset_start)
+    powerup_reset_body = ctf_powerups[powerup_reset_start:powerup_reset_end] if powerup_reset_start >= 0 and powerup_reset_end >= 0 else ""
+    if "state.player" in powerup_reset_body or "CBaseEntity::Instance" in powerup_reset_body:
+        failures.append("CTF powerup reset must not dereference previous-map players")
+    if "g_playerPowerups[i] = {};" not in powerup_reset_body:
+        failures.append("CTF powerup reset must clear each cached player state")
+    reset_start = ctf_entities.find("static void ResetAll()")
+    reset_end = ctf_entities.find("\n    }", reset_start)
+    reset_body = ctf_entities[reset_start:reset_end] if reset_start >= 0 and reset_end >= 0 else ""
+    if "memset(g_flags, 0, sizeof(g_flags));" not in reset_body:
+        failures.append("CTF ResetAll must clear stale map flag references")
+    if "ReturnHome()" in reset_body:
+        failures.append("CTF ResetAll must not call old-map flag entities during GameRules installation")
+    ctf_entities_source = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    if ("bool GetBotObjectiveInternal(" not in ctf_entities_source or
+        "bool GunmodCTF_GetBotObjective(" not in ctf_entities_source):
+        failures.append("CTF Bot objective API must be exported outside the entity implementation namespace")
+    ctf_bot_api = (GUNMOD / "ctf_entities.h").read_text(encoding="utf-8")
+    for token in ("GunmodCTF_GetBotObjective", "GUNMOD_CTF_BOT_RETURN_FLAG",
+                  "GUNMOD_CTF_BOT_HUNT_CARRIER", "GUNMOD_CTF_BOT_ESCORT_CARRIER"):
+        if token not in ctf_bot_api:
+            failures.append(f"CTF Bot objective interface is missing: {token}")
+    bot_ai_ctf = (GUNMOD / "bot_ai.cpp").read_text(encoding="utf-8")
+    for token in ("GunmodCTF_GetBotObjective(botPlayer", "GUNMOD_CTF_BOT_RETURN_FLAG",
+                  "GUNMOD_CTF_BOT_ESCORT_CARRIER", "GunmodCTF_IsActive()"):
+        if token not in bot_ai_ctf:
+            failures.append(f"CTF Bot objective behavior is missing: {token}")
+    for token in ("ctfPriorityRole == GUNMOD_CTF_BOT_HUNT_CARRIER",
+                  "state.enemy = ctfPriorityEnemy;",
+                  "ctfRole == GUNMOD_CTF_BOT_HUNT_CARRIER",
+                  "Vector ctfRouteGoal;",
+                  "state.ctfRouteUntil > now",
+                  "state.ctfRouteYaw = moveYaw",
+                  "state.ctfRouteUntil = 0.0f"):
+        if token not in bot_ai_ctf:
+            failures.append(f"CTF Bot carrier combat or stable detour routing is missing: {token}")
+
+    if "kFlagAlarmSound" in ctf_entities:
+        failures.append("Obsolete generic CTF alarm sound reference remains")
+    for token in ('"ctf/bm_flagtaken.wav"', '"ctf/soldier_flagtaken.wav"',
+                  "PRECACHE_SOUND(kBlackMesaFlagTakenSound);",
+                  "PRECACHE_SOUND(kOpposingForceFlagTakenSound);",
+                  "PlayFlagAlarm(edict(), team);", "ATTN_NONE"):
+
+        if token not in ctf_entities:
+            failures.append(f"CTF enemy flag pickup alarm is missing: {token}")
+
+    for token in (
+        "duplicate flag for team",
+        "g_playerFlags[index] = {};",
+        "GunmodCTF_AddCapture(baseTeam);",
+        "GunmodCTF_ResetMatchScores();",
+        "carried.entity->Team() == baseTeam",
+        "g_flags[ownFlagTeam].entity->IsHome()",
+    ):
+        if token not in ctf_entities:
+            failures.append(f"CTF flag state safety/capture rule is missing: {token}")
+
+    ctf_powerups = (GUNMOD / "ctf_powerups.cpp").read_text(encoding="utf-8")
+    for token in ("item_ctflongjump", "item_ctfportablehev", "item_ctfregeneration",
+                  "item_ctfaccelerator", "item_ctfbackpack", "info_ctfspawn_powerup",
+                  "GunmodCTFPowerups_ScaleDamage", "GunmodCTFPowerups_DropPlayer",
+                  "CTFPowerupType::PortableHEV", "CTFPowerupType::Regeneration",
+                  "CTFPowerupType::Accelerator", "CTFPowerupType::Backpack",
+                  "models/w_jumppack.mdl", "models/w_porthev.mdl",
+                  "models/w_health.mdl", "models/w_accelerator.mdl",
+                  "models/w_backpack.mdl", "mp_ctf_powerup_respawn",
+                  "kIgnoreSpawnTeamFlag"):
+        if token not in ctf_powerups:
+            failures.append(f"CTF powerup implementation is incomplete: {token}")
+    for token in ("ApplyBackpackClipSizes(player, *state)", "RestoreBackpackClipSizes(*state)",
+                  "GiveBackpackAmmo(player)"):
+        if token not in ctf_powerups:
+            failures.append(f"CTF backpack behavior is missing: {token}")
+    ctf_entities_powerup = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    for token in ("poweruprespawntime", "GunmodCTFPowerups_SetMapRespawnTime(m_powerupRespawnTime)"):
+        if token not in ctf_entities_powerup:
+            failures.append(f"CTF map powerup respawn setting is missing: {token}")
+    gunmod_rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
+    ctf_command_start = gunmod_rules.find("static void GM_CTF()")
+    ctf_command_end = gunmod_rules.find("\nenum\n{", ctf_command_start)
+    if ctf_command_start < 0 or ctf_command_end < 0:
+        failures.append("CTF command handler could not be isolated for audit")
+    else:
+        ctf_command = gunmod_rules[ctf_command_start:ctf_command_end]
+        if "SERVER_EXECUTE()" in ctf_command:
+            failures.append("CTF command must defer changelevel instead of synchronously executing it")
+        if "SERVER_COMMAND(command)" not in ctf_command:
+            failures.append("CTF command must queue the current-map reload")
+    ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    if 'mp_ctf_friendlyfire = {"mp_ctf_friendlyfire", "0", FCVAR_SERVER}' not in ctf_mode:
+        failures.append("CTF friendly-fire CVar must default to disabled")
+    if "CVAR_REGISTER(&mp_ctf_friendlyfire);" not in ctf_mode:
+        failures.append("CTF friendly-fire CVar must be registered")
+    if "FPlayerCanTakeDamage(CBasePlayer* player, CBaseEntity* attacker) override" not in ctf_mode:
+        failures.append("CTF teammate damage override is missing")
+    if "PlayerRelationship(player, attacker) == GR_TEAMMATE" not in ctf_mode:
+        failures.append("CTF teammate damage must use team relationship")
+
+    if "GunmodCTFPowerups_Reset();\n    g_bCTFActiveRules = false;" not in ctf_mode:
+        failures.append("CTF powerup state must be cleared when restoring non-CTF GameRules")
+    for token in ("GunmodCTFPowerups_RegisterCVars();", "GunmodCTFPowerups_RunFrame();",
+                  "GunmodCTFPowerups_DropPlayer(player, false);", "GunmodCTFPowerups_Reset();"):
+        if token not in ctf_mode:
+            failures.append(f"CTF powerup GameRules integration is missing: {token}")
+    powerup_patch = (ROOT / "scripts" / "apply-featureful-ctf-powerups.py").read_text(encoding="utf-8")
+    for token in ("GunmodCTFPowerups_ScaleDamage(pevAttacker, damageInfo.damage)",
+                  "GunmodCTFPowerups_ScaleDamage(pevAttacker, flDamage)",
+                  "GunmodCTFPowerups_DropPlayer(this, true)", "case 205:"):
+        if token not in powerup_patch:
+            failures.append(f"Featureful CTF powerup hook is missing: {token}")
+
+    for token in ("kBlackMesaModels", "kOpposingForceModels",
+                  '"cl_suit"', '"beret"', '"ctf_barney"', '"shephard"', "CTFPlayerModelExists",
+                  "SetCTFPlayerModel(player, true)", "SetCTFPlayerModel(player, false)"):
+        if token not in ctf_mode:
+            failures.append(f"CTF faction character model randomization is missing: {token}")
+
+    for token in ("g_bCTFActiveRules = true;", "g_bCTFActiveRules = false;",
+                  "bool GunmodCTF_ShouldIgnoreTeammateCollision(",
+                  "firstIsCTFTeam && secondIsCTFTeam && !stricmp(firstTeam, secondTeam)"):
+        if token not in ctf_mode:
+            failures.append(f"CTF teammate collision policy is incomplete: {token}")
+    bot_collision = (GUNMOD / "bot_collision.cpp").read_text(encoding="utf-8")
+    if "GunmodCTF_ShouldIgnoreTeammateCollision(touched, other)" not in bot_collision:
+        failures.append("CTF teammate model collision is not filtered by the native collision adapter")
+
+    if "GunmodCTF_DropPlayerFlag(player);" not in ctf_mode:
+        failures.append("CTF team changes must drop the carried flag before changing sides")
+    if "if (!requestedTeam)" not in ctf_mode:
+        failures.append("CTF team changes must reject unknown team names")
+    if "if (!teamName || !teamName[0])" not in ctf_mode:
+        failures.append("CTF team changes must preserve Featureful's spectator transition path")
+    if "class CGunmodCTFGameRules : public CHalfLifeMultiplay" not in ctf_mode:
+        failures.append("CTF must use its isolated CHalfLifeMultiplay rules base")
+    if 'CVAR_SET_STRING("teamlist"' in ctf_mode:
+        failures.append("CTF must not mutate Featureful's global teamlist")
+    if ("g_iPreviousTeamplay = g_teamplay;" not in ctf_mode or
+        "g_teamplay = 1;" not in ctf_mode or
+        "g_teamplay = g_iPreviousTeamplay;" not in ctf_mode):
+        failures.append("CTF must scope and restore the legacy teamplay logging flag")
+    for token in ("GetTeamID(CBaseEntity* entity)", "GetTeamIndex(const char* teamName)",
+                  "GetIndexedTeamName(int teamIndex)", "PlayerRelationship(CBaseEntity* player, CBaseEntity* target)",
+                  "MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames"):
+        if token not in ctf_mode:
+            failures.append(f"CTF isolated team interface is incomplete: {token}")
+    if "ChangePlayerTeam(player, kCTFTeams[team], false, false);" not in ctf_mode:
+        failures.append("CTF automatic team assignment must use the network-synchronized team-change path")
+    if "void BaseThink()" not in ctf_entities or "flag.entity->IsHome() ? 0 : 1" not in ctf_entities:
+        failures.append("OP4 CTF base model must reflect its flag's home/carried/dropped state")
     if "GameDLL_ExtensionImpulse101" in rules:
         failures.append("obsolete direct impulse-101 callback remains; use Featureful's native weapon registry")
     if "void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)" not in rules:
@@ -296,7 +532,7 @@ def main() -> int:
         if token not in identity_source:
             failures.append(f"Runtime mod identity implementation is missing: {token}")
     for token in (
-        'include = \'#include "gunmod_mod_identity.h"\\n\'',
+        'identity_include = \'#include "gunmod_mod_identity.h"\\n\'',
         "Gunmod_ApplyModDefaults();",
         "ReadServerFeatures();",
     ):
@@ -338,6 +574,55 @@ def main() -> int:
             failures.append(f"CMake per-mod identity selection is missing: {token}")
     if "apply-featureful-mod-identity.py" not in build_script:
         failures.append("Android build must inject the runtime mod identity defaults")
+    ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    ctf_hook = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
+    for token in (
+        "class CGunmodCTFGameRules : public CHalfLifeMultiplay",
+        "bool IsMultiplayer() override { return true; }",
+        "bool IsTeamplay() override { return true; }",
+        "mp_ctf_scorelimit",
+        "class CGunmodCTFMatch",
+        "GetCaptures(1)",
+        "GetCaptures(2)",
+        "m_teamCaptures[3]",
+        "m_ctfMatch.TryBeginIntermission()",
+        "GunmodCTF_RestoreTeamList()",
+        "GunmodCTF_OnMapChanged()",
+        "void GunmodCTF_RegisterCVars()",
+    ):
+        if token not in ctf_mode:
+            failures.append(f"Independent CTF GameRules implementation is missing: {token}")
+    for token in (
+        "LINK_ENTITY_TO_CLASS(item_gunmod_ctf_flag, CGunmodCTFFlag)",
+        "LINK_ENTITY_TO_CLASS(item_ctfflag, CGunmodCTFFlag)",
+        "LINK_ENTITY_TO_CLASS(info_ctfspawn, CGunmodCTFSpawnPoint)",
+        "LINK_ENTITY_TO_CLASS(item_ctfbase, CGunmodCTFBaseModel)",
+        "LINK_ENTITY_TO_CLASS(info_ctfdetect, CGunmodCTFDetect)",
+        "goal_no",
+        "team_no",
+        "flagreturntime",
+        "map_score_max",
+        "GunmodCTF_OnMapChanged()",
+        "TryCapture(player, team)",
+        "m_state == CTF_FLAG_DROPPED",
+        "GunmodCTF_FindTeamSpawn",
+    ):
+        if token not in ctf_entities:
+            failures.append(f"OP4-compatible CTF entity/state implementation is missing: {token}")
+    for token in (
+        'gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf")',
+        "GunmodCTF_InstallGameRules()",
+        "GunmodCTF_RestoreTeamList()",
+    ):
+        if token not in ctf_hook:
+            failures.append(f"Featureful CTF GameRules selector hook is missing: {token}")
+    if "apply-featureful-ctf-rules.py" not in build_script:
+        failures.append("Android build must inject the independent CTF GameRules selector")
+    if "ctf_mode.cpp" not in lists["server"] or "ctf_mode.cpp" in lists["client"]:
+        failures.append("CTF GameRules must be compiled into the server only")
+    if "ctf_entities.cpp" not in lists["server"] or "ctf_entities.cpp" in lists["client"]:
+        failures.append("CTF entities must be compiled into the server only")
 
     # Per-mod shims must be real CMake targets so Android Gradle packages
     # them into the installed APK, not just into the separate CI artifact.

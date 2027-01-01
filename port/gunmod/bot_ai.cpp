@@ -13,6 +13,8 @@
 #include "bot_chat_lines.h"
 #include "bot_chat_interaction.h"
 #include "gunmod_rules.h"
+#include "ctf_mode.h"
+#include "ctf_entities.h"
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
@@ -182,6 +184,15 @@ struct BotState {
     float lastProgressCheck;
     Vector lastOrigin;
     int stuckCount;
+    // Short-lived CTF detour memory prevents the local obstacle solver from
+    // choosing a different side of the same obstacle every Bot think.
+    Vector ctfRouteGoal;
+    float ctfRouteYaw;
+    float ctfRouteUntil;
+    // Reusable short-lived route memory for player-follow navigation.
+    Vector followRouteGoal;
+    float followRouteYaw;
+    float followRouteUntil;
     unsigned int serial;
     int entitySerialNumber;
     bool wasGrounded;
@@ -1313,6 +1324,16 @@ edict_t* FindEnemy(edict_t* bot, bool superMode) {
     CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
     if (!botPlayer)
         return nullptr;
+
+    if (GunmodCTF_IsActive()) {
+        Vector objective = g_vecZero;
+        edict_t* flagCarrier = nullptr;
+        int role = 0;
+        if (GunmodCTF_GetBotObjective(botPlayer, objective, &flagCarrier, &role) &&
+            role == GUNMOD_CTF_BOT_HUNT_CARRIER && flagCarrier &&
+            IsValidPlayer(flagCarrier) && HasLineOfSight(bot, flagCarrier))
+            return flagCarrier;
+    }
 
     edict_t* best = nullptr;
     float bestDistance = superMode ? 1.0e30f : BOT_MAX_SIGHT * BOT_MAX_SIGHT;
@@ -2502,6 +2523,10 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
             if (found) {
                 blocked = false;
                 safeFloor = true;
+                state.followRouteGoal = leader->v.origin +
+                    (leader->v.mins + leader->v.maxs) * 0.5f;
+                state.followRouteYaw = state.yaw;
+                state.followRouteUntil = now + 1.15f;
             }
         }
 
@@ -2677,6 +2702,22 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
         bool safeFloor = false;
         TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor);
         if (blocked || !safeFloor) {
+            bool cachedFollowRoute = false;
+            if (state.followRouteUntil > now &&
+                DistanceSquared(state.followRouteGoal, followPoint) < 192.0f * 192.0f) {
+                bool cachedBlocked = false;
+                bool cachedFloor = false;
+                TraceForwardAndFloor(bot, state.followRouteYaw, cachedBlocked, cachedFloor);
+                if (!cachedBlocked && cachedFloor) {
+                    state.yaw = state.followRouteYaw;
+                    blocked = false;
+                    safeFloor = true;
+                    cachedFollowRoute = true;
+                } else {
+                    state.followRouteUntil = 0.0f;
+                }
+            }
+            if (!cachedFollowRoute) {
             static const float offsets[] = {
                 20.0f, -20.0f, 40.0f, -40.0f, 65.0f, -65.0f,
                 95.0f, -95.0f, 130.0f, -130.0f, 165.0f, -165.0f, 180.0f
@@ -2699,8 +2740,60 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
                 const float recoveryBias = state.stuckCount >= 2
                     ? offsets[i] * state.strafeSign * 0.85f : 0.0f;
                 const float turnPenalty = state.stuckCount >= 2 ? 0.28f : 0.62f;
+                const Vector firstDirection(std::cos(radians),
+                    std::sin(radians), 0.0f);
+                const Vector projected = bot->v.origin + firstDirection * 72.0f;
+                Vector secondRoute = followPoint - projected;
+                secondRoute.z = 0.0f;
+                float lookAheadBonus = 0.0f;
+                const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
+                Vector secondEnd = projected;
+                if (secondRoute.Length() > 48.0f) {
+                    const float secondYaw = std::atan2(secondRoute.y, secondRoute.x);
+                    const Vector secondDirection(std::cos(secondYaw),
+                        std::sin(secondYaw), 0.0f);
+                    secondEnd = projected + secondDirection * 72.0f;
+                    TraceResult secondHull;
+                    UTIL_TraceHull(projected, secondEnd, ignore_monsters,
+                        1, bot, &secondHull);
+                    TraceResult secondFloor;
+                    UTIL_TraceLine(secondEnd + Vector(0, 0, 64),
+                        secondEnd - Vector(0, 0, safeDrop + 96.0f),
+                        dont_ignore_monsters, bot, &secondFloor);
+                    const float floorDelta = projected.z - secondFloor.vecEndPos.z;
+                    if (!secondHull.fStartSolid && secondHull.flFraction >= 0.82f &&
+                        !secondFloor.fStartSolid && secondFloor.flFraction < 0.98f &&
+                        secondFloor.vecPlaneNormal[2] > 0.55f &&
+                        floorDelta >= -80.0f && floorDelta <= safeDrop)
+                        lookAheadBonus = 180.0f;
+                }
+                float thirdLegBonus = 0.0f;
+                if (lookAheadBonus > 0.0f) {
+                    Vector thirdRoute = followPoint - secondEnd;
+                    thirdRoute.z = 0.0f;
+                    if (thirdRoute.Length() > 48.0f) {
+                        const float thirdYaw = std::atan2(thirdRoute.y, thirdRoute.x);
+                        const Vector thirdDirection(std::cos(thirdYaw),
+                            std::sin(thirdYaw), 0.0f);
+                        const Vector thirdEnd = secondEnd + thirdDirection * 72.0f;
+                        TraceResult thirdHull;
+                        UTIL_TraceHull(secondEnd, thirdEnd, ignore_monsters,
+                            1, bot, &thirdHull);
+                        TraceResult thirdFloor;
+                        UTIL_TraceLine(thirdEnd + Vector(0, 0, 64),
+                            thirdEnd - Vector(0, 0, safeDrop + 96.0f),
+                            dont_ignore_monsters, bot, &thirdFloor);
+                        const float floorDelta = secondEnd.z - thirdFloor.vecEndPos.z;
+                        if (!thirdHull.fStartSolid && thirdHull.flFraction >= 0.82f &&
+                            !thirdFloor.fStartSolid && thirdFloor.flFraction < 0.98f &&
+                            thirdFloor.vecPlaneNormal[2] > 0.55f &&
+                            floorDelta >= -80.0f && floorDelta <= safeDrop)
+                            thirdLegBonus = 120.0f;
+                    }
+                }
                 const float score = progress -
-                    std::fabs(offsets[i]) * turnPenalty + recoveryBias;
+                    std::fabs(offsets[i]) * turnPenalty + recoveryBias +
+                    lookAheadBonus + thirdLegBonus;
                 if (!found || score > bestScore) {
                     found = true;
                     bestScore = score;
@@ -2710,6 +2803,7 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
             if (found) {
                 blocked = false;
                 safeFloor = true;
+            }
             }
         }
 
@@ -5284,6 +5378,26 @@ void ThinkBot(BotState& state, float now) {
     float forwardMove = 0.0f;
     float sideMove = 0.0f;
     unsigned short buttons = 0;
+    // In CTF, an enemy carrying our flag is a strategic combat target.
+    // Promote that carrier before UpdateCombat so the normal weapon/aim/fire
+    // controller attacks the actual objective carrier rather than an unrelated
+    // nearby opponent. Other modes never enter this branch.
+    if (GunmodCTF_IsActive()) {
+        Vector ctfObjective = g_vecZero;
+        edict_t* ctfPriorityEnemy = nullptr;
+        int ctfPriorityRole = 0;
+        if (GunmodCTF_GetBotObjective(player, ctfObjective,
+                &ctfPriorityEnemy, &ctfPriorityRole) &&
+            ctfPriorityRole == GUNMOD_CTF_BOT_HUNT_CARRIER &&
+            ctfPriorityEnemy && !ctfPriorityEnemy->free &&
+            ctfPriorityEnemy->pvPrivateData &&
+            ctfPriorityEnemy->v.deadflag == DEAD_NO &&
+            ctfPriorityEnemy->v.health > 0.0f) {
+            state.enemy = ctfPriorityEnemy;
+            state.nextEnemyScan = now;
+        }
+    }
+
     const bool pickupIsNearby = state.pickupTarget && !state.pickupTarget->free &&
         DistanceSquared(bot->v.origin, state.pickupTarget->v.origin) < 420.0f * 420.0f;
     const bool enemyIsDistant = !state.enemy || state.enemy->free ||
@@ -5434,10 +5548,28 @@ void ThinkBot(BotState& state, float now) {
             TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor,
                 &stairRise, &floorDelta);
 
-            // Use the same local detour strategy as ordinary Co-op following.
-            // This lets a chat-issued follow order route around corners instead
-            // of stopping at the first wall or stair-side obstruction.
+            // Use a validated, short-lived detour before searching again.
+            // Keeping the selected side for a short interval prevents bots
+            // from oscillating between two equally attractive sides of a wall.
             if (blocked || !safeFloor) {
+                bool cachedFollowRoute = false;
+                if (state.followRouteUntil > now &&
+                    DistanceSquared(state.followRouteGoal, followTarget->v.origin) <
+                        192.0f * 192.0f) {
+                    bool cachedBlocked = false;
+                    bool cachedFloor = false;
+                    TraceForwardAndFloor(bot, state.followRouteYaw,
+                        cachedBlocked, cachedFloor);
+                    if (!cachedBlocked && cachedFloor) {
+                        state.yaw = state.followRouteYaw;
+                        blocked = false;
+                        safeFloor = true;
+                        cachedFollowRoute = true;
+                    } else {
+                        state.followRouteUntil = 0.0f;
+                    }
+                }
+                if (!cachedFollowRoute) {
                 static const float offsets[] = {
                     20.0f, -20.0f, 40.0f, -40.0f, 65.0f, -65.0f,
                     95.0f, -95.0f, 130.0f, -130.0f, 165.0f, -165.0f, 180.0f
@@ -5454,7 +5586,69 @@ void ThinkBot(BotState& state, float now) {
                     const float radians = candidateYaw * 0.01745329252f;
                     const float progress = std::cos(radians) * route.x +
                         std::sin(radians) * route.y;
-                    const float score = progress - std::fabs(offsets[oi]) * 0.62f;
+
+                    // Evaluate a second movement segment from the candidate
+                    // position. A route is preferred only when it remains
+                    // traversable after the immediate obstacle, reducing
+                    // oscillation and dead-end detours during follow orders.
+                    const Vector firstDirection(std::cos(radians),
+                        std::sin(radians), 0.0f);
+                    const Vector projected = bot->v.origin + firstDirection * 72.0f;
+                    Vector secondRoute = followTarget->v.origin - projected;
+                    secondRoute.z = 0.0f;
+                    const float secondLength = secondRoute.Length();
+                    const float safeDrop = MaxSafeFallDrop(bot, bot->v.velocity.z);
+                    Vector secondEnd = projected;
+                    float lookAheadBonus = 0.0f;
+                    if (secondLength > 48.0f) {
+                        const float secondYaw = std::atan2(secondRoute.y, secondRoute.x);
+                        const Vector secondDirection(std::cos(secondYaw),
+                            std::sin(secondYaw), 0.0f);
+                        secondEnd = projected + secondDirection * 72.0f;
+                        TraceResult secondHull;
+                        UTIL_TraceHull(projected, secondEnd, ignore_monsters,
+                            1, bot, &secondHull);
+                        TraceResult secondFloor;
+                        UTIL_TraceLine(secondEnd + Vector(0, 0, 64),
+                            secondEnd - Vector(0, 0, safeDrop + 96.0f),
+                            dont_ignore_monsters, bot, &secondFloor);
+                        const float secondFloorDelta =
+                            projected.z - secondFloor.vecEndPos.z;
+                        if (!secondHull.fStartSolid && secondHull.flFraction >= 0.82f &&
+                            !secondFloor.fStartSolid && secondFloor.flFraction < 0.98f &&
+                            secondFloor.vecPlaneNormal[2] > 0.55f &&
+                            secondFloorDelta >= -80.0f && secondFloorDelta <= safeDrop)
+                            lookAheadBonus = 180.0f;
+                    }
+
+                    float thirdLegBonus = 0.0f;
+                    if (lookAheadBonus > 0.0f && secondLength > 120.0f) {
+                        Vector thirdRoute = followTarget->v.origin - secondEnd;
+                        thirdRoute.z = 0.0f;
+                        if (thirdRoute.Length() > 48.0f) {
+                            const float thirdYaw = std::atan2(thirdRoute.y, thirdRoute.x);
+                            const Vector thirdDirection(std::cos(thirdYaw),
+                                std::sin(thirdYaw), 0.0f);
+                            const Vector thirdEnd = secondEnd + thirdDirection * 72.0f;
+                            TraceResult thirdHull;
+                            UTIL_TraceHull(secondEnd, thirdEnd, ignore_monsters,
+                                1, bot, &thirdHull);
+                            TraceResult thirdFloor;
+                            UTIL_TraceLine(thirdEnd + Vector(0, 0, 64),
+                                thirdEnd - Vector(0, 0, safeDrop + 96.0f),
+                                dont_ignore_monsters, bot, &thirdFloor);
+                            const float thirdFloorDelta =
+                                secondEnd.z - thirdFloor.vecEndPos.z;
+                            if (!thirdHull.fStartSolid && thirdHull.flFraction >= 0.82f &&
+                                !thirdFloor.fStartSolid && thirdFloor.flFraction < 0.98f &&
+                                thirdFloor.vecPlaneNormal[2] > 0.55f &&
+                                thirdFloorDelta >= -80.0f && thirdFloorDelta <= safeDrop)
+                                thirdLegBonus = 120.0f;
+                        }
+                    }
+
+                    const float score = progress - std::fabs(offsets[oi]) * 0.62f +
+                        lookAheadBonus + thirdLegBonus;
                     if (!found || score > bestScore) {
                         found = true;
                         bestScore = score;
@@ -5464,8 +5658,12 @@ void ThinkBot(BotState& state, float now) {
                 if (found) {
                     blocked = false;
                     safeFloor = true;
+                    state.followRouteGoal = followTarget->v.origin;
+                    state.followRouteYaw = state.yaw;
+                    state.followRouteUntil = now + 1.15f;
                     TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor,
                         &stairRise, &floorDelta);
+                }
                 }
             }
 
@@ -5543,6 +5741,162 @@ void ThinkBot(BotState& state, float now) {
     if ((state.chatCommandMode & 32) && (bot->v.flags & FL_ONGROUND)) {
         buttons |= IN_JUMP;
         state.chatCommandMode &= ~32; // one jump pulse, not a multi-second held jump
+    }
+
+    // CTF has its own objective policy; ordinary DM/Co-op decision trees
+    // remain untouched. Explicit chat movement orders keep precedence.
+    if (movementOrder == 0 && GunmodCTF_IsActive() &&
+        !pursuingTransition && !pursuingPickup && !pursuingElevator &&
+        !pursuingNearbyLadder && !hazardAction) {
+        Vector objective = g_vecZero;
+        edict_t* priorityEnemy = nullptr;
+        int ctfRole = 0;
+        if (GunmodCTF_GetBotObjective(player, objective, &priorityEnemy, &ctfRole)) {
+            const bool carrying = ctfRole == GUNMOD_CTF_BOT_RETURN_FLAG;
+            const bool escorting = ctfRole == GUNMOD_CTF_BOT_ESCORT_CARRIER;
+            const bool objectiveCombat = state.enemy && !state.enemy->free &&
+                state.enemy->pvPrivateData && state.enemy->v.deadflag == DEAD_NO &&
+                state.enemy->v.health > 0.0f;
+            if (carrying || ctfRole == GUNMOD_CTF_BOT_HUNT_CARRIER ||
+                !objectiveCombat) {
+                Vector route = objective - bot->v.origin;
+                route.z = 0.0f;
+                const float distance = route.Length();
+                const float stopDistance = escorting ? 210.0f : 48.0f;
+                if (distance > stopDistance) {
+                    const float desiredYaw = std::atan2(route.y, route.x) * 57.29577951f;
+                    float moveYaw = desiredYaw;
+                    bool blocked = false;
+                    bool safeFloor = false;
+                    TraceForwardAndFloor(bot, desiredYaw, blocked, safeFloor);
+                    if (blocked || !safeFloor) {
+                        bool cachedDetour = false;
+                        if (state.ctfRouteUntil > now &&
+                            DistanceSquared(state.ctfRouteGoal, objective) < 160.0f * 160.0f) {
+                            bool detourBlocked = false;
+                            bool detourFloor = false;
+                            TraceForwardAndFloor(bot, state.ctfRouteYaw,
+                                detourBlocked, detourFloor);
+                            if (!detourBlocked && detourFloor) {
+                                moveYaw = state.ctfRouteYaw;
+                                cachedDetour = true;
+                            } else {
+                                state.ctfRouteUntil = 0.0f;
+                            }
+                        }
+
+                        if (!cachedDetour) {
+                            static const float offsets[] = {22.0f, -22.0f, 45.0f, -45.0f,
+                                70.0f, -70.0f, 100.0f, -100.0f, 135.0f, -135.0f, 180.0f};
+                            float bestScore = -1.0e30f;
+                            bool found = false;
+                            for (unsigned int oi = 0; oi < sizeof(offsets) / sizeof(offsets[0]); ++oi) {
+                                const float candidateYaw = NormalizeAngle(desiredYaw + offsets[oi]);
+                                bool candidateBlocked = false;
+                                bool candidateFloor = false;
+                                TraceForwardAndFloor(bot, candidateYaw, candidateBlocked, candidateFloor);
+                                if (candidateBlocked || !candidateFloor)
+                                    continue;
+                                const float radians = candidateYaw * 0.01745329252f;
+                                const float progress = std::cos(radians) * route.x +
+                                    std::sin(radians) * route.y;
+
+                                // Two-stage look-ahead: after the first safe
+                                // detour segment, test whether the bot can keep
+                                // moving toward the objective. This avoids
+                                // selecting a locally clear direction that
+                                // immediately feeds into the far side of the
+                                // same wall or a dead-end corner.
+                                const Vector firstDirection(std::cos(radians),
+                                    std::sin(radians), 0.0f);
+                                const Vector projected = bot->v.origin + firstDirection * 72.0f;
+                                Vector secondRoute = objective - projected;
+                                secondRoute.z = 0.0f;
+                                const float secondLength = secondRoute.Length();
+                                float lookAheadBonus = 0.0f;
+                                if (secondLength > 48.0f) {
+                                    const float secondYaw = std::atan2(secondRoute.y,
+                                        secondRoute.x);
+                                    const Vector secondDirection(std::cos(secondYaw),
+                                        std::sin(secondYaw), 0.0f);
+                                    const Vector secondEnd = projected + secondDirection * 72.0f;
+                                    TraceResult secondHull;
+                                    UTIL_TraceHull(projected, secondEnd, ignore_monsters,
+                                        1, bot, &secondHull);
+                                    const float safeDrop = MaxSafeFallDrop(bot,
+                                        bot->v.velocity.z);
+                                    TraceResult secondFloor;
+                                    UTIL_TraceLine(secondEnd + Vector(0, 0, 64),
+                                        secondEnd - Vector(0, 0, safeDrop + 96.0f),
+                                        dont_ignore_monsters, bot, &secondFloor);
+                                    const float secondFloorDelta =
+                                        projected.z - secondFloor.vecEndPos.z;
+                                    const bool secondLegSafe =
+                                        !secondHull.fStartSolid && secondHull.flFraction >= 0.82f &&
+                                        !secondFloor.fStartSolid && secondFloor.flFraction < 0.98f &&
+                                        secondFloor.vecPlaneNormal[2] > 0.55f &&
+                                        secondFloorDelta >= -80.0f &&
+                                        secondFloorDelta <= safeDrop;
+                                    if (secondLegSafe)
+                                        lookAheadBonus = 180.0f;
+                                }
+
+                                const float score = progress - std::fabs(offsets[oi]) * 0.55f +
+                                    lookAheadBonus;
+                                if (!found || score > bestScore) {
+                                    found = true;
+                                    bestScore = score;
+                                    moveYaw = candidateYaw;
+                                }
+                            }
+                            if (found && moveYaw != desiredYaw) {
+                                state.ctfRouteGoal = objective;
+                                state.ctfRouteYaw = moveYaw;
+                                state.ctfRouteUntil = now + 1.1f;
+                            } else {
+                                state.ctfRouteUntil = 0.0f;
+                            }
+                            if (!found) {
+                                forwardMove = 0.0f;
+                                sideMove = 0.0f;
+                            }
+                        }
+                    } else {
+                        // The direct corridor is clear again; discard any
+                        // stale detour and resume the shortest objective route.
+                        state.ctfRouteUntil = 0.0f;
+                    }
+                    if (!blocked || safeFloor || moveYaw != desiredYaw) {
+                        bool finalBlocked = false;
+                        bool finalFloor = false;
+                        TraceForwardAndFloor(bot, moveYaw, finalBlocked, finalFloor);
+                        if (!finalBlocked && finalFloor) {
+                            const float speed = distance > 600.0f
+                                ? BOT_MOVE_SPEED * 0.92f : BOT_MOVE_SPEED * 0.76f;
+                            if (objectiveCombat && carrying) {
+                                const float relative = NormalizeAngle(moveYaw - viewAngles.y) *
+                                    0.01745329252f;
+                                forwardMove = std::cos(relative) * speed;
+                                sideMove = -std::sin(relative) * speed;
+                            } else {
+                                viewAngles.x = 0.0f;
+                                viewAngles.y = moveYaw;
+                                viewAngles.z = 0.0f;
+                                state.yaw = moveYaw;
+                                forwardMove = speed;
+                                sideMove = 0.0f;
+                            }
+                            if (blocked && (bot->v.flags & FL_ONGROUND) &&
+                                CanJumpCrouchObstacle(bot, moveYaw))
+                                buttons |= IN_JUMP | IN_DUCK;
+                        }
+                    }
+                } else if (escorting && !objectiveCombat) {
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                }
+            }
+        }
     }
 
     // Keep Co-op bots from collapsing into the same position while following
@@ -5635,6 +5989,8 @@ void ThinkBot(BotState& state, float now) {
         if ((std::fabs(forwardMove) > 80.0f || std::fabs(sideMove) > 80.0f) &&
             moved < 18.0f * 18.0f) {
             ++state.stuckCount;
+            if (GunmodCTF_IsActive() && state.stuckCount >= 1)
+                state.ctfRouteUntil = 0.0f;
             state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(105.0f, 175.0f));
             state.nextWander = now + 0.5f;
         } else if (state.stuckCount > 0) {

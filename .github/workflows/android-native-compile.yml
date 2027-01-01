@@ -1,3 +1,4 @@
+# CTF powerup pickup and backpack behavior verification: 2027-01-01
 name: Gunmod Android ARM64 native libraries
 
 on:
@@ -39,6 +40,8 @@ on:
       - "scripts/apply-featureful-weapon-registry.py"
       - "scripts/apply-featureful-weapon-placeholders.py"
       - "scripts/apply-featureful-gameplay-rules.py"
+      - "scripts/apply-featureful-ctf-rules.py"
+      - "scripts/apply-featureful-mod-identity.py"
       - "scripts/build-android-baseline.sh"
       - "scripts/verify-upstreams.sh"
       - "scripts/audit-gunmod-hud.py"
