@@ -1,24 +1,45 @@
 #!/usr/bin/env python3
-"""Enable Featureful's ally target-identification HUD for team-based modes."""
+"""Enable teammate name/health/armor identification in Co-op and team modes."""
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-OLD = "if (pEntity && (isSingleplayer || g_pGameRules->IsCoOp()))"
-NEW = "if (pEntity && (isSingleplayer || g_pGameRules->IsCoOp() || g_pGameRules->IsTeamplay()))"
+OLD_GATE = "if (pEntity && (isSingleplayer || g_pGameRules->IsCoOp()))"
+NEW_GATE = "if (pEntity && (isSingleplayer || g_pGameRules->IsCoOp() || g_pGameRules->IsTeamplay()))"
+
+OLD_DECLARATIONS = """\t\tCBaseMonster* pMonster = pEntity->MyMonsterPointer();
+\t\tbool validInfoTarget = false;"""
+NEW_DECLARATIONS = """\t\tCBaseMonster* pMonster = pEntity->MyMonsterPointer();
+\t\tconst bool isPlayer = pEntity->IsPlayer();
+\t\tconst bool isFriendPlayer = isPlayer &&
+\t\t\tg_pGameRules->PlayerRelationship(this, pEntity) == GR_TEAMMATE;
+\t\tbool validInfoTarget = false;"""
+
+OLD_VALID = """\t\t\tvalidInfoTarget = allowMonsterInfoValue > 0 && pMonster && pMonster->IsFullyAlive();"""
+NEW_VALID = """\t\t\tvalidInfoTarget = isFriendPlayer ||
+\t\t\t\t(allowMonsterInfoValue > 0 && pMonster && pMonster->IsFullyAlive());"""
+
+OLD_DUPLICATE = """\t\t\tconst bool isPlayer = pEntity->IsPlayer();
+\t\t\tconst bool isFriendPlayer = isPlayer && g_pGameRules->PlayerRelationship(this, pEntity) == GR_TEAMMATE;
+\t\t\tconst bool isFriendMonster"""
+NEW_DUPLICATE = """\t\t\tconst bool isFriendMonster"""
+
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    if new in source:
+        return source
+    if source.count(old) != 1:
+        raise SystemExit(f"Could not uniquely locate {label} (found {source.count(old)})")
+    return source.replace(old, new, 1)
 
 
 def transform(source: str) -> str:
-    if NEW in source:
-        return source
-    count = source.count(OLD)
-    if count != 1:
-        raise SystemExit(
-            "Could not uniquely locate Featureful's monster/ally target HUD mode gate "
-            f"(expected 1, found {count})"
-        )
-    return source.replace(OLD, NEW, 1)
+    source = replace_once(source, OLD_GATE, NEW_GATE, "teamplay target HUD gate")
+    source = replace_once(source, OLD_DECLARATIONS, NEW_DECLARATIONS, "teammate player detection")
+    source = replace_once(source, OLD_VALID, NEW_VALID, "teammate target eligibility")
+    source = replace_once(source, OLD_DUPLICATE, NEW_DUPLICATE, "duplicate teammate declarations")
+    return source
 
 
 def main() -> int:
@@ -29,12 +50,12 @@ def main() -> int:
     original = args.player_cpp.read_text(encoding="utf-8-sig")
     updated = transform(original)
     if args.check:
-        if NEW not in updated:
-            raise SystemExit("CTF ally target-identification HUD patch is missing")
-        print("OK: teamplay modes use Featureful ally target-identification HUD")
+        if NEW_GATE not in updated or NEW_VALID not in updated:
+            raise SystemExit("Teammate target HUD patch is incomplete")
+        print("OK: teamplay teammates expose name, health and armor through MonsterInfo")
     else:
         args.player_cpp.write_text(updated, encoding="utf-8")
-        print("Enabled ally target-identification HUD for teamplay modes")
+        print("Enabled teammate name/health/armor target HUD in team modes")
     return 0
 
 

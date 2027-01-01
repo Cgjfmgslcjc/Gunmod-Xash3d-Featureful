@@ -39,12 +39,14 @@ def patch_monsters(source: str) -> str:
 }"""
     new = """bool CBaseMonster::ShouldFadeOnDeath()
 {
-	// 0: never fade NPC corpses; 1: fade only in multiplayer; 2+: fade in all modes.
+	// 0: never fade; 1: fade only when the server has multiple client slots;
+	// 2+: explicitly allow fading in single-player as well.
 	if (npc_corpse_fade.value <= 0.0f)
 		return false;
 
-	if (npc_corpse_fade.value < 2.0f &&
-		!(gpGlobals->deathmatch || (gpGlobals->coop && gpGlobals->maxClients > 1)))
+	const bool multiplayerSession = gpGlobals && gpGlobals->maxClients > 1 &&
+		(gpGlobals->deathmatch || gpGlobals->coop);
+	if (npc_corpse_fade.value < 2.0f && !multiplayerSession)
 		return false;
 
 	return true;

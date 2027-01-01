@@ -2214,11 +2214,11 @@ void ScanBotForwardFan(edict_t* bot, float forwardYaw,
         samples[i].distance = (trace.fStartSolid || trace.flFraction <= 0.0f)
             ? 0.0f : BOT_FORWARD_FAN_RANGE * trace.flFraction;
 
-        // Add vertical coverage to every horizontal bearing. The modest
-        // +/-20 degree pitch catches overhead geometry and descending/
-        // ascending surfaces without turning the sensor into a near-floor
-        // ray that immediately terminates at the Bot's own ground.
-        const float pitchRadians = 20.0f * 0.01745329252f;
+        // Add shallow vertical coverage to every horizontal bearing.
+        // The upward ray measures headroom; the downward ray looks ahead for
+        // the next supporting surface rather than immediately hitting the
+        // Bot's own floor.
+        const float pitchRadians = 12.0f * 0.01745329252f;
         const Vector upwardDirection(
             direction.x * std::cos(pitchRadians),
             direction.y * std::cos(pitchRadians),
@@ -2296,7 +2296,7 @@ bool SelectForwardNavigationGoal(edict_t* bot, float forwardYaw,
 
     // 15-degree spacing keeps the number of floor and hull traces bounded.
     for (int sampleIndex = 0; sampleIndex < BOT_FORWARD_FAN_SAMPLES;
-         sampleIndex += 3) {
+         sampleIndex += 2) {
         const BotForwardFanSample& sample = samples[sampleIndex];
         const float offset = -90.0f + static_cast<float>(sampleIndex) * 5.0f;
 
@@ -2373,13 +2373,23 @@ bool SelectForwardNavigationGoal(edict_t* bot, float forwardYaw,
             // Prefer openings wide enough for the player hull. Narrow
             // cracks remain candidates only when the later hull sweep proves
             // that the route is actually traversable.
+            // Use the vertical rays instead of treating them as debug-only
+            // data. Reject genuinely low headroom, prefer corridors with
+            // clearance above the player hull, and avoid committing to a
+            // waypoint whose downward probe found no nearby supporting floor.
+            if (sample.upwardDistance < 96.0f)
+                continue;
+            const float ceilingPenalty = sample.upwardDistance < 320.0f
+                ? (320.0f - sample.upwardDistance) * 0.20f : 0.0f;
+            const float missingFloorPenalty =
+                sample.downwardDistance > 320.0f ? 48.0f : 0.0f;
             const float widthScore = ClampFloat(
                 (sample.openingWidth - 32.0f) * 0.30f, -24.0f, 36.0f);
             const float score = distance * 0.30f +
                 forwardBias * 92.0f -
                 std::fabs(offset) * 0.42f +
                 sample.doorwayHint * 0.18f +
-                widthScore +
+                widthScore - ceilingPenalty - missingFloorPenalty +
                 g_engfuncs.pfnRandomFloat(0.0f, 5.0f);
             if (!found || score > bestScore) {
                 found = true;

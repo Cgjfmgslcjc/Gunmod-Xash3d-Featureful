@@ -115,10 +115,12 @@ def patch_cpp(path: Path) -> None:
     second[sizeof(second) - 1] = 0;
 
     const int cellWidth = getWide();
-    while (first[0] && ConsoleStringLen(first) + ConsoleStringLen(second) > cellWidth)
-        first[strlen(first) - 1] = 0;
+    // The second string is the team/player-count suffix. Trim it first so
+    // a narrow column never erases the actual team label.
     while (second[0] && ConsoleStringLen(first) + ConsoleStringLen(second) > cellWidth)
         second[strlen(second) - 1] = 0;
+    while (first[0] && ConsoleStringLen(first) + ConsoleStringLen(second) > cellWidth)
+        first[strlen(first) - 1] = 0;
 
     int firstWidth = 0, firstHeight = 0;
     int secondWidth = 0, secondHeight = 0;
@@ -131,7 +133,7 @@ def patch_cpp(path: Path) -> None:
 
     int x0, y0, x1, y1;
     getAbsExtents(x0, y0, x1, y1);
-    DrawSetTextColor((float)drawFg[0], (float)drawFg[1], (float)drawFg[2]);
+    DrawSetTextColor((float)drawFg[0] / 255.0f, (float)drawFg[1] / 255.0f, (float)drawFg[2] / 255.0f);
 
     if (first[0])
         DrawConsoleString(x0 + x, y0 + y, first);
