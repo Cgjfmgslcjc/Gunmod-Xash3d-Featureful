@@ -207,10 +207,13 @@ def main() -> int:
         failures.append("CTF activation must override a saved Co-op transition snapshot")
     if "g_bGunmodTransitionRulesPending = false;" not in gameplay_rules_patch:
         failures.append("CTF transition override must clear the pending snapshot before StartFrame")
-    restore_call = "Gunmod_RestoreTransitionRules();"
-    ctf_selection = "return GunmodCTF_InstallGameRules();"
-    if ctf_rules_patch.find(restore_call) < 0 or ctf_rules_patch.find(ctf_selection) < ctf_rules_patch.find(restore_call):
-        failures.append("CTF GameRules selection must run after transition-rule restoration")
+    restore_hook = "Gunmod_RestoreTransitionRules();"
+    if restore_hook not in gameplay_rules_patch:
+        failures.append("Featureful transition restore hook is missing")
+    if "restore_hook = '''#ifdef GUNMOD_EXTENSION_BUILD" not in ctf_rules_patch:
+        failures.append("CTF selector must locate the existing transition restore hook")
+    if "source.replace(restore_hook, restore_hook + '\\\\n' + hook, 1)" not in ctf_rules_patch:
+        failures.append("CTF selector must be inserted after the transition restore hook")
     for token in (
         'gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f',
         "GunmodCTF_InstallGameRules()",
