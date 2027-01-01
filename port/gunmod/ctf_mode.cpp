@@ -530,6 +530,47 @@ bool GunmodCTF_IsActive()
     return g_bCTFActiveRules;
 }
 
+bool GunmodCTF_ClientCommand(CBasePlayer* player, const char* command)
+{
+    if (!g_bCTFActiveRules || !player || !command ||
+        stricmp(command, "ctf_team") != 0)
+        return false;
+
+    if (CMD_ARGC() != 2)
+    {
+        UTIL_SayText("Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n", player);
+        return true;
+    }
+
+    const char* argument = CMD_ARGV(1);
+    if (!argument || (strcmp(argument, "0") != 0 && strcmp(argument, "1") != 0))
+    {
+        UTIL_SayText("Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n", player);
+        return true;
+    }
+
+    const char* targetTeam = argument[0] == '0' ? kCTFTeams[0] : kCTFTeams[1];
+    if (!g_pGameRules)
+    {
+        UTIL_SayText("CTF team change is unavailable right now.\n", player);
+        return true;
+    }
+
+    if (stricmp(player->m_szTeamName, targetTeam) == 0)
+    {
+        UTIL_SayText("You are already on that CTF team.\n", player);
+        return true;
+    }
+
+    // Route through the CTF GameRules implementation so flag drops,
+    // powerup cleanup, player model, TeamInfo and ScoreInfo stay consistent.
+    g_pGameRules->ChangePlayerTeam(player, targetTeam, false, false);
+    char message[96];
+    std::snprintf(message, sizeof(message), "You joined %s.\n", targetTeam);
+    UTIL_SayText(message, player);
+    return true;
+}
+
  
 // Player PMove uses a separate physent filter. The moving player index in
 // pmove_t is zero-based; physent.info stores the engine entity index.
