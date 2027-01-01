@@ -2400,7 +2400,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
             if (goalDistance < 76.0f ||
                 now >= state.navigationGoalUntil ||
                 now - state.navigationGoalLastProgress > 1.65f ||
-                goalBlocked) {
+                (goalBlocked || !goalFloorSafe)) {
                 state.navigationGoalValid = false;
             } else {
                 const float yawError = NormalizeAngle(goalYaw - state.yaw);
