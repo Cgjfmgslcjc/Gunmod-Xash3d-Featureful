@@ -335,6 +335,10 @@ public:
             return;
         SetDefaultPlayerTeam(player);
         CHalfLifeMultiplay::InitHUD(player);
+        // Reinitialize the stock GoldSrc target-identification status bar
+        // after CTF HUD setup so teammate names are resent to the client.
+        player->InitStatusBar();
+        player->m_flNextSBarUpdateTime = 0.0f;
         MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames, nullptr, player->edict());
             WRITE_BYTE(2);
             WRITE_STRING(kCTFTeams[0]);
