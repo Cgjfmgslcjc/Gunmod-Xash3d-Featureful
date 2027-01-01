@@ -31,25 +31,43 @@ def patch_game_h(source: str) -> str:
 def patch_monsters(source: str) -> str:
     old = """bool CBaseMonster::ShouldFadeOnDeath()
 {
-\t// if flagged to fade out or I have an owner (I came from a monster spawner)
-\tif( ( pev->spawnflags & SF_MONSTER_FADECORPSE ) || !FNullEnt( pev->owner ) )
-\t\treturn true;
+	// if flagged to fade out or I have an owner (I came from a monster spawner)
+	if( ( pev->spawnflags & SF_MONSTER_FADECORPSE ) || !FNullEnt( pev->owner ) )
+		return true;
 
-\treturn false;
+	return false;
 }"""
     new = """bool CBaseMonster::ShouldFadeOnDeath()
 {
-\t// 0: never fade NPC corpses; 1: fade only in multiplayer; 2+: fade in all modes.
-\tif (npc_corpse_fade.value <= 0.0f)
-\t\treturn false;
+	// 0: never fade NPC corpses; 1: fade only in multiplayer; 2+: fade in all modes.
+	if (npc_corpse_fade.value <= 0.0f)
+		return false;
 
-\tif (npc_corpse_fade.value < 2.0f &&
-\t\t!(gpGlobals->deathmatch || (gpGlobals->coop && gpGlobals->maxClients > 1)))
-\t\treturn false;
+	if (npc_corpse_fade.value < 2.0f &&
+		!(gpGlobals->deathmatch || (gpGlobals->coop && gpGlobals->maxClients > 1)))
+		return false;
 
-\treturn true;
+	return true;
 }"""
-    return once(source, old, new, "CBaseMonster::ShouldFadeOnDeath")
+    source = once(source, old, new, "CBaseMonster::ShouldFadeOnDeath")
+    return once(source,
+        "if (g_modFeatures.DoorsFadeCorpsesWhenBlocked())",
+        "if (g_modFeatures.DoorsFadeCorpsesWhenBlocked() && ShouldFadeOnDeath())",
+        "single-player corpse protection in HandleDoorBlockage")
+
+def patch_combat(source: str) -> str:
+    old = """void CBaseMonster::FadeMonster()
+{
+	StopAnimation();"""
+    new = """void CBaseMonster::FadeMonster()
+{
+	// ShouldFadeOnDeath is the authoritative policy. In single-player the
+	// corpse must remain visible instead of entering SUB_FadeOut/SUB_Remove.
+	if (!ShouldFadeOnDeath())
+		return;
+
+	StopAnimation();"""
+    return once(source, old, new, "CBaseMonster::FadeMonster")
 
 def patch_multiplay(source: str) -> str:
     state = """static bool g_bGunmodTransitionRulesPending = false;
@@ -152,10 +170,11 @@ def main() -> int:
     parser.add_argument("multiplay_cpp", type=Path)
     parser.add_argument("gamerules_cpp", type=Path)
     parser.add_argument("client_cpp", type=Path)
+    parser.add_argument("combat_cpp", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    paths = [args.game_cpp, args.game_h, args.monsters_cpp, args.multiplay_cpp, args.gamerules_cpp, args.client_cpp]
-    transforms = [patch_game_cpp, patch_game_h, patch_monsters, patch_multiplay, patch_gamerules, patch_client]
+    paths = [args.game_cpp, args.game_h, args.monsters_cpp, args.multiplay_cpp, args.gamerules_cpp, args.client_cpp, args.combat_cpp]
+    transforms = [patch_game_cpp, patch_game_h, patch_monsters, patch_multiplay, patch_gamerules, patch_client, patch_combat]
     originals = [p.read_text(encoding="utf-8-sig") for p in paths]
     updated = [fn(text) for fn, text in zip(transforms, originals)]
     if args.check:
