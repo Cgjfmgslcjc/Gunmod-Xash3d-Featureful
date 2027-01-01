@@ -116,6 +116,64 @@ extern int gmsgTeamInfo;
 extern int gmsgTeamNames;
 extern int gmsgScoreInfo;
 
+// AG66-inspired CTF match controller: keep the mode lifecycle in one
+// object owned by its GameRules instance. Entity and powerup systems expose
+// narrow operations; they do not own match lifecycle or victory decisions.
+class CGunmodCTFMatch
+{
+public:
+    void OnMapFrame()
+    {
+        GunmodCTF_OnMapChanged();
+        GunmodCTF_RunFrame();
+        GunmodCTFPowerups_RunFrame();
+    }
+
+    void OnPlayerSpawn(CBasePlayer* player)
+    {
+        GunmodCTF_DropPlayerFlag(player);
+    }
+
+    void OnPlayerKilled(CBasePlayer* player)
+    {
+        GunmodCTF_DropPlayerFlag(player);
+    }
+
+    void OnClientDisconnected(CBasePlayer* player)
+    {
+        if (!player)
+            return;
+        GunmodCTFPowerups_DropPlayer(player, false);
+        GunmodCTF_DropPlayerFlag(player);
+    }
+
+    void InitializePlayerHud(CBasePlayer* player)
+    {
+        m_ctfMatch.InitializePlayerHud(player);
+    }
+
+    bool HasReachedScoreLimit() const
+    {
+        const int mapScoreLimit = GunmodCTF_GetMapScoreLimit();
+        const int scoreLimit = mapScoreLimit > 0
+            ? mapScoreLimit : static_cast<int>(mp_ctf_scorelimit.value);
+        return scoreLimit > 0 &&
+            (GunmodCTF_GetCaptures(1) >= scoreLimit ||
+             GunmodCTF_GetCaptures(2) >= scoreLimit);
+    }
+
+    bool TryBeginIntermission()
+    {
+        if (m_bEndTriggered || !HasReachedScoreLimit())
+            return false;
+        m_bEndTriggered = true;
+        return true;
+    }
+
+private:
+    bool m_bEndTriggered = false;
+};
+
 class CGunmodCTFGameRules : public CHalfLifeMultiplay
 {
 public:
@@ -324,44 +382,33 @@ public:
 
     void PlayerSpawn(CBasePlayer* player) override
     {
-        GunmodCTF_DropPlayerFlag(player);
+        m_ctfMatch.OnPlayerSpawn(player);
         CHalfLifeMultiplay::PlayerSpawn(player);
     }
 
     void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
     {
-        GunmodCTF_DropPlayerFlag(victim);
+        m_ctfMatch.OnPlayerKilled(victim);
         CHalfLifeMultiplay::PlayerKilled(victim, killer, inflictor);
     }
 
     void ClientDisconnected(edict_t* client) override
     {
         CBasePlayer* player = static_cast<CBasePlayer*>(CBaseEntity::Instance(client));
-        if (player) {
-            GunmodCTFPowerups_DropPlayer(player, false);
-            GunmodCTF_DropPlayerFlag(player);
-        }
+        m_ctfMatch.OnClientDisconnected(player);
         CHalfLifeMultiplay::ClientDisconnected(client);
     }
 
     void Think() override
     {
-        GunmodCTF_OnMapChanged();
         CHalfLifeMultiplay::Think();
-        GunmodCTF_RunFrame();
-        GunmodCTFPowerups_RunFrame();
-        const int mapScoreLimit = GunmodCTF_GetMapScoreLimit();
-        const int scoreLimit = mapScoreLimit > 0 ? mapScoreLimit : static_cast<int>(mp_ctf_scorelimit.value);
-        if (!m_bCTFEndTriggered && scoreLimit > 0 &&
-            (GunmodCTF_GetCaptures(1) >= scoreLimit || GunmodCTF_GetCaptures(2) >= scoreLimit))
-        {
-            m_bCTFEndTriggered = true;
+        m_ctfMatch.OnMapFrame();
+        if (m_ctfMatch.TryBeginIntermission())
             GoToIntermission();
-        }
     }
 
 private:
-    bool m_bCTFEndTriggered = false;
+    CGunmodCTFMatch m_ctfMatch;
 };
 
 void GunmodCTF_RegisterCVars()
