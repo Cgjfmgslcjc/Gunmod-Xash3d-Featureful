@@ -82,6 +82,14 @@ extern void GunmodCrowbarSecondaryAttack(CBasePlayer* player, CBasePlayerWeapon*
 namespace GunmodBot {
 bool IsCoopModeActive();
 namespace {
+// Runtime mode is shared by the internal navigation and lifecycle helpers.
+enum class BotRuntimeMode {
+    Multiplayer,
+    Coop,
+    SinglePlayer
+};
+BotRuntimeMode GetBotRuntimeMode();
+
 const int MAX_GUNMOD_BOTS = 32;
 const float BOT_THINK_INTERVAL = 0.05f;
 const float BOT_MOVE_SPEED = 260.0f;
@@ -5484,16 +5492,6 @@ bool UpdateNearbyLadderTraversal(BotState& state, float now,
     state.ladderDecisionUntil = now + 7.0f;
     return true;
 }
-
-// Bot runtime modes are deliberately explicit. Deathmatch retains its own
-// hostile-player combat policy. Co-op and single-player share only ally tactics
-// (enemy selection, leader following and navigation); mode-specific lifecycle,
-// transitions and respawn handling remain behind explicit mode checks.
-enum class BotRuntimeMode {
-    Multiplayer,
-    Coop,
-    SinglePlayer
-};
 
 bool IsCoopModeActiveImpl() {
     // IsCoOp() alone reads the coop cvar. Deathmatch must win if both flags
