@@ -145,7 +145,6 @@ public:
         {
             GunmodCTFPowerups_DropPlayer(player, false);
             GunmodCTF_DropPlayerFlag(player);
-            player->m_iTeamNum = 0;
             player->m_szTeamName[0] = '\0';
             g_engfuncs.pfnSetClientKeyValue(player->entindex(),
                 g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", "");
@@ -164,13 +163,15 @@ public:
         // A player changing sides must not carry the previous team's flag.
         GunmodCTFPowerups_DropPlayer(player, false);
         GunmodCTF_DropPlayerFlag(player);
-        if (kill)
-            player->TakeDamage(CWorld::World->pev, CWorld::World->pev, 900.0f, DMG_NEVERGIB);
-        player->m_iTeamNum = requestedTeam;
+        if (kill && GetTeamIndex(player->m_szTeamName) != requestedTeam - 1)
+        {
+            DamageInfo damageInfo{900.0f, DMG_GENERIC};
+            damageInfo.SetGibPolicy(gib ? GIB_ALWAYS : GIB_NEVER);
+            entvars_t* world = VARS(INDEXENT(0));
+            player->TakeDamage(world, world, damageInfo);
+        }
         strncpyEnsureTermination(player->m_szTeamName, teamName);
         SetCTFPlayerModel(player, true);
-        g_engfuncs.pfnSetClientKeyValue(player->entindex(),
-            g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", STRING(player->pev->model));
         g_engfuncs.pfnSetClientKeyValue(player->entindex(),
             g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", teamName);
         MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
@@ -270,7 +271,9 @@ public:
             return GR_NOTTEAMMATE;
         const CBasePlayer* first = static_cast<CBasePlayer*>(player);
         const CBasePlayer* second = static_cast<CBasePlayer*>(target);
-        return first->m_iTeamNum != 0 && first->m_iTeamNum == second->m_iTeamNum
+        const int firstTeam = GetTeamIndex(first->m_szTeamName);
+        const int secondTeam = GetTeamIndex(second->m_szTeamName);
+        return firstTeam >= 0 && firstTeam == secondTeam
             ? GR_TEAMMATE : GR_NOTTEAMMATE;
     }
 
