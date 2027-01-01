@@ -291,3 +291,8 @@ Gunmod 当前读取 `flagreturntime`、`poweruprespawntime`、`map_score_max`。
 ### CTF 激活与地图切换状态恢复顺序
 
 CTF 规则选择必须发生在 Featureful 的地图切换状态恢复之后。旧地图可能保存 Co-op 状态；若先创建 CTF GameRules、再恢复旧状态，就会让 CTF 规则对象与 `gpGlobals->coop` 不一致。现在显式启用 `mp_ctf` 时，过渡恢复逻辑优先保留 CTF 的 `deathmatch=1`、`coop=0`，清除待恢复标志，然后才选择 CTF GameRules。该修复避免首帧再次把 Co-op 状态写回。它仍需在设备上验证完整地图切换过程。
+
+
+### 旧地图旗帜引用清理
+
+`InstallGameRules()` 发生在新地图实体 Spawn 之前。CTF 重置现在只清空旧地图旗帜引用、携旗者引用和比分，不再对缓存的旧旗帜实体调用 `ReturnHome()` 或广播。新地图的旗帜由各自的 `Spawn()` 重新登记，避免在地图初始化阶段解引用旧 edict。
