@@ -5754,22 +5754,22 @@ void BotResumeCommand() {
 void BotStopCommand() {
     if (g_engfuncs.pfnCmd_Argc() < 2) {
         Print(g_aiPaused
-            ? "[Gunmod Bot] bot_stop is 1 (AI stopped). Usage: bot_stop <0|1>\\n"
-            : "[Gunmod Bot] bot_stop is 0 (AI running). Usage: bot_stop <0|1>\\n");
+            ? "[Gunmod Bot] bot_stop is 1 (AI stopped). Usage: bot_stop <0|1>\n"
+            : "[Gunmod Bot] bot_stop is 0 (AI running). Usage: bot_stop <0|1>\n");
         return;
     }
 
     const char* value = g_engfuncs.pfnCmd_Argv(1);
     if (!value || (std::strcmp(value, "0") != 0 &&
                    std::strcmp(value, "1") != 0)) {
-        Print("[Gunmod Bot] Usage: bot_stop <0|1> (1=stop, 0=resume).\\n");
+        Print("[Gunmod Bot] Usage: bot_stop <0|1> (1=stop, 0=resume).\n");
         return;
     }
 
     g_aiPaused = std::strcmp(value, "1") == 0;
     Print(g_aiPaused
-        ? "[Gunmod Bot] bot_stop 1: all Bot AI stopped.\\n"
-        : "[Gunmod Bot] bot_stop 0: all Bot AI resumed.\\n");
+        ? "[Gunmod Bot] bot_stop 1: all Bot AI stopped.\n"
+        : "[Gunmod Bot] bot_stop 0: all Bot AI resumed.\n");
 }
 
 void BotSuperCommand() {
