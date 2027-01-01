@@ -70,7 +70,7 @@ public:
     {
         for (int i = 0; i < 6; ++i)
         {
-            CBaseEntity* face = m_hFaces[i].GetEntity();
+            CBaseEntity* face = m_hFaces[i].Entity();
             if (face)
                 UTIL_Remove(face);
             m_hFaces[i] = nullptr;
