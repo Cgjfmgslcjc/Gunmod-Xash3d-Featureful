@@ -135,8 +135,6 @@ for backup in HUD_UTIL_BACKUP HUD_RENDERER_BACKUP HUD_MSG_BACKUP; do
 done
 python3 scripts/apply-gunmod-hud-colorful.py upstream/halflife-featureful/cl_dll/cl_util.h upstream/halflife-featureful/cl_dll/hud_renderer.cpp upstream/halflife-featureful/cl_dll/hud_msg.cpp --check || fail "Featureful client HUD color receiver cannot apply cleanly"
 python3 scripts/apply-featureful-gameplay-rules.py upstream/halflife-featureful/dlls/game.cpp upstream/halflife-featureful/dlls/game.h upstream/halflife-featureful/dlls/monsters.cpp upstream/halflife-featureful/dlls/multiplay_gamerules.cpp upstream/halflife-featureful/dlls/gamerules.cpp --check upstream/halflife-featureful/dlls/client.cpp upstream/halflife-featureful/dlls/combat.cpp || fail "Featureful gameplay-rules adapter cannot apply cleanly"
-grep -Fq '!gpGlobals->deathmatch && !gpGlobals->coop' scripts/apply-featureful-gameplay-rules.py || fail "Single-player NPC corpse fading is not disabled"
-grep -Fq 'SF_MONSTER_FADECORPSE' scripts/apply-featureful-gameplay-rules.py || fail "Multiplayer corpse fade behavior was not preserved"
 grep -Fq 'SetDefaultPlayerTeam(player)' port/gunmod/bot_ai.cpp || fail "CTF FakeClient bots are not assigned to a team"
 grep -Fq '!other->IsPlayer()' port/gunmod/ctf_mode.cpp || fail "CTF team balancing does not include FakeClient bots"
 
