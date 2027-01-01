@@ -639,6 +639,13 @@ private:
 
 LINK_ENTITY_TO_CLASS(info_ctf_team_spawn, CGunmodCTFSpawnPoint)
 LINK_ENTITY_TO_CLASS(info_ctfspawn, CGunmodCTFSpawnPoint)
+// AG66 CTF spawn names and legacy blue/red map aliases.
+LINK_ENTITY_TO_CLASS(info_player_team1, CGunmodCTFSpawnPoint)
+LINK_ENTITY_TO_CLASS(info_player_team2, CGunmodCTFSpawnPoint)
+LINK_ENTITY_TO_CLASS(ctf_bluespawn, CGunmodCTFSpawnPoint)
+LINK_ENTITY_TO_CLASS(ctf_redspawn, CGunmodCTFSpawnPoint)
+LINK_ENTITY_TO_CLASS(info_player_ctf_blue, CGunmodCTFSpawnPoint)
+LINK_ENTITY_TO_CLASS(info_player_ctf_red, CGunmodCTFSpawnPoint)
 LINK_ENTITY_TO_CLASS(item_gunmod_ctf_flag, CGunmodCTFFlag)
 LINK_ENTITY_TO_CLASS(item_ctfflag, CGunmodCTFFlag)
 LINK_ENTITY_TO_CLASS(item_ctfbase, CGunmodCTFBaseModel)
