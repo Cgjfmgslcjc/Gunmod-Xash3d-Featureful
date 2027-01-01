@@ -58,15 +58,28 @@ def patch_monsters(source: str) -> str:
 def patch_combat(source: str) -> str:
     old = """void CBaseMonster::FadeMonster()
 {
-	StopAnimation();"""
+	StopAnimation();
+	pev->velocity = g_vecZero;
+	pev->movetype = MOVETYPE_NONE;
+	pev->avelocity = g_vecZero;
+	pev->animtime = gpGlobals->time;
+	pev->effects |= EF_NOINTERP;
+	SUB_StartFadeOut();
+}"""
     new = """void CBaseMonster::FadeMonster()
 {
-	// ShouldFadeOnDeath is the authoritative policy. In single-player the
-	// corpse must remain visible instead of entering SUB_FadeOut/SUB_Remove.
-	if (!ShouldFadeOnDeath())
-		return;
+	// Freeze the dead monster in place in every mode. Only the final fade/removal
+	// is conditional; returning early here would leave a corpse moving/animating.
+	StopAnimation();
+	pev->velocity = g_vecZero;
+	pev->movetype = MOVETYPE_NONE;
+	pev->avelocity = g_vecZero;
+	pev->animtime = gpGlobals->time;
+	pev->effects |= EF_NOINTERP;
 
-	StopAnimation();"""
+	if (ShouldFadeOnDeath())
+		SUB_StartFadeOut();
+}"""
     return once(source, old, new, "CBaseMonster::FadeMonster")
 
 def patch_multiplay(source: str) -> str:
