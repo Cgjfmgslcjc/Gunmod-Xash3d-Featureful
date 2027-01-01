@@ -227,6 +227,22 @@ def main() -> int:
             failures.append(f"CTF GameRules selection or mode isolation is missing: {token}")
 
     ctf_entities = (GUNMOD / "ctf_entities.cpp").read_text(encoding="utf-8")
+    for token in (
+        'LINK_ENTITY_TO_CLASS(info_player_team1, CGunmodCTFSpawnPoint)',
+        'LINK_ENTITY_TO_CLASS(info_player_team2, CGunmodCTFSpawnPoint)',
+        'LINK_ENTITY_TO_CLASS(ctf_bluespawn, CGunmodCTFSpawnPoint)',
+        'LINK_ENTITY_TO_CLASS(ctf_redspawn, CGunmodCTFSpawnPoint)',
+        'strncpyEnsureTermination(m_teamName, "Black Mesa")',
+        'strncpyEnsureTermination(m_teamName, "Opposing Force")',
+        "bool GunmodCTF_GetSpawnOrigin(CBasePlayer* player, edict_t* spot, Vector& origin)",
+        "UTIL_TraceHull(candidate, candidate, dont_ignore_monsters",
+        "nearestPlayer > bestScore",
+    ):
+        if token not in ctf_entities:
+            failures.append(f"AG66/OP4 CTF spawn compatibility or safe placement is missing: {token}")
+    ctf_mode_spawn = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    if "GunmodCTF_GetSpawnOrigin(player, spot, spawnOrigin);" not in ctf_mode_spawn:
+        failures.append("CTF GameRules does not apply the collision-safe spawn position")
     ctf_powerups = (GUNMOD / "ctf_powerups.cpp").read_text(encoding="utf-8")
     if "constexpr bool kCTFPowerupsEnabled = false;" not in ctf_powerups:
         failures.append("OP4 CTF powerups must remain disabled until their map entities are validated")
@@ -260,6 +276,11 @@ def main() -> int:
                   "GUNMOD_CTF_BOT_ESCORT_CARRIER", "GunmodCTF_IsActive()"):
         if token not in bot_ai_ctf:
             failures.append(f"CTF Bot objective behavior is missing: {token}")
+    for token in ("ctfPriorityRole == GUNMOD_CTF_BOT_HUNT_CARRIER",
+                  "state.enemy = ctfPriorityEnemy;",
+                  "ctfRole == GUNMOD_CTF_BOT_HUNT_CARRIER"):
+        if token not in bot_ai_ctf:
+            failures.append(f"CTF Bot carrier combat priority is missing: {token}")
 
     if "kFlagAlarmSound" in ctf_entities:
         failures.append("Obsolete generic CTF alarm sound reference remains")
