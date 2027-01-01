@@ -164,3 +164,19 @@ Gunmod SDK over Featureful.
 
 The read-only source parity audit and upstream-integrity checks are automated.
 Runtime parity still requires native builds and in-game testing.
+
+## Build Block weapon (initial implementation)
+
+The extension now registers `weapon_buildblock` in weapon slot 42. Primary
+attack places a 38-unit cube on a global 38-unit grid; secondary attack removes
+a traced Gunmod build block. The server owns placement, collision and removal.
+A per-map limit of 96 blocks prevents unrestricted edict growth. Each block
+uses one invisible `SOLID_BBOX` manager entity and six oriented visual-face
+entities.
+
+The face model path is intentionally a replaceable placeholder:
+`sprites/buildblock_error.spr`. It is not supplied yet and must be replaced
+with the black/purple checker sprite before expecting visible faces. The
+weapon currently borrows the Gauss view/player/world models. This is an initial
+implementation; overlap rejection, placement preview, and runtime validation
+are still pending.
