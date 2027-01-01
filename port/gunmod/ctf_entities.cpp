@@ -301,13 +301,14 @@ public:
 
     static void ResetAll()
     {
-        // Clear authoritative match state before ReturnHome broadcasts it.
+        // InstallGameRules runs before the new map's entities have spawned.
+        // Old-map flag pointers must never be dereferenced here: the engine
+        // may already be rebuilding the edict pool. Drop the registry and let
+        // each new-map flag register itself from Spawn().
         memset(g_playerFlags, 0, sizeof(g_playerFlags));
+        memset(g_flags, 0, sizeof(g_flags));
         g_teamCaptures[CTF_TEAM_BLACKMESA] = 0;
         g_teamCaptures[CTF_TEAM_OPFOR] = 0;
-        for (int team = CTF_TEAM_BLACKMESA; team <= CTF_TEAM_OPFOR; ++team)
-            if (IsValidFlagRef(g_flags[team]))
-                g_flags[team].entity->ReturnHome();
     }
 
     static bool TryCapture(CBasePlayer* player, int baseTeam)
