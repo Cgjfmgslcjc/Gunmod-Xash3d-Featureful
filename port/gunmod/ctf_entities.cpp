@@ -25,6 +25,7 @@ char g_szCTFCurrentMap[64] = {};
 constexpr const char* kFlagModel = "models/w_longjump.mdl";
 constexpr const char* kBlackMesaFlagTakenSound = "ctf/bm_flagtaken.wav";
 constexpr const char* kOpposingForceFlagTakenSound = "ctf/soldier_flagtaken.wav";
+constexpr const char* kCTFCaptureVictorySound = "buttons/bell1.wav";
 
 void PlayFlagAlarm(edict_t* flag, int pickerTeam)
 {
@@ -80,13 +81,30 @@ void ClearPlayerFlag(CBasePlayer* player)
 
 void NotifyAll(const char* text)
 {
-    if (!text || !text[0]) return;
-    for (int i = 1; i <= gpGlobals->maxClients; ++i)
-    {
-        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-        if (player && player->pev)
-            UTIL_SayText(text, player);
-    }
+    if (!text || !text[0])
+        return;
+
+    // Use the GoldSrc center-screen text message effect instead of chat.
+    MESSAGE_BEGIN(MSG_ALL, SVC_TEMPENTITY);
+        WRITE_BYTE(TE_TEXTMESSAGE);
+        WRITE_BYTE(4); // Dedicated CTF notification channel.
+        WRITE_SHORT(-8192); // Center horizontally.
+        WRITE_SHORT(static_cast<int>(0.38f * 8192.0f));
+        WRITE_BYTE(0);
+        WRITE_BYTE(255);
+        WRITE_BYTE(220);
+        WRITE_BYTE(96);
+        WRITE_BYTE(0);
+        WRITE_BYTE(255);
+        WRITE_BYTE(255);
+        WRITE_BYTE(255);
+        WRITE_BYTE(0);
+        WRITE_SHORT(5 * 256);
+        WRITE_SHORT(5 * 256);
+        WRITE_SHORT(3 * 256);
+        WRITE_SHORT(0);
+        WRITE_STRING(text);
+    MESSAGE_END();
 }
 
 class CGunmodCTFFlag : public CBaseEntity
@@ -154,6 +172,7 @@ public:
         PRECACHE_MODEL(model && model[0] ? model : kFlagModel);
         PRECACHE_SOUND(kBlackMesaFlagTakenSound);
         PRECACHE_SOUND(kOpposingForceFlagTakenSound);
+        PRECACHE_SOUND(kCTFCaptureVictorySound);
     }
 
     void KeyValue(KeyValueData* data) override
@@ -346,9 +365,13 @@ public:
             WRITE_SHORT(0);
             WRITE_SHORT(g_pGameRules ? g_pGameRules->GetTeamIndex(player->m_szTeamName) + 1 : 0);
         MESSAGE_END();
+        // Play only after the server has accepted the capture and updated
+        // the team's score.
+        EMIT_SOUND_DYN(player->edict(), CHAN_ITEM, kCTFCaptureVictorySound,
+            VOL_NORM, ATTN_NONE, 0, PITCH_NORM);
         char message[128];
-        std::snprintf(message, sizeof(message), "%s captured the flag for %s!\n",
-            STRING(player->pev->netname), baseTeam == CTF_TEAM_BLACKMESA ? "Black Mesa" : "Opposing Force");
+        std::snprintf(message, sizeof(message), "%s CAPTURED THE FLAG FOR %s!",
+            STRING(player->pev->netname), baseTeam == CTF_TEAM_BLACKMESA ? "BLACK MESA" : "OPPOSING FORCE");
         NotifyAll(message);
         GunmodCTF_BroadcastState();
         return true;
