@@ -188,10 +188,18 @@ def main() -> int:
         "g_bCTFPreviousModeSaved = true;",
         "g_bCTFPreviousModeSaved = false;",
         'SERVER_COMMAND(command);',
-        'SERVER_EXECUTE();',
     ):
         if token not in rules:
             failures.append(f"CTF console activation command is incomplete: {token}")
+
+    ctf_command_start = rules.find("static void GM_CTF()")
+    ctf_command_end = rules.find("\nenum\n{", ctf_command_start)
+    if ctf_command_start < 0 or ctf_command_end < 0:
+        failures.append("CTF command handler could not be isolated for audit")
+    else:
+        ctf_command = rules[ctf_command_start:ctf_command_end]
+        if "SERVER_EXECUTE();" in ctf_command:
+            failures.append("CTF map reload must not execute synchronously inside its command callback")
 
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
     for token in (
