@@ -8,6 +8,7 @@ void GunmodCTF_SendState(CBasePlayer* player);
 void GunmodCTF_RunFrame();
 void GunmodCTF_OnMapChanged();
 edict_t* GunmodCTF_FindTeamSpawn(CBasePlayer* player);
+bool GunmodCTF_GetSpawnOrigin(CBasePlayer* player, edict_t* spot, Vector& origin);
 int GunmodCTF_GetMapScoreLimit();
 
 enum GunmodCTFBotRole
