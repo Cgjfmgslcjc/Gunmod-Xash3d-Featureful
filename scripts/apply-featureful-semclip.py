@@ -11,7 +11,7 @@ OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t}"""
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
-\t\tif (pOther && gpGlobals->coop) {
+\t\t// CTF teammate noclip uses the server pairwise collision callback.\n\t\tif (pOther && GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict()))\n\t\t\treturn false;\n\t\tif (pOther && gpGlobals->coop) {
 \t\t\t// Use Featureful's existing pairwise collision callback. Ignore only
 \t\t\t// Co-op FakeClient Bot/human-player pairs; world and prop collisions
 \t\t\t// continue through the normal engine collision path.
@@ -46,11 +46,11 @@ def patch_cbase(source: str) -> str:
             raise SystemExit("Could not uniquely locate Featureful ShouldCollide implementation")
         source = source.replace(OLD, NEW, 1)
     anchor = '#include "extdll.h"'
-    if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source:
+    if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source or CTF_COLLISION_DECL not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate CBaseEntity header declaration anchor")
         if DECL not in source:
-            declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n#endif"
+            declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n" + CTF_COLLISION_DECL + "\n#endif"
             source = source.replace(anchor, anchor + declarations, 1)
         else:
             if COOP_DECL not in source:
