@@ -800,6 +800,19 @@ bool GunmodCTF_GetSpawnOrigin(CBasePlayer* player, edict_t* spot, Vector& origin
             placement.flFraction < 1.0f)
             continue;
 
+        // A clear hull is not enough near ledges. Require a walkable floor
+        // beneath the candidate so respawn spreading cannot place players
+        // beyond a platform edge or on a steep face.
+        const Vector floorStart = candidate + Vector(0, 0, 64.0f);
+        const Vector floorEnd = candidate - Vector(0, 0, 80.0f);
+        TraceResult floor;
+        UTIL_TraceLine(floorStart, floorEnd, dont_ignore_monsters,
+            player->edict(), &floor);
+        const float floorDelta = candidate.z - floor.vecEndPos.z;
+        if (floor.flFraction >= 0.98f || floor.vecPlaneNormal[2] <= 0.55f ||
+            floorDelta < -80.0f || floorDelta > 64.0f)
+            continue;
+
         float nearestPlayer = 1024.0f * 1024.0f;
         CBaseEntity* nearby = nullptr;
         while ((nearby = UTIL_FindEntityInSphere(nearby, candidate, 160.0f)) != nullptr)
