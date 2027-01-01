@@ -149,7 +149,7 @@ public:
 
     void InitializePlayerHud(CBasePlayer* player)
     {
-        m_ctfMatch.InitializePlayerHud(player);
+        GunmodCTF_SendState(player);
     }
 
     bool HasReachedScoreLimit() const
