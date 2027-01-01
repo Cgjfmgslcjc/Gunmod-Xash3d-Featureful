@@ -152,14 +152,30 @@ public:
         GunmodCTF_SendState(player);
     }
 
+    void AddCapture(int team)
+    {
+        if (team == 1 || team == 2)
+            ++m_teamCaptures[team];
+    }
+
+    int GetCaptures(int team) const
+    {
+        return team == 1 || team == 2 ? m_teamCaptures[team] : 0;
+    }
+
+    void ResetScores()
+    {
+        m_teamCaptures[1] = 0;
+        m_teamCaptures[2] = 0;
+    }
+
     bool HasReachedScoreLimit() const
     {
         const int mapScoreLimit = GunmodCTF_GetMapScoreLimit();
         const int scoreLimit = mapScoreLimit > 0
             ? mapScoreLimit : static_cast<int>(mp_ctf_scorelimit.value);
         return scoreLimit > 0 &&
-            (GunmodCTF_GetCaptures(1) >= scoreLimit ||
-             GunmodCTF_GetCaptures(2) >= scoreLimit);
+            (GetCaptures(1) >= scoreLimit || GetCaptures(2) >= scoreLimit);
     }
 
     bool TryBeginIntermission()
@@ -172,13 +188,39 @@ public:
 
 private:
     bool m_bEndTriggered = false;
+    int m_teamCaptures[3] = {0, 0, 0};
 };
+
+
+namespace
+{
+CGunmodCTFMatch* g_pActiveCTFMatch = nullptr;
+}
+
+void GunmodCTF_AddCapture(int team)
+{
+    if (g_pActiveCTFMatch)
+        g_pActiveCTFMatch->AddCapture(team);
+}
+
+int GunmodCTF_GetCaptures(int team)
+{
+    return g_pActiveCTFMatch ? g_pActiveCTFMatch->GetCaptures(team) : 0;
+}
+
+void GunmodCTF_ResetMatchScores()
+{
+    if (g_pActiveCTFMatch)
+        g_pActiveCTFMatch->ResetScores();
+}
 
 class CGunmodCTFGameRules : public CHalfLifeMultiplay
 {
 public:
     CGunmodCTFGameRules()
     {
+        g_pActiveCTFMatch = &m_ctfMatch;
+        m_ctfMatch.ResetScores();
         // CTF owns a fixed two-team table; avoid global teamlist parsing.
         ALERT(at_console, "Gunmod CTF: isolated two-team rules initialized.\n");
     }
@@ -423,6 +465,7 @@ void GunmodCTF_RestoreTeamList()
     // Featureful's global teamlist/teamplay state.
     GunmodCTFPowerups_Reset();
     g_bCTFActiveRules = false;
+    g_pActiveCTFMatch = nullptr;
     if (g_bCTFPreviousTeamplaySaved)
     {
         g_teamplay = g_iPreviousTeamplay;
