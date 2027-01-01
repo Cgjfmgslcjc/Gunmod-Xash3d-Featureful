@@ -278,9 +278,13 @@ def main() -> int:
             failures.append(f"CTF Bot objective behavior is missing: {token}")
     for token in ("ctfPriorityRole == GUNMOD_CTF_BOT_HUNT_CARRIER",
                   "state.enemy = ctfPriorityEnemy;",
-                  "ctfRole == GUNMOD_CTF_BOT_HUNT_CARRIER"):
+                  "ctfRole == GUNMOD_CTF_BOT_HUNT_CARRIER",
+                  "Vector ctfRouteGoal;",
+                  "state.ctfRouteUntil > now",
+                  "state.ctfRouteYaw = moveYaw",
+                  "state.ctfRouteUntil = 0.0f"):
         if token not in bot_ai_ctf:
-            failures.append(f"CTF Bot carrier combat priority is missing: {token}")
+            failures.append(f"CTF Bot carrier combat or stable detour routing is missing: {token}")
 
     if "kFlagAlarmSound" in ctf_entities:
         failures.append("Obsolete generic CTF alarm sound reference remains")
