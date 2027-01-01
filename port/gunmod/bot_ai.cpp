@@ -1295,6 +1295,12 @@ bool CreateBot(const char* requestedName) {
         return false;
     }
 
+    // CTF FakeClients do not receive the human InitHUD team-assignment path.
+    // Assign their team explicitly so CTF objectives, teammate relations and
+    // the stock name/health/armor target status bar can identify them.
+    if (!singlePlayerNpc && GunmodCTF_IsActive() && g_pGameRules)
+        g_pGameRules->SetDefaultPlayerTeam(player);
+
     // PlayerSpawn may provide the ordinary campaign arsenal. NPC companions
     // start with an empty, private inventory so the one-weapon pickup rule is
     // meaningful instead of being blocked by default pistol/crowbar items.
