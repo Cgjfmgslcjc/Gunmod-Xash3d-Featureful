@@ -189,6 +189,10 @@ struct BotState {
     Vector ctfRouteGoal;
     float ctfRouteYaw;
     float ctfRouteUntil;
+    // Reusable short-lived route memory for player-follow navigation.
+    Vector followRouteGoal;
+    float followRouteYaw;
+    float followRouteUntil;
     unsigned int serial;
     int entitySerialNumber;
     bool wasGrounded;
@@ -5471,10 +5475,28 @@ void ThinkBot(BotState& state, float now) {
             TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor,
                 &stairRise, &floorDelta);
 
-            // Use the same local detour strategy as ordinary Co-op following.
-            // This lets a chat-issued follow order route around corners instead
-            // of stopping at the first wall or stair-side obstruction.
+            // Use a validated, short-lived detour before searching again.
+            // Keeping the selected side for a short interval prevents bots
+            // from oscillating between two equally attractive sides of a wall.
             if (blocked || !safeFloor) {
+                bool cachedFollowRoute = false;
+                if (state.followRouteUntil > now &&
+                    DistanceSquared(state.followRouteGoal, followTarget->v.origin) <
+                        192.0f * 192.0f) {
+                    bool cachedBlocked = false;
+                    bool cachedFloor = false;
+                    TraceForwardAndFloor(bot, state.followRouteYaw,
+                        cachedBlocked, cachedFloor);
+                    if (!cachedBlocked && cachedFloor) {
+                        state.yaw = state.followRouteYaw;
+                        blocked = false;
+                        safeFloor = true;
+                        cachedFollowRoute = true;
+                    } else {
+                        state.followRouteUntil = 0.0f;
+                    }
+                }
+                if (!cachedFollowRoute) {
                 static const float offsets[] = {
                     20.0f, -20.0f, 40.0f, -40.0f, 65.0f, -65.0f,
                     95.0f, -95.0f, 130.0f, -130.0f, 165.0f, -165.0f, 180.0f
@@ -5525,8 +5547,34 @@ void ThinkBot(BotState& state, float now) {
                             lookAheadBonus = 180.0f;
                     }
 
+                    float thirdLegBonus = 0.0f;
+                    if (lookAheadBonus > 0.0f && secondLength > 120.0f) {
+                        Vector thirdRoute = followTarget->v.origin - secondEnd;
+                        thirdRoute.z = 0.0f;
+                        if (thirdRoute.Length() > 48.0f) {
+                            const float thirdYaw = std::atan2(thirdRoute.y, thirdRoute.x);
+                            const Vector thirdDirection(std::cos(thirdYaw),
+                                std::sin(thirdYaw), 0.0f);
+                            const Vector thirdEnd = secondEnd + thirdDirection * 72.0f;
+                            TraceResult thirdHull;
+                            UTIL_TraceHull(secondEnd, thirdEnd, ignore_monsters,
+                                1, bot, &thirdHull);
+                            TraceResult thirdFloor;
+                            UTIL_TraceLine(thirdEnd + Vector(0, 0, 64),
+                                thirdEnd - Vector(0, 0, safeDrop + 96.0f),
+                                dont_ignore_monsters, bot, &thirdFloor);
+                            const float thirdFloorDelta =
+                                secondEnd.z - thirdFloor.vecEndPos.z;
+                            if (!thirdHull.fStartSolid && thirdHull.flFraction >= 0.82f &&
+                                !thirdFloor.fStartSolid && thirdFloor.flFraction < 0.98f &&
+                                thirdFloor.vecPlaneNormal[2] > 0.55f &&
+                                thirdFloorDelta >= -80.0f && thirdFloorDelta <= safeDrop)
+                                thirdLegBonus = 120.0f;
+                        }
+                    }
+
                     const float score = progress - std::fabs(offsets[oi]) * 0.62f +
-                        lookAheadBonus;
+                        lookAheadBonus + thirdLegBonus;
                     if (!found || score > bestScore) {
                         found = true;
                         bestScore = score;
@@ -5536,8 +5584,12 @@ void ThinkBot(BotState& state, float now) {
                 if (found) {
                     blocked = false;
                     safeFloor = true;
+                    state.followRouteGoal = followTarget->v.origin;
+                    state.followRouteYaw = state.yaw;
+                    state.followRouteUntil = now + 1.15f;
                     TraceForwardAndFloor(bot, state.yaw, blocked, safeFloor,
                         &stairRise, &floorDelta);
+                }
                 }
             }
 
