@@ -2167,6 +2167,8 @@ void ApplyKZAirControl(BotState& state, float now, float& forwardMove,
 struct BotForwardFanSample {
     float yaw;
     float distance;
+    float upwardDistance;
+    float downwardDistance;
     float doorwayHint;
 };
 
@@ -2192,6 +2194,34 @@ void ScanBotForwardFan(edict_t* bot, float forwardYaw,
         samples[i].yaw = yaw;
         samples[i].distance = (trace.fStartSolid || trace.flFraction <= 0.0f)
             ? 0.0f : BOT_FORWARD_FAN_RANGE * trace.flFraction;
+
+        // Add vertical coverage to every horizontal bearing. The modest
+        // +/-20 degree pitch catches overhead geometry and descending/
+        // ascending surfaces without turning the sensor into a near-floor
+        // ray that immediately terminates at the Bot's own ground.
+        const float pitchRadians = 20.0f * 0.01745329252f;
+        const Vector upwardDirection(
+            direction.x * std::cos(pitchRadians),
+            direction.y * std::cos(pitchRadians),
+            std::sin(pitchRadians));
+        const Vector downwardDirection(
+            direction.x * std::cos(pitchRadians),
+            direction.y * std::cos(pitchRadians),
+            -std::sin(pitchRadians));
+        TraceResult upwardTrace;
+        TraceResult downwardTrace;
+        UTIL_TraceLine(eyeStart,
+            eyeStart + upwardDirection * BOT_FORWARD_FAN_RANGE,
+            dont_ignore_monsters, bot, &upwardTrace);
+        UTIL_TraceLine(eyeStart,
+            eyeStart + downwardDirection * BOT_FORWARD_FAN_RANGE,
+            dont_ignore_monsters, bot, &downwardTrace);
+        samples[i].upwardDistance =
+            (upwardTrace.fStartSolid || upwardTrace.flFraction <= 0.0f)
+            ? 0.0f : BOT_FORWARD_FAN_RANGE * upwardTrace.flFraction;
+        samples[i].downwardDistance =
+            (downwardTrace.fStartSolid || downwardTrace.flFraction <= 0.0f)
+            ? 0.0f : BOT_FORWARD_FAN_RANGE * downwardTrace.flFraction;
         samples[i].doorwayHint = 0.0f;
     }
 
