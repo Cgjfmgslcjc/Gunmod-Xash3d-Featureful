@@ -239,6 +239,10 @@ public:
             WRITE_STRING(kCTFTeams[0]);
             WRITE_STRING(kCTFTeams[1]);
         MESSAGE_END();
+        MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
+            WRITE_BYTE(player->entindex());
+            WRITE_STRING(player->m_szTeamName);
+        MESSAGE_END();
         for (int i = 1; i <= gpGlobals->maxClients; ++i)
         {
             CBasePlayer* other = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
