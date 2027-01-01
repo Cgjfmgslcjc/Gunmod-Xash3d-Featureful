@@ -286,3 +286,8 @@ Gunmod 当前读取 `flagreturntime`、`poweruprespawntime`、`map_score_max`。
 ### CTF 队友伤害控制
 
 新增服务器 CVar `mp_ctf_friendlyfire`，默认值为 0。默认禁止 Black Mesa 队友互相伤害，也禁止 Opposing Force 队友互相伤害；设为 1 时允许队友伤害。敌对阵营之间的伤害不受此开关影响。自动瞄准沿用 Featureful `CHalfLifeTeamplay::ShouldAutoAim`，本身已经排除队友目标。
+
+
+### CTF 激活与地图切换状态恢复顺序
+
+CTF 规则选择必须发生在 Featureful 的地图切换状态恢复之后。旧地图可能保存 Co-op 状态；若先创建 CTF GameRules、再恢复旧状态，就会让 CTF 规则对象与 `gpGlobals->coop` 不一致。现在显式启用 `mp_ctf` 时，过渡恢复逻辑优先保留 CTF 的 `deathmatch=1`、`coop=0`，清除待恢复标志，然后才选择 CTF GameRules。该修复避免首帧再次把 Co-op 状态写回。它仍需在设备上验证完整地图切换过程。
