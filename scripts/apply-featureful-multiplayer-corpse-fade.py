@@ -14,16 +14,15 @@ OLD_SHOULD_FADE = """bool CBaseMonster::ShouldFadeOnDeath()
 }"""
 NEW_SHOULD_FADE = """bool CBaseMonster::ShouldFadeOnDeath()
 {
-\t// Keep Featureful's original corpse policy in single-player.
-\t// Only multiplayer modes may fade flagged or owner-spawned corpses.
-\tif (!gpGlobals->deathmatch && !gpGlobals->coop)
-\t\treturn false;
+	// if flagged to fade out or I have an owner (I came from a monster spawner)
+	if( ( pev->spawnflags & SF_MONSTER_FADECORPSE ) || !FNullEnt( pev->owner ) )
+		return true;
 
-\t// if flagged to fade out or I have an owner (I came from a monster spawner)
-\tif( ( pev->spawnflags & SF_MONSTER_FADECORPSE ) || !FNullEnt( pev->owner ) )
-\t\treturn true;
+	// Multiplayer maps clean up all NPC corpses to avoid entity buildup.
+	if (gpGlobals->deathmatch || gpGlobals->coop)
+		return true;
 
-\treturn false;
+	return false;
 }"""
 OLD_DOOR = """\tif (g_modFeatures.DoorsFadeCorpsesWhenBlocked())
 \t{"""
@@ -40,7 +39,6 @@ def once(source: str, old: str, new: str, label: str) -> str:
 
 def transform(source: str) -> str:
     source = once(source, OLD_SHOULD_FADE, NEW_SHOULD_FADE, "ShouldFadeOnDeath")
-    source = once(source, OLD_DOOR, NEW_DOOR, "door-blocked corpse fade")
     return source
 
 def main() -> int:
@@ -51,9 +49,11 @@ def main() -> int:
     original = args.monsters_cpp.read_text(encoding="utf-8-sig")
     updated = transform(original)
     if args.check:
-        if NEW_SHOULD_FADE not in updated or NEW_DOOR not in updated:
+        if NEW_SHOULD_FADE not in updated:
             raise SystemExit("Multiplayer-only corpse fade patch is incomplete")
-        print("OK: corpse fade is multiplayer-only; single-player retains Featureful policy")
+        if OLD_DOOR not in updated:
+            raise SystemExit("Featureful door-blocked corpse handling must remain untouched")
+        print("OK: multiplayer corpses fade; single-player and door-blocked corpse logic remain Featureful-native")
     else:
         args.monsters_cpp.write_text(updated, encoding="utf-8")
         print("Enabled multiplayer-only NPC corpse fade; single-player remains Featureful-native")
