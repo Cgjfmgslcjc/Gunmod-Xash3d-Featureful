@@ -19,6 +19,7 @@ on:
       - fix/coop-bot-collision-singleplayer-respawn
       - update/featureful-2026-12-31-clean
       - fix/android-mod-shim-explicit-exports
+      - fix/npc-corpses-and-mp-bot-identification
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
