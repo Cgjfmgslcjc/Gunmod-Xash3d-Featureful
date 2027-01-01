@@ -148,6 +148,8 @@ struct BotState {
     // Persistent destination for multiplayer free-roam navigation.
     // Single-player NPC navigation deliberately never reads these fields.
     Vector navigationGoal;
+    // Non-null only when this waypoint was selected to approach a combat target.
+    edict_t* navigationGoalTarget;
     Vector navigationGoalLastOrigin;
     float navigationGoalUntil;
     float navigationGoalLastProgress;
@@ -2214,11 +2216,11 @@ void ScanBotForwardFan(edict_t* bot, float forwardYaw,
         samples[i].distance = (trace.fStartSolid || trace.flFraction <= 0.0f)
             ? 0.0f : BOT_FORWARD_FAN_RANGE * trace.flFraction;
 
-        // Add vertical coverage to every horizontal bearing. The modest
-        // +/-20 degree pitch catches overhead geometry and descending/
-        // ascending surfaces without turning the sensor into a near-floor
-        // ray that immediately terminates at the Bot's own ground.
-        const float pitchRadians = 20.0f * 0.01745329252f;
+        // Add shallow vertical coverage to every horizontal bearing.
+        // The upward ray measures headroom; the downward ray looks ahead for
+        // the next supporting surface rather than immediately hitting the
+        // Bot's own floor.
+        const float pitchRadians = 12.0f * 0.01745329252f;
         const Vector upwardDirection(
             direction.x * std::cos(pitchRadians),
             direction.y * std::cos(pitchRadians),
@@ -2296,7 +2298,7 @@ bool SelectForwardNavigationGoal(edict_t* bot, float forwardYaw,
 
     // 15-degree spacing keeps the number of floor and hull traces bounded.
     for (int sampleIndex = 0; sampleIndex < BOT_FORWARD_FAN_SAMPLES;
-         sampleIndex += 3) {
+         sampleIndex += 2) {
         const BotForwardFanSample& sample = samples[sampleIndex];
         const float offset = -90.0f + static_cast<float>(sampleIndex) * 5.0f;
 
@@ -2373,13 +2375,23 @@ bool SelectForwardNavigationGoal(edict_t* bot, float forwardYaw,
             // Prefer openings wide enough for the player hull. Narrow
             // cracks remain candidates only when the later hull sweep proves
             // that the route is actually traversable.
+            // Use the vertical rays instead of treating them as debug-only
+            // data. Reject genuinely low headroom, prefer corridors with
+            // clearance above the player hull, and avoid committing to a
+            // waypoint whose downward probe found no nearby supporting floor.
+            if (sample.upwardDistance < 96.0f)
+                continue;
+            const float ceilingPenalty = sample.upwardDistance < 320.0f
+                ? (320.0f - sample.upwardDistance) * 0.20f : 0.0f;
+            const float missingFloorPenalty =
+                sample.downwardDistance > 320.0f ? 48.0f : 0.0f;
             const float widthScore = ClampFloat(
                 (sample.openingWidth - 32.0f) * 0.30f, -24.0f, 36.0f);
             const float score = distance * 0.30f +
                 forwardBias * 92.0f -
                 std::fabs(offset) * 0.42f +
                 sample.doorwayHint * 0.18f +
-                widthScore +
+                widthScore - ceilingPenalty - missingFloorPenalty +
                 g_engfuncs.pfnRandomFloat(0.0f, 5.0f);
             if (!found || score > bestScore) {
                 found = true;
@@ -2527,6 +2539,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
                 now - state.navigationGoalLastProgress > 1.65f ||
                 (goalBlocked || !goalFloorSafe)) {
                 state.navigationGoalValid = false;
+                state.navigationGoalTarget = nullptr;
             } else {
                 const float yawError = NormalizeAngle(goalYaw - state.yaw);
                 state.yaw = NormalizeAngle(state.yaw +
@@ -2559,6 +2572,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
         Vector newGoal = g_vecZero;
         if (SelectForwardNavigationGoal(bot, state.yaw, samples, newGoal)) {
             state.navigationGoal = newGoal;
+            state.navigationGoalTarget = nullptr;
             state.navigationGoalValid = true;
             state.navigationGoalUntil = now + 8.0f;
             state.navigationGoalLastProgress = now;
@@ -2594,6 +2608,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
 
     if (now >= state.nextWander) {
         state.navigationGoalValid = false;
+        state.navigationGoalTarget = nullptr;
         state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(-105.0f, 105.0f));
         state.nextWander = now + g_engfuncs.pfnRandomFloat(1.5f, 4.5f);
     }
@@ -3495,6 +3510,72 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         // obstruction and let the next think select a different approach.
         sideMove = 0.0f;
         forwardMove *= 0.35f;
+    }
+
+    // If direct movement toward a visible enemy is blocked, keep aiming at
+    // the enemy but navigate toward a separately selected, traversable
+    // waypoint. The route persists between AI ticks and is replanned only
+    // after arrival, obstruction or a lack of measurable progress.
+    if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer &&
+        horizontalDistance > 180.0f) {
+        const float targetYaw = std::atan2(
+            enemy->v.origin.y - bot->v.origin.y,
+            enemy->v.origin.x - bot->v.origin.x) * 57.29577951f;
+        bool directBlocked = false;
+        bool directFloorSafe = false;
+        TraceForwardAndFloor(bot, targetYaw, directBlocked, directFloorSafe);
+
+        if (!directBlocked && directFloorSafe) {
+            state.navigationGoalValid = false;
+            state.navigationGoalTarget = nullptr;
+        } else {
+            if (state.navigationGoalTarget != enemy) {
+                state.navigationGoalValid = false;
+                state.navigationGoalTarget = enemy;
+            }
+
+            if (state.navigationGoalValid) {
+                const float moved = std::sqrt(DistanceSquared(
+                    bot->v.origin, state.navigationGoalLastOrigin));
+                if (moved >= 16.0f) {
+                    state.navigationGoalLastOrigin = bot->v.origin;
+                    state.navigationGoalLastProgress = now;
+                }
+                const float remaining = std::sqrt(DistanceSquared(
+                    bot->v.origin, state.navigationGoal));
+                if (remaining < 72.0f || now >= state.navigationGoalUntil ||
+                    now - state.navigationGoalLastProgress > 1.5f) {
+                    state.navigationGoalValid = false;
+                }
+            }
+
+            if (!state.navigationGoalValid && now >= state.nextForwardFanScan) {
+                state.nextForwardFanScan = now + 0.22f;
+                BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
+                ScanBotForwardFan(bot, targetYaw, samples);
+                Vector approachGoal = g_vecZero;
+                if (SelectForwardNavigationGoal(
+                        bot, targetYaw, samples, approachGoal)) {
+                    state.navigationGoal = approachGoal;
+                    state.navigationGoalTarget = enemy;
+                    state.navigationGoalValid = true;
+                    state.navigationGoalUntil = now + 5.0f;
+                    state.navigationGoalLastProgress = now;
+                    state.navigationGoalLastOrigin = bot->v.origin;
+                }
+            }
+
+            if (state.navigationGoalValid &&
+                state.navigationGoalTarget == enemy) {
+                const Vector route = state.navigationGoal - bot->v.origin;
+                const float routeYaw = std::atan2(route.y, route.x) * 57.29577951f;
+                const float relativeYaw =
+                    NormalizeAngle(routeYaw - viewAngles.y) * 0.01745329252f;
+                const float approachSpeed = BOT_MOVE_SPEED * 0.70f;
+                forwardMove = std::cos(relativeYaw) * approachSpeed;
+                sideMove = -std::sin(relativeYaw) * approachSpeed;
+            }
+        }
     }
 
     // Low-health bots disengage instead of blindly trading damage at point
