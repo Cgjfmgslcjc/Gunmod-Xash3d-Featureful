@@ -2204,6 +2204,31 @@ bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
     if (!bot)
         return false;
 
+    // Preserve the existing single-player Bot navigation behavior exactly.
+    if (GetBotRuntimeMode() == BotRuntimeMode::SinglePlayer) {
+        static const float offsets[] = {
+            45.0f, -45.0f, 90.0f, -90.0f, 135.0f, -135.0f, 180.0f
+        };
+        float bestScore = -1.0f;
+        bool found = false;
+        for (unsigned int i = 0; i < sizeof(offsets) / sizeof(offsets[0]); ++i) {
+            const float candidateYaw = NormalizeAngle(currentYaw + offsets[i]);
+            bool blocked = false;
+            bool safeFloor = false;
+            TraceForwardAndFloor(bot, candidateYaw, blocked, safeFloor);
+            if (blocked || !safeFloor)
+                continue;
+            const float score = 100.0f - std::fabs(offsets[i]) +
+                g_engfuncs.pfnRandomFloat(0.0f, 8.0f);
+            if (!found || score > bestScore) {
+                found = true;
+                bestScore = score;
+                resultYaw = candidateYaw;
+            }
+        }
+        return found;
+    }
+
     BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
     ScanBotForwardFan(bot, currentYaw, samples);
 
@@ -2261,7 +2286,8 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
     // Proactively inspect the forward 180-degree sector at a throttled rate.
     // The center ray reaches 512 units, so route selection can begin well
     // before the 72-unit player-hull obstacle check would report contact.
-    if (now >= state.nextForwardFanScan) {
+    if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer &&
+        now >= state.nextForwardFanScan) {
         state.nextForwardFanScan = now + 0.25f;
         BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
         ScanBotForwardFan(bot, state.yaw, samples);
