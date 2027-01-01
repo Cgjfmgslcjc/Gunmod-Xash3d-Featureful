@@ -411,7 +411,9 @@ public:
         if (!spot)
             return CHalfLifeMultiplay::GetPlayerSpawnSpot(player);
 
-        player->pev->origin = spot->v.origin + Vector(0, 0, 1);
+        Vector spawnOrigin = spot->v.origin + Vector(0, 0, 1);
+        GunmodCTF_GetSpawnOrigin(player, spot, spawnOrigin);
+        player->pev->origin = spawnOrigin;
         player->pev->v_angle = g_vecZero;
         player->pev->velocity = g_vecZero;
         player->pev->angles = spot->v.angles;
