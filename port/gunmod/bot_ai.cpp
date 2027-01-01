@@ -2527,7 +2527,6 @@ void UpdateAllyFollow(BotState& state, float now, float& forwardMove,
                 state.followRouteYaw = state.yaw;
                 state.followRouteUntil = now + 1.15f;
             }
-            }
         }
 
         viewAngles.x = 0.0f;
