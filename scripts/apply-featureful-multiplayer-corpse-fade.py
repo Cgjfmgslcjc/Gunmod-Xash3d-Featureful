@@ -26,8 +26,7 @@ NEW_SHOULD_FADE = """bool CBaseMonster::ShouldFadeOnDeath()
 }"""
 OLD_DOOR = """\tif (g_modFeatures.DoorsFadeCorpsesWhenBlocked())
 \t{"""
-NEW_DOOR = """\tif ((gpGlobals->deathmatch || gpGlobals->coop) && g_modFeatures.DoorsFadeCorpsesWhenBlocked())
-\t{"""
+
 
 def once(source: str, old: str, new: str, label: str) -> str:
     if new in source:
