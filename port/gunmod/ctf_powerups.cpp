@@ -488,22 +488,12 @@ void GunmodCTFPowerups_RegisterCVars()
 
 void GunmodCTFPowerups_Reset()
 {
+    // Called while GameRules are being installed, before the new map's
+    // player entities are available. Never dereference player edicts retained
+    // from the previous map here; the old entity pool may already be rebuilding.
     g_flMapPowerupRespawnTime = 0.0f;
     for (int i = 1; i < kMaxPowerupPlayers; ++i)
-    {
-        CTFPowerupPlayerState& state = g_playerPowerups[i];
-        if (state.player && !state.player->free &&
-            state.player->serialnumber == state.playerSerial) {
-            CBasePlayer* player = static_cast<CBasePlayer*>(CBaseEntity::Instance(state.player));
-            if (player) {
-                if (state.type == CTFPowerupType::LongJump)
-                    player->m_fLongJump = state.hadLongJump;
-                if (state.type == CTFPowerupType::Backpack)
-                    RestoreBackpackClipSizes(state);
-            }
-        }
-        state = {};
-    }
+        g_playerPowerups[i] = {};
 }
 
 void GunmodCTFPowerups_SetMapRespawnTime(float seconds)
