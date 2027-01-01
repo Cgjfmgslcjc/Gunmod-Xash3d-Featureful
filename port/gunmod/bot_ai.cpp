@@ -148,6 +148,8 @@ struct BotState {
     // Persistent destination for multiplayer free-roam navigation.
     // Single-player NPC navigation deliberately never reads these fields.
     Vector navigationGoal;
+    // Non-null only when this waypoint was selected to approach a combat target.
+    edict_t* navigationGoalTarget;
     Vector navigationGoalLastOrigin;
     float navigationGoalUntil;
     float navigationGoalLastProgress;
@@ -2537,6 +2539,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
                 now - state.navigationGoalLastProgress > 1.65f ||
                 (goalBlocked || !goalFloorSafe)) {
                 state.navigationGoalValid = false;
+                state.navigationGoalTarget = nullptr;
             } else {
                 const float yawError = NormalizeAngle(goalYaw - state.yaw);
                 state.yaw = NormalizeAngle(state.yaw +
@@ -2569,6 +2572,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
         Vector newGoal = g_vecZero;
         if (SelectForwardNavigationGoal(bot, state.yaw, samples, newGoal)) {
             state.navigationGoal = newGoal;
+            state.navigationGoalTarget = nullptr;
             state.navigationGoalValid = true;
             state.navigationGoalUntil = now + 8.0f;
             state.navigationGoalLastProgress = now;
@@ -2604,6 +2608,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
 
     if (now >= state.nextWander) {
         state.navigationGoalValid = false;
+        state.navigationGoalTarget = nullptr;
         state.yaw = NormalizeAngle(state.yaw + g_engfuncs.pfnRandomFloat(-105.0f, 105.0f));
         state.nextWander = now + g_engfuncs.pfnRandomFloat(1.5f, 4.5f);
     }
@@ -3505,6 +3510,72 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         // obstruction and let the next think select a different approach.
         sideMove = 0.0f;
         forwardMove *= 0.35f;
+    }
+
+    // If direct movement toward a visible enemy is blocked, keep aiming at
+    // the enemy but navigate toward a separately selected, traversable
+    // waypoint. The route persists between AI ticks and is replanned only
+    // after arrival, obstruction or a lack of measurable progress.
+    if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer &&
+        horizontalDistance > 180.0f) {
+        const float targetYaw = std::atan2(
+            enemy->v.origin.y - bot->v.origin.y,
+            enemy->v.origin.x - bot->v.origin.x) * 57.29577951f;
+        bool directBlocked = false;
+        bool directFloorSafe = false;
+        TraceForwardAndFloor(bot, targetYaw, directBlocked, directFloorSafe);
+
+        if (!directBlocked && directFloorSafe) {
+            state.navigationGoalValid = false;
+            state.navigationGoalTarget = nullptr;
+        } else {
+            if (state.navigationGoalTarget != enemy) {
+                state.navigationGoalValid = false;
+                state.navigationGoalTarget = enemy;
+            }
+
+            if (state.navigationGoalValid) {
+                const float moved = std::sqrt(DistanceSquared(
+                    bot->v.origin, state.navigationGoalLastOrigin));
+                if (moved >= 16.0f) {
+                    state.navigationGoalLastOrigin = bot->v.origin;
+                    state.navigationGoalLastProgress = now;
+                }
+                const float remaining = std::sqrt(DistanceSquared(
+                    bot->v.origin, state.navigationGoal));
+                if (remaining < 72.0f || now >= state.navigationGoalUntil ||
+                    now - state.navigationGoalLastProgress > 1.5f) {
+                    state.navigationGoalValid = false;
+                }
+            }
+
+            if (!state.navigationGoalValid && now >= state.nextForwardFanScan) {
+                state.nextForwardFanScan = now + 0.22f;
+                BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
+                ScanBotForwardFan(bot, targetYaw, samples);
+                Vector approachGoal = g_vecZero;
+                if (SelectForwardNavigationGoal(
+                        bot, targetYaw, samples, approachGoal)) {
+                    state.navigationGoal = approachGoal;
+                    state.navigationGoalTarget = enemy;
+                    state.navigationGoalValid = true;
+                    state.navigationGoalUntil = now + 5.0f;
+                    state.navigationGoalLastProgress = now;
+                    state.navigationGoalLastOrigin = bot->v.origin;
+                }
+            }
+
+            if (state.navigationGoalValid &&
+                state.navigationGoalTarget == enemy) {
+                const Vector route = state.navigationGoal - bot->v.origin;
+                const float routeYaw = std::atan2(route.y, route.x) * 57.29577951f;
+                const float relativeYaw =
+                    NormalizeAngle(routeYaw - viewAngles.y) * 0.01745329252f;
+                const float approachSpeed = BOT_MOVE_SPEED * 0.70f;
+                forwardMove = std::cos(relativeYaw) * approachSpeed;
+                sideMove = -std::sin(relativeYaw) * approachSpeed;
+            }
+        }
     }
 
     // Low-health bots disengage instead of blindly trading damage at point
