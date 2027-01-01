@@ -279,6 +279,15 @@ def main() -> int:
         if "SERVER_COMMAND(command)" not in ctf_command:
             failures.append("CTF command must queue the current-map reload")
     ctf_mode = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
+    if 'mp_ctf_friendlyfire = {"mp_ctf_friendlyfire", "0", FCVAR_SERVER}' not in ctf_mode:
+        failures.append("CTF friendly-fire CVar must default to disabled")
+    if "CVAR_REGISTER(&mp_ctf_friendlyfire);" not in ctf_mode:
+        failures.append("CTF friendly-fire CVar must be registered")
+    if "FPlayerCanTakeDamage(CBasePlayer* player, CBaseEntity* attacker) override" not in ctf_mode:
+        failures.append("CTF teammate damage override is missing")
+    if "PlayerRelationship(player, attacker) == GR_TEAMMATE" not in ctf_mode:
+        failures.append("CTF teammate damage must use team relationship")
+
     if "GunmodCTFPowerups_Reset();\n    g_bCTFActiveRules = false;" not in ctf_mode:
         failures.append("CTF powerup state must be cleared when restoring non-CTF GameRules")
     for token in ("GunmodCTFPowerups_RegisterCVars();", "GunmodCTFPowerups_RunFrame();",
