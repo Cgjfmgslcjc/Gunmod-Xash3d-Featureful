@@ -160,15 +160,12 @@ def main() -> int:
         if token not in checkpoint_state:
             failures.append(f"Co-op checkpoint save/transition persistence is missing: {token}")
     semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
-    if "CTF_COLLISION_DECL =" not in semclip_patch:
-        failures.append("Featureful CTF pairwise collision declaration is missing from the semclip patch")
-    for token in ("GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)",
+    for token in ("Preserve normal player/player movement collision in CTF and Infection",
                   "if (pe && pe->player && (pe->iuser4 & 0x40000000))"):
         if token not in semclip_patch:
-            failures.append(f"Featureful PM CTF teammate collision filter is missing: {token}")
-    ctf_mode_source = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
-    if "bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex)" not in ctf_mode_source:
-        failures.append("CTF PM player-index collision adapter is missing")
+            failures.append(f"Featureful player collision policy is missing: {token}")
+    if "GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)" in semclip_patch or "0x20000000" in semclip_patch:
+        failures.append("CTF/Infection must not unconditionally filter player physents in shared PM")
     coop_patch = (ROOT / "scripts" / "apply-featureful-coop-pickups.py").read_text(encoding="utf-8")
     for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);", "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);", "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);", "GunmodCoop_OnPlayerSpawn(pPlayer);", "GunmodCoop_ClientCommand(pPlayer, pcmd)", "GunmodCoop_OnPlayerKilled(pVictim);", "GunmodCoop_OnBeforeChangeLevel();"):
         if token not in coop_patch:
@@ -427,8 +424,8 @@ def main() -> int:
         if token not in ctf_mode:
             failures.append(f"CTF teammate collision policy is incomplete: {token}")
     bot_collision = (GUNMOD / "bot_collision.cpp").read_text(encoding="utf-8")
-    if "GunmodCTF_ShouldIgnoreTeammateCollision(touched, other)" not in bot_collision:
-        failures.append("CTF teammate model collision is not filtered by the native collision adapter")
+    if "GunmodCTF_ShouldIgnoreTeammateCollision(touched, other)" in bot_collision:
+        failures.append("CTF players must retain normal native collision interactions")
 
     if "GunmodCTF_DropPlayerFlag(player);" not in ctf_mode:
         failures.append("CTF team changes must drop the carried flag before changing sides")
