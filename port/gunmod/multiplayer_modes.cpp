@@ -132,6 +132,18 @@ void GunmodModes_EnforceExclusive()
     const int coop = ReadModeValue("coop");
     const int ctf = ReadModeValue("mp_ctf");
     const int zombie = ReadModeValue("mp_zombie");
+
+    // Featureful selects CHalfLifeRules/CHalfLifeMultiplay from gpGlobals,
+    // not from the CVar strings. Its native selector checks deathmatch first;
+    // a lone coop=1 flag must therefore clear both deathmatch representations.
+    if (coop && !ctf && !zombie)
+    {
+        gpGlobals->coop = 1;
+        gpGlobals->deathmatch = 0;
+        CVAR_SET_STRING("coop", "1");
+        CVAR_SET_STRING("deathmatch", "0");
+    }
+
     const int activeCount = coop + ctf + zombie;
 
     if (!g_haveSnapshot)
