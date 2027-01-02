@@ -53,7 +53,7 @@ void PlayZombieCountdownSound(int number)
     {
         CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (player && player->IsPlayer())
-            EMIT_SOUND(player->edict(), CHAN_VOICE, kCountdownSounds[number], VOL_NORM, ATTN_NORM);
+            EMIT_SOUND(ENT(0), CHAN_VOICE, kCountdownSounds[number], VOL_NORM, ATTN_NONE);
     }
 }
 
