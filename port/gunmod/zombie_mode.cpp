@@ -69,7 +69,7 @@ void PlayZombieCountdownSound(int number)
         EMIT_SOUND(world, CHAN_VOICE, kCountdownSounds[number], VOL_NORM, ATTN_NONE);
 }
 
-void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
+void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoadout = true)
 {
     if (!player || !player->pev)
         return;
@@ -108,7 +108,7 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
     {
         std::snprintf(player->m_szTeamName, sizeof(player->m_szTeamName), "%s", team);
         g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "team", team);
-        if (player->IsAlive())
+        if (giveLoadout && player->IsAlive())
             GunmodZombie_GiveSpawnLoadout(player);
     }
 
@@ -189,7 +189,7 @@ public:
         CHalfLifeMultiplay::PlayerSpawn(player);
         const bool assignedInitialHuman = player && !IsZombie(player) && !IsHuman(player);
         if (assignedInitialHuman)
-            SetZombieTeam(player, false, false);
+            SetZombieTeam(player, false, false, false);
         if (player && IsZombie(player))
         {
             // Re-apply the zombie userinfo model after every respawn.
@@ -199,10 +199,7 @@ public:
             player->pev->health = health;
             player->pev->armorvalue = 0.0f;
             player->pev->maxspeed = 320.0f;
-            GunmodZombie_GiveSpawnLoadout(player);
         }
-        if (player && player->IsAlive() && !assignedInitialHuman)
-            GunmodZombie_GiveSpawnLoadout(player);
     }
 
     void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
