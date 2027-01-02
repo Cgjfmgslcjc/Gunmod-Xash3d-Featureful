@@ -54,6 +54,9 @@ const char* const kZombieAlertSounds[] = {
 const char* const kZombieAttackSounds[] = {
     "zombie/zo_attack1.wav", "zombie/zo_attack2.wav"
 };
+const char* const kZombieClawHitSounds[] = {
+    "zombie/claw_strike1.wav", "zombie/claw_strike2.wav", "zombie/claw_strike3.wav"
+};
 const char* const kZombiePainSounds[] = {
     "zombie/zo_pain1.wav", "zombie/zo_pain2.wav"
 };
@@ -65,6 +68,14 @@ void PlayZombieVoice(CBasePlayer* player, const char* const* sounds, int count)
         return;
     const int selected = RANDOM_LONG(0, count - 1);
     EMIT_SOUND(player->edict(), CHAN_VOICE, sounds[selected], VOL_NORM, ATTN_NORM);
+}
+
+void PlayZombieClawHit(CBasePlayer* player)
+{
+    if (!player || !player->pev)
+        return;
+    const int selected = RANDOM_LONG(0, ARRAYSIZE(kZombieClawHitSounds) - 1);
+    EMIT_SOUND(player->edict(), CHAN_ITEM, kZombieClawHitSounds[selected], VOL_NORM, ATTN_NORM);
 }
 
 bool IsZombie(const CBasePlayer* player)
@@ -253,6 +264,7 @@ public:
                 return false;
 
             PlayZombieVoice(attackingPlayer, kZombieAttackSounds, ARRAYSIZE(kZombieAttackSounds));
+            PlayZombieClawHit(attackingPlayer);
             SetZombieTeam(player, true, true);
             return false;
         }
@@ -620,6 +632,8 @@ CGameRules* GunmodZombie_InstallGameRules()
         PRECACHE_SOUND(kZombieAlertSounds[i]);
     for (int i = 0; i < ARRAYSIZE(kZombieAttackSounds); ++i)
         PRECACHE_SOUND(kZombieAttackSounds[i]);
+    for (int i = 0; i < ARRAYSIZE(kZombieClawHitSounds); ++i)
+        PRECACHE_SOUND(kZombieClawHitSounds[i]);
     for (int i = 0; i < ARRAYSIZE(kZombiePainSounds); ++i)
         PRECACHE_SOUND(kZombiePainSounds[i]);
     ALERT(at_console, "Gunmod Zombie: installing independent infection GameRules.\n");
