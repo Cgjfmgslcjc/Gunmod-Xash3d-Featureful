@@ -85,6 +85,15 @@ void CEnvVolumetricLight::Spawn()
     m_iBrightness = ClampByte(static_cast<float>(m_iBrightness));
     m_iLayers = std::max(1, std::min(MAX_VOLUMETRIC_LAYERS, m_iLayers));
     SetUse(&CEnvVolumetricLight::Use);
+
+    // ent_create may not invoke the map Activate pass. Create the directional
+    // form immediately when no named endpoints were supplied.
+    if (FStringNull(m_iszStartEntity) && FStringNull(m_iszEndEntity))
+    {
+        UTIL_MakeVectors(pev->angles);
+        const Vector end = pev->origin + gpGlobals->v_forward * m_flLength;
+        CreateBeams(pev->origin, end);
+    }
 }
 
 void CEnvVolumetricLight::KeyValue(KeyValueData* pkvd)
