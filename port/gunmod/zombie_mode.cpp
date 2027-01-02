@@ -155,6 +155,56 @@ void PlayZombieClawHit(CBasePlayer* player)
     EMIT_SOUND(player->edict(), CHAN_ITEM, kZombieClawHitSounds[selected], VOL_NORM, ATTN_NORM);
 }
 
+float g_zombieEquipmentNextCheck[33] = {};
+
+void EnforceZombieEquipment(CBasePlayer* player)
+{
+    if (!player || !player->pev || !player->IsAlive() || !IsZombie(player))
+        return;
+
+    // The suit is a mode-wide requirement, not a pickup. Restore its ownership
+    // bit even if another inventory path stripped the player during a round.
+    player->SetJustSuit();
+
+    CBasePlayerWeapon* crowbar = nullptr;
+    for (int weaponId = 1; weaponId < MAX_WEAPONS; ++weaponId)
+    {
+        CBasePlayerWeapon* weapon = player->WeaponById(weaponId);
+        if (!weapon)
+            continue;
+
+        const char* weaponName = weapon->pszName();
+        if (weaponName && !stricmp(weaponName, "weapon_crowbar"))
+        {
+            crowbar = weapon;
+            continue;
+        }
+
+        // Defensive cleanup for any script/admin/custom pickup path that
+        // bypassed GameRules::CanHavePlayerItem.
+        player->RemovePlayerItem(weapon);
+        UTIL_Remove(weapon);
+    }
+
+    if (!crowbar)
+    {
+        player->GiveNamedItem("weapon_crowbar");
+        for (int weaponId = 1; weaponId < MAX_WEAPONS; ++weaponId)
+        {
+            CBasePlayerWeapon* weapon = player->WeaponById(weaponId);
+            if (weapon && weapon->pszName() &&
+                !stricmp(weapon->pszName(), "weapon_crowbar"))
+            {
+                crowbar = weapon;
+                break;
+            }
+        }
+    }
+
+    if (crowbar && player->m_pActiveItem != crowbar)
+        player->SelectItem("weapon_crowbar");
+}
+
 bool IsZombie(const CBasePlayer* player)
 {
     return player && !stricmp(player->m_szTeamName, kZombieTeams[1]);
@@ -556,10 +606,9 @@ public:
     {
         if (IsZombie(player))
         {
-            // Zombies keep only their crowbar/claws. The role loadout grants it
-            // directly; this also permits a dropped crowbar but rejects guns.
-            return weapon && weapon->pszName() &&
-                !stricmp(weapon->pszName(), "weapon_crowbar");
+            // Zombie crowbars are granted by the role loadout. Reject every
+            // world weapon pickup so players cannot collect or swap weapons.
+            return false;
         }
         return CHalfLifeMultiplay::CanHavePlayerItem(player, weapon);
     }
@@ -590,6 +639,10 @@ public:
         CHalfLifeMultiplay::PlayerSpawn(player);
         if (!player || !player->pev)
             return;
+
+        // Every Infection participant receives HEV suit ownership, regardless
+        // of team, inventory preservation, or previous round state.
+        player->SetJustSuit();
 
         const bool assignedInitialHuman = !IsZombie(player) && !IsHuman(player);
         if (assignedInitialHuman)
@@ -624,7 +677,11 @@ public:
         // Every life receives exactly one role loadout. Team assignment above
         // is intentionally configured not to grant a second copy.
         if (player->IsAlive())
+        {
             GunmodZombie_GiveSpawnLoadout(player);
+            if (IsZombie(player))
+                EnforceZombieEquipment(player);
+        }
     }
 
     void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
@@ -872,6 +929,16 @@ public:
                 continue;
 
             ++connectedPlayers;
+            player->SetJustSuit();
+            const int equipmentIndex = player->entindex();
+            if (IsZombie(player) && player->IsAlive() &&
+                equipmentIndex > 0 &&
+                equipmentIndex < static_cast<int>(ARRAYSIZE(g_zombieEquipmentNextCheck)) &&
+                gpGlobals->time >= g_zombieEquipmentNextCheck[equipmentIndex])
+            {
+                g_zombieEquipmentNextCheck[equipmentIndex] = gpGlobals->time + 0.25f;
+                EnforceZombieEquipment(player);
+            }
             const bool isRealPlayer = (player->edict()->v.flags & FL_FAKECLIENT) == 0;
             if (isRealPlayer)
                 ++realConnectedPlayers;
