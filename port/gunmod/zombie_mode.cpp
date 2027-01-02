@@ -15,13 +15,16 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player);
 extern int gmsgGameMode;
 extern int gmsgTeamInfo;
 extern int gmsgTeamNames;
+extern int gmsgFade;
 
 namespace
 {
 const char* const kZombieTeams[2] = {"Humans", "Zombies"};
 cvar_t mp_zombie_roundtime = {"mp_zombie_roundtime", "10", FCVAR_SERVER};
 cvar_t mp_zombie_human_health = {"mp_zombie_human_health", "100", FCVAR_SERVER};
-cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "300", FCVAR_SERVER};
+cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "800", FCVAR_SERVER};
+cvar_t mp_zombie_infected_speed = {"mp_zombie_infected_speed", "360", FCVAR_SERVER};
+cvar_t mp_zombie_regen = {"mp_zombie_regen", "8", FCVAR_SERVER};
 bool g_zombieCvarsRegistered = false;
 
 struct ZombieOriginalModel
@@ -33,6 +36,10 @@ struct ZombieOriginalModel
 ZombieOriginalModel g_zombieOriginalModels[33] = {};
 
 const char* const kCountdownSounds[11] = {nullptr, "vox/one.wav", "vox/two.wav", "vox/three.wav", "vox/four.wav", "vox/five.wav", "vox/six.wav", "vox/seven.wav", "vox/eight.wav", "vox/nine.wav", "vox/ten.wav"};
+const char* const kZombieVictorySound = "buttons/bell1.wav";
+const char* const kZombieDefeatSound = "buttons/button10.wav";
+constexpr int kZombieFadeOut = 0x0001;
+constexpr int kZombieFadeStay = 0x0004;
 
 
 bool IsZombie(const CBasePlayer* player)
@@ -53,8 +60,33 @@ void BroadcastZombieMessage(const char* message)
     {
         CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (player && player->pev)
-            ClientPrint(player->pev, HUD_PRINTCENTER, message);
+            ClientPrint(player->pev, HUD_PRINTTALK, message);
     }
+}
+
+void SendZombieScreenFade(CBasePlayer* player, float fadeSeconds, float holdSeconds, int flags, int red, int green, int blue, int alpha)
+{
+    if (!player || !player->pev) return;
+    MESSAGE_BEGIN(MSG_ONE, gmsgFade, nullptr, player->edict());
+        WRITE_SHORT(static_cast<int>(fadeSeconds * 4096.0f));
+        WRITE_SHORT(static_cast<int>(holdSeconds * 4096.0f));
+        WRITE_SHORT(flags);
+        WRITE_BYTE(red); WRITE_BYTE(green); WRITE_BYTE(blue); WRITE_BYTE(alpha);
+    MESSAGE_END();
+}
+
+void ApplyZombieAtmosphere(CBasePlayer* player)
+{
+    SendZombieScreenFade(player, 1.8f, 0.0f, kZombieFadeOut | kZombieFadeStay, 18, 0, 0, 42);
+}
+
+void PlayZombieResult(CBasePlayer* player, bool won)
+{
+    if (!player || !player->pev) return;
+    const char* command = won ? "spk buttons/bell1.wav\\n" : "spk buttons/button10.wav\\n";
+    if (g_engfuncs.pfnClientCommand)
+        g_engfuncs.pfnClientCommand(player->edict(), const_cast<char*>(command));
+    SendZombieScreenFade(player, 2.4f, 0.0f, kZombieFadeOut | kZombieFadeStay, 0, 0, 0, 190);
 }
 
 void PlayZombieCountdownSound(int number)
@@ -132,7 +164,9 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
         float health = zombie ? mp_zombie_infected_health.value : mp_zombie_human_health.value;
         if (health < 1.0f) health = 1.0f;
         player->pev->health = health;
-        if (zombie) { player->pev->armorvalue = 0.0f; player->pev->maxspeed = 320.0f; }
+        player->pev->max_health = health;
+        if (zombie) { player->pev->armorvalue = 0.0f; player->pev->maxspeed = mp_zombie_infected_speed.value; player->pev->gravity = 0.85f; }
+        else player->pev->gravity = 1.0f;
     }
 
     if (announce)
@@ -153,6 +187,9 @@ public:
         m_countdownStarted = false;
         m_lastCountdown = -1;
         m_nextRoundTime = 0.0f;
+        m_roundEndPending = false;
+        m_roundEndTime = 0.0f;
+        m_nextZombieRegenTime = 0.0f;
         ALERT(at_console, "Gunmod Zombie: independent infection rules initialized.\n");
     }
 
@@ -203,8 +240,10 @@ public:
             float health = mp_zombie_infected_health.value;
             if (health < 1.0f) health = 1.0f;
             player->pev->health = health;
+            player->pev->max_health = health;
             player->pev->armorvalue = 0.0f;
-            player->pev->maxspeed = 320.0f;
+            player->pev->maxspeed = mp_zombie_infected_speed.value;
+            player->pev->gravity = 0.85f;
         }
 
         // Every life receives exactly one role loadout. Team assignment above
@@ -226,6 +265,7 @@ public:
         MESSAGE_BEGIN(MSG_ONE, gmsgGameMode, nullptr, player->edict());
             WRITE_BYTE(1);
         MESSAGE_END();
+        if (m_roundStarted && !m_roundEndPending) ApplyZombieAtmosphere(player);
         MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames, nullptr, player->edict());
             WRITE_BYTE(2);
             WRITE_STRING(kZombieTeams[0]);
@@ -294,6 +334,22 @@ public:
         if (!gpGlobals)
             return;
 
+        if (m_roundEndPending)
+        {
+            if (gpGlobals->time >= m_roundEndTime)
+            {
+                const char* mapName = STRING(gpGlobals->mapname);
+                if (mapName && mapName[0])
+                {
+                    char command[128];
+                    std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);
+                    SERVER_COMMAND(command);
+                }
+                m_roundEndTime = gpGlobals->time + 3600.0f;
+            }
+            return;
+        }
+
         int livingHumans = 0;
         int livingZombies = 0;
         int livingPlayers = 0;
@@ -318,6 +374,23 @@ public:
                     SetZombieTeam(player, false, false);
                 ++livingHumans;
                 candidates[candidateCount++] = player;
+            }
+        }
+
+        if (m_roundStarted && gpGlobals->time >= m_nextZombieRegenTime)
+        {
+            m_nextZombieRegenTime = gpGlobals->time + 1.0f;
+            float maximumHealth = mp_zombie_infected_health.value;
+            if (maximumHealth < 1.0f) maximumHealth = 1.0f;
+            float regeneration = mp_zombie_regen.value;
+            if (regeneration < 0.0f) regeneration = 0.0f;
+            for (int i = 1; i <= gpGlobals->maxClients && i < 33; ++i)
+            {
+                CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+                if (!player || !player->IsAlive() || !IsZombie(player)) continue;
+                player->pev->max_health = maximumHealth;
+                player->pev->health += regeneration;
+                if (player->pev->health > maximumHealth) player->pev->health = maximumHealth;
             }
         }
 
@@ -361,6 +434,12 @@ public:
                 m_countdownStarted = false;
                 m_lastCountdown = -1;
                 BroadcastZombieMessage("僵尸感染模式：游戏正式开始！\n");
+                for (int i = 1; i <= gpGlobals->maxClients; ++i)
+                {
+                    CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+                    if (player && player->IsPlayer()) ApplyZombieAtmosphere(player);
+                }
+                m_nextZombieRegenTime = gpGlobals->time + 1.0f;
                 ALERT(at_console, "Gunmod Zombie: round started with %d players.\n", livingPlayers);
             }
             return;
@@ -376,18 +455,18 @@ public:
         if (connectedPlayers >= 2 && (livingHumans == 0 || livingZombies == 0))
         {
             const bool zombiesWon = livingHumans == 0;
-            ALERT(at_console, "Gunmod Zombie: %s win; restarting round.\n",
-                zombiesWon ? "Zombies" : "Humans");
+            m_roundEndPending = true;
+            m_roundEndTime = gpGlobals->time + 5.0f;
+            BroadcastZombieMessage(zombiesWon
+                ? "僵尸感染模式：僵尸胜利！地图将在数秒后重新开始。\\n"
+                : "僵尸感染模式：人类胜利！地图将在数秒后重新开始。\\n");
             for (int i = 1; i <= gpGlobals->maxClients; ++i)
             {
                 CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-                if (player && player->IsPlayer())
-                    SetZombieTeam(player, false, false);
+                if (!player || !player->IsPlayer()) continue;
+                PlayZombieResult(player, IsZombie(player) == zombiesWon);
             }
-            m_roundStarted = false;
-            m_countdownStarted = false;
-            m_nextRoundTime = 0.0f;
-            m_lastCountdown = -1;
+            ALERT(at_console, "Gunmod Zombie: %s win; full map restart scheduled.\n", zombiesWon ? "Zombies" : "Humans");
         }
     }
 
@@ -396,6 +475,9 @@ private:
     bool m_countdownStarted = false;
     int m_lastCountdown = -1;
     float m_nextRoundTime = 0.0f;
+    bool m_roundEndPending = false;
+    float m_roundEndTime = 0.0f;
+    float m_nextZombieRegenTime = 0.0f;
 };
 
 void GunmodZombie_RegisterCVars()
@@ -406,6 +488,8 @@ void GunmodZombie_RegisterCVars()
     CVAR_REGISTER(&mp_zombie_roundtime);
     CVAR_REGISTER(&mp_zombie_human_health);
     CVAR_REGISTER(&mp_zombie_infected_health);
+    CVAR_REGISTER(&mp_zombie_infected_speed);
+    CVAR_REGISTER(&mp_zombie_regen);
 }
 
 CGameRules* GunmodZombie_InstallGameRules()
@@ -415,6 +499,8 @@ CGameRules* GunmodZombie_InstallGameRules()
     PRECACHE_MODEL("models/player/zombie.mdl");
     for (int i = 1; i <= 10; ++i)
         PRECACHE_SOUND(kCountdownSounds[i]);
+    PRECACHE_SOUND(kZombieVictorySound);
+    PRECACHE_SOUND(kZombieDefeatSound);
     ALERT(at_console, "Gunmod Zombie: installing independent infection GameRules.\n");
     return new CGunmodZombieGameRules();
 }
@@ -443,7 +529,9 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
     {
         player->GiveNamedItem("weapon_crowbar");
         player->pev->armorvalue = 0.0f;
-        player->pev->maxspeed = 320.0f;
+        player->pev->maxspeed = mp_zombie_infected_speed.value;
+        player->pev->gravity = 0.85f;
+        player->pev->max_health = mp_zombie_infected_health.value;
         ClientPrint(player->pev, HUD_PRINTCENTER,
             "你的身份：僵尸\n获得武器：撬棍\n");
         return;
