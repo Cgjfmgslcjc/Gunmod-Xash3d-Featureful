@@ -163,11 +163,13 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     int zombie = ReadModeValue("mp_zombie");
     int coop = ReadModeValue("mp_gunmod_coop");
 
-    // Import the public native coop CVar only once. After initialization,
-    // mp_gunmod_coop is the persistent mode state, just like mp_ctf/mp_zombie.
-    // game.cfg may reset native coop during a map transition; that must not
-    // erase an already-active Co-op session. Runtime manual coop 0/1 changes
-    // are handled by GunmodModes_EnforceExclusive(), not by this load hook.
+    // Initialize from the public CVar once, then keep the persistent mode
+    // across map loads. However, a captured explicit "coop 1" request must
+    // always be accepted, even after initialization; otherwise game.cfg can
+    // erase the request before the runtime frame observer sees it.
+    // Captured "coop 0" is not imported here after initialization because
+    // Featureful/game.cfg may reset the native CVar during a map transition.
+    // A live manual coop 0 is handled by GunmodModes_EnforceExclusive().
     if (!ReadModeValue("mp_gunmod_modes_initialized"))
     {
         if (hadCapturedCoopRequest)
@@ -175,6 +177,10 @@ void GunmodModes_ApplyPendingBeforeGameRules()
         else if (nativeCoop)
             coop = 1;
         CVAR_SET_STRING("mp_gunmod_modes_initialized", "1");
+    }
+    else if (hadCapturedCoopRequest && nativeCoop && !ctf && !zombie)
+    {
+        coop = 1;
     }
     if (ctf || zombie)
         coop = 0;
