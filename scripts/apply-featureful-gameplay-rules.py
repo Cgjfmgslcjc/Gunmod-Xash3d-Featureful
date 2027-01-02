@@ -107,7 +107,8 @@ def patch_gamerules(source: str) -> str:
 
 \tif( !gpGlobals->deathmatch"""
     new = """#ifdef GUNMOD_EXTENSION_BUILD
-\tconst bool gunmodCoopRequestedBeforeGameCfg = CVAR_GET_FLOAT("coop") != 0.0f;
+\textern void GunmodModes_CapturePreGameConfigCoop();
+\tGunmodModes_CapturePreGameConfigCoop();
 #endif
 \tALERT(at_console, "[COOPTRACE] before game.cfg dm=%d coop=%d cvar_dm=%g cvar_coop=%g\\\\n",
 \t\t(int)gpGlobals->deathmatch, (int)gpGlobals->coop,
@@ -115,12 +116,8 @@ def patch_gamerules(source: str) -> str:
 \tSERVER_COMMAND( "exec game.cfg\\n" );
 \tSERVER_EXECUTE();
 #ifdef GUNMOD_EXTENSION_BUILD
-\t// Preserve an explicitly enabled Co-op request across server config execution.
-\tif (gunmodCoopRequestedBeforeGameCfg && CVAR_GET_FLOAT("coop") == 0.0f)
-\t{
-\t\tCVAR_SET_STRING("coop", "1");
-\t\tALERT(at_console, "[COOPTRACE] restored coop=1 after game.cfg override\\n");
-\t}
+\textern void GunmodModes_RestorePreGameConfigCoop();
+\tGunmodModes_RestorePreGameConfigCoop();
 #endif
 \tALERT(at_console, "[COOPTRACE] after game.cfg dm=%d coop=%d cvar_dm=%g cvar_coop=%g\\\\n",
 \t\t(int)gpGlobals->deathmatch, (int)gpGlobals->coop,
