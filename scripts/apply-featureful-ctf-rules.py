@@ -43,11 +43,8 @@ def transform(source: str) -> str:
         return ctfRules;
     }
 
-    // Co-op must use the same pre-emptive GameRules selection strategy as
-    // CTF and Zombie. Featureful's stock selector gates Co-op on maxClients,
-    // which can incorrectly fall back to Deathmatch even after coop 1 and
-    // gpGlobals have been restored. Select the existing Featureful Co-op
-    // rules class directly; this bypasses only the selector gate, not rules.
+    // Co-op owns a separate Gunmod GameRules class and bypasses Featureful's
+    // stock mode selector entirely, following the CTF/Zombie factory pattern.
     if (CVAR_GET_FLOAT("coop") != 0.0f || gpGlobals->coop)
     {
         ALERT(at_console, "[GunmodMode] selecting Featureful Co-op rules directly\\n");
@@ -57,6 +54,7 @@ def transform(source: str) -> str:
         CVAR_SET_STRING("mp_zombie", "0");
         gpGlobals->coop = 1;
         gpGlobals->deathmatch = 0;
+        GunmodCTF_RestoreTeamList();
         g_teamplay = 0;
         return GunmodCoop_InstallGameRules();
     }
@@ -81,7 +79,7 @@ def transform(source: str) -> str:
 
     if source.count(declaration) != 1 or source.count(coop_declaration) != 1 or source.count(restore_declaration) != 1 or source.count(zombie_declaration) != 1 or source.count(hook) != 1:
         raise SystemExit("Gunmod multiplayer GameRules selection hook is not unique")
-    coop_selector = "return new CHalfLifeMultiplay();"
+    coop_selector = "return GunmodCoop_InstallGameRules()"
     if coop_selector not in hook:
         raise SystemExit("Independent Gunmod Co-op GameRules selector is missing")
     return source
