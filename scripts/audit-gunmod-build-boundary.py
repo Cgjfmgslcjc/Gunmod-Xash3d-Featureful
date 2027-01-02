@@ -464,6 +464,9 @@ def main() -> int:
         failures.append("Explicit Co-op mode is still blocked by the engine maxClients > 1 guard")
     if '[GunmodMode] GameRules select:' not in mode_patch:
         failures.append("Co-op GameRules selection diagnostic is missing")
+    ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
+    if "return new CHalfLifeMultiplay();" not in ctf_rules_patch or "gpGlobals->coop = 1;" not in ctf_rules_patch:
+        failures.append("Co-op does not bypass the stock maxClients GameRules selector like CTF/Zombie")
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
                   "GunmodZombie_IsPlayerZombie(player)",
