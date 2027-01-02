@@ -299,10 +299,10 @@ def main() -> int:
 
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
     gameplay_rules_patch = (ROOT / "scripts" / "apply-featureful-gameplay-rules.py").read_text(encoding="utf-8")
-    if "CVAR_GET_FLOAT(\"mp_ctf\") != 0.0f" not in gameplay_rules_patch:
-        failures.append("CTF activation must override a saved Co-op transition snapshot")
     if "g_bGunmodTransitionRulesPending = false;" not in gameplay_rules_patch:
-        failures.append("CTF transition override must clear the pending snapshot before StartFrame")
+        failures.append("mp_allowmonsters transition snapshot must clear before StartFrame")
+    if 'if (ctf || zombie)' not in mode_source or 'CVAR_SET_STRING("mp_gunmod_coop", "0")' not in mode_source:
+        failures.append("CTF/Zombie activation must override the independent Co-op mode flag")
     restore_hook = "Gunmod_RestoreTransitionRules();"
     if restore_hook not in gameplay_rules_patch:
         failures.append("Featureful transition restore hook is missing")
@@ -497,8 +497,8 @@ def main() -> int:
         if token not in mode_source:
             failures.append(f"Native Co-op restart handoff is missing: {token}")
     mode_patch = (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8")
-    enforce_hook = mode_patch.find("GunmodModes_EnforceExclusive();")
-    apply_hook = mode_patch.find("GunmodModes_ApplyPendingBeforeGameRules();")
+    enforce_hook = mode_patch.find("    GunmodModes_EnforceExclusive();")
+    apply_hook = mode_patch.find("    GunmodModes_ApplyPendingBeforeGameRules();")
     if apply_hook < 0 or enforce_hook <= apply_hook:
         failures.append("Pending Co-op mode is not applied after transition restore and before GameRules selection")
     if 'old_condition = "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )"' not in mode_patch or 'new_condition = "if( !gpGlobals->deathmatch && !gpGlobals->coop )"' not in mode_patch:
