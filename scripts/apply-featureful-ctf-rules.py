@@ -5,15 +5,18 @@ import argparse
 
 def transform(source: str) -> str:
     declaration = 'extern CGameRules* GunmodCTF_InstallGameRules();\n'
+    coop_declaration = 'extern CGameRules* GunmodCoop_InstallGameRules();\\n'
     zombie_declaration = 'extern CGameRules* GunmodZombie_InstallGameRules();\n'
     restore_declaration = 'extern void GunmodCTF_RestoreTeamList();\n'
     anchor = 'DLL_GLOBAL CGameRules *g_pGameRules = NULL;\n'
-    if declaration not in source or restore_declaration not in source or zombie_declaration not in source:
+    if declaration not in source or coop_declaration not in source or restore_declaration not in source or zombie_declaration not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate the global GameRules definition in gamerules.cpp")
         insert = ""
         if declaration not in source:
             insert += declaration
+        if coop_declaration not in source:
+            insert += coop_declaration
         if restore_declaration not in source:
             insert += restore_declaration
         if zombie_declaration not in source:
@@ -55,7 +58,7 @@ def transform(source: str) -> str:
         gpGlobals->coop = 1;
         gpGlobals->deathmatch = 0;
         g_teamplay = 0;
-        return new CHalfLifeMultiplay();
+        return GunmodCoop_InstallGameRules();
     }
 
     ALERT(at_console, "[CTFTRACE] CTF not selected; restoring CTF globals\\n");
@@ -80,7 +83,7 @@ def transform(source: str) -> str:
         raise SystemExit("CTF GameRules selection hook is not unique")
     coop_selector = "return new CHalfLifeMultiplay();"
     if coop_selector not in hook:
-        raise SystemExit("Independent Featureful Co-op GameRules selector is missing")
+        raise SystemExit("Independent Gunmod Co-op GameRules selector is missing")
     return source
 
 def main() -> int:
