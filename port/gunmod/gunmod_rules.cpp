@@ -500,12 +500,29 @@ int GunmodRules_GetAllowedWeapons(const char** classnames, int maxCount)
     int count = 0;
     for (size_t i = 0; i < (sizeof(g_weapons) / sizeof(g_weapons[0])); ++i)
     {
-        if (!g_weapons[i].enabled || !g_weapons[i].featurefulClassname ||
-            !g_weapons[i].featurefulClassname[0])
+        const char* classname = g_weapons[i].featurefulClassname;
+        if (!g_weapons[i].enabled || !classname || !classname[0])
             continue;
+
+        // The allow-list alone is not enough: Featureful's feature config may
+        // have omitted a weapon, or its registration/precache may have failed.
+        // Only expose entries that currently have a real WeaponList record.
+        bool registered = false;
+        for (int weaponId = 1; weaponId < MAX_WEAPONS; ++weaponId)
+        {
+            const ItemInfo& info = CBasePlayerWeapon::ItemInfoArray[weaponId];
+            if (info.pszName && stricmp(info.pszName, classname) == 0)
+            {
+                registered = true;
+                break;
+            }
+        }
+        if (!registered)
+            continue;
+
         if (count >= maxCount)
             break;
-        classnames[count++] = g_weapons[i].featurefulClassname;
+        classnames[count++] = classname;
     }
     return count;
 }
