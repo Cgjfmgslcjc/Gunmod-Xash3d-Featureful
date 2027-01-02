@@ -332,7 +332,35 @@ void GunmodCoop_CaptureTransitionPositions(const char* landmarkName)
     strncpy(g_szGunmodCoopTransitionLandmark, landmarkName, sizeof(g_szGunmodCoopTransitionLandmark) - 1);
     const Vector landmarkOrigin = landmark->v.origin;
 
-    // Save each participant's own transform relative to the source landmark.
+    // All players must arrive at the first human finisher's absolute
+    // transition position. Keep the offset relative to the paired landmark
+    // so the shared point is translated correctly into the destination map.
+    bool hasFirstFinisher = false;
+    float firstFinisherTime = 0.0f;
+    Vector sharedLandmarkOffset = g_vecZero;
+    for (int i = 1; i <= gpGlobals->maxClients &&
+         i < (int)ARRAYSIZE(g_GunmodCoopTransitionObservers); ++i)
+    {
+        const GunmodCoopTransitionObserverState& observer =
+            g_GunmodCoopTransitionObservers[i];
+        CBasePlayer* candidate = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!candidate || !GunmodCoopIsHuman(candidate) ||
+            !GunmodCoopTransitionStateMatches(candidate, observer))
+            continue;
+
+        if (!hasFirstFinisher || observer.enteredAt < firstFinisherTime)
+        {
+            hasFirstFinisher = true;
+            firstFinisherTime = observer.enteredAt;
+            sharedLandmarkOffset = observer.origin - landmarkOrigin;
+        }
+    }
+
+    if (!hasFirstFinisher)
+        ALERT(at_error, "Gunmod Co-op: no first finisher observer found; falling back to individual transition positions.\\n");
+
+    // Save participant identity and their view transform independently, but
+    // use the first finisher's shared location for every participant.
     // Transition observers have already had their live view state changed by
     // Observer_SetMode(), so use the transform captured before entering observer.
     for (int i = 1; i <= gpGlobals->maxClients && i < (int)ARRAYSIZE(g_GunmodCoopTransitionPositions); ++i)
@@ -355,7 +383,9 @@ void GunmodCoop_CaptureTransitionPositions(const char* landmarkName)
         const char* playerName = STRING(player->pev->netname);
         if (playerName)
             strncpy(state.playerName, playerName, sizeof(state.playerName) - 1);
-        state.landmarkOffset = sourceOrigin - landmarkOrigin;
+        state.landmarkOffset = hasFirstFinisher
+            ? sharedLandmarkOffset
+            : sourceOrigin - landmarkOrigin;
         state.angles = sourceAngles;
         state.viewAngles = sourceViewAngles;
         state.velocity = sourceVelocity;
