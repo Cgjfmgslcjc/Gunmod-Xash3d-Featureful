@@ -6533,7 +6533,7 @@ void BotKillCommand() {
             continue;
 
         CBasePlayer* player =
-            CBasePlayer::Instance(&entity->v);
+            static_cast<CBasePlayer*>(CBasePlayer::Instance(&entity->v));
         if (!player || !player->IsFullyAlive())
             continue;
 
