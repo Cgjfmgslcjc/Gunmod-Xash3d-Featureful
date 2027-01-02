@@ -46,7 +46,7 @@ const char* const kBlackMesaModels[] = {
     "ctf_barney", "cl_suit", "ctf_gina", "ctf_gordon", "otis", "ctf_scientist"
 };
 const char* const kOpposingForceModels[] = {
-    "beret", "drill", "grunt", "recruit", "shephard", "tower"
+    "beret", "dril", "grunt", "recruit", "shephard", "tower"
 };
 
 bool CTFPlayerModelExists(const char* model)
