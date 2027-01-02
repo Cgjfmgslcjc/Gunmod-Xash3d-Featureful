@@ -532,6 +532,13 @@ bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other)
     return firstIsCTFTeam && secondIsCTFTeam && !stricmp(firstTeam, secondTeam);
 }
 
+void GunmodCTF_RefreshPlayerModel(CBasePlayer* player, bool chooseNew)
+{
+    if (!g_bCTFActiveRules || !player)
+        return;
+    SetCTFPlayerModel(player, chooseNew);
+}
+
 bool GunmodCTF_IsActive()
 {
     return g_bCTFActiveRules;
