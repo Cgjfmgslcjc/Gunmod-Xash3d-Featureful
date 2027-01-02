@@ -1,5 +1,6 @@
 #pragma once
 class CBasePlayer;
+bool GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target);
 void GunmodRules_RegisterCVars();
 void GunmodRules_RunMaintenance();
 bool GunmodRules_PrecacheWeapons();
