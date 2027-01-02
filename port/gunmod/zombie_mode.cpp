@@ -117,6 +117,15 @@ const char* const kZombiePainSounds[] = {
     "zombie/zo_pain1.wav", "zombie/zo_pain2.wav"
 };
 float g_zombiePainSoundNext[33] = {};
+struct ZombiePendingRespawn
+{
+    edict_t* entity = nullptr;
+    int serial = 0;
+    bool pending = false;
+    Vector origin = g_vecZero;
+    Vector angles = g_vecZero;
+};
+ZombiePendingRespawn g_zombiePendingRespawn[33] = {};
 
 void PlayZombieVoice(CBasePlayer* player, const char* const* sounds, int count)
 {
@@ -343,18 +352,42 @@ public:
         CBasePlayer* attackingPlayer = static_cast<CBasePlayer*>(attacker);
         if (IsZombie(attackingPlayer) && IsHuman(player))
         {
-            // Match the classic Half-Life infection-plugin rule: only the
-            // zombie crowbar/claw attack converts a human. Block any other
-            // damage source instead of letting stray projectiles infect.
+            // A zombie claw infects, while every other opposing-player damage
+            // source remains enabled. Do not let the global mp_friendlyfire
+            // setting suppress attacks between the two infection teams.
             CBasePlayerWeapon* activeWeapon = attackingPlayer->m_pActiveItem;
-            if (!activeWeapon || !activeWeapon->pszName() ||
-                stricmp(activeWeapon->pszName(), "weapon_crowbar") != 0)
+            if (activeWeapon && activeWeapon->pszName() &&
+                stricmp(activeWeapon->pszName(), "weapon_crowbar") == 0)
+            {
+                PlayZombieVoice(attackingPlayer, kZombieAttackSounds, ARRAYSIZE(kZombieAttackSounds));
+                PlayZombieClawHit(attackingPlayer);
+                const int victimIndex = player->entindex();
+                if (victimIndex > 0 && victimIndex < static_cast<int>(ARRAYSIZE(g_zombiePendingRespawn)))
+                {
+                    ZombiePendingRespawn& pending = g_zombiePendingRespawn[victimIndex];
+                    pending.entity = player->edict();
+                    pending.serial = player->edict()->serialnumber;
+                    pending.origin = player->pev->origin;
+                    pending.angles = player->pev->angles;
+                    pending.pending = true;
+                }
+                // Visible blood burst at the infection point; respawn is
+                // deferred to GameRules::Think to avoid re-entering damage.
+                MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, nullptr, player->pev->origin);
+                    WRITE_BYTE(TE_BLOODSTREAM);
+                    WRITE_COORD(player->pev->origin.x);
+                    WRITE_COORD(player->pev->origin.y);
+                    WRITE_COORD(player->pev->origin.z + 24.0f);
+                    WRITE_COORD(0);
+                    WRITE_COORD(0);
+                    WRITE_COORD(1);
+                    WRITE_BYTE(247);
+                    WRITE_BYTE(100);
+                MESSAGE_END();
+                SetZombieTeam(player, true, true, false);
                 return false;
-
-            PlayZombieVoice(attackingPlayer, kZombieAttackSounds, ARRAYSIZE(kZombieAttackSounds));
-            PlayZombieClawHit(attackingPlayer);
-            SetZombieTeam(player, true, true);
-            return false;
+            }
+            return true;
         }
 
         if (IsZombie(player) && IsHuman(attackingPlayer))
@@ -373,6 +406,8 @@ public:
             (IsHuman(attackingPlayer) && IsHuman(player)))
             return false;
 
+        // Opposing infection teams can always damage one another, regardless
+        // of mp_friendlyfire or the stock teamplay damage gate.
         return true;
     }
 
@@ -522,6 +557,31 @@ public:
         if (!gpGlobals)
             return;
 
+        // Complete queued infection respawns outside the damage callback.
+        for (int i = 1; i <= gpGlobals->maxClients && i < static_cast<int>(ARRAYSIZE(g_zombiePendingRespawn)); ++i)
+        {
+            ZombiePendingRespawn& pending = g_zombiePendingRespawn[i];
+            if (!pending.pending)
+                continue;
+            CBasePlayer* infected = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+            if (!infected || infected->edict() != pending.entity ||
+                infected->edict()->serialnumber != pending.serial || !IsZombie(infected))
+            {
+                pending = {};
+                continue;
+            }
+            const Vector spawnOrigin = pending.origin;
+            const Vector spawnAngles = pending.angles;
+            pending = {};
+            infected->Spawn();
+            UTIL_SetOrigin(infected->pev, spawnOrigin);
+            infected->pev->angles = spawnAngles;
+            infected->pev->v_angle = spawnAngles;
+            infected->pev->velocity = g_vecZero;
+            infected->pev->fixangle = 1;
+            ForceZombiePlayerModel(infected);
+        }
+
         if (m_roundEndPending)
         {
             if (gpGlobals->time >= m_roundEndTime)
@@ -630,8 +690,19 @@ public:
             {
                 for (int i = 0; i < candidateCount; ++i)
                     SetZombieTeam(candidates[i], false, false);
-                CBasePlayer* firstZombie = candidates[RANDOM_LONG(0, candidateCount - 1)];
-                SetZombieTeam(firstZombie, true, true);
+                // One infected per nine connected players (minimum one).
+                // Below nine players retain the classic single first zombie.
+                int initialZombieCount = connectedPlayers >= 9 ? connectedPlayers / 9 : 1;
+                if (initialZombieCount < 1) initialZombieCount = 1;
+                if (initialZombieCount > candidateCount) initialZombieCount = candidateCount;
+                for (int i = 0; i < initialZombieCount; ++i)
+                {
+                    const int selected = RANDOM_LONG(i, candidateCount - 1);
+                    CBasePlayer* swap = candidates[i];
+                    candidates[i] = candidates[selected];
+                    candidates[selected] = swap;
+                    SetZombieTeam(candidates[i], true, true);
+                }
                 m_roundStarted = true;
                 const float roundDuration = mp_zombie_duration.value;
                 m_roundDeadline = roundDuration > 0.0f
