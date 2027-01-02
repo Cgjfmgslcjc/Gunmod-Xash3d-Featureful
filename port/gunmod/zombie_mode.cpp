@@ -155,6 +155,19 @@ bool IsHuman(const CBasePlayer* player)
     return player && !stricmp(player->m_szTeamName, kZombieTeams[0]);
 }
 
+bool IsZombieRoundParticipant(const CBasePlayer* player)
+{
+    if (!player || !player->edict())
+        return false;
+    const int index = player->entindex();
+    if (index <= 0 || index >= static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)))
+        return false;
+    const ZombieOriginalModel& original = g_zombieOriginalModels[index];
+    return original.entity == player->edict() &&
+        original.serial == player->edict()->serialnumber &&
+        original.humanModel[0] != '\\0';
+}
+
 void ForceZombiePlayerModel(CBasePlayer* player)
 {
     if (!player || !player->pev || !player->edict())
@@ -660,7 +673,7 @@ public:
                 for (int i = 1; i <= gpGlobals->maxClients; ++i)
                 {
                     CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-                    if (!player || !player->IsPlayer())
+                    if (!player || !player->IsPlayer() || !IsZombieRoundParticipant(player))
                         continue;
 
                     const int playerIndex = player->entindex();
@@ -703,7 +716,7 @@ public:
         for (int i = 1; i <= gpGlobals->maxClients && i < 33; ++i)
         {
             CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-            if (!player || !player->IsPlayer())
+            if (!player || !player->IsPlayer() || !IsZombieRoundParticipant(player))
                 continue;
 
             ++connectedPlayers;
