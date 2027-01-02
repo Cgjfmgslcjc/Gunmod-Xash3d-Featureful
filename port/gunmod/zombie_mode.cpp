@@ -570,7 +570,7 @@ public:
         }
 
         const bool timeExpired = m_roundDeadline > 0.0f &&
-            gpGlobals->time >= m_roundDeadline && livingHumans > 0;
+            gpGlobals->time >= m_roundDeadline && livingHumans > 0 && livingZombies > 0;
         if (connectedPlayers >= 2 &&
             (livingHumans == 0 || livingZombies == 0 || timeExpired))
         {
