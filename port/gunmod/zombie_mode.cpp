@@ -1003,6 +1003,13 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory)
     if (!player || !player->pev)
         return;
 
+    // Infection zombies still need the HEV suit ownership bit: Featureful's
+    // stock HUD uses it to expose health/armor status to the local player.
+    // Grant it before the Co-op once-only loadout guard as well, so inventory
+    // restoration cannot leave an infected player without the status HUD.
+    if (IsZombie(player))
+        player->SetJustSuit();
+
     if (preserveInventory)
     {
         const int index = player->entindex();
@@ -1028,6 +1035,7 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory)
 
     if (IsZombie(player))
     {
+        player->SetJustSuit();
         player->GiveNamedItem("weapon_crowbar");
         player->pev->armorvalue = 0.0f;
         player->pev->maxspeed = mp_zombie_infected_speed.value;
