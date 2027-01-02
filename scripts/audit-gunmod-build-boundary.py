@@ -492,7 +492,7 @@ def main() -> int:
     mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
     for token in ("coopCommandChanged", "mp_gunmod_modes_initialized",
                   "void GunmodModes_ApplyPendingBeforeGameRules()",
-                  "gpGlobals->coop = 0;", "gpGlobals->deathmatch = 0;",
+                  "gpGlobals->coop = coop ? 1 : 0;", "gpGlobals->deathmatch = 0;",
                   'std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);',
                   "SERVER_COMMAND(command);"):
         if token not in mode_source:
@@ -513,6 +513,7 @@ def main() -> int:
     for token in ("class CGunmodCoopGameRules : public CHalfLifeMultiplay",
                   "bool IsDeathmatch() override { return false; }",
                   "bool IsCoOp() override { return true; }",
+                  "gpGlobals->coop = 1;",
                   "CGameRules* GunmodCoop_InstallGameRules()"):
         if token not in coop_source:
             failures.append(f"Independent Co-op GameRules implementation is missing: {token}")
@@ -535,7 +536,8 @@ def main() -> int:
     for token in ("player->SetJustSuit();", "EnforceZombieEquipment(player)",
                   'player->SelectItem("weapon_crowbar")',
                   'stricmp(weaponName, "weapon_crowbar")',
-                  "g_zombieEquipmentNextCheck"):
+                  "g_zombieEquipmentNextCheck",
+                  "const bool allZombiesEliminated = livingZombies == 0 && livingHumans > 0;"):
         if token not in zombie_mode_source:
             failures.append(f"Zombie suit/crowbar enforcement is missing: {token}")
 
