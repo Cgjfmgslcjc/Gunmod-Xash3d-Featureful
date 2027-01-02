@@ -4,6 +4,7 @@
 #include "player.h"
 #include "gamerules.h"
 #include "multiplayer_modes.h"
+#include "weapons.h"
 
 #include <cstdio>
 #include <cstring>
@@ -421,10 +422,11 @@ bool GunmodZombie_IsPlayerZombie(CBasePlayer* player)
 
 void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
 {
-    if (!player)
+    if (!player || !player->pev)
         return;
 
-    // Replace the ordinary multiplayer inventory with the selected role kit.
+    // Zombie Infection owns its inventory. Strip the previous life before
+    // granting a fresh role loadout, so map transitions/respawns cannot stack it.
     player->RemoveAllItems(STRIP_ALL_ITEMS);
 
     if (IsZombie(player))
@@ -433,11 +435,11 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         player->pev->armorvalue = 0.0f;
         player->pev->maxspeed = 320.0f;
         ClientPrint(player->pev, HUD_PRINTTALK,
-            "你的身份：僵尸\\n获得武器：weapon_crowbar\\n");
+            "你的身份：僵尸\\n获得武器：撬棍\\n");
         return;
     }
 
-    // Five unique survivor weapons, selected independently for each player.
+    // Only pick from this single pool, and shuffle without replacement.
     static const char* const kHumanWeaponPool[] = {
         "weapon_9mmhandgun", "weapon_357", "weapon_9mmAR",
         "weapon_shotgun", "weapon_crossbow", "weapon_ar2",
@@ -452,18 +454,60 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
     for (int i = 0; i < kPoolCount; ++i)
         indices[i] = i;
 
-    // Partial Fisher-Yates shuffle: five picks without replacement.
-    ClientPrint(player->pev, HUD_PRINTTALK, "你的身份：人类\\n随机获得武器：\\n");
-    for (int i = 0; i < 5; ++i)
+    const char* grantedNames[5] = {};
+    int granted = 0;
+
+    // Partial Fisher-Yates shuffle. Continue through the shuffled pool until
+    // five registered weapon entities have actually been granted.
+    for (int i = 0; i < kPoolCount && granted < 5; ++i)
     {
         const int selected = RANDOM_LONG(i, kPoolCount - 1);
         const int swap = indices[i];
         indices[i] = indices[selected];
         indices[selected] = swap;
-        player->GiveNamedItem(kHumanWeaponPool[indices[i]]);
-        ClientPrint(player->pev, HUD_PRINTTALK,
-            UTIL_VarArgs("%s\n", kHumanWeaponPool[indices[i]]));
+
+        const char* classname = kHumanWeaponPool[indices[i]];
+        player->GiveNamedItem(classname);
+        CBasePlayerWeapon* weapon = player->GetWeaponByName(classname);
+        if (!weapon)
+            continue;
+
+        // Fill both the magazine and reserve pools. GiveAmmo enforces the
+        // weapon/ammo registry's real carry limit rather than overflowing it.
+        const int maxClip = weapon->iMaxClip();
+        if (weapon->UsesClip() && maxClip > 0)
+            weapon->m_iClip = maxClip;
+
+        if (weapon->pszAmmo1() && weapon->pszAmmo1()[0])
+            player->GiveAmmo(9999, weapon->pszAmmo1());
+        if (weapon->pszAmmo2() && weapon->pszAmmo2()[0])
+            player->GiveAmmo(9999, weapon->pszAmmo2());
+
+        grantedNames[granted++] = weapon->pszName();
+        // Reuse Featureful's native item-pickup notification for the weapon.
+        player->NotifyPickup(weapon->pszName());
     }
+
+    if (granted > 0)
+    {
+        char message[512];
+        std::snprintf(message, sizeof(message),
+            "你的身份：人类\\n随机获得武器（%d/5）：\\n", granted);
+        for (int i = 0; i < granted; ++i)
+        {
+            const char* name = grantedNames[i] ? grantedNames[i] : "未知武器";
+            const size_t used = std::strlen(message);
+            if (used < sizeof(message) - 1)
+                std::snprintf(message + used, sizeof(message) - used, "%s%s\\n",
+                    i == 0 ? "" : "、", name);
+        }
+        ClientPrint(player->pev, HUD_PRINTTALK, message);
+    }
+
+    // A malformed/partial registry must never silently claim that five were
+    // granted. Keep a diagnostic for server logs and preserve the normal suit.
+    if (granted != 5)
+        ALERT(at_error, "Gunmod Zombie: only %d of 5 random survivor weapons were granted.\\n", granted);
 
     player->SetJustSuit();
 }
