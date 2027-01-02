@@ -64,13 +64,16 @@ def transform(source: str) -> str:
 		bool validInfoTarget = false;"""
     source = replace_once(source, old_player_detect, new_player_detect, "player and FakeClient target detection")
     source = replace_once(source, OLD_VALID, NEW_VALID, "player target validity")
-    source = replace_once(source, "const bool isPlayer = pEntity->IsPlayer();", "",
-        "nested player target flag (reuse the already-detected target type)")
-    source = replace_once(source, "const bool isPlayer = pEntity->IsPlayer();",
-        "const bool isPlayer = pEntity->IsPlayer() || (pEntity->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0;",
-        "lingering FakeClient target type")
+    player_type_line = "const bool isPlayer = pEntity->IsPlayer();"
+    if source.count(player_type_line) != 2:
+        raise SystemExit("Expected the two stock player target checks in UpdateStatusBar")
+    source = source.replace(player_type_line, "", 1)
+    source = source.replace(player_type_line,
+        "const bool isPlayer = pEntity->IsPlayer() || (pEntity->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0;", 1)
     source = replace_once(source, OLD_SHOW, NEW_SHOW, "player target visibility")
-    source = replace_once(source, OLD_FRIEND, NEW_FRIEND, "FakeClient and mode-aware teammate detection")
+    if source.count(OLD_FRIEND) != 2:
+        raise SystemExit("Expected both player and lingering teammate relationship checks")
+    source = source.replace(OLD_FRIEND, NEW_FRIEND)
     source = replace_once(source, OLD_NAME, NEW_NAME, "player netname selection")
     source = replace_once(source, "displayName = STRING(pEntity->pev->netname);",
         BOT_NAME_FALLBACK, "FakeClient Bot display-name fallback")
