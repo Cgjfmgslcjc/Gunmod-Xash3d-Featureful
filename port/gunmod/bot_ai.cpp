@@ -6519,33 +6519,39 @@ void BotKickCommand() {
 }
 
 void BotKillCommand() {
-    const char* requested = g_engfuncs.pfnCmd_Argc() > 1 ? g_engfuncs.pfnCmd_Argv(1) : "";
-    if (!requested[0]) {
-        Print("[Gunmod Bot] Usage: bot_kill <bot_name|all>\n");
-        return;
-    }
+    // No argument is the convenient all-Bot form.
+    const char* requested = g_engfuncs.pfnCmd_Argc() > 1
+        ? g_engfuncs.pfnCmd_Argv(1) : "all";
+    const bool killAll = !requested || !requested[0] ||
+        std::strcmp(requested, "all") == 0;
 
     int killed = 0;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         edict_t* entity = g_bots[i].entity;
-        if (std::strcmp(requested, "all") != 0 &&
-            !BotMatchesSelector(entity, requested))
+        if (!entity || entity->free ||
+            (!killAll && !BotMatchesSelector(entity, requested)))
             continue;
-        CBasePlayer* player = entity
-            ? (CBasePlayer*)CBasePlayer::Instance(&entity->v) : nullptr;
+
+        CBasePlayer* player =
+            CBasePlayer::Instance(&entity->v);
         if (!player || !player->IsFullyAlive())
             continue;
-        player->TakeDamage(&entity->v, &entity->v,
-            DamageInfo(player->pev->health + 100.0f, DMG_GENERIC));
+
+        // Bypass TakeDamage: teammate/friendly-fire filters must not prevent
+        // an explicit administrator bot_kill command from killing its target.
+        // Keep the normal Killed -> GameRules::PlayerKilled path so each mode
+        // still applies its own death, observer and respawn rules.
+        player->m_buddha = false;
+        player->pev->health = 0.0f;
+        player->Killed(&entity->v, &entity->v, GIB_NEVER);
         ++killed;
     }
 
     char message[112];
     std::snprintf(message, sizeof(message),
-        "[Gunmod Bot] Killed %d bot(s); normal respawn rules still apply.\n", killed);
+        "[Gunmod Bot] Killed %d bot(s).\\n", killed);
     Print(message);
 }
-
 void BotDifficultyCommand() {
     if (g_engfuncs.pfnCmd_Argc() < 2) {
         char message[96];
