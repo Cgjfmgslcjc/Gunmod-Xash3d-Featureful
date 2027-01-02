@@ -2,6 +2,7 @@
 """Validate Gunmod client/server translation-unit ownership."""
 from __future__ import annotations
 import sys
+import importlib.util
 import json
 from pathlib import Path
 
@@ -509,6 +510,41 @@ def main() -> int:
         if game_cfg_command_position < 0 or capture_position > game_cfg_command_position:
             failures.append("Co-op request capture must execute before Featureful queues game.cfg")
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
+    # Exercise the real adapter chain against the pinned upstream source and
+    # prove that Gunmod's Co-op factory is inserted before Featureful's
+    # stock maxClients > 1 Co-op gate.
+    def load_adapter(path: Path, module_name: str):
+        spec = importlib.util.spec_from_file_location(module_name, path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Could not load adapter: {path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    upstream_gamerules = (ROOT / "upstream" / "halflife-featureful" / "dlls" / "gamerules.cpp").read_text(encoding="utf-8")
+    gameplay_adapter = load_adapter(ROOT / "scripts" / "apply-featureful-gameplay-rules.py", "gunmod_gameplay_adapter")
+    mode_adapter = load_adapter(ROOT / "scripts" / "apply-featureful-mode-coordinator.py", "gunmod_mode_adapter")
+    ctf_adapter = load_adapter(ROOT / "scripts" / "apply-featureful-ctf-rules.py", "gunmod_ctf_adapter")
+    try:
+        generated_gamerules = gameplay_adapter.patch_gamerules(upstream_gamerules)
+        generated_gamerules = mode_adapter.patch_gamerules(generated_gamerules)
+        generated_gamerules = ctf_adapter.transform(generated_gamerules)
+    except SystemExit as exc:
+        failures.append(f"Could not generate the unified multiplayer GameRules selector: {exc}")
+        generated_gamerules = ""
+    if generated_gamerules:
+        ordered_tokens = (
+            "GunmodModes_CaptureRequestedCoop();",
+            'SERVER_COMMAND( "exec game.cfg\\\\n" );',
+            "SERVER_EXECUTE();",
+            "Gunmod_RestoreTransitionRules();",
+            "GunmodModes_ApplyPendingBeforeGameRules();",
+            'if (CVAR_GET_FLOAT("mp_zombie")',
+            'if (CVAR_GET_FLOAT("coop") != 0.0f || gpGlobals->coop)',
+            "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )",
+        )
+        positions = [generated_gamerules.find(token) for token in ordered_tokens]
+        if any(position < 0 for position in positions) or positions != sorted(positions):
+            failures.append("Generated GameRules order must capture Co-op before game.cfg, apply modes after transition restore, and bypass stock maxClients Co-op gate")
     for token in ("GunmodModes_ApplyPendingBeforeGameRules();",
                   "GunmodModes_EnforceExclusive();",
                   "return GunmodCoop_InstallGameRules();"):
