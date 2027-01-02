@@ -145,7 +145,8 @@ public:
     void PlayerSpawn(CBasePlayer* player) override
     {
         CHalfLifeMultiplay::PlayerSpawn(player);
-        if (player && !IsZombie(player) && !IsHuman(player))
+        const bool assignedInitialHuman = player && !IsZombie(player) && !IsHuman(player);
+        if (assignedInitialHuman)
             SetZombieTeam(player, false, false);
         if (player && IsZombie(player))
         {
@@ -157,7 +158,7 @@ public:
             player->pev->armorvalue = 0.0f;
             player->pev->maxspeed = 320.0f;
         }
-        if (player && player->IsAlive())
+        if (player && player->IsAlive() && !assignedInitialHuman)
             GunmodZombie_GiveSpawnLoadout(player);
     }
 
