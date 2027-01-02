@@ -18,6 +18,7 @@ int g_previousCTF = 0;
 int g_previousZombie = 0;
 bool g_requestedCoopCaptured = false;
 int g_requestedCoopBeforeGameConfig = 0;
+bool g_coopRestoreAfterLoad = false;
 
 int ReadModeValue(const char* name)
 {
@@ -204,6 +205,32 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     }
 
     SaveSnapshot(ReadModeValue("coop"), coop, ctf, zombie);
+    // Reassert Co-op once more on the first server frame, after map entities
+    // and all startup processing have completed. This is a CVar/global write,
+    // never a map restart.
+    g_coopRestoreAfterLoad = coop != 0;
+}
+
+void GunmodModes_CompleteMapLoad()
+{
+    if (!g_registered || !gpGlobals || !g_coopRestoreAfterLoad)
+        return;
+
+    g_coopRestoreAfterLoad = false;
+
+    // If the player manually changed coop during loading, leave that request
+    // for the normal runtime-change handler instead of overriding it.
+    if (ReadModeValue("coop") != g_previousNativeCoop)
+        return;
+
+    if (!ReadModeValue("mp_gunmod_coop"))
+        return;
+
+    CVAR_SET_STRING("coop", "1");
+    CVAR_SET_STRING("deathmatch", "0");
+    gpGlobals->coop = 1;
+    gpGlobals->deathmatch = 0;
+    SaveSnapshot(1, 1, ReadModeValue("mp_ctf"), ReadModeValue("mp_zombie"));
 }
 
 void GunmodModes_EnforceExclusive()
