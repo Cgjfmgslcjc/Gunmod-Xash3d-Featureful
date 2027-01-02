@@ -545,7 +545,9 @@ def main() -> int:
     for token in ('void SyncNativeModeFlags()', 'gpGlobals->coop = coop ? 1 : 0;',
                   'if (coop && !ctf && !zombie)',
                   'gpGlobals->deathmatch = 0;',
-                  'CVAR_SET_STRING("deathmatch", "0");'):
+                  'CVAR_SET_STRING("deathmatch", "0");',
+                  'gpGlobals->deathmatch = 1;',
+                  'CVAR_SET_STRING("deathmatch", "1");'):
         if token not in mode_source:
             failures.append(f"Native Co-op GameRules flag synchronization is missing: {token}")
     enforce_start = mode_source.find("void GunmodModes_EnforceExclusive()")
