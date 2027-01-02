@@ -180,6 +180,8 @@ def main() -> int:
         "mp_zombie_duration",
         "m_roundDeadline",
         "timeExpired",
+        '"models/player/hgrunt/hgrunt.mdl"',
+        "GunmodZombie_RestorePlayerModel",
         '"zombie/zo_alert10.wav"',
         '"zombie/zo_attack1.wav"',
         '"zombie/zo_pain1.wav"',
