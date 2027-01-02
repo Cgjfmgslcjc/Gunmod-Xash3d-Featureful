@@ -34,7 +34,7 @@ def patch_client(source: str, check_only: bool = False) -> str:
         if check_only:
             return source
         raise SystemExit("Gameplay-rules adapter must run before the Gunmod client mode coordinator")
-    new = old + "\n    // coop is a native Featureful CVar; observe direct console changes each server frame.\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_EnforceExclusive();"
+    new = old + "\n    // Restore the persistent Co-op CVar after map startup, without restarting.\n    extern void GunmodModes_CompleteMapLoad();\n    GunmodModes_CompleteMapLoad();\n    // Observe direct console changes each server frame.\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_EnforceExclusive();"
     return once(source, old, new, "first-frame transition restore hook")
 
 def main() -> int:
