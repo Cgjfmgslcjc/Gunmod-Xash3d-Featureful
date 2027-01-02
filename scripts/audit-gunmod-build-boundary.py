@@ -554,7 +554,7 @@ def main() -> int:
             "Gunmod_RestoreTransitionRules();",
             "GunmodModes_ApplyPendingBeforeGameRules();",
             'if (CVAR_GET_FLOAT("mp_zombie")',
-            'if (CVAR_GET_FLOAT("coop") != 0.0f || gpGlobals->coop)',
+            'if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)',
             "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )",
         )
         positions = [generated_gamerules.find(token) for token in ordered_tokens]
@@ -567,14 +567,14 @@ def main() -> int:
             failures.append(f"Unified multiplayer GameRules selector is missing: {token}")
     apply_pending_position = ctf_rules_patch.find("GunmodModes_ApplyPendingBeforeGameRules();")
     zombie_selector_position = ctf_rules_patch.find('if (CVAR_GET_FLOAT("mp_zombie")')
-    coop_selector_position = ctf_rules_patch.find('if (CVAR_GET_FLOAT("coop")')
+    coop_selector_position = ctf_rules_patch.find('if (CVAR_GET_FLOAT("mp_gunmod_coop")')
     enforce_position = ctf_rules_patch.find("GunmodModes_EnforceExclusive();")
     if (apply_pending_position < 0 or enforce_position < apply_pending_position or
         zombie_selector_position < enforce_position or coop_selector_position < zombie_selector_position):
         failures.append("GameRules selector must apply pending modes before ordered Zombie/CTF/Co-op selection")
     mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
-    if "const bool hadCapturedCoopRequest = g_requestedCoopCaptured;" not in mode_source or "if (hadCapturedCoopRequest)" not in mode_source:
-        failures.append("Captured Co-op request is not consumed on every GameRules installation")
+    if "const bool hadCapturedCoopRequest = g_requestedCoopCaptured;" not in mode_source or "g_requestedCoopCaptured = false;" not in mode_source:
+        failures.append("Pre-game.cfg Co-op snapshot is not consumed on every GameRules installation")
     coop_source = (ROOT / "port" / "gunmod" / "coop.cpp").read_text(encoding="utf-8")
     for token in ("class CGunmodCoopGameRules : public CHalfLifeMultiplay",
                   "bool IsMultiplayer() override { return true; }",
