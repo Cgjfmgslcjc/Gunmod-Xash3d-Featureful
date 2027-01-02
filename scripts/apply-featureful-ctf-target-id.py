@@ -74,7 +74,7 @@ OLD_SHOW = """showMonsterInfo = isFriendPlayer || (allowMonsterInfoValue == 1 &&
 NEW_SHOW = """// FakeClient Bots use MonsterInfo directly because they may not have a
 							// normal network player-info entry on every client. Human players keep
 							// the stock status bar path; NPCs retain the configured MonsterInfo rules.
-							showMonsterInfo = (isPlayer && isFakeClient && isFriendPlayer) ||
+							showMonsterInfo = (isPlayer && isFriendPlayer) ||
 							    (!isPlayer && ((allowMonsterInfoValue == 1) ||
 							     (allowMonsterInfoValue == 2 && isFriendMonster) ||
 							     (allowMonsterInfoValue == 3 && isFriendMonster && m_pActiveItem != 0 && m_pActiveItem->WeaponId() == WEAPON_MEDKIT)));"""
@@ -138,6 +138,9 @@ def transform(source: str) -> str:
     source = replace_once(source, "displayName = STRING(pEntity->pev->netname);",
         BOT_NAME_FALLBACK, "FakeClient Bot display-name fallback")
     source = replace_once(source, OLD_TEAM_VITALS, NEW_TEAM_VITALS, "stock player status-bar vitals")
+    source = replace_once(source, "if (showMonsterInfo)\n\t{\n\t\treturn;\n\t}",
+        "if (showMonsterInfo && (!pEntity || (pEntity->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) == 0))\n\t{\n\t\treturn;\n\t}",
+        "keep player status bar active alongside MonsterInfo")
     source = replace_once(source, "if (pEntity)\n\t{\n\t\tif (pEntity->IsPlayer())",
         "if (pEntity)\n\t{\n\t\tif (pEntity->IsPlayer() || (pEntity->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0)",
         "FakeClient stock status-bar target")
