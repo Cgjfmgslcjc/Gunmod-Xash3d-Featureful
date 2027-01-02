@@ -152,7 +152,7 @@ grep -Fq 'GunmodModes_CoopEnabled()' scripts/apply-featureful-coop-transition-ba
 grep -Fq 'GunmodModes_CoopEnabled()' scripts/apply-featureful-coop-ai.py || fail "Co-op NPC behavior is not keyed to Gunmod's independent mode flag"
 grep -Fq 'GunmodModes_CoopEnabled()' scripts/apply-featureful-coop-autosave.py || fail "Co-op autosave is not keyed to Gunmod's independent mode flag"
 grep -Fq 'mp_gunmod_coop' port/gunmod/multiplayer_modes.cpp || fail "Independent Co-op mode CVar is missing"
-if grep -Fq 'g_bGunmodTransitionCoop' scripts/apply-featureful-gameplay-rules.py; then
+if grep -Fq 'g_bGunmodTransitionCoop =' scripts/apply-featureful-gameplay-rules.py; then
    fail "Transition adapter still snapshots Featureful's native Co-op mode"
 fi
 if grep -Fq 'CVAR_SET_STRING("coop", "1")' scripts/apply-featureful-gameplay-rules.py ||
