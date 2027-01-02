@@ -10,6 +10,7 @@
 extern DLL_GLOBAL CGameRules *g_pGameRules;
 #include "ammoregistry.h"
 #include "gunmod_rules.h"
+#include "multiplayer_modes.h"
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 #include "gunmod_entity_registry.h"
@@ -412,6 +413,7 @@ static void GM_RunGarbageCollector_f()
 
 void GunmodRules_RegisterCVars()
 {
+    GunmodModes_Register();
     extern void GunmodCTF_RegisterCVars();
     GunmodCTF_RegisterCVars();
     static bool registered = false;
