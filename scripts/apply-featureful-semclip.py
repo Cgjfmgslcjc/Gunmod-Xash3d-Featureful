@@ -11,7 +11,7 @@ OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t}"""
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
-\t\t// CTF teammate noclip uses the server pairwise collision callback.\n\t\tif (pOther && GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict()))\n\t\t\treturn false;\n\t\tif (pOther && IsPlayer() && pOther->IsPlayer() && GunmodZombie_IsActive())\n\t\t\treturn false;\n\t\tif (pOther && gpGlobals->coop) {
+        // Keep ordinary player collision enabled in CTF and Infection.\n\t\tif (pOther && gpGlobals->coop) {
 \t\t\t// Use Featureful's existing pairwise collision callback. Ignore only
 \t\t\t// Co-op FakeClient Bot/human-player pairs; world and prop collisions
 \t\t\t// continue through the normal engine collision path.
@@ -79,13 +79,8 @@ def patch_player_cpp(source: str) -> str:
     else
         pev->iuser4 &= ~0x40000000;
 
-    // Replicate a dedicated movement flag so both server and client PM_Ignore
-    // filter player physents in Zombie Infection, without disabling world
-    // collision or touching the Co-op semiclip bit.
-    if (GunmodZombie_IsActive())
-        pev->iuser4 |= 0x20000000;
-    else
-        pev->iuser4 &= ~0x20000000;"""
+    // Do not set a movement-ignore flag for Infection players: both factions
+    // must retain normal player collision and weapon/use interactions."""
     if new not in source:
         if source.count(old) != 1:
             raise SystemExit("Could not uniquely locate CBasePlayer::PreThink")
@@ -99,24 +94,10 @@ def patch_pm_shared(source: str) -> str:
 \t\treturn 1;
 \treturn 0;
 }"""
-    new = """#ifndef CLIENT_DLL
-bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex);
-#endif
-
-int PM_Ignore(physent_t *pe)
+    new = """int PM_Ignore(physent_t *pe)
 {
-#ifndef CLIENT_DLL
-	// Player movement uses PM_Ignore rather than the server's entity-pair
-	// ShouldCollide callback. Resolve both indices and apply CTF team rules.
-	if (pe && pe->player &&
-		GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info))
-		return 1;
-#endif
-	// Zombie Infection player/player semiclip is active in both client and
-	// server movement prediction; it does not affect world/NPC collision.
-	if (pe && pe->player && (pe->iuser4 & 0x20000000))
-		return 1;
-	// Co-op FakeClient/player semiclip remains independent of CTF.
+	// Preserve normal player/player movement collision in CTF and Infection.
+	// Co-op FakeClient/player semiclip remains an explicit independent option.
 	if (pe && pe->player && (pe->iuser4 & 0x40000000))
 		return 1;
 	if (pe && pe->iuser3 == -1)
