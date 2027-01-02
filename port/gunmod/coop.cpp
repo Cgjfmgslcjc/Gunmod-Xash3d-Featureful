@@ -8,6 +8,7 @@
 #include "gamerules.h"
 #include "coop_checkpoint_state.h"
 #include "gunmod_rules.h"
+#include "zombie_mode.h"
 
 extern int gmsgShowMenu;
 
@@ -600,6 +601,10 @@ void GunmodCoop_OnPlayerSpawn(CBasePlayer* player)
     // Restore the inventory snapshot after native spawn defaults and shared
     // Co-op unlocks have been applied. Normal respawns have no valid snapshot.
     GunmodCoop_RestorePlayerLoadout(player);
+
+    // Co-op uses its own inventory persistence, so add the same five random
+    // starter weapons once without stripping shared or restored equipment.
+    GunmodZombie_GiveSpawnLoadout(player, true);
 
     if (!GunmodRules_CoopCheckpointsEnabled())
         return;
