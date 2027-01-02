@@ -74,6 +74,8 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
     const char* team = zombie ? kZombieTeams[1] : kZombieTeams[0];
     const bool wasZombie = IsZombie(player);
     char* userInfo = g_engfuncs.pfnGetInfoKeyBuffer(player->edict());
+    if (!userInfo)
+        return;
     const int playerIndex = player->entindex();
     if (playerIndex > 0 && playerIndex < static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)))
     {
@@ -95,7 +97,7 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
         else if (!zombie && original.model[0])
         {
             g_engfuncs.pfnSetClientKeyValue(playerIndex, userInfo, "model", original.model);
-            original.model[0] = '\\0';
+            original.model[0] = '\0';
         }
     }
 
