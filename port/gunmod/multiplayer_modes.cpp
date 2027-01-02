@@ -132,6 +132,10 @@ void GunmodModes_EnforceExclusive()
     const int coop = ReadModeValue("coop");
     const int ctf = ReadModeValue("mp_ctf");
     const int zombie = ReadModeValue("mp_zombie");
+    // Native "coop 1" is a CVar write rather than a registered server
+    // command. Detect runtime transitions so they can be applied exactly
+    // like the explicit CTF/Zombie commands.
+    const bool coopChangedAtRuntime = g_haveSnapshot && coop != g_previousCoop;
     const int activeCount = coop + ctf + zombie;
 
     if (!g_haveSnapshot)
@@ -155,6 +159,26 @@ void GunmodModes_EnforceExclusive()
             selected = zombie ? GUNMOD_MODE_ZOMBIE :
                 (ctf ? GUNMOD_MODE_CTF : GUNMOD_MODE_COOP);
         WriteModeValues(selected);
+    }
+
+    if (coopChangedAtRuntime)
+    {
+        if (ReadModeValue("coop"))
+            CVAR_SET_STRING("deathmatch", "0");
+
+        const char* mapName = STRING(gpGlobals->mapname);
+        if (mapName && mapName[0])
+        {
+            char command[128];
+            std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);
+            ALERT(at_console, "Gunmod Co-op: %s; reloading map %s.\\n",
+                ReadModeValue("coop") ? "enabled" : "disabled", mapName);
+            SERVER_COMMAND(command);
+        }
+        else
+        {
+            ALERT(at_console, "Gunmod Co-op: mode flag updated; load a map to apply it.\\n");
+        }
     }
 
     SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
