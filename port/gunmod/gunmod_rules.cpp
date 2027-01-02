@@ -531,6 +531,10 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 // weapons or ammunition to players and never changes their current ammo.
 bool GunmodRules_PrecacheWeapons()
 {
+    // Restore stock world brightness whenever a non-Zombie mode loads.
+    if (!GunmodZombie_IsActive())
+        LIGHT_STYLE(0, "m");
+
     // Load data-driven definitions before map-authored generic entities spawn.
     GunmodEntityRegistry::LoadDefaultFiles();
     // Register server rules for every game mode, including Co-op. The
