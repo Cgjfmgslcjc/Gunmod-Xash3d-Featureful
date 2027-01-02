@@ -24,11 +24,17 @@ def transform(source: str) -> str:
         source = source.replace(anchor, insert + anchor, 1)
 
     hook = '''#ifdef GUNMOD_EXTENSION_BUILD
-    // CTF selection must run after the previous map's transition snapshot is
-    // restored; Gunmod_RestoreTransitionRules gives explicit CTF activation
-    // priority and clears that snapshot before returning.
-    ALERT(at_console, "[CTFTRACE] CTF selector reached dm=%d coop=%d mp_ctf=%g\\n",
-        (int)gpGlobals->deathmatch, (int)gpGlobals->coop, CVAR_GET_FLOAT("mp_ctf"));
+    // Apply the pre-game.cfg Co-op request before testing the active mode.
+    // This is the single authoritative selector for Zombie, CTF and Co-op.
+    extern void GunmodModes_Register();
+    extern void GunmodModes_ApplyPendingBeforeGameRules();
+    extern void GunmodModes_EnforceExclusive();
+    GunmodModes_Register();
+    GunmodModes_ApplyPendingBeforeGameRules();
+    GunmodModes_EnforceExclusive();
+    ALERT(at_console, "[GunmodMode] selector coop=%g mp_coop=%g dm=%d zombie=%g ctf=%g\\n",
+        CVAR_GET_FLOAT("coop"), CVAR_GET_FLOAT("mp_gunmod_coop"),
+        (int)gpGlobals->deathmatch, CVAR_GET_FLOAT("mp_zombie"), CVAR_GET_FLOAT("mp_ctf"));
     // Zombie Infection has priority over ordinary deathmatch and CTF.
     if (CVAR_GET_FLOAT("mp_zombie") != 0.0f)
     {
