@@ -497,32 +497,21 @@ int GunmodRules_GetAllowedWeapons(const char** classnames, int maxCount)
     if (!classnames || maxCount <= 0)
         return 0;
 
+    // Featureful builds ItemInfoArray from features/featureful_weapons.cfg.
+    // Standard weapons disabled there and non-standard weapons omitted from
+    // that file have no registered entry, so this is the authoritative live
+    // allow-list for the Infection randomizer. It also automatically includes
+    // newly added Gunmod/Featureful weapons without a second static list.
     int count = 0;
-    for (size_t i = 0; i < (sizeof(g_weapons) / sizeof(g_weapons[0])); ++i)
+    for (int weaponId = 1; weaponId < MAX_WEAPONS && count < maxCount; ++weaponId)
     {
-        const char* classname = g_weapons[i].featurefulClassname;
-        if (!g_weapons[i].enabled || !classname || !classname[0])
+        const ItemInfo& info = CBasePlayerWeapon::ItemInfoArray[weaponId];
+        if (!info.pszName || !info.pszName[0])
+            continue;
+        if (strncmp(info.pszName, "weapon_", 7) != 0)
             continue;
 
-        // The allow-list alone is not enough: Featureful's feature config may
-        // have omitted a weapon, or its registration/precache may have failed.
-        // Only expose entries that currently have a real WeaponList record.
-        bool registered = false;
-        for (int weaponId = 1; weaponId < MAX_WEAPONS; ++weaponId)
-        {
-            const ItemInfo& info = CBasePlayerWeapon::ItemInfoArray[weaponId];
-            if (info.pszName && stricmp(info.pszName, classname) == 0)
-            {
-                registered = true;
-                break;
-            }
-        }
-        if (!registered)
-            continue;
-
-        if (count >= maxCount)
-            break;
-        classnames[count++] = classname;
+        classnames[count++] = info.pszName;
     }
     return count;
 }
