@@ -150,7 +150,7 @@ void ForceZombiePlayerModel(CBasePlayer* player)
         return;
 
     const int playerIndex = player->entindex();
-    const char* modelName = "zombie";
+    const char* modelName = IsZombie(player) ? "zombie" : "hgrunt";
     if (IsHuman(player) && playerIndex > 0 &&
         playerIndex < static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)) &&
         g_zombieOriginalModels[playerIndex].entity == player->edict() &&
