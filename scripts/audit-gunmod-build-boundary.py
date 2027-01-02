@@ -312,8 +312,8 @@ def main() -> int:
         failures.append("Featureful transition restore hook is missing")
     if "restore_call =" not in ctf_rules_patch:
         failures.append("CTF selector must define a transition restore call matcher")
-    if "source.count(restore_call) != 1" not in ctf_rules_patch:
-        failures.append("CTF selector must require exactly one transition restore call")
+    if "source.count(restore_call) == 1" not in ctf_rules_patch or "source.count(restore_call) == 0" not in ctf_rules_patch:
+        failures.append("CTF selector must accept an existing restore call or install the fallback")
     if 'source.index("#endif", source.index(restore_call))' not in ctf_rules_patch:
         failures.append("CTF selector must be inserted after transition restoration")
     for token in (
