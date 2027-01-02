@@ -13,6 +13,10 @@ bool g_haveSnapshot = false;
 int g_previousCoop = 0;
 int g_previousCTF = 0;
 int g_previousZombie = 0;
+// A runtime Co-op toggle must survive game.cfg and the previous map's
+// transition snapshot until InstallGameRules has selected the new rules.
+bool g_pendingCoopApply = false;
+int g_pendingCoopValue = 0;
 
 int ReadModeValue(const char* name)
 {
@@ -91,42 +95,6 @@ void SaveSnapshot(int coop, int ctf, int zombie)
     g_haveSnapshot = true;
 }
 
-// Featureful selects CHalfLifeRules vs CHalfLifeMultiplay using gpGlobals,
-// not the live CVar strings. Synchronize those engine globals every time the
-// coordinator runs, especially after exec game.cfg and transition restoration
-// but before InstallGameRules evaluates its native Co-op condition.
-void SyncEngineModeGlobals()
-{
-    if (!gpGlobals)
-        return;
-
-    int coop = ReadModeValue("coop");
-    int ctf = ReadModeValue("mp_ctf");
-    int zombie = ReadModeValue("mp_zombie");
-
-    if (coop)
-    {
-        if (ReadModeValue("deathmatch"))
-            CVAR_SET_STRING("deathmatch", "0");
-        gpGlobals->coop = 1;
-        gpGlobals->deathmatch = 0;
-    }
-    else if (ctf || zombie)
-    {
-        if (coop)
-            CVAR_SET_STRING("coop", "0");
-        if (!ReadModeValue("deathmatch"))
-            CVAR_SET_STRING("deathmatch", "1");
-        gpGlobals->coop = 0;
-        gpGlobals->deathmatch = 1;
-    }
-    else
-    {
-        gpGlobals->coop = coop;
-        gpGlobals->deathmatch = ReadModeValue("deathmatch");
-    }
-}
-}
 
 void GunmodModes_Register()
 {
@@ -165,6 +133,32 @@ void GunmodModes_EnforceExclusive()
     if (!g_registered || !gpGlobals)
         return;
 
+    // This function is also called from InstallGameRules after game.cfg and
+    // Gunmod_RestoreTransitionRules(). A pending request takes precedence over
+    // both: those steps may have restored the old map's Deathmatch values.
+    // Apply the requested mode here, before Featureful chooses its GameRules,
+    // and do not schedule another restart.
+    if (g_pendingCoopApply)
+    {
+        CVAR_SET_STRING("coop", g_pendingCoopValue ? "1" : "0");
+        if (g_pendingCoopValue)
+        {
+            CVAR_SET_STRING("mp_ctf", "0");
+            CVAR_SET_STRING("mp_zombie", "0");
+            CVAR_SET_STRING("deathmatch", "0");
+            gpGlobals->coop = 1;
+            gpGlobals->deathmatch = 0;
+        }
+        else
+        {
+            gpGlobals->coop = 0;
+        }
+        g_pendingCoopApply = false;
+        SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
+            ReadModeValue("mp_zombie"));
+        return;
+    }
+
     const int coop = ReadModeValue("coop");
     const int ctf = ReadModeValue("mp_ctf");
     const int zombie = ReadModeValue("mp_zombie");
@@ -185,7 +179,6 @@ void GunmodModes_EnforceExclusive()
             SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
                 ReadModeValue("mp_zombie"));
         }
-        SyncEngineModeGlobals();
         return;
     }
 
@@ -198,20 +191,10 @@ void GunmodModes_EnforceExclusive()
         WriteModeValues(selected);
     }
 
-    SyncEngineModeGlobals();
-
     if (coopChangedAtRuntime)
     {
-        const int coopEnabled = ReadModeValue("coop");
-        // BeforeChangeLevel snapshots gpGlobals, not just the CVar registry.
-        // Synchronize both globals before queuing the restart so the native
-        // transition restore cannot silently turn Co-op back off.
-        gpGlobals->coop = coopEnabled ? 1 : 0;
-        if (coopEnabled)
-        {
-            gpGlobals->deathmatch = 0;
-            CVAR_SET_STRING("deathmatch", "0");
-        }
+        g_pendingCoopApply = true;
+        g_pendingCoopValue = ReadModeValue("coop");
 
         const char* mapName = STRING(gpGlobals->mapname);
         if (mapName && mapName[0])
