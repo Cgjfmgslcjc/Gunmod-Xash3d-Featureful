@@ -531,9 +531,9 @@ public:
         }
 
         // Every human death (infection, weapon, NPC, fall, world, etc.)
-        // converts that player into a zombie and queues an immediate
-        // respawn at the exact death position.
-        SetZombieTeam(victim, true, true, false, false);
+        // first completes the normal human death animation. Team conversion
+        // is deliberately deferred until immediately before the respawn so
+        // teammates still see a dead human rather than a living zombie model.
         pending.pendingRespawn = true;
         pending.actionTime = gpGlobals ? gpGlobals->time + 0.65f : 0.0f;
 
@@ -659,6 +659,11 @@ public:
 
             if (respawnAsZombie)
             {
+                // Now the human death is complete: switch the server team and
+                // userinfo first, then enter the ordinary Spawn lifecycle.
+                // PlayerSpawn will therefore select the zombie model, stats,
+                // crowbar loadout and team state from the very first frame.
+                SetZombieTeam(player, true, true, false, false);
                 player->pev->iuser1 = 0;
                 player->pev->iuser2 = 0;
                 player->m_afPhysicsFlags = 0;
@@ -668,7 +673,6 @@ public:
                 player->pev->v_angle = viewAngles;
                 player->pev->velocity = g_vecZero;
                 player->pev->fixangle = 1;
-                SetZombieTeam(player, true, false, false);
                 continue;
             }
 
