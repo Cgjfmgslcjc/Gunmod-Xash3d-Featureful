@@ -86,7 +86,7 @@ void ApplyZombieAtmosphere(CBasePlayer* player)
     (void)player;
     // Darken the actual world lighting with a slow, subtle pulse instead of
     // repeatedly covering the player's view with a full-screen fade.
-    LIGHT_STYLE(0, "fefg");
+    LIGHT_STYLE(0, "g");
 }
 
 void PlayZombieMusic(CBasePlayer* player)
@@ -554,6 +554,21 @@ bool GunmodZombie_IsActive()
 bool GunmodZombie_IsPlayerZombie(CBasePlayer* player)
 {
     return IsZombie(player);
+}
+
+int GunmodZombie_ShouldCollide(edict_t* touched, edict_t* other)
+{
+    if (!GunmodZombie_IsActive() || !touched || !other)
+        return -1;
+
+    CBaseEntity* first = CBaseEntity::Instance(touched);
+    CBaseEntity* second = CBaseEntity::Instance(other);
+    if (!first || !second || !first->IsPlayer() || !second->IsPlayer())
+        return -1;
+
+    // Players pass through one another in Infection mode. Returning 0 only
+    // for player/player pairs preserves collision with world, doors and NPCs.
+    return 0;
 }
 
 void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory)
