@@ -14,7 +14,10 @@ OLD_TRACE_TARGET = """\tCBaseEntity *pEntity = NULL;
 \t}
 
 \tbool showMonsterInfo = false;"""
-NEW_TRACE_TARGET = """\tCBaseEntity *pEntity = NULL;
+NEW_TRACE_TARGET = """#ifdef GUNMOD_EXTENSION_BUILD
+\textern bool GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target);
+#endif
+\tCBaseEntity *pEntity = NULL;
 \tif( tr.flFraction != 1.0f && !FNullEnt( tr.pHit ) )
 \t{
 \t\tpEntity = CBaseEntity::Instance( tr.pHit );
@@ -36,15 +39,7 @@ NEW_TRACE_TARGET = """\tCBaseEntity *pEntity = NULL;
 \t\t\tCBasePlayer* candidate = static_cast<CBasePlayer*>(CBasePlayer::Instance(&candidateEdict->v));
 \t\t\tif (!candidate || candidate->IsObserver() || !candidate->IsFullyAlive())
 \t\t\t\tcontinue;
-\t\t\tbool isTeammate = g_pGameRules->IsCoOp();
-\t\t\tif (!isTeammate && g_pGameRules->IsTeamplay() &&
-\t\t\t\tm_szTeamName[0] && candidate->m_szTeamName[0] &&
-\t\t\t\t!stricmp(m_szTeamName, candidate->m_szTeamName))
-\t\t\t\tisTeammate = true;
-\t\t\tif (!isTeammate &&
-\t\t\t\tg_pGameRules->PlayerRelationship(this, candidate) == GR_TEAMMATE)
-\t\t\t\tisTeammate = true;
-\t\t\tif (!isTeammate)
+\t\t\tif (!GunmodHUD_AreTeammates(this, candidate))
 \t\t\t\tcontinue;
 \t\t\tconst Vector targetPoint = candidate->pev->origin + candidate->pev->view_ofs * 0.5f;
 \t\t\tconst Vector toTarget = targetPoint - vecSrc;
@@ -80,21 +75,11 @@ NEW_SHOW = """// FakeClient Bots use MonsterInfo directly because they may not h
 							     (allowMonsterInfoValue == 3 && isFriendMonster && m_pActiveItem != 0 && m_pActiveItem->WeaponId() == WEAPON_MEDKIT)));"""
 OLD_TEAM_VITALS = """if( g_pGameRules->PlayerRelationship( this, pEntity ) == GR_TEAMMATE )
 \t\t\t{"""
-NEW_TEAM_VITALS = """if( g_pGameRules->PlayerRelationship( this, pEntity ) == GR_TEAMMATE ||
-			    g_pGameRules->IsCoOp() ||
-			    (g_pGameRules->IsTeamplay() && m_szTeamName[0] &&
-			     static_cast<CBasePlayer*>(pEntity)->m_szTeamName[0] &&
-			     !stricmp(m_szTeamName, static_cast<CBasePlayer*>(pEntity)->m_szTeamName)) ||
-			    (g_pGameRules->IsDeathmatch() && !g_pGameRules->IsTeamplay()) )
-			{"""
+NEW_TEAM_VITALS = """if( GunmodHUD_AreTeammates(this, static_cast<CBasePlayer*>(pEntity)) )
+\t\t\t{"""
 OLD_FRIEND = "const bool isFriendPlayer = isPlayer && g_pGameRules->PlayerRelationship(this, pEntity) == GR_TEAMMATE;"
 NEW_FRIEND = """const bool isFriendPlayer = isPlayer &&
-				(g_pGameRules->PlayerRelationship(this, pEntity) == GR_TEAMMATE ||
-				 g_pGameRules->IsCoOp() ||
-				 (g_pGameRules->IsTeamplay() && m_szTeamName[0] &&
-				  static_cast<CBasePlayer*>(pEntity)->m_szTeamName[0] &&
-				  !stricmp(m_szTeamName, static_cast<CBasePlayer*>(pEntity)->m_szTeamName)));"""
-
+\t\t\t\tGunmodHUD_AreTeammates(this, static_cast<CBasePlayer*>(pEntity));"""
 OLD_NAME = "if (isFriendPlayer) {"
 NEW_NAME = "if (isPlayer) {"
 BOT_NAME_FALLBACK = """displayName = STRING(pEntity->pev->netname);
