@@ -122,6 +122,12 @@ def patch_gamerules(source: str) -> str:
 #endif
 
 #ifdef GUNMOD_EXTENSION_BUILD
+\tALERT(at_console, "[COOPTRACE] InstallGameRules inputs dm=%d coop=%d maxClients=%d cvar_dm=%g cvar_coop=%g\\\\n",
+\t\t(int)gpGlobals->deathmatch, (int)gpGlobals->coop, (int)gpGlobals->maxClients,
+\t\tCVAR_GET_FLOAT("deathmatch"), CVAR_GET_FLOAT("coop"));
+\tif (gpGlobals->coop && gpGlobals->maxClients <= 1)
+\t\tALERT(at_console, "[COOPTRACE] Co-op rules require maxplayers >= 2 before map spawn; current maxClients=%d\\\\n",
+\t\t\t(int)gpGlobals->maxClients);
 \t// Co-op must use Featureful's native multiplayer rules, not the Teamplay
 \t// or Busters subclasses selected by their independent CVars.
 \tif (!gpGlobals->deathmatch && gpGlobals->coop && gpGlobals->maxClients > 1)
