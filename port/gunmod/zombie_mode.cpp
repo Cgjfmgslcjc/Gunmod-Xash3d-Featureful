@@ -449,6 +449,17 @@ public:
             player->pev->maxspeed = mp_zombie_infected_speed.value;
             player->pev->gravity = 0.85f;
         }
+        else
+        {
+            // The engine assigns models/player.mdl during CBasePlayer::Spawn.
+            // Re-apply the forced HECU human model after that base lifecycle.
+            SetZombieTeam(player, false, false, false);
+            float health = mp_zombie_human_health.value;
+            if (health < 1.0f) health = 1.0f;
+            player->pev->health = health;
+            player->pev->max_health = health;
+            player->pev->gravity = 1.0f;
+        }
 
         // Every life receives exactly one role loadout. Team assignment above
         // is intentionally configured not to grant a second copy.
