@@ -75,7 +75,8 @@ NEW_SHOW = """// FakeClient Bots use MonsterInfo directly because they may not h
 							     (allowMonsterInfoValue == 3 && isFriendMonster && m_pActiveItem != 0 && m_pActiveItem->WeaponId() == WEAPON_MEDKIT)));"""
 OLD_TEAM_VITALS = """if( g_pGameRules->PlayerRelationship( this, pEntity ) == GR_TEAMMATE )
 \t\t\t{"""
-NEW_TEAM_VITALS = """if( GunmodHUD_AreTeammates(this, static_cast<CBasePlayer*>(pEntity)) )
+NEW_TEAM_VITALS = """if( GunmodHUD_AreTeammates(this, static_cast<CBasePlayer*>(pEntity)) ||
+\t\t\t    (g_pGameRules->IsDeathmatch() && !g_pGameRules->IsTeamplay()) )
 \t\t\t{"""
 OLD_FRIEND = "const bool isFriendPlayer = isPlayer && g_pGameRules->PlayerRelationship(this, pEntity) == GR_TEAMMATE;"
 NEW_FRIEND = """const bool isFriendPlayer = isPlayer &&
