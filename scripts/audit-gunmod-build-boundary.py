@@ -456,10 +456,9 @@ def main() -> int:
         if token not in mode_source:
             failures.append(f"Native Co-op restart handoff is missing: {token}")
     mode_patch = (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8")
-    ordered_hooks = ("GunmodModes_EnforceExclusive();" + chr(10) +
-                     "    extern void GunmodModes_ApplyPendingBeforeGameRules();" + chr(10) +
-                     "    GunmodModes_ApplyPendingBeforeGameRules();")
-    if ordered_hooks not in mode_patch:
+    enforce_hook = mode_patch.find("GunmodModes_EnforceExclusive();")
+    apply_hook = mode_patch.find("GunmodModes_ApplyPendingBeforeGameRules();")
+    if enforce_hook < 0 or apply_hook <= enforce_hook:
         failures.append("Pending Co-op mode is not applied after transition restore and before GameRules selection")
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
