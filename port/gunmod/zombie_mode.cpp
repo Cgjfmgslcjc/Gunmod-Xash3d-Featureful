@@ -606,9 +606,11 @@ public:
     {
         if (IsZombie(player))
         {
-            // Zombie crowbars are granted by the role loadout. Reject every
-            // world weapon pickup so players cannot collect or swap weapons.
-            return false;
+            // Only the role crowbar is permitted. Every firearm and custom
+            // weapon pickup is rejected; the crowbar is also the only weapon
+            // the role-enforcement pass will retain.
+            return weapon && weapon->pszName() &&
+                !stricmp(weapon->pszName(), "weapon_crowbar");
         }
         return CHalfLifeMultiplay::CanHavePlayerItem(player, weapon);
     }
