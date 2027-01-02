@@ -18,7 +18,7 @@ Place an env_volumetric_light entity. Its origin and angles define the start poi
 | color | 255 238 210 | RGB tint |
 | length | 512 | Shaft length when using origin/angles |
 
-The entity starts enabled. It can also be spawned with ent_create for a directional test, subject to the current engine's entity-spawn origin behavior. Its Use input supports On, Off and Toggle. Trigger it with a normal trigger_relay or other map entity.
+The entity starts enabled. For a quick in-game prototype, try ent_create env_volumetric_light from the console; it uses the entity's spawn origin and view angles when the engine supplies them. The Use input supports On, Off and Toggle. Its Use input supports On, Off and Toggle. Trigger it with a normal trigger_relay or other map entity.
 
 ## Runtime asset
 
