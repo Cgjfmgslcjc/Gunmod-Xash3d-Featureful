@@ -315,12 +315,14 @@ def main() -> int:
     coop_apply_end = mode_values.find("\nvoid GunmodModes_EnforceExclusive()", coop_apply_start)
     coop_apply_body = mode_values[coop_apply_start:coop_apply_end] if coop_apply_start >= 0 and coop_apply_end > coop_apply_start else ""
     if 'if (!ReadModeValue("mp_gunmod_modes_initialized"))' not in coop_apply_body:
-        failures.append("Co-op persistent state must only import native coop on first initialization")
+        failures.append("Co-op initialization guard is missing")
     if "coop = nativeCoop;" not in coop_apply_body or coop_apply_body.find("coop = nativeCoop;") < coop_apply_body.find('if (!ReadModeValue("mp_gunmod_modes_initialized"))'):
-        failures.append("Captured native coop must be imported only inside first-initialization guard")
+        failures.append("Initial captured native coop import must remain inside initialization guard")
+    if "else if (hadCapturedCoopRequest && nativeCoop && !ctf && !zombie)" not in coop_apply_body:
+        failures.append("Captured coop 1 requests must override stale persistent state after initialization")
     if 'CVAR_SET_STRING("coop", coop ? "1" : "0");' not in coop_apply_body or "gpGlobals->coop = coop ? 1 : 0;" not in coop_apply_body:
         failures.append("Co-op persistent mode must reassert public CVar and engine global before GameRules selection")
-    if 'if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)' not in ctf_rules_patch:
+    if 'if (CVAR_GET_FLOAT("coop") != 0.0f || CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)' not in ctf_rules_patch:
         failures.append("Co-op GameRules selector must use persistent mp_gunmod_coop state")
     restore_hook = "Gunmod_RestoreTransitionRules();"
     if restore_hook not in gameplay_rules_patch:
@@ -527,7 +529,7 @@ def main() -> int:
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
     # Exercise the real adapter chain against the pinned upstream source and
     # prove that Gunmod's Co-op factory is inserted before Featureful's
-    # stock maxClients > 1 Co-op gate.
+    # stock selector, and that its maxClients restriction is removed.
     def load_adapter(path: Path, module_name: str):
         spec = importlib.util.spec_from_file_location(module_name, path)
         if spec is None or spec.loader is None:
@@ -555,7 +557,7 @@ def main() -> int:
             "GunmodModes_ApplyPendingBeforeGameRules();",
             'if (CVAR_GET_FLOAT("mp_zombie")',
             'if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)',
-            "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )",
+            "if( !gpGlobals->deathmatch && !gpGlobals->coop )",
         )
         positions = [generated_gamerules.find(token) for token in ordered_tokens]
         if any(position < 0 for position in positions) or positions != sorted(positions):
