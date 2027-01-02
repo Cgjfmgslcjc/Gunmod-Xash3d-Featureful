@@ -12,6 +12,7 @@
 
 extern int gmsgShowMenu;
 extern int g_teamplay;
+extern bool GunmodCTF_ClientCommand(CBasePlayer* player, const char* command);
 
 #ifndef CLIENT_DLL
 

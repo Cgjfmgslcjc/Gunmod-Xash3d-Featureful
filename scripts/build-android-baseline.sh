@@ -226,8 +226,6 @@ python3 "$ROOT/scripts/apply-featureful-server-bot-sound.py" "$SOUNDENT_FILE"
 python3 "$ROOT/scripts/apply-featureful-server-bot-player.py" "$PLAYER_FILE"
 # Add OP4-style CTF powerup drop, damage and regeneration hooks.
 python3 "$ROOT/scripts/apply-featureful-ctf-powerups.py" "$CBASE_CPP" "$PLAYER_FILE"
-python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
-python3 "$ROOT/scripts/apply-featureful-coop-rules.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-bodyqueue-guard.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
@@ -243,7 +241,7 @@ python3 "$ROOT/scripts/apply-gunmod-hud-colorful.py" "$HUD_UTIL_FILE" "$HUD_REND
 python3 "$ROOT/scripts/apply-featureful-crowbar-input.py" "$CROWBAR_FILE"
 # Semiclip is implemented by the server collision callback; CLIENT_DLL excludes the hook.
 python3 "$ROOT/scripts/apply-featureful-semclip.py" "$CBASE_HEADER"
-# Suppress friendly talk-monster provocation in Co-op when mp_coop_noangry is enabled.
+# Gunmod Co-op is implemented by its own GameRules subclass; only narrow engine integration hooks remain.
 python3 "$ROOT/scripts/apply-featureful-coop-ai.py" "$TALKMONSTER_FILE"
 # Preserve checkpoint positions when Featureful's native trigger_autosave fires.
 python3 "$ROOT/scripts/apply-featureful-coop-autosave.py" "$TRIGGERS_FILE"
