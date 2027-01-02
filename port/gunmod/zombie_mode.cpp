@@ -228,9 +228,7 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
         if (!original.model[0] && g_engfuncs.pfnInfoKeyValue)
         {
             const char* currentModel = g_engfuncs.pfnInfoKeyValue(userInfo, "model");
-            if (currentModel && currentModel[0] &&
-                stricmp(currentModel, "zombie") != 0 &&
-                stricmp(currentModel, "hgrunt") != 0)
+            if (currentModel && currentModel[0])
                 std::snprintf(original.model, sizeof(original.model), "%s", currentModel);
         }
         if (!original.humanModel[0] && g_availableHumanHecuModelCount > 0)
@@ -687,19 +685,23 @@ void GunmodZombie_RestorePlayerModel(CBasePlayer* player)
 
     ZombieOriginalModel& original = g_zombieOriginalModels[playerIndex];
     if (original.entity != player->edict() ||
-        original.serial != player->edict()->serialnumber ||
-        !original.model[0])
+        original.serial != player->edict()->serialnumber)
         return;
 
     char* userInfo = g_engfuncs.pfnGetInfoKeyBuffer(player->edict());
     if (!userInfo)
         return;
 
-    g_engfuncs.pfnSetClientKeyValue(playerIndex, userInfo, "model", original.model);
-    char modelPath[128];
-    std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
-        original.model, original.model);
-    SET_MODEL(player->edict(), modelPath);
+    // Clear the Infection skin selection even if the player had no model key
+    // saved on entry. If a prior model was saved, restore it exactly.
+    if (original.model[0])
+    {
+        g_engfuncs.pfnSetClientKeyValue(playerIndex, userInfo, "model", original.model);
+        char modelPath[128];
+        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+            original.model, original.model);
+        SET_MODEL(player->edict(), modelPath);
+    }
     original.model[0] = '\0';
     original.humanModel[0] = '\0';
 }
