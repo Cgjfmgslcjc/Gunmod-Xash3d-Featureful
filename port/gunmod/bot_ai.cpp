@@ -3379,9 +3379,21 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         state.nextEnemyScan = now + (GunmodZombie_IsActive()
             ? g_engfuncs.pfnRandomFloat(0.45f, 0.65f)
             : g_engfuncs.pfnRandomFloat(0.18f, 0.32f));
+        bool cachedEnemyIsTeammate = false;
+        if (GunmodZombie_IsActive() && enemy && !enemy->free &&
+            enemy->pvPrivateData && (enemy->v.flags & (FL_CLIENT | FL_FAKECLIENT)))
+        {
+            CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+            CBasePlayer* enemyPlayer = (CBasePlayer*)CBasePlayer::Instance(&enemy->v);
+            if (botPlayer && enemyPlayer)
+            {
+                const int relation = g_pGameRules->PlayerRelationship(botPlayer, enemyPlayer);
+                cachedEnemyIsTeammate = relation == GR_TEAMMATE || relation == GR_ALLY;
+            }
+        }
         if (!enemy || enemy->free || !enemy->pvPrivateData ||
             (enemy->v.flags & FL_NOTARGET) || enemy->v.deadflag != DEAD_NO ||
-            enemy->v.health <= 0.0f ||
+            enemy->v.health <= 0.0f || cachedEnemyIsTeammate ||
             (!state.superMode && !HasLineOfSight(bot, enemy))) {
             state.enemy = state.superMode ? FindEnemy(bot, true) : FindEnemy(bot);
             enemy = state.enemy;
@@ -7057,4 +7069,28 @@ void GunmodBot_Think() {
         ThinkBot(state, now);
     }
 }
+// Drop stale player targets whenever Infection changes team assignments.
+// This touches only multiplayer Bot combat references; single-player NPC Bot
+// state and behavior remain untouched.
+void GunmodBot_ResetZombieRoundRelations()
+{
+    if (!GunmodZombie_IsActive())
+        return;
+
+    const float now = gpGlobals ? gpGlobals->time : 0.0f;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
+    {
+        BotState& state = g_bots[i];
+        if (!IsLiveBotEntity(state.entity))
+            continue;
+        state.enemy = nullptr;
+        state.chatTrackedEnemy = nullptr;
+        state.portalTarget = nullptr;
+        state.nextEnemyScan = now;
+        state.gaussChargeStart = 0.0f;
+        state.weaponTacticGrenadeCooking = false;
+        state.weaponTacticReleaseAt = 0.0f;
+    }
+}
+
 } // namespace GunmodBot
