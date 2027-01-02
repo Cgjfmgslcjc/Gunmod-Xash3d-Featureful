@@ -6,12 +6,7 @@ It does not implement true volumetric scattering, depth-aware occlusion, dynamic
 
 ## Map setup
 
-Place two info_target entities:
-
-- Source: targetname vl_source
-- Destination: targetname vl_end
-
-Place an env_volumetric_light entity with:
+Place an env_volumetric_light entity. Its origin and angles define the start point and direction; this is the simplest setup. Alternatively, provide both LightningStart and LightningEnd to reference two info_target entities.
 
 | Key | Example | Meaning |
 |---|---|---|
@@ -21,8 +16,9 @@ Place an env_volumetric_light entity with:
 | brightness | 100 | Overall brightness, 0–255 |
 | layers | 3 | Number of soft beam layers, 1–3 |
 | color | 255 238 210 | RGB tint |
+| length | 512 | Shaft length when using origin/angles |
 
-The entity starts enabled. Its Use input supports On, Off and Toggle. Trigger it with a normal trigger_relay or other map entity.
+The entity starts enabled. It can also be spawned with ent_create for a directional test, subject to the current engine's entity-spawn origin behavior. Its Use input supports On, Off and Toggle. Trigger it with a normal trigger_relay or other map entity.
 
 ## Runtime asset
 
