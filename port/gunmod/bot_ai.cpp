@@ -15,6 +15,7 @@
 #include "gunmod_rules.h"
 #include "ctf_mode.h"
 #include "ctf_entities.h"
+#include "zombie_mode.h"
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
@@ -101,6 +102,7 @@ BotRuntimeMode GetBotRuntimeMode();
 const int MAX_GUNMOD_BOTS = 32;
 const float BOT_THINK_INTERVAL = 0.05f;
 const float BOT_MOVE_SPEED = 260.0f;
+const float BOT_ZOMBIE_SPRINT_SPEED = 320.0f;
 const float BOT_MAX_SIGHT = 2048.0f;
 
 enum BotHobby {
@@ -240,9 +242,48 @@ struct BotState {
     float chatCommandYaw;
     edict_t* chatCommandTarget;
     float chatCeaseFireUntil;
+    bool zombieSprintOverrideActive;
+    float zombieSavedMaxSpeedOverride;
+    bool zombieSavedMaxSpeedOverrideIsAbsolute;
 };
 
 void ResetPortalAssault(BotState& state);
+
+void UpdateZombieSprintOverride(BotState& state, CBasePlayer* player, bool enabled)
+{
+    if (!player)
+        return;
+
+    if (enabled)
+    {
+        if (!state.zombieSprintOverrideActive)
+        {
+            state.zombieSavedMaxSpeedOverride = player->m_maxSpeedOverride;
+            state.zombieSavedMaxSpeedOverrideIsAbsolute =
+                player->m_maxSpeedOverrideIsAbsolute;
+            state.zombieSprintOverrideActive = true;
+        }
+        // Featureful's absolute override is scaled by weapon speed. Use a
+        // relative multiplier so even a slow weapon reaches the normal server
+        // run cap, without changing the weapon's actual movement metadata.
+        const float baseSpeed = player->GetBaseMaxSpeed() > 1.0f
+            ? player->GetBaseMaxSpeed() : BOT_ZOMBIE_SPRINT_SPEED;
+        const float weaponSpeed = player->m_pActiveItem
+            ? player->m_pActiveItem->GetMaxSpeed() : 0.0f;
+        const float speedBasis = weaponSpeed > 1.0f ? weaponSpeed : baseSpeed;
+        player->m_maxSpeedOverride = BOT_ZOMBIE_SPRINT_SPEED / speedBasis;
+        player->m_maxSpeedOverrideIsAbsolute = false;
+        return;
+    }
+
+    if (state.zombieSprintOverrideActive)
+    {
+        player->m_maxSpeedOverride = state.zombieSavedMaxSpeedOverride;
+        player->m_maxSpeedOverrideIsAbsolute =
+            state.zombieSavedMaxSpeedOverrideIsAbsolute;
+        state.zombieSprintOverrideActive = false;
+    }
+}
 
 BotState g_bots[MAX_GUNMOD_BOTS] = {};
 
@@ -2201,12 +2242,16 @@ const int BOT_FORWARD_FAN_SAMPLES = 37; // -90..+90 degrees, 5-degree spacing
 const float BOT_FORWARD_FAN_RANGE = 512.0f;
 
 void ScanBotForwardFan(edict_t* bot, float forwardYaw,
-    BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES]) {
+    BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES], bool reducedCost = false) {
     if (!bot)
         return;
 
     const Vector eyeStart = bot->v.origin + Vector(0.0f, 0.0f, 36.0f);
-    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; ++i) {
+    // Infection matches many FakeClients against one another. Keep the same
+    // 180-degree navigation coverage but sample every third bearing and
+    // interpolate the gaps, cutting expensive geometry traces by two thirds.
+    const int sampleStride = reducedCost ? 3 : 1;
+    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; i += sampleStride) {
         const float offset = -90.0f + static_cast<float>(i) * 5.0f;
         const float yaw = NormalizeAngle(forwardYaw + offset);
         const float radians = yaw * 0.01745329252f;
@@ -2249,6 +2294,29 @@ void ScanBotForwardFan(edict_t* bot, float forwardYaw,
             ? 0.0f : BOT_FORWARD_FAN_RANGE * downwardTrace.flFraction;
         samples[i].doorwayHint = 0.0f;
         samples[i].openingWidth = 0.0f;
+    }
+
+    if (sampleStride > 1)
+    {
+        for (int i = 1; i < BOT_FORWARD_FAN_SAMPLES - 1; ++i)
+        {
+            if (i % sampleStride == 0)
+                continue;
+            const int lower = (i / sampleStride) * sampleStride;
+            const int upper = std::min(lower + sampleStride, BOT_FORWARD_FAN_SAMPLES - 1);
+            const float fraction = static_cast<float>(i - lower) /
+                static_cast<float>(upper - lower);
+            samples[i].yaw = samples[lower].yaw +
+                (samples[upper].yaw - samples[lower].yaw) * fraction;
+            samples[i].distance = samples[lower].distance +
+                (samples[upper].distance - samples[lower].distance) * fraction;
+            samples[i].upwardDistance = samples[lower].upwardDistance +
+                (samples[upper].upwardDistance - samples[lower].upwardDistance) * fraction;
+            samples[i].downwardDistance = samples[lower].downwardDistance +
+                (samples[upper].downwardDistance - samples[lower].downwardDistance) * fraction;
+            samples[i].doorwayHint = 0.0f;
+            samples[i].openingWidth = 0.0f;
+        }
     }
 
     // A long central sightline bordered by shorter side sightlines is a
@@ -2427,7 +2495,7 @@ bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
     }
 
     BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
-    ScanBotForwardFan(bot, currentYaw, samples);
+    ScanBotForwardFan(bot, currentYaw, samples, GunmodZombie_IsActive());
 
     // A clear first step is not enough: corner traps usually have a short
     // opening followed by a wall. Score each candidate through three
@@ -2437,7 +2505,8 @@ bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
     float bestScore = -1.0e30f;
     bool found = false;
 
-    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; ++i) {
+    const int routeSampleStride = GunmodZombie_IsActive() ? 3 : 1;
+    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; i += routeSampleStride) {
         if (samples[i].distance < 72.0f)
             continue;
 
@@ -2555,9 +2624,10 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
     // before the 72-unit player-hull obstacle check would report contact.
     if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer &&
         now >= state.nextForwardFanScan) {
-        state.nextForwardFanScan = now + 0.25f;
+        const bool infectionMode = GunmodZombie_IsActive();
+        state.nextForwardFanScan = now + (infectionMode ? 1.25f : 0.25f);
         BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
-        ScanBotForwardFan(bot, state.yaw, samples);
+        ScanBotForwardFan(bot, state.yaw, samples, infectionMode);
 
         // Choose and lock a ground destination instead of changing the
         // movement heading every Bot think. Replanning happens only after
@@ -3346,10 +3416,24 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         state.enemy = nullptr;
         enemy = nullptr;
     } else if (now >= state.nextEnemyScan) {
-        state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
+        state.nextEnemyScan = now + (GunmodZombie_IsActive()
+            ? g_engfuncs.pfnRandomFloat(0.45f, 0.65f)
+            : g_engfuncs.pfnRandomFloat(0.18f, 0.32f));
+        bool cachedEnemyIsTeammate = false;
+        if (GunmodZombie_IsActive() && enemy && !enemy->free &&
+            enemy->pvPrivateData && (enemy->v.flags & (FL_CLIENT | FL_FAKECLIENT)))
+        {
+            CBasePlayer* botPlayer = (CBasePlayer*)CBasePlayer::Instance(&bot->v);
+            CBasePlayer* enemyPlayer = (CBasePlayer*)CBasePlayer::Instance(&enemy->v);
+            if (botPlayer && enemyPlayer)
+            {
+                const int relation = g_pGameRules->PlayerRelationship(botPlayer, enemyPlayer);
+                cachedEnemyIsTeammate = relation == GR_TEAMMATE || relation == GR_ALLY;
+            }
+        }
         if (!enemy || enemy->free || !enemy->pvPrivateData ||
             (enemy->v.flags & FL_NOTARGET) || enemy->v.deadflag != DEAD_NO ||
-            enemy->v.health <= 0.0f ||
+            enemy->v.health <= 0.0f || cachedEnemyIsTeammate ||
             (!state.superMode && !HasLineOfSight(bot, enemy))) {
             state.enemy = state.superMode ? FindEnemy(bot, true) : FindEnemy(bot);
             enemy = state.enemy;
@@ -4396,6 +4480,16 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
         state.enemy->v.deadflag != DEAD_NO || state.enemy->v.health <= 0.0f)
         return false;
 
+    // Human survivors should not switch to melee and charge an infected player.
+    if (GunmodZombie_IsActive() && !GunmodZombie_IsPlayerZombie(player) &&
+        (state.enemy->v.flags & (FL_CLIENT | FL_FAKECLIENT)))
+    {
+        CBasePlayer* enemyPlayer =
+            (CBasePlayer*)CBasePlayer::Instance(&state.enemy->v);
+        if (enemyPlayer && GunmodZombie_IsPlayerZombie(enemyPlayer))
+            return false;
+    }
+
     CBasePlayerWeapon* crowbar = FindBotWeapon(player, "weapon_crowbar");
     // Do not switch to the crowbar merely because an enemy is nearby when
     // any usable firearm or other combat weapon is available.
@@ -4421,11 +4515,24 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
         }
     }
 
-    // Crowbar is a last-resort melee switch, not a general pursuit weapon.
-    // Crowbar is only a last-resort melee option, never a mid-range combat
-    // choice. Ranged weapons remain in control beyond immediate melee reach.
     const float distance = std::sqrt(
         DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
+
+    // Infection-role movement is handled by the final role-aware controller:
+    // infected Bots close continuously for a claw hit, while survivors keep
+    // their firearm spacing and retreat. Do not start a crowbar throw here.
+    if (GunmodZombie_IsActive() && GunmodZombie_IsPlayerZombie(player))
+    {
+        buttons = 0;
+        sideMove = 0.0f;
+        forwardMove = distance > 80.0f ? BOT_ZOMBIE_SPRINT_SPEED : 0.0f;
+        if (distance <= 80.0f)
+            buttons |= IN_ATTACK;
+        return true;
+    }
+
+    // Crowbar is a last-resort melee switch, not a general pursuit weapon.
+    // Ranged weapons remain in control beyond immediate melee reach.
     if (distance > 96.0f) {
         if (player->m_pActiveItem == crowbar) {
             player->SwitchToBestWeapon();
@@ -4433,9 +4540,11 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
                 buttons = 0;
                 return true;
             }
-            // If the crowbar is the only weapon, close the gap without swinging.            forwardMove = BOT_MOVE_SPEED * 0.88f;
+            // Preserve legacy non-Infection crowbar behavior. Infection-role
+            // pursuit is handled by the guarded branch above.
             buttons = 0;
-            return true;        }
+            return true;
+        }
         return false;
     }
 
@@ -5663,6 +5772,7 @@ void ThinkBot(BotState& state, float now) {
     state.lastThinkTime = now;
 
     if (!player->IsFullyAlive()) {
+        UpdateZombieSprintOverride(state, player, false);
         const bool diedDuringDrop = state.dropTracking;
         if (state.dropTracking)
             RecordBotDrop(state, nullptr, false);
@@ -6312,13 +6422,117 @@ void ThinkBot(BotState& state, float now) {
         }
     }
 
+    // Infection has asymmetric player roles: zombies must close for a claw
+    // infection, while human Bots keep a firing lane and retreat from zombies.
+    // Explicit chat movement orders remain authoritative.
+    bool zombieRoleMovement = false;
+    if (movementOrder == 0 && !pursuingTransition && !pursuingPickup &&
+        !pursuingElevator && !pursuingNearbyLadder && !hazardAction &&
+        GunmodZombie_IsActive() && state.enemy && !state.enemy->free && state.enemy->pvPrivateData &&
+        state.enemy->v.deadflag == DEAD_NO && state.enemy->v.health > 0.0f &&
+        (state.enemy->v.flags & (FL_CLIENT | FL_FAKECLIENT)))
+    {
+        CBasePlayer* enemyPlayer =
+            (CBasePlayer*)CBasePlayer::Instance(&state.enemy->v);
+        if (enemyPlayer)
+        {
+            const bool botIsZombie = GunmodZombie_IsPlayerZombie(player);
+            const bool enemyIsZombie = GunmodZombie_IsPlayerZombie(enemyPlayer);
+            const Vector toEnemy = state.enemy->v.origin - bot->v.origin;
+            const float distance = std::sqrt(toEnemy.x * toEnemy.x +
+                toEnemy.y * toEnemy.y);
+            const float distance3D = toEnemy.Length();
+            const Vector enemyAimPoint = state.enemy->v.origin +
+                state.enemy->v.view_ofs * 0.72f;
+            const Vector aimDelta = enemyAimPoint - (bot->v.origin + bot->v.view_ofs);
+            Vector desiredAngles;
+            g_engfuncs.pfnVecToAngles(&aimDelta.x, &desiredAngles.x);
+            desiredAngles.x = -desiredAngles.x;
+            desiredAngles.z = 0.0f;
+
+            if (botIsZombie && !enemyIsZombie)
+            {
+                const float desiredYaw = desiredAngles.y;
+                viewAngles.x = desiredAngles.x;
+                viewAngles.y = desiredYaw;
+                viewAngles.z = 0.0f;
+                state.yaw = desiredYaw;
+                forwardMove = distance > 80.0f
+                    ? BOT_ZOMBIE_SPRINT_SPEED : 0.0f;
+                sideMove = 0.0f;
+                buttons &= static_cast<unsigned short>(~(IN_ATTACK | IN_ATTACK2));
+                if (!(buttons & IN_JUMP))
+                    buttons &= static_cast<unsigned short>(~IN_DUCK);
+                if (distance3D <= 80.0f)
+                    buttons |= IN_ATTACK;
+                zombieRoleMovement = distance > 80.0f;
+            }
+            else if (!botIsZombie && enemyIsZombie)
+            {
+                const float desiredYaw = desiredAngles.y;
+                viewAngles.x = desiredAngles.x;
+                viewAngles.y = desiredYaw;
+                viewAngles.z = 0.0f;
+                state.yaw = desiredYaw;
+
+                if (distance < 900.0f)
+                {
+                    bool retreatBlocked = false;
+                    bool retreatSafe = false;
+                    TraceForwardAndFloor(bot,
+                        NormalizeAngle(desiredYaw + 180.0f),
+                        retreatBlocked, retreatSafe);
+                    if (!retreatBlocked && retreatSafe)
+                    {
+                        forwardMove = distance < 680.0f
+                            ? -BOT_ZOMBIE_SPRINT_SPEED : 0.0f;
+                        sideMove = 0.0f;
+                    }
+                    else
+                    {
+                        bool leftBlocked = false, leftSafe = false;
+                        bool rightBlocked = false, rightSafe = false;
+                        TraceForwardAndFloor(bot,
+                            NormalizeAngle(desiredYaw - 90.0f),
+                            leftBlocked, leftSafe);
+                        TraceForwardAndFloor(bot,
+                            NormalizeAngle(desiredYaw + 90.0f),
+                            rightBlocked, rightSafe);
+                        forwardMove = 0.0f;
+                        // sideMove positive is yaw -90 (left in this view),
+                        // while negative is yaw +90.
+                        if (!leftBlocked && leftSafe)
+                            sideMove = BOT_ZOMBIE_SPRINT_SPEED;
+                        else if (!rightBlocked && rightSafe)
+                            sideMove = -BOT_ZOMBIE_SPRINT_SPEED;
+                        else
+                            sideMove = 0.0f;
+                    }
+                    if (!(buttons & IN_JUMP))
+                        buttons &= static_cast<unsigned short>(~IN_DUCK);
+                    zombieRoleMovement = distance < 680.0f &&
+                        (forwardMove < 0.0f || sideMove != 0.0f);
+                }
+                else
+                {
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                }
+            }
+        }
+    }
+
+    UpdateZombieSprintOverride(state, player, zombieRoleMovement);
+
     // Keep Co-op bots from collapsing into the same position while following
     // the same human route. Explicit hold orders still take precedence.
     if (movementOrder != 1)
         ApplyBotSeparation(state, forwardMove, sideMove, viewAngles);
 
-    const float clampedForward = ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
-    const float clampedSide = ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
+    const float movementLimit = zombieRoleMovement
+        ? BOT_ZOMBIE_SPRINT_SPEED : BOT_MOVE_SPEED;
+    const float clampedForward = ClampFloat(forwardMove, -movementLimit, movementLimit);
+    const float clampedSide = ClampFloat(sideMove, -movementLimit, movementLimit);
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
 
     if (bot->v.flags & FL_FAKECLIENT) {
@@ -6475,33 +6689,39 @@ void BotKickCommand() {
 }
 
 void BotKillCommand() {
-    const char* requested = g_engfuncs.pfnCmd_Argc() > 1 ? g_engfuncs.pfnCmd_Argv(1) : "";
-    if (!requested[0]) {
-        Print("[Gunmod Bot] Usage: bot_kill <bot_name|all>\n");
-        return;
-    }
+    // No argument is the convenient all-Bot form.
+    const char* requested = g_engfuncs.pfnCmd_Argc() > 1
+        ? g_engfuncs.pfnCmd_Argv(1) : "all";
+    const bool killAll = !requested || !requested[0] ||
+        std::strcmp(requested, "all") == 0;
 
     int killed = 0;
     for (int i = 0; i < MAX_GUNMOD_BOTS; ++i) {
         edict_t* entity = g_bots[i].entity;
-        if (std::strcmp(requested, "all") != 0 &&
-            !BotMatchesSelector(entity, requested))
+        if (!entity || entity->free ||
+            (!killAll && !BotMatchesSelector(entity, requested)))
             continue;
-        CBasePlayer* player = entity
-            ? (CBasePlayer*)CBasePlayer::Instance(&entity->v) : nullptr;
+
+        CBasePlayer* player =
+            static_cast<CBasePlayer*>(CBasePlayer::Instance(&entity->v));
         if (!player || !player->IsFullyAlive())
             continue;
-        player->TakeDamage(&entity->v, &entity->v,
-            DamageInfo(player->pev->health + 100.0f, DMG_GENERIC));
+
+        // Bypass TakeDamage: teammate/friendly-fire filters must not prevent
+        // an explicit administrator bot_kill command from killing its target.
+        // Keep the normal Killed -> GameRules::PlayerKilled path so each mode
+        // still applies its own death, observer and respawn rules.
+        player->m_buddha = false;
+        player->pev->health = 0.0f;
+        player->Killed(&entity->v, &entity->v, GIB_NEVER);
         ++killed;
     }
 
     char message[112];
     std::snprintf(message, sizeof(message),
-        "[Gunmod Bot] Killed %d bot(s); normal respawn rules still apply.\n", killed);
+        "[Gunmod Bot] Killed %d bot(s).\n", killed);
     Print(message);
 }
-
 void BotDifficultyCommand() {
     if (g_engfuncs.pfnCmd_Argc() < 2) {
         char message[96];
@@ -7025,4 +7245,28 @@ void GunmodBot_Think() {
         ThinkBot(state, now);
     }
 }
+// Drop stale player targets whenever Infection changes team assignments.
+// This touches only multiplayer Bot combat references; single-player NPC Bot
+// state and behavior remain untouched.
+void GunmodBot_ResetZombieRoundRelations()
+{
+    if (!GunmodZombie_IsActive())
+        return;
+
+    const float now = gpGlobals ? gpGlobals->time : 0.0f;
+    for (int i = 0; i < MAX_GUNMOD_BOTS; ++i)
+    {
+        BotState& state = g_bots[i];
+        if (!IsLiveBotEntity(state.entity))
+            continue;
+        state.enemy = nullptr;
+        state.chatTrackedEnemy = nullptr;
+        state.portalTarget = nullptr;
+        state.nextEnemyScan = now;
+        state.gaussChargeStart = 0.0f;
+        state.weaponTacticGrenadeCooking = false;
+        state.weaponTacticReleaseAt = 0.0f;
+    }
+}
+
 } // namespace GunmodBot

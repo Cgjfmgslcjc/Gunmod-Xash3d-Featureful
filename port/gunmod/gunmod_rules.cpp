@@ -12,6 +12,9 @@ extern DLL_GLOBAL CGameRules *g_pGameRules;
 #include "gunmod_rules.h"
 #include "multiplayer_modes.h"
 #include "zombie_mode.h"
+#include "ctf_mode.h"
+
+extern void GunmodCoop_RegisterCommands();
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 #include "gunmod_entity_registry.h"
@@ -293,29 +296,14 @@ static void GM_RunGarbageCollector(int flags, bool automatic = false)
         if (ent->v.flags & FL_KILLME)
             continue;
 
-        bool shouldRemove = strcmp(classname, "spark_shower") == 0;
+        // GoldSrc queues player and FakeClient Bot death bodies as
+        // "bodyque" entities. Never sweep generic dead entities here:
+        // monster_* corpses and their gibs belong to the map/gameplay.
+        const bool isPlayerOrBotCorpse =
+            strcmp(classname, "bodyque") == 0 &&
+            (flags & GM_GC_COMMON) != 0;
 
-        const bool isPickup =
-            strncmp(classname, "weapon_", 7) == 0 ||
-            strncmp(classname, "ammo_", 5) == 0 ||
-            strncmp(classname, "item_", 5) == 0 ||
-            strcmp(classname, "prop") == 0;
-        if (isPickup && ent->v.velocity.z < -1600.0f)
-            shouldRemove = true;
-
-        if ((flags & GM_GC_COMMON) != 0)
-        {
-            if (strcmp(classname, "gib") == 0 ||
-                ent->v.deadflag != DEAD_NO ||
-                (strncmp(classname, "monster_", 8) == 0 && ent->v.health <= 0.0f))
-                shouldRemove = true;
-
-            CBaseEntity* entity = CBaseEntity::Instance(ent);
-            if (!entity || !entity->IsInWorld())
-                shouldRemove = true;
-        }
-
-        if (shouldRemove)
+        if (isPlayerOrBotCorpse)
         {
             ent->v.flags |= FL_KILLME;
             ++removed;
@@ -421,6 +409,7 @@ void GunmodRules_RegisterCVars()
     GunmodModes_Register();
     extern void GunmodCTF_RegisterCVars();
     GunmodCTF_RegisterCVars();
+    GunmodCoop_RegisterCommands();
     static bool registered = false;
     if (registered)
         return;
@@ -506,11 +495,37 @@ bool GunmodRules_UseCustomSpawnLoadout()
     return true;
 }
 
+int GunmodRules_GetAllowedWeapons(const char** classnames, int maxCount)
+{
+    if (!classnames || maxCount <= 0)
+        return 0;
+
+    // Featureful builds ItemInfoArray from features/featureful_weapons.cfg.
+    // Standard weapons disabled there and non-standard weapons omitted from
+    // that file have no registered entry, so this is the authoritative live
+    // allow-list for the Infection randomizer. It also automatically includes
+    // newly added Gunmod/Featureful weapons without a second static list.
+    int count = 0;
+    for (int weaponId = 1; weaponId < MAX_WEAPONS && count < maxCount; ++weaponId)
+    {
+        const ItemInfo& info = CBasePlayerWeapon::ItemInfoArray[weaponId];
+        if (!info.pszName || !info.pszName[0])
+            continue;
+        if (strncmp(info.pszName, "weapon_", 7) != 0)
+            continue;
+
+        classnames[count++] = info.pszName;
+    }
+    return count;
+}
+
 void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 {
     if (!player)
         return;
 
+    // Preserve the original Gunmod DM/CTF allow-list loadout. Infection mode
+    // owns its separate randomized role loadout in zombie_mode.cpp.
     for (size_t i = 0; i < (sizeof(g_weapons) / sizeof(g_weapons[0])); ++i)
     {
         if (g_weapons[i].enabled)
@@ -531,6 +546,10 @@ void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 // weapons or ammunition to players and never changes their current ammo.
 bool GunmodRules_PrecacheWeapons()
 {
+    // Restore stock world brightness whenever a non-Zombie mode loads.
+    if (!GunmodZombie_IsActive())
+        LIGHT_STYLE(0, "m");
+
     // Load data-driven definitions before map-authored generic entities spawn.
     GunmodEntityRegistry::LoadDefaultFiles();
     // Register server rules for every game mode, including Co-op. The
@@ -810,27 +829,33 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
         return;
 
     GunmodRules_RegisterCVars();
-    // Zombie Infection owns its spawn inventory; do not leak the generic
-    // Gunmod multiplayer kit or HEV suit into either role.
+
+    // Infection owns its temporary HECU skin. On leaving it, restore the
+    // previous user model first; if CTF is the destination, immediately hand
+    // control to CTF's team-specific randomizer exactly once. Its cached
+    // choice then remains stable through normal deaths and respawns.
+    if (!GunmodZombie_IsActive())
+    {
+        const bool leftInfection = GunmodZombie_RestorePlayerModel(player);
+        if (GunmodCTF_IsActive() && leftInfection)
+            GunmodCTF_RefreshPlayerModel(player, true);
+    }
+
+    // Zombie Infection alone owns the randomized five-weapon human loadout
+    // and the infected crowbar-only loadout. Do not leak either into DM/CTF.
     if (GunmodZombie_IsActive())
     {
         GunmodZombie_GiveSpawnLoadout(player);
         player->m_fKnownItem = false;
         return;
     }
-    // This callback is invoked only for non-Co-op multiplayer spawns. It
-    // restores Gunmod's mp_allow_weapon/mp_allow_ammo-driven starting kit.
-    GunmodRules_GiveSpawnLoadout(player);
 
-    // This hook is only used for non-Co-op multiplayer spawns. Give the
-    // standard HEV suit here; story Co-op intentionally keeps its first-pickup
-    // unlock behavior in coop.cpp.
+    // Preserve the original non-Co-op multiplayer inventory and HEV behavior.
+    GunmodRules_GiveSpawnLoadout(player);
     player->SetJustSuit();
 
     // Featureful sends the complete WeaponList only while m_fKnownItem is
-    // false. The first client-data update can happen before this spawn hook,
-    // so force one fresh metadata sync after the Gunmod loadout is granted.
-    // ItemInfoArray has already been rebuilt by W_Precache for this map.
+    // false. The first client-data update can happen before this spawn hook.
     player->m_fKnownItem = false;
 }
 
@@ -846,6 +871,39 @@ void GameDLL_ExtensionPlayerRestore(CBasePlayer* player)
     GunmodAR2_OnPlayerRestore(player);
     GunmodGateOfBabylon_OnPlayerRestore(player);
 #endif
+}
+
+bool GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target)
+{
+    if (!viewer || !target || viewer == target ||
+        !viewer->pev || !target->pev || !g_pGameRules)
+        return false;
+
+    const bool viewerIsPlayer = viewer->IsPlayer() ||
+        (viewer->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0;
+    const bool targetIsPlayer = target->IsPlayer() ||
+        (target->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0;
+    if (!viewerIsPlayer || !targetIsPlayer)
+        return false;
+
+    // Co-op is a single team: every connected player is an ally.
+    if (g_pGameRules->IsCoOp())
+        return true;
+
+    // CTF has its own fixed team table. Use it directly rather than relying
+    // on generic GameRules relationship state during team assignment/spawn.
+    if (GunmodCTF_IsActive())
+    {
+        const int viewerTeam = GunmodCTF_GetPlayerTeamIndex(viewer);
+        return viewerTeam >= 0 && viewerTeam == GunmodCTF_GetPlayerTeamIndex(target);
+    }
+
+    // Other teamplay modes use their explicit team names where available.
+    if (g_pGameRules->IsTeamplay() &&
+        viewer->m_szTeamName[0] && target->m_szTeamName[0])
+        return !stricmp(viewer->m_szTeamName, target->m_szTeamName);
+
+    return g_pGameRules->PlayerRelationship(viewer, target) == GR_TEAMMATE;
 }
 
 int GunmodBotLanguageMode() { return bot_language.value == 1.0f ? 1 : 0; }

@@ -46,7 +46,7 @@ const char* const kBlackMesaModels[] = {
     "ctf_barney", "cl_suit", "ctf_gina", "ctf_gordon", "otis", "ctf_scientist"
 };
 const char* const kOpposingForceModels[] = {
-    "beret", "drill", "grunt", "recruit", "shephard", "tower"
+    "beret", "dril", "grunt", "recruit", "shephard", "tower"
 };
 
 bool CTFPlayerModelExists(const char* model)
@@ -62,6 +62,35 @@ bool CTFPlayerModelExists(const char* model)
     if (data)
         g_engfuncs.pfnFreeFile(data);
     return exists;
+}
+
+void PrecacheCTFPlayerModels()
+{
+    const char* const* modelSets[] = { kBlackMesaModels, kOpposingForceModels };
+    const int modelCounts[] = {
+        static_cast<int>(ARRAYSIZE(kBlackMesaModels)),
+        static_cast<int>(ARRAYSIZE(kOpposingForceModels))
+    };
+
+    for (int set = 0; set < ARRAYSIZE(modelSets); ++set)
+    {
+        for (int i = 0; i < modelCounts[set]; ++i)
+        {
+            const char* model = modelSets[set][i];
+            if (!CTFPlayerModelExists(model))
+                continue;
+            char path[128] = {};
+            std::snprintf(path, sizeof(path), "models/player/%s/%s.mdl", model, model);
+            PRECACHE_MODEL(path);
+        }
+    }
+
+    // Both fallbacks are stock models and must be available even when none
+    // of the expansion-specific candidates are installed.
+    if (CTFPlayerModelExists("gordon"))
+        PRECACHE_MODEL("models/player/gordon/gordon.mdl");
+    if (CTFPlayerModelExists("hgrunt"))
+        PRECACHE_MODEL("models/player/hgrunt/hgrunt.mdl");
 }
 
 void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
@@ -104,8 +133,30 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
     }
 
     if (choice.model[0])
+    {
         g_engfuncs.pfnSetClientKeyValue(player->entindex(),
             g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", choice.model);
+        char modelPath[128] = {};
+        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+            choice.model, choice.model);
+
+        // CBasePlayer::Spawn assigns the generic player model before calling
+        // GameRules::PlayerSpawn. Apply the CTF model after that lifecycle
+        // point, but do not reset its sequence on unrelated userinfo updates.
+        const char* currentModelPath = STRING(player->pev->model);
+        if (!currentModelPath || stricmp(currentModelPath, modelPath) != 0)
+        {
+            SET_MODEL(player->edict(), modelPath);
+            // A model swap invalidates the previous model's sequence/gait
+            // indices. Rebuild the player animation through the normal player
+            // animation path so locomotion, idle and attack animations resume.
+            player->pev->gaitsequence = 0;
+            player->pev->frame = 0.0f;
+            player->pev->framerate = 1.0f;
+            player->SetAnimation(PLAYER_IDLE);
+            player->ResetSequenceInfo();
+        }
+    }
 }
 
 }
@@ -435,6 +486,10 @@ public:
     {
         m_ctfMatch.OnPlayerSpawn(player);
         CHalfLifeMultiplay::PlayerSpawn(player);
+        // CBasePlayer::Spawn overwrites the userinfo-selected model with the
+        // generic player model before reaching this hook. Re-apply the
+        // cached team model now, after the base spawn has completed.
+        SetCTFPlayerModel(player, false);
     }
 
     void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
@@ -486,6 +541,7 @@ void GunmodCTF_RestoreTeamList()
 CGameRules* GunmodCTF_InstallGameRules()
 {
     ALERT(at_console, "[CTFTRACE] InstallGameRules factory entered\n");
+    PrecacheCTFPlayerModels();
     g_bCTFActiveRules = true;
     ALERT(at_console, "[CTFTRACE] before powerup reset\n");
     GunmodCTFPowerups_Reset();
@@ -532,6 +588,13 @@ bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other)
     return firstIsCTFTeam && secondIsCTFTeam && !stricmp(firstTeam, secondTeam);
 }
 
+void GunmodCTF_RefreshPlayerModel(CBasePlayer* player, bool chooseNew)
+{
+    if (!g_bCTFActiveRules || !player)
+        return;
+    SetCTFPlayerModel(player, chooseNew);
+}
+
 bool GunmodCTF_IsActive()
 {
     return g_bCTFActiveRules;
@@ -545,27 +608,27 @@ bool GunmodCTF_ClientCommand(CBasePlayer* player, const char* command)
 
     if (CMD_ARGC() != 2)
     {
-        UTIL_SayText("Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n", player);
+        ClientPrint(player->pev, HUD_PRINTCENTER, "Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n");
         return true;
     }
 
     const char* argument = CMD_ARGV(1);
     if (!argument || (strcmp(argument, "0") != 0 && strcmp(argument, "1") != 0))
     {
-        UTIL_SayText("Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n", player);
+        ClientPrint(player->pev, HUD_PRINTCENTER, "Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n");
         return true;
     }
 
     const char* targetTeam = argument[0] == '0' ? kCTFTeams[0] : kCTFTeams[1];
     if (!g_pGameRules)
     {
-        UTIL_SayText("CTF team change is unavailable right now.\n", player);
+        ClientPrint(player->pev, HUD_PRINTCENTER, "CTF team change is unavailable right now.\n");
         return true;
     }
 
     if (stricmp(player->m_szTeamName, targetTeam) == 0)
     {
-        UTIL_SayText("You are already on that CTF team.\n", player);
+        ClientPrint(player->pev, HUD_PRINTCENTER, "You are already on that CTF team.\n");
         return true;
     }
 
@@ -574,13 +637,24 @@ bool GunmodCTF_ClientCommand(CBasePlayer* player, const char* command)
     g_pGameRules->ChangePlayerTeam(player, targetTeam, false, false);
     char message[96];
     std::snprintf(message, sizeof(message), "You joined %s.\n", targetTeam);
-    UTIL_SayText(message, player);
+    ClientPrint(player->pev, HUD_PRINTCENTER, message);
     return true;
 }
 
  
 // Player PMove uses a separate physent filter. The moving player index in
 // pmove_t is zero-based; physent.info stores the engine entity index.
+int GunmodCTF_GetPlayerTeamIndex(CBasePlayer* player)
+{
+    if (!g_bCTFActiveRules || !player || !player->m_szTeamName[0])
+        return -1;
+    if (!stricmp(player->m_szTeamName, kCTFTeams[0]))
+        return 0;
+    if (!stricmp(player->m_szTeamName, kCTFTeams[1]))
+        return 1;
+    return -1;
+}
+
 bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex)
 {
     if (!g_bCTFActiveRules || movingPlayerIndex < 0 || otherEntityIndex <= 0 ||

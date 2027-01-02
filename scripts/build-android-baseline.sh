@@ -234,6 +234,7 @@ python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-featureful-bot-respawn.py" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-featureful-hud-colorful.py" "$PLAYER_FILE"
 python3 "$ROOT/scripts/apply-featureful-ctf-target-id.py" "$PLAYER_FILE"
+python3 "$ROOT/scripts/apply-featureful-zombie-pickup-guard.py" "$PLAYER_FILE"
 # Apply shared Jump Kit movement hooks temporarily; restore pinned PM source on exit.
 python3 "$ROOT/scripts/apply-gunmod-jumpkit-pm.py" "$PM_SHARED_FILE"
 # Let the server synchronize its authoritative rainbow tint through PlTemplate.

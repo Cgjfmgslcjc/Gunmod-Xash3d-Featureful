@@ -188,15 +188,18 @@ def main() -> int:
         if token not in checkpoint_state:
             failures.append(f"Co-op checkpoint save/transition persistence is missing: {token}")
     semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
-    if "CTF_COLLISION_DECL =" not in semclip_patch:
-        failures.append("Featureful CTF pairwise collision declaration is missing from the semclip patch")
-    for token in ("GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)",
+    for token in ("GunmodZombie_IsPlayerZombie(this)",
+                  "const int infectionTeamMask = 0x30000000",
+                  "(pe->iuser4 & infectionTeamMask) == (pmove->iuser4 & infectionTeamMask)",
+                  "GunmodCTF_GetPlayerTeamIndex(this)",
+                  "const int ctfTeamMask = 0x0C000000",
+                  "(pe->iuser4 & ctfTeamMask) == (pmove->iuser4 & ctfTeamMask)",
+                  "GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict())",
                   "if (pe && pe->player && (pe->iuser4 & 0x40000000))"):
         if token not in semclip_patch:
-            failures.append(f"Featureful PM CTF teammate collision filter is missing: {token}")
-    ctf_mode_source = (GUNMOD / "ctf_mode.cpp").read_text(encoding="utf-8")
-    if "bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex)" not in ctf_mode_source:
-        failures.append("CTF PM player-index collision adapter is missing")
+            failures.append(f"Featureful player collision policy is missing: {token}")
+    if "GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)" in semclip_patch:
+        failures.append("CTF must not unconditionally filter player physents in shared PM")
     coop_patch = (ROOT / "scripts" / "apply-featureful-coop-pickups.py").read_text(encoding="utf-8")
     for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);", "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);", "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);", "GunmodCoop_OnPlayerSpawn(pPlayer);", "GunmodCoop_ClientCommand(pPlayer, pcmd)", "GunmodCoop_OnPlayerKilled(pVictim);", "GunmodCoop_OnBeforeChangeLevel();"):
         if token not in coop_patch:
@@ -205,11 +208,41 @@ def main() -> int:
     zombie = (GUNMOD / "zombie_mode.cpp").read_text(encoding="utf-8")
     for token in (
         "GunmodZombie_GiveSpawnLoadout",
+        "mp_zombie_duration",
+        "m_roundDeadline",
+        "timeExpired",
+        '"models/player/hgrunt/hgrunt.mdl"',
+        "kHumanHecuModelCandidates",
+        '"recon"',
+        '"dril"',
+        '"shephard"',
+        "pfnLoadFileForMe",
+        "pfnFreeFile",
+        "DiscoverHumanHecuModels",
+        "original.humanModel",
+        "GunmodZombie_RestorePlayerModel",
+        '"zombie/zo_alert10.wav"',
+        '"zombie/zo_attack1.wav"',
+        '"zombie/zo_pain1.wav"',
+        '"zombie/claw_strike1.wav"',
+        "PlayZombieVoice",
+        "PlayZombieClawHit",
         "RemoveAllItems(STRIP_ALL_ITEMS)",
         '"weapon_crowbar"',
         '"你的身份：人类',
         '"你的身份：僵尸',
         "kHumanWeaponPool",
+        "CBasePlayerWeapon* activeWeapon = attackingPlayer->m_pActiveItem;",
+        "Opposing infection teams can always damage one another",
+        "pending.pendingRespawn = true;",
+        "pending.pendingObserver = true;",
+        "FPlayerCanRespawn(CBasePlayer* player) override",
+        "StartObserver(destination, viewAngles)",
+        "allRealPlayersEliminated",
+        "pendingRealRespawns",
+        "player->TakeDamage(world, world, infectionDamage)",
+        "TE_BLOODSTREAM",
+        "initialZombieCount = connectedPlayers >= 9 ? connectedPlayers / 9 : 1",
         "RANDOM_LONG(i, kPoolCount - 1)",
         '"vox/ten.wav"',
         '"vox/one.wav"',
@@ -220,7 +253,7 @@ def main() -> int:
     ):
         if token not in zombie:
             failures.append(f"Zombie Infection role loadout or countdown feature is missing: {token}")
-    if '"models/player/zombie.mdl"' not in zombie:
+    if '"models/player/zombie/zombie.mdl"' not in zombie:
         failures.append("Zombie Infection player model precache is missing")
 
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
@@ -411,20 +444,104 @@ def main() -> int:
         if token not in powerup_patch:
             failures.append(f"Featureful CTF powerup hook is missing: {token}")
 
+    target_id_patch = (ROOT / "scripts" / "apply-featureful-ctf-target-id.py").read_text(encoding="utf-8")
+    for token in ("FL_FAKECLIENT", "FL_CLIENT | FL_FAKECLIENT",
+                  "showMonsterInfo = (isPlayer && isFriendPlayer)",
+                  "keep player status bar active alongside MonsterInfo",
+                  "GunmodHUD_AreTeammates(this, candidate)",
+                  "GunmodHUD_AreTeammates(this, static_cast<CBasePlayer*>(pEntity))",
+                  'snprintf(buf, sizeof(buf), "Bot %d", entityIndex)',
+                  "OLD_TRACE_TARGET", "bestTeammate", "ignore_monsters",
+                  "static_cast<CBasePlayer*>(CBasePlayer::Instance(&candidateEdict->v))",
+                  "GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target)"):
+        if token not in target_id_patch:
+            failures.append(f"COOP/CTF semiclip-independent teammate HUD targeting is missing: {token}")
+    bot_ai_source = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
+    bot_kill_start = bot_ai_source.find("void BotKillCommand()")
+    bot_kill_end = bot_ai_source.find("\nvoid BotDifficultyCommand()", bot_kill_start)
+    bot_kill_body = bot_ai_source[bot_kill_start:bot_kill_end] if bot_kill_start >= 0 and bot_kill_end > bot_kill_start else ""
+    for token in ('? g_engfuncs.pfnCmd_Argv(1) : "all"', "player->m_buddha = false;",
+                  "static_cast<CBasePlayer*>(CBasePlayer::Instance(&entity->v))",
+                  "player->Killed(&entity->v, &entity->v, GIB_NEVER);"):
+        if token not in bot_kill_body:
+            failures.append(f"bot_kill direct all-Bot death behavior is missing: {token}")
+    if "player->TakeDamage(" in bot_kill_body:
+        failures.append("bot_kill must bypass friendly-fire damage filtering")
+    if "apply-featureful-ctf-target-id.py" not in build_script:
+        failures.append("COOP/CTF player target HUD patch is not applied by the Android build")
+    teammate_helper = (ROOT / "port" / "gunmod" / "gunmod_rules.cpp").read_text(encoding="utf-8")
+    for token in ("bool GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target)",
+                  "g_pGameRules->IsCoOp()", "GunmodCTF_GetPlayerTeamIndex(viewer)",
+                  "g_pGameRules->PlayerRelationship(viewer, target) == GR_TEAMMATE"):
+        if token not in teammate_helper:
+            failures.append(f"Mode-aware teammate HUD relationship helper is missing: {token}")
+    mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
+    for token in ("coopChangedAtRuntime", "g_pendingCoopApply = true;",
+                  "void GunmodModes_ApplyPendingBeforeGameRules()",
+                  "gpGlobals->coop = 1;", "gpGlobals->deathmatch = 0;",
+                  'std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);',
+                  "SERVER_COMMAND(command);"):
+        if token not in mode_source:
+            failures.append(f"Native Co-op restart handoff is missing: {token}")
+    mode_patch = (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8")
+    enforce_hook = mode_patch.find("GunmodModes_EnforceExclusive();")
+    apply_hook = mode_patch.find("GunmodModes_ApplyPendingBeforeGameRules();")
+    if enforce_hook < 0 or apply_hook <= enforce_hook:
+        failures.append("Pending Co-op mode is not applied after transition restore and before GameRules selection")
+    if 'old_condition = "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )"' not in mode_patch or 'new_condition = "if( !gpGlobals->deathmatch && !gpGlobals->coop )"' not in mode_patch:
+        failures.append("Explicit Co-op mode is still blocked by the engine maxClients > 1 guard")
+    if '[GunmodMode] GameRules select:' not in mode_patch:
+        failures.append("Co-op GameRules selection diagnostic is missing")
+    ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
+    if "return GunmodCoop_InstallGameRules();" not in ctf_rules_patch:
+        failures.append("Co-op is not routed to its independent GameRules factory")
+    coop_source = (ROOT / "port" / "gunmod" / "coop.cpp").read_text(encoding="utf-8")
+    for token in ("class CGunmodCoopGameRules : public CHalfLifeMultiplay",
+                  "bool IsDeathmatch() override { return false; }",
+                  "bool IsCoOp() override { return true; }",
+                  "CGameRules* GunmodCoop_InstallGameRules()"):
+        if token not in coop_source:
+            failures.append(f"Independent Co-op GameRules implementation is missing: {token}")
+    bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
+    for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
+                  "GunmodZombie_IsPlayerZombie(player)",
+                  "forwardMove = distance > 80.0f",
+                  "distance < 680.0f",
+                  "m_maxSpeedOverrideIsAbsolute"):
+        if token not in bot_ai:
+            failures.append(f"Zombie Infection Bot role movement is missing: {token}")
+    zombie_pickup_patch = (ROOT / "scripts" / "apply-featureful-zombie-pickup-guard.py").read_text(encoding="utf-8")
+    for token in ("GunmodZombie_IsActive()", "GunmodZombie_IsPlayerZombie(this)",
+                  'stricmp(pItem->pszName(), "weapon_crowbar")', "return DID_NOT_GET_ITEM;"):
+        if token not in zombie_pickup_patch:
+            failures.append(f"Zombie weapon inventory guard is missing: {token}")
+    if "apply-featureful-zombie-pickup-guard.py" not in build_script:
+        failures.append("Zombie weapon inventory guard is not applied by the Android build")
+    zombie_mode_source = (ROOT / "port" / "gunmod" / "zombie_mode.cpp").read_text(encoding="utf-8")
+    for token in ("player->SetJustSuit();", "EnforceZombieEquipment(player)",
+                  'player->SelectItem("weapon_crowbar")',
+                  'stricmp(weaponName, "weapon_crowbar")',
+                  "g_zombieEquipmentNextCheck"):
+        if token not in zombie_mode_source:
+            failures.append(f"Zombie suit/crowbar enforcement is missing: {token}")
+
     for token in ("kBlackMesaModels", "kOpposingForceModels",
                   '"cl_suit"', '"beret"', '"ctf_barney"', '"shephard"', "CTFPlayerModelExists",
-                  "SetCTFPlayerModel(player, true)", "SetCTFPlayerModel(player, false)"):
+                  "SetCTFPlayerModel(player, true)", "SetCTFPlayerModel(player, false)",
+                  "PrecacheCTFPlayerModels", "PRECACHE_MODEL(path)", "ResetSequenceInfo()",
+                  "CHalfLifeMultiplay::PlayerSpawn(player);"):
         if token not in ctf_mode:
             failures.append(f"CTF faction character model randomization is missing: {token}")
 
     for token in ("g_bCTFActiveRules = true;", "g_bCTFActiveRules = false;",
                   "bool GunmodCTF_ShouldIgnoreTeammateCollision(",
+                  "int GunmodCTF_GetPlayerTeamIndex(CBasePlayer* player)",
                   "firstIsCTFTeam && secondIsCTFTeam && !stricmp(firstTeam, secondTeam)"):
         if token not in ctf_mode:
             failures.append(f"CTF teammate collision policy is incomplete: {token}")
     bot_collision = (GUNMOD / "bot_collision.cpp").read_text(encoding="utf-8")
-    if "GunmodCTF_ShouldIgnoreTeammateCollision(touched, other)" not in bot_collision:
-        failures.append("CTF teammate model collision is not filtered by the native collision adapter")
+    if "GunmodCTF_ShouldIgnoreTeammateCollision(touched, other)" in bot_collision:
+        failures.append("CTF players must retain normal native collision interactions")
 
     if "GunmodCTF_DropPlayerFlag(player);" not in ctf_mode:
         failures.append("CTF team changes must drop the carried flag before changing sides")

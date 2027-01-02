@@ -5,15 +5,18 @@ import argparse
 
 def transform(source: str) -> str:
     declaration = 'extern CGameRules* GunmodCTF_InstallGameRules();\n'
+    coop_declaration = 'extern CGameRules* GunmodCoop_InstallGameRules();\n'
     zombie_declaration = 'extern CGameRules* GunmodZombie_InstallGameRules();\n'
     restore_declaration = 'extern void GunmodCTF_RestoreTeamList();\n'
     anchor = 'DLL_GLOBAL CGameRules *g_pGameRules = NULL;\n'
-    if declaration not in source or restore_declaration not in source or zombie_declaration not in source:
+    if declaration not in source or coop_declaration not in source or restore_declaration not in source or zombie_declaration not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate the global GameRules definition in gamerules.cpp")
         insert = ""
         if declaration not in source:
             insert += declaration
+        if coop_declaration not in source:
+            insert += coop_declaration
         if restore_declaration not in source:
             insert += restore_declaration
         if zombie_declaration not in source:
@@ -39,6 +42,23 @@ def transform(source: str) -> str:
         ALERT(at_console, "[CTFTRACE] CTF rules factory returned\\n");
         return ctfRules;
     }
+
+    // Co-op owns a separate Gunmod GameRules class and bypasses Featureful's
+    // stock mode selector entirely, following the CTF/Zombie factory pattern.
+    if (CVAR_GET_FLOAT("coop") != 0.0f || gpGlobals->coop)
+    {
+        ALERT(at_console, "[GunmodMode] selecting Featureful Co-op rules directly\\n");
+        CVAR_SET_STRING("coop", "1");
+        CVAR_SET_STRING("deathmatch", "0");
+        CVAR_SET_STRING("mp_ctf", "0");
+        CVAR_SET_STRING("mp_zombie", "0");
+        gpGlobals->coop = 1;
+        gpGlobals->deathmatch = 0;
+        GunmodCTF_RestoreTeamList();
+        g_teamplay = 0;
+        return GunmodCoop_InstallGameRules();
+    }
+
     ALERT(at_console, "[CTFTRACE] CTF not selected; restoring CTF globals\\n");
     GunmodCTF_RestoreTeamList();
 #endif
@@ -57,8 +77,11 @@ def transform(source: str) -> str:
     restore_end = source.index("#endif", source.index(restore_call)) + len("#endif")
     source = source[:restore_end] + "\n\n" + hook.rstrip() + source[restore_end:]
 
-    if source.count(declaration) != 1 or source.count(restore_declaration) != 1 or source.count(zombie_declaration) != 1 or source.count(hook) != 1:
-        raise SystemExit("CTF GameRules selection hook is not unique")
+    if source.count(declaration) != 1 or source.count(coop_declaration) != 1 or source.count(restore_declaration) != 1 or source.count(zombie_declaration) != 1 or source.count(hook) != 1:
+        raise SystemExit("Gunmod multiplayer GameRules selection hook is not unique")
+    coop_selector = "return GunmodCoop_InstallGameRules()"
+    if coop_selector not in hook:
+        raise SystemExit("Independent Gunmod Co-op GameRules selector is missing")
     return source
 
 def main() -> int:
