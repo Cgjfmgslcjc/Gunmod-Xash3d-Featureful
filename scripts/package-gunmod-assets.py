@@ -10,6 +10,8 @@ import argparse
 import hashlib
 import os
 import struct
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -203,6 +205,12 @@ def verify_ar2_hud_metadata() -> None:
 
 
 def collect_files() -> list[tuple[str, Path, int]]:
+    # Build Block uses this SPR only as a texture source for six TriAPI faces.
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "generate-buildblock-sprite.py"),
+         str(INTEGRATION_ASSETS / "sprites" / "buildblock.spr")],
+        check=True,
+    )
     if not SOURCE.is_dir():
         raise SystemExit(f"Original Gunmod asset directory is missing: {SOURCE}")
     ensure_gravgun_world_texture_companion()
