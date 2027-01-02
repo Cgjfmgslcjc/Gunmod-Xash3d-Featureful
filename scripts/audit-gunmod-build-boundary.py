@@ -192,7 +192,7 @@ def main() -> int:
     ):
         if token not in zombie:
             failures.append(f"Zombie Infection role loadout or countdown feature is missing: {token}")
-    if '"models/player/zombie.mdl"' not in zombie:
+    if '"models/player/zombie/zombie.mdl"' not in zombie:
         failures.append("Zombie Infection player model precache is missing")
 
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
