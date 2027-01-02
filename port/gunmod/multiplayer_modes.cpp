@@ -163,8 +163,16 @@ void GunmodModes_EnforceExclusive()
 
     if (coopChangedAtRuntime)
     {
-        if (ReadModeValue("coop"))
+        const int coopEnabled = ReadModeValue("coop");
+        // BeforeChangeLevel snapshots gpGlobals, not just the CVar registry.
+        // Synchronize both globals before queuing the restart so the native
+        // transition restore cannot silently turn Co-op back off.
+        gpGlobals->coop = coopEnabled ? 1 : 0;
+        if (coopEnabled)
+        {
+            gpGlobals->deathmatch = 0;
             CVAR_SET_STRING("deathmatch", "0");
+        }
 
         const char* mapName = STRING(gpGlobals->mapname);
         if (mapName && mapName[0])
