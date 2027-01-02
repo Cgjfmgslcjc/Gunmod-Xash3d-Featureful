@@ -6441,12 +6441,19 @@ void ThinkBot(BotState& state, float now) {
             const Vector toEnemy = state.enemy->v.origin - bot->v.origin;
             const float distance = std::sqrt(toEnemy.x * toEnemy.x +
                 toEnemy.y * toEnemy.y);
+            const float distance3D = toEnemy.Length();
+            const Vector enemyAimPoint = state.enemy->v.origin +
+                state.enemy->v.view_ofs * 0.72f;
+            const Vector aimDelta = enemyAimPoint - (bot->v.origin + bot->v.view_ofs);
+            Vector desiredAngles;
+            g_engfuncs.pfnVecToAngles(&aimDelta.x, &desiredAngles.x);
+            desiredAngles.x = -desiredAngles.x;
+            desiredAngles.z = 0.0f;
 
             if (botIsZombie && !enemyIsZombie)
             {
-                const float desiredYaw = std::atan2(toEnemy.y, toEnemy.x) *
-                    57.29577951f;
-                viewAngles.x = 0.0f;
+                const float desiredYaw = desiredAngles.y;
+                viewAngles.x = desiredAngles.x;
                 viewAngles.y = desiredYaw;
                 viewAngles.z = 0.0f;
                 state.yaw = desiredYaw;
@@ -6456,15 +6463,14 @@ void ThinkBot(BotState& state, float now) {
                 buttons &= static_cast<unsigned short>(~(IN_ATTACK | IN_ATTACK2));
                 if (!(buttons & IN_JUMP))
                     buttons &= static_cast<unsigned short>(~IN_DUCK);
-                if (distance <= 80.0f)
+                if (distance3D <= 80.0f)
                     buttons |= IN_ATTACK;
                 zombieRoleMovement = distance > 80.0f;
             }
             else if (!botIsZombie && enemyIsZombie)
             {
-                const float desiredYaw = std::atan2(toEnemy.y, toEnemy.x) *
-                    57.29577951f;
-                viewAngles.x = 0.0f;
+                const float desiredYaw = desiredAngles.y;
+                viewAngles.x = desiredAngles.x;
                 viewAngles.y = desiredYaw;
                 viewAngles.z = 0.0f;
                 state.yaw = desiredYaw;
