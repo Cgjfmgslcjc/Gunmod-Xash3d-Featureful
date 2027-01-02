@@ -9,6 +9,7 @@ namespace
 {
 cvar_t mp_zombie = {"mp_zombie", "0", FCVAR_SERVER};
 cvar_t mp_gunmod_coop = {"mp_gunmod_coop", "0", FCVAR_SERVER};
+cvar_t mp_gunmod_modes_initialized = {"mp_gunmod_modes_initialized", "0", FCVAR_SERVER};
 bool g_registered = false;
 bool g_haveSnapshot = false;
 int g_previousNativeCoop = 0;
@@ -108,6 +109,7 @@ void GunmodModes_Register()
     g_registered = true;
     CVAR_REGISTER(&mp_zombie);
     CVAR_REGISTER(&mp_gunmod_coop);
+    CVAR_REGISTER(&mp_gunmod_modes_initialized);
     g_engfuncs.pfnAddServerCommand("zombie", GM_Zombie);
 }
 
@@ -147,18 +149,20 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     int zombie = ReadModeValue("mp_zombie");
     int coop = ReadModeValue("mp_gunmod_coop");
 
-    // On a fresh launch, coop 1 is translated into Gunmod's own persistent
-    // mode flag. During map changes that flag remains authoritative.
-    if (nativeCoop && !ctf && !zombie)
-        coop = 1;
+    // Import the native coop CVar only once, on the first GameRules install.
+    // Afterwards mp_gunmod_coop is authoritative across game.cfg execution,
+    // map changes and GameDLL reloads, including an explicit coop 0 request.
+    if (!ReadModeValue("mp_gunmod_modes_initialized"))
+    {
+        if (nativeCoop && !ctf && !zombie)
+            coop = 1;
+        CVAR_SET_STRING("mp_gunmod_modes_initialized", "1");
+    }
     if (ctf || zombie)
         coop = 0;
 
     CVAR_SET_STRING("mp_gunmod_coop", coop ? "1" : "0");
-    if (ctf || zombie)
-        CVAR_SET_STRING("coop", "0");
-    else
-        CVAR_SET_STRING("coop", coop ? "1" : "0");
+    CVAR_SET_STRING("coop", coop ? "1" : "0");
 
     // Never leave Featureful's native coop global enabled. The Gunmod factory
     // is selected independently by mp_gunmod_coop.
