@@ -146,7 +146,7 @@ def main() -> int:
         failures.append("Duplicate Gunmod PhysicsAPI export source must not be compiled")
 
     volumetric = (GUNMOD / "volumetric_light.cpp").read_text(encoding="utf-8")
-    for token in ("env_volumetric_light", "CBeam::BeamCreate", "sprites/volumetric_beam.spr", "SF_BEAM_TEMPORARY"):
+    for token in ("env_volumetric_light", "CBeam::BeamCreate", "sprites/laserbeam.spr", "SF_BEAM_TEMPORARY"):
         if token not in volumetric:
             failures.append(f"Volumetric light prototype is missing: {token}")
 
