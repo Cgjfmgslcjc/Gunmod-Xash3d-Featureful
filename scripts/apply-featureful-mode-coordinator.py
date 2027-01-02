@@ -12,7 +12,7 @@ def once(source: str, old: str, new: str, label: str) -> str:
 
 def patch_gamerules(source: str) -> str:
     old = "\tGunmod_RestoreTransitionRules();"
-    new = old + "\n#ifdef GUNMOD_EXTENSION_BUILD\n    // Resolve mode changes after transition snapshots, before choosing GameRules.\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_EnforceExclusive();\n#endif"
+    new = old + "\n#ifdef GUNMOD_EXTENSION_BUILD\n    // Register the coordinator before reading the mode CVar, including first map load.\n    extern void GunmodModes_Register();\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_Register();\n    GunmodModes_EnforceExclusive();\n#endif"
     return once(source, old, new, "transition mode restore call")
 
 def patch_client(source: str) -> str:
