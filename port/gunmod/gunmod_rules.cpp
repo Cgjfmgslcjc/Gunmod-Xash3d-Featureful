@@ -201,7 +201,6 @@ static void GM_CTF()
             CVAR_SET_STRING("mp_zombie", "0");
             g_bCTFPreviousModeSaved = false;
             g_szCTFPreviousDeathmatch[0] = '\0';
-            g_szCTFPreviousCoop[0] = '\0';
         }
     }
 
