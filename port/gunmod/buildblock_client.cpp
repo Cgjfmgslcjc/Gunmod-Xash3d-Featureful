@@ -17,7 +17,6 @@ struct BuildBlockOrigin { float x, y, z; int entityIndex; };
 BuildBlockOrigin g_visibleBlocks[MAX_VISIBLE_BUILDBLOCKS];
 int g_visibleBlockCount = 0;
 float g_collectTime = -1.0f;
-model_s* g_buildBlockTexture = nullptr;
 
 void Vertex(float x, float y, float z, float u, float v)
 {
@@ -94,18 +93,15 @@ void GunmodBuildBlock_Draw()
     if (g_visibleBlockCount == 0 || !gEngfuncs.pTriAPI)
         return;
 
-    if (!g_buildBlockTexture)
-    {
-        int modelIndex = 0;
-        g_buildBlockTexture = gEngfuncs.CL_LoadModel(BUILDBLOCK_TEXTURE, &modelIndex);
-    }
-    if (!g_buildBlockTexture)
+    int modelIndex = 0;
+    struct model_s* texture = gEngfuncs.CL_LoadModel(BUILDBLOCK_TEXTURE, &modelIndex);
+    if (!texture)
         return;
 
     auto* tri = gEngfuncs.pTriAPI;
     tri->RenderMode(kRenderNormal);
     tri->CullFace(TRI_NONE);
-    if (!tri->SpriteTexture(g_buildBlockTexture, 0))
+    if (!tri->SpriteTexture(texture, 0))
         return;
 
     tri->Color4ub(255, 255, 255, 255);
@@ -114,4 +110,6 @@ void GunmodBuildBlock_Draw()
     for (int i = 0; i < g_visibleBlockCount; ++i)
         DrawCube(g_visibleBlocks[i].x, g_visibleBlocks[i].y, g_visibleBlocks[i].z);
     tri->End();
+    tri->RenderMode(kRenderNormal);
+    tri->CullFace(TRI_FRONT);
 }
