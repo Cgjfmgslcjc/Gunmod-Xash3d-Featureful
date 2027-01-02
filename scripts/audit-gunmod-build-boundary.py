@@ -499,7 +499,7 @@ def main() -> int:
     mode_patch = (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8")
     enforce_hook = mode_patch.find("GunmodModes_EnforceExclusive();")
     apply_hook = mode_patch.find("GunmodModes_ApplyPendingBeforeGameRules();")
-    if enforce_hook < 0 or apply_hook <= enforce_hook:
+    if apply_hook < 0 or enforce_hook <= apply_hook:
         failures.append("Pending Co-op mode is not applied after transition restore and before GameRules selection")
     if 'old_condition = "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )"' not in mode_patch or 'new_condition = "if( !gpGlobals->deathmatch && !gpGlobals->coop )"' not in mode_patch:
         failures.append("Explicit Co-op mode is still blocked by the engine maxClients > 1 guard")
