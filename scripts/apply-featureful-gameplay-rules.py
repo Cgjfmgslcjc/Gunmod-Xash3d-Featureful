@@ -94,17 +94,6 @@ def patch_gamerules(source: str) -> str:
     old = """\tSERVER_COMMAND( "exec game.cfg\\n" );
 \tSERVER_EXECUTE();
 
-#ifdef GUNMOD_EXTENSION_BUILD
-\t// Co-op must use Featureful's native multiplayer rules, not the Teamplay
-\t// or Busters subclasses selected by their independent CVars.
-\tif (!gpGlobals->deathmatch && gpGlobals->coop && gpGlobals->maxClients > 1)
-\t{
-\t\tg_teamplay = 0;
-\t\tALERT(at_console, "[COOPTRACE] selecting native CHalfLifeMultiplay rules\\\\n");
-\t\treturn new CHalfLifeMultiplay;
-\t}
-#endif
-
 \tif( !gpGlobals->deathmatch"""
     new = """#ifdef GUNMOD_EXTENSION_BUILD
 \textern void GunmodModes_CapturePreGameConfigCoop();
@@ -130,6 +119,17 @@ def patch_gamerules(source: str) -> str:
 \tGunmod_RestoreTransitionRules();
 \tALERT(at_console, "[CTFTRACE] after transition mode restore dm=%d coop=%d ctf=%g\\\\n",
 \t\t(int)gpGlobals->deathmatch, (int)gpGlobals->coop, CVAR_GET_FLOAT("mp_ctf"));
+#endif
+
+#ifdef GUNMOD_EXTENSION_BUILD
+\t// Co-op must use Featureful's native multiplayer rules, not the Teamplay
+\t// or Busters subclasses selected by their independent CVars.
+\tif (!gpGlobals->deathmatch && gpGlobals->coop && gpGlobals->maxClients > 1)
+\t{
+\t\tg_teamplay = 0;
+\t\tALERT(at_console, "[COOPTRACE] selecting native CHalfLifeMultiplay rules\\\\n");
+\t\treturn new CHalfLifeMultiplay;
+\t}
 #endif
 
 \tif( !gpGlobals->deathmatch"""
