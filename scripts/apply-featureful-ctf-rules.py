@@ -51,7 +51,7 @@ def transform(source: str) -> str:
 
     // Co-op owns a separate Gunmod GameRules class and bypasses Featureful's
     // stock mode selector entirely, following the CTF/Zombie factory pattern.
-    if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)
+    if (CVAR_GET_FLOAT("coop") != 0.0f || CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)
     {
         ALERT(at_console, "[GunmodMode] selecting Featureful Co-op rules directly\\n");
         CVAR_SET_STRING("coop", "1");
@@ -69,6 +69,21 @@ def transform(source: str) -> str:
     GunmodCTF_RestoreTeamList();
 #endif
 '''
+    # Featureful's stock selector historically required maxClients > 1
+    # before honoring coop. Remove that client-count gate so coop 1 is valid
+    # for local/single-client servers as well.
+    stock_coop_gate = "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )"
+    unrestricted_coop_gate = "if( !gpGlobals->deathmatch && !gpGlobals->coop )"
+    if stock_coop_gate in source:
+        source = source.replace(stock_coop_gate, unrestricted_coop_gate, 1)
+    elif unrestricted_coop_gate not in source:
+        raise SystemExit("Could not locate Featureful's stock maxClients Co-op gate")
+
+    # Also update a previously generated selector when the adapter is rerun.
+    old_selector = 'if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)'
+    new_selector = 'if (CVAR_GET_FLOAT("coop") != 0.0f || CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)'
+    source = source.replace(old_selector, new_selector, 1)
+
     # The audit may run after the build pipeline has already patched
     # this same upstream checkout. Make the adapter safely idempotent.
     if ("GunmodModes_ApplyPendingBeforeGameRules();" in source and
