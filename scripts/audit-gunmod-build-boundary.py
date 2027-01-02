@@ -299,8 +299,8 @@ def main() -> int:
     if "g_bGunmodTransitionRulesPending = false;" not in gameplay_rules_patch:
         failures.append("mp_allowmonsters transition snapshot must clear before StartFrame")
     mode_values = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
-    if 'if (ctf || zombie)' not in mode_values:
-        failures.append("CTF/Zombie activation must remain mutually exclusive with native Co-op")
+    if "if (activeCount > 1)" not in mode_values or "WriteModeValues(selected);" not in mode_values:
+        failures.append("Multiplayer mode coordinator must keep native Co-op, CTF and Zombie mutually exclusive")
     if 'CVAR_SET_STRING("coop", mode == GUNMOD_MODE_COOP ? "1" : "0");' not in mode_values:
         failures.append("Native Featureful Co-op CVar is not included in mode exclusivity")
     if "bool GunmodModes_CoopEnabled()" not in mode_values:
