@@ -460,6 +460,10 @@ def main() -> int:
     apply_hook = mode_patch.find("GunmodModes_ApplyPendingBeforeGameRules();")
     if enforce_hook < 0 or apply_hook <= enforce_hook:
         failures.append("Pending Co-op mode is not applied after transition restore and before GameRules selection")
+    if 'old_condition = "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )"' not in mode_patch or 'new_condition = "if( !gpGlobals->deathmatch && !gpGlobals->coop )"' not in mode_patch:
+        failures.append("Explicit Co-op mode is still blocked by the engine maxClients > 1 guard")
+    if '[GunmodMode] GameRules select:' not in mode_patch:
+        failures.append("Co-op GameRules selection diagnostic is missing")
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
                   "GunmodZombie_IsPlayerZombie(player)",
