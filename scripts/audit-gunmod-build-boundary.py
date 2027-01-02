@@ -418,7 +418,8 @@ def main() -> int:
 
     target_id_patch = (ROOT / "scripts" / "apply-featureful-ctf-target-id.py").read_text(encoding="utf-8")
     for token in ("FL_FAKECLIENT", "FL_CLIENT | FL_FAKECLIENT",
-                  "isPlayer && isFakeClient && isFriendPlayer",
+                  "showMonsterInfo = (isPlayer && isFriendPlayer)",
+                  "keep player status bar active alongside MonsterInfo",
                   "g_pGameRules->IsCoOp()",
                   "static_cast<CBasePlayer*>(pEntity)->m_szTeamName",
                   'snprintf(buf, sizeof(buf), "Bot %d", entityIndex)',
@@ -440,6 +441,20 @@ def main() -> int:
         failures.append("bot_kill must bypass friendly-fire damage filtering")
     if "apply-featureful-ctf-target-id.py" not in build_script:
         failures.append("COOP/CTF player target HUD patch is not applied by the Android build")
+    zombie_pickup_patch = (ROOT / "scripts" / "apply-featureful-zombie-pickup-guard.py").read_text(encoding="utf-8")
+    for token in ("GunmodZombie_IsActive()", "GunmodZombie_IsPlayerZombie(this)",
+                  'stricmp(pItem->pszName(), "weapon_crowbar")', "return DID_NOT_GET_ITEM;"):
+        if token not in zombie_pickup_patch:
+            failures.append(f"Zombie weapon inventory guard is missing: {token}")
+    if "apply-featureful-zombie-pickup-guard.py" not in build_script:
+        failures.append("Zombie weapon inventory guard is not applied by the Android build")
+    zombie_mode_source = (ROOT / "port" / "gunmod" / "zombie_mode.cpp").read_text(encoding="utf-8")
+    for token in ("player->SetJustSuit();", "EnforceZombieEquipment(player)",
+                  'player->SelectItem("weapon_crowbar")',
+                  'stricmp(weaponName, "weapon_crowbar")',
+                  "g_zombieEquipmentNextCheck"):
+        if token not in zombie_mode_source:
+            failures.append(f"Zombie suit/crowbar enforcement is missing: {token}")
 
     for token in ("kBlackMesaModels", "kOpposingForceModels",
                   '"cl_suit"', '"beret"', '"ctf_barney"', '"shephard"', "CTFPlayerModelExists",
