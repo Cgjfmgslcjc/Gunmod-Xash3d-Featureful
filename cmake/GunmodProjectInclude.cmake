@@ -22,6 +22,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/big_cock.cpp"
         "${_gunmod_root}/gunmod_rules.cpp"
         "${_gunmod_root}/multiplayer_modes.cpp"
+        "${_gunmod_root}/zombie_mode.cpp"
         "${_gunmod_root}/ctf_mode.cpp"
         "${_gunmod_root}/ctf_entities.cpp"
         "${_gunmod_root}/ctf_powerups.cpp"
