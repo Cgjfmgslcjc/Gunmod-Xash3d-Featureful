@@ -337,6 +337,10 @@ def main() -> int:
     restore_hook = "Gunmod_RestoreTransitionRules();"
     if restore_hook not in gameplay_rules_patch:
         failures.append("Featureful transition restore hook is missing")
+    for token in ("gpGlobals->coop && gpGlobals->maxClients > 1",
+                  "g_teamplay = 0;", "return new CHalfLifeMultiplay;"):
+        if token not in gameplay_rules_patch:
+            failures.append(f"Native Co-op GameRules selection is not protected from Teamplay/Busters overrides: {token}")
     if "restore_call =" not in ctf_rules_patch:
         failures.append("CTF selector must define a transition restore call matcher")
     if "source.count(restore_call) == 1" not in ctf_rules_patch or "source.count(restore_call) == 0" not in ctf_rules_patch:
