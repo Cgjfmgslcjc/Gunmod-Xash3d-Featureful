@@ -6549,7 +6549,7 @@ void BotKillCommand() {
 
     char message[112];
     std::snprintf(message, sizeof(message),
-        "[Gunmod Bot] Killed %d bot(s).\\n", killed);
+        "[Gunmod Bot] Killed %d bot(s).\n", killed);
     Print(message);
 }
 void BotDifficultyCommand() {
