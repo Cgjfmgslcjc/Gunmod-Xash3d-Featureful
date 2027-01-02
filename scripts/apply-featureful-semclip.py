@@ -39,6 +39,13 @@ NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t\t\t\treturn false;
 \t\t}
 #endif
+#ifndef CLIENT_DLL
+        // Filter physical blocking only. Keep the player entity solid so
+        // server-side aim traces and teammate HUD targeting still work.
+        if (pOther && IsPlayer() && pOther->IsPlayer() &&
+            GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict()))
+            return false;
+#endif
 \t\tif (IsTinyCreature())
 \t\t\treturn pOther->ShouldCollideWithTinyCreatures();
 \t\treturn true;
@@ -47,6 +54,7 @@ DECL = "bool GunmodRules_SemClipEnabled();\nextern bool GunmodZombie_IsActive();
 COOP_PLAYER_DECL = "bool GunmodRules_CoopPlayerNoCollisionEnabled();"
 CTF_COLLISION_DECL = "bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other);"
 CTF_ACTIVE_DECL = "bool GunmodCTF_IsActive();"
+CTF_PLAYER_DECL = "class CBasePlayer;"
 CTF_TEAM_DECL = "int GunmodCTF_GetPlayerTeamIndex(CBasePlayer* player);"
 COOP_DECL = "class CBaseEntity;\nbool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
 PLAYER_FLAG = "0x40000000"
@@ -57,14 +65,14 @@ def patch_cbase(source: str) -> str:
             raise SystemExit("Could not uniquely locate Featureful ShouldCollide implementation")
         source = source.replace(OLD, NEW, 1)
     anchor = '#include "extdll.h"'
-    if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source or CTF_COLLISION_DECL not in source or CTF_ACTIVE_DECL not in source or CTF_TEAM_DECL not in source:
+    if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source or CTF_COLLISION_DECL not in source or CTF_ACTIVE_DECL not in source or CTF_PLAYER_DECL not in source or CTF_TEAM_DECL not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate CBaseEntity header declaration anchor")
         if DECL not in source:
-            declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n" + CTF_COLLISION_DECL + "\n" + CTF_ACTIVE_DECL + "\n" + CTF_TEAM_DECL + "\n#endif"
+            declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n" + CTF_COLLISION_DECL + "\n" + CTF_ACTIVE_DECL + "\n" + CTF_PLAYER_DECL + "\n" + CTF_TEAM_DECL + "\n#endif"
             source = source.replace(anchor, anchor + declarations, 1)
         else:
-            for declaration in (COOP_DECL, COOP_PLAYER_DECL, CTF_COLLISION_DECL, CTF_ACTIVE_DECL, CTF_TEAM_DECL):
+            for declaration in (COOP_DECL, COOP_PLAYER_DECL, CTF_COLLISION_DECL, CTF_ACTIVE_DECL, CTF_PLAYER_DECL, CTF_TEAM_DECL):
                 if declaration not in source:
                     source = source.replace(DECL, DECL + "\n" + declaration, 1)
     return source
