@@ -165,7 +165,7 @@ bool IsZombieRoundParticipant(const CBasePlayer* player)
     const ZombieOriginalModel& original = g_zombieOriginalModels[index];
     return original.entity == player->edict() &&
         original.serial == player->edict()->serialnumber &&
-        original.humanModel[0] != '\\0';
+        original.humanModel[0] != '\0';
 }
 
 void ForceZombiePlayerModel(CBasePlayer* player)
