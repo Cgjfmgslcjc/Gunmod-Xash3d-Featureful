@@ -11,6 +11,7 @@
 #include "zombie_mode.h"
 
 extern int gmsgShowMenu;
+extern int g_teamplay;
 
 #ifndef CLIENT_DLL
 
