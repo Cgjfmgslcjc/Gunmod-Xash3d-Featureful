@@ -140,7 +140,7 @@ void GunmodModes_RestorePreGameConfigCoop()
     if (g_coopRequestedBeforeGameConfig && !ReadModeValue("coop"))
     {
         CVAR_SET_STRING("coop", "1");
-        ALERT(at_console, "[COOPTRACE] restored coop=1 after game.cfg override\\n");
+        ALERT(at_console, "[COOPTRACE] restored coop=1 after game.cfg override\n");
     }
     g_coopRequestedBeforeGameConfig = false;
 }
