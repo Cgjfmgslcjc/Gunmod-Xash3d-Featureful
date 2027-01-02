@@ -165,21 +165,22 @@ Gunmod SDK over Featureful.
 The read-only source parity audit and upstream-integrity checks are automated.
 Runtime parity still requires native builds and in-game testing.
 
-## Build Block weapon (initial implementation)
+## Build Block weapon (surface-textured cube)
 
-The extension now registers `weapon_buildblock` in weapon slot 42. Primary
-attack places a 38-unit cube on a global 38-unit grid; secondary attack removes
-a traced Gunmod build block. The server owns placement, collision and removal.
-A per-map limit of 96 blocks prevents unrestricted edict growth. Each block
-uses one invisible `SOLID_BBOX` manager entity and six oriented visual-face
-entities.
+The extension registers `weapon_buildblock` in weapon slot 42. Primary attack
+places a 38-unit grid-aligned cube; secondary attack removes the traced block.
+The server entity uses `SOLID_BBOX` for collision and owns placement/removal.
+A per-map limit of 96 blocks bounds entity growth.
 
-Each block now renders as a single fixed-orientation 3D StudioMDL cube
-using the existing `models/xash/error.mdl` magenta/black error-texture model.
-It is not a camera-facing sprite, and the cube's six faces remain fixed in
-world space. The block retains a `SOLID_BBOX` collision volume sized to
-38 units on each axis, so players and other solid entities cannot pass through
-it. The model is a temporary visual placeholder and can later be replaced by a
-dedicated checker-textured cube model. The weapon currently borrows the Gauss
-view/player/world models. Placement overlap rejection, placement preview, and
-runtime validation are still pending.
+The cube is rendered by the client extension as six world-space TriAPI quads.
+The normal camera-facing sprite draw is suppressed in the temporary
+Featureful `HUD_AddEntity` hook. The generated checker SPR is loaded only as
+a texture source and its image is mapped onto all six cube faces; it is not
+rendered as a billboard. The sprite generator is
+`scripts/generate-buildblock-sprite.py`. The Featureful hook is applied only
+inside the build worktree and restored afterward. No StudioMDL model is used
+for the block itself.
+
+The weapon currently borrows the Gauss view/player/world models. Placement
+overlap rejection, placement preview, and runtime visual/collision validation
+remain pending.
