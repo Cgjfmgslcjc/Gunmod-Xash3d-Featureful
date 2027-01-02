@@ -200,10 +200,23 @@ def main() -> int:
             failures.append(f"Featureful player collision policy is missing: {token}")
     if "GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)" in semclip_patch:
         failures.append("CTF must not unconditionally filter player physents in shared PM")
-    coop_patch = (ROOT / "scripts" / "apply-featureful-coop-pickups.py").read_text(encoding="utf-8")
-    for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);", "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);", "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);", "GunmodCoop_OnPlayerSpawn(pPlayer);", "GunmodCoop_ClientCommand(pPlayer, pcmd)", "GunmodCoop_OnPlayerKilled(pVictim);", "GunmodCoop_OnBeforeChangeLevel();"):
-        if token not in coop_patch:
-            failures.append(f"Featureful Co-op callback adapter is missing: {token}")
+    for token in (
+        "void PlayerSpawn(CBasePlayer* player) override",
+        "GunmodCoop_OnPlayerSpawn(player);",
+        "GunmodCoop_OnPlayerGotWeapon(player, weapon);",
+        "GunmodCoop_OnPlayerGotItem(player, item);",
+        "GunmodCoop_OnPlayerGotAmmo(player, name, count);",
+        "GunmodCoop_ClientCommand(player, command)",
+        "GunmodCoop_OnPlayerKilled(victim);",
+        "GunmodCoop_OnBeforeChangeLevel();",
+        "GunmodCoop_Think();",
+        "gpGlobals->coop = 0;"
+    ):
+        if token not in coop:
+            failures.append(f"Standalone Gunmod Co-op GameRules hook is missing: {token}")
+    build_script = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
+    if "apply-featureful-coop-pickups.py" in build_script or "apply-featureful-coop-rules.py" in build_script:
+        failures.append("Gunmod Co-op callbacks must not be injected into Featureful's native multiplayer rules")
 
     zombie = (GUNMOD / "zombie_mode.cpp").read_text(encoding="utf-8")
     for token in (
