@@ -78,9 +78,23 @@ def transform(source: str) -> str:
         selector_end = source.index("#endif", source.index(selector_marker)) + len("#endif")
         source = source[:selector_start] + source[selector_end:]
     restore_call = "\tGunmod_RestoreTransitionRules();"
-    if source.count(restore_call) != 1:
-        raise SystemExit("Could not locate the unique transition restore call in InstallGameRules")
-    restore_end = source.index("#endif", source.index(restore_call)) + len("#endif")
+    if source.count(restore_call) == 1:
+        restore_end = source.index("#endif", source.index(restore_call)) + len("#endif")
+    elif source.count(restore_call) == 0:
+        # Keep the transition restore barrier directly after game.cfg execution,
+        # even if this build path has not run the gameplay-rules adapter yet.
+        execute_call = "\tSERVER_EXECUTE();"
+        if source.count(execute_call) != 1:
+            raise SystemExit("Could not locate SERVER_EXECUTE in InstallGameRules for the transition restore barrier")
+        restore_block = """\n#ifdef GUNMOD_EXTENSION_BUILD
+    extern void Gunmod_RestoreTransitionRules();
+    Gunmod_RestoreTransitionRules();
+#endif"""
+        execute_end = source.index(execute_call) + len(execute_call)
+        source = source[:execute_end] + restore_block + source[execute_end:]
+        restore_end = source.index("#endif", source.index(restore_call)) + len("#endif")
+    else:
+        raise SystemExit("Found duplicate transition restore calls in InstallGameRules")
     source = source[:restore_end] + "\n\n" + hook.rstrip() + source[restore_end:]
 
     if source.count(declaration) != 1 or source.count(coop_declaration) != 1 or source.count(restore_declaration) != 1 or source.count(zombie_declaration) != 1 or source.count(hook) != 1:
