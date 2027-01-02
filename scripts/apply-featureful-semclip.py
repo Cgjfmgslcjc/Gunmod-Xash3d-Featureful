@@ -60,7 +60,9 @@ def patch_cbase(source: str) -> str:
     return source
 
 def patch_player_cpp(source: str) -> str:
-    declaration = "extern bool GunmodRules_CoopPlayerNoCollisionEnabled();\nextern bool GunmodZombie_IsActive();"
+    declaration = ("extern bool GunmodRules_CoopPlayerNoCollisionEnabled();\\n"
+        "extern bool GunmodZombie_IsActive();\\n"
+        "extern bool GunmodZombie_IsPlayerZombie(CBasePlayer* player);")
     if "extern bool GunmodZombie_IsActive();" not in source:
         anchor = '#include "extdll.h"'
         if source.count(anchor) != 1:
@@ -79,8 +81,17 @@ def patch_player_cpp(source: str) -> str:
     else
         pev->iuser4 &= ~0x40000000;
 
-    // Do not set a movement-ignore flag for Infection players: both factions
-    // must retain normal player collision and weapon/use interactions."""
+    // Tag each Infection player's movement state with a replicated team bit.
+    // PM_Ignore compares the local player's bit with each remote physent and
+    // skips only same-team body collision. Weapon traces, use and damage still
+    // see the normal player entity and hitboxes.
+    if (GunmodZombie_IsActive())
+    {
+        pev->iuser4 &= ~(0x10000000 | 0x20000000);
+        pev->iuser4 |= GunmodZombie_IsPlayerZombie(this) ? 0x20000000 : 0x10000000;
+    }
+    else
+        pev->iuser4 &= ~(0x10000000 | 0x20000000);"""
     if new not in source:
         if source.count(old) != 1:
             raise SystemExit("Could not uniquely locate CBasePlayer::PreThink")
@@ -96,8 +107,14 @@ def patch_pm_shared(source: str) -> str:
 }"""
     new = """int PM_Ignore(physent_t *pe)
 {
-	// Preserve normal player/player movement collision in CTF and Infection.
-	// Co-op FakeClient/player semiclip remains an explicit independent option.
+	// Infection teammate semiclip: ignore only player physents whose replicated
+	// role bit matches our local player. The entity itself remains present for
+	// weapon traces, use interactions and the server damage rules.
+	const int infectionTeamMask = 0x30000000;
+	if (pe && pe->player && (pmove->iuser4 & infectionTeamMask) != 0 &&
+		(pe->iuser4 & infectionTeamMask) == (pmove->iuser4 & infectionTeamMask))
+		return 1;
+	// Co-op FakeClient/player semiclip remains an independent option.
 	if (pe && pe->player && (pe->iuser4 & 0x40000000))
 		return 1;
 	if (pe && pe->iuser3 == -1)
