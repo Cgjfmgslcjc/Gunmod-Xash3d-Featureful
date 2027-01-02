@@ -674,23 +674,28 @@ private:
     float m_nextZombieRegenTime = 0.0f;
 };
 
-void GunmodZombie_RestorePlayerModel(CBasePlayer* player)
+bool GunmodZombie_RestorePlayerModel(CBasePlayer* player)
 {
     if (!player || !player->pev)
-        return;
+        return false;
 
     const int playerIndex = player->entindex();
     if (playerIndex <= 0 || playerIndex >= static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)))
-        return;
+        return false;
 
     ZombieOriginalModel& original = g_zombieOriginalModels[playerIndex];
     if (original.entity != player->edict() ||
         original.serial != player->edict()->serialnumber)
-        return;
+        return false;
 
     char* userInfo = g_engfuncs.pfnGetInfoKeyBuffer(player->edict());
     if (!userInfo)
-        return;
+        return false;
+
+    // Report whether Infection actually owned this player's model. The
+    // destination mode uses this to decide whether its own randomizer needs
+    // one fresh selection, without rerolling on ordinary respawns.
+    const bool hadInfectionModel = original.humanModel[0] != '\0';
 
     // Clear the Infection skin selection even if the player had no model key
     // saved on entry. If a prior model was saved, restore it exactly.
@@ -704,6 +709,7 @@ void GunmodZombie_RestorePlayerModel(CBasePlayer* player)
     }
     original.model[0] = '\0';
     original.humanModel[0] = '\0';
+    return hadInfectionModel;
 }
 
 void GunmodZombie_RegisterCVars()
