@@ -415,7 +415,9 @@ def main() -> int:
 
     for token in ("kBlackMesaModels", "kOpposingForceModels",
                   '"cl_suit"', '"beret"', '"ctf_barney"', '"shephard"', "CTFPlayerModelExists",
-                  "SetCTFPlayerModel(player, true)", "SetCTFPlayerModel(player, false)"):
+                  "SetCTFPlayerModel(player, true)", "SetCTFPlayerModel(player, false)",
+                  "PrecacheCTFPlayerModels", "PRECACHE_MODEL(path)", "ResetSequenceInfo()",
+                  "CHalfLifeMultiplay::PlayerSpawn(player);"):
         if token not in ctf_mode:
             failures.append(f"CTF faction character model randomization is missing: {token}")
 
