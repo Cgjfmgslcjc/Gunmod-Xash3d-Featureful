@@ -44,7 +44,8 @@ public:
     void Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE useType, float value) override;
 
     static TYPEDESCRIPTION m_SaveData[];
-    DECLARE_SAVERESTORE();
+    int Save(CSave& save) override;
+    int Restore(CRestore& restore) override;
 
 private:
     void CreateBeams(const Vector& start, const Vector& end);
