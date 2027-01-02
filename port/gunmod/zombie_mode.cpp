@@ -841,7 +841,7 @@ public:
                     player->Spawn();
                 }
 
-                GunmodBot_ResetZombieRoundRelations();
+                GunmodBot::GunmodBot_ResetZombieRoundRelations();
                 m_roundStarted = false;
                 m_countdownStarted = false;
                 m_lastCountdown = -1;
@@ -970,7 +970,7 @@ public:
                 // Team assignment has just changed. Clear every Bot's cached
                 // hostile target so the next AI scan uses the new Infection
                 // team relationships instead of attacking former teammates.
-                GunmodBot_ResetZombieRoundRelations();
+                GunmodBot::GunmodBot_ResetZombieRoundRelations();
                 const float roundDuration = mp_zombie_duration.value;
                 m_roundDeadline = roundDuration > 0.0f
                     ? gpGlobals->time + roundDuration : 0.0f;
