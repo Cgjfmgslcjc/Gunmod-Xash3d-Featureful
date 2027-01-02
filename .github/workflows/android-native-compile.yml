@@ -30,6 +30,7 @@ on:
       - "scripts/apply-featureful-bot-collision.py"
       - "scripts/apply-featureful-server-bot-sound.py"
       - "scripts/apply-featureful-server-bot-player.py"
+      - "scripts/apply-featureful-ctf-target-id.py"
       - "scripts/apply-featureful-physics-api.py"
       - "scripts/apply-featureful-dynamic-give.py"
       - "scripts/apply-featureful-hud-colorful.py"
