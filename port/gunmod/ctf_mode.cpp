@@ -558,27 +558,27 @@ bool GunmodCTF_ClientCommand(CBasePlayer* player, const char* command)
 
     if (CMD_ARGC() != 2)
     {
-        UTIL_SayText("Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n", player);
+        ClientPrint(player->pev, HUD_PRINTCENTER, "Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n");
         return true;
     }
 
     const char* argument = CMD_ARGV(1);
     if (!argument || (strcmp(argument, "0") != 0 && strcmp(argument, "1") != 0))
     {
-        UTIL_SayText("Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n", player);
+        ClientPrint(player->pev, HUD_PRINTCENTER, "Usage: ctf_team <0|1> (0=Black Mesa, 1=HECU)\n");
         return true;
     }
 
     const char* targetTeam = argument[0] == '0' ? kCTFTeams[0] : kCTFTeams[1];
     if (!g_pGameRules)
     {
-        UTIL_SayText("CTF team change is unavailable right now.\n", player);
+        ClientPrint(player->pev, HUD_PRINTCENTER, "CTF team change is unavailable right now.\n");
         return true;
     }
 
     if (stricmp(player->m_szTeamName, targetTeam) == 0)
     {
-        UTIL_SayText("You are already on that CTF team.\n", player);
+        ClientPrint(player->pev, HUD_PRINTCENTER, "You are already on that CTF team.\n");
         return true;
     }
 
@@ -587,7 +587,7 @@ bool GunmodCTF_ClientCommand(CBasePlayer* player, const char* command)
     g_pGameRules->ChangePlayerTeam(player, targetTeam, false, false);
     char message[96];
     std::snprintf(message, sizeof(message), "You joined %s.\n", targetTeam);
-    UTIL_SayText(message, player);
+    ClientPrint(player->pev, HUD_PRINTCENTER, message);
     return true;
 }
 
