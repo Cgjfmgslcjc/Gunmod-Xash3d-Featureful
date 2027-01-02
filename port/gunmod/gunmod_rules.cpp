@@ -11,6 +11,7 @@ extern DLL_GLOBAL CGameRules *g_pGameRules;
 #include "ammoregistry.h"
 #include "gunmod_rules.h"
 #include "multiplayer_modes.h"
+#include "zombie_mode.h"
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 #include "gunmod_entity_registry.h"
@@ -79,7 +80,6 @@ GunmodAmmoRule g_ammo[] =
 cvar_t mp_gunmod = {"mp_gunmod", "1", FCVAR_SERVER};
 cvar_t mp_ctf = {"mp_ctf", "0", FCVAR_SERVER};
 char g_szCTFPreviousDeathmatch[16] = {};
-char g_szCTFPreviousCoop[16] = {};
 bool g_bCTFPreviousModeSaved = false;
 cvar_t mp_tolchock = {"mp_tolchock", "0", FCVAR_SERVER};
 cvar_t mp_gravgun_players = {"mp_gravgun_players", "0", FCVAR_SERVER};
@@ -179,11 +179,8 @@ static void GM_CTF()
         if (CVAR_GET_FLOAT("mp_ctf") == 0.0f && !g_bCTFPreviousModeSaved)
         {
             const char* previousDeathmatch = CVAR_GET_STRING("deathmatch");
-            const char* previousCoop = CVAR_GET_STRING("coop");
             strncpyEnsureTermination(g_szCTFPreviousDeathmatch,
                 previousDeathmatch ? previousDeathmatch : "0");
-            strncpyEnsureTermination(g_szCTFPreviousCoop,
-                previousCoop ? previousCoop : "0");
             g_bCTFPreviousModeSaved = true;
         }
 
@@ -201,11 +198,9 @@ static void GM_CTF()
         if (g_bCTFPreviousModeSaved)
         {
             CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);
-            CVAR_SET_STRING("coop", g_szCTFPreviousCoop);
             CVAR_SET_STRING("mp_zombie", "0");
             g_bCTFPreviousModeSaved = false;
             g_szCTFPreviousDeathmatch[0] = '\0';
-            g_szCTFPreviousCoop[0] = '\0';
         }
     }
 
@@ -809,6 +804,14 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
         return;
 
     GunmodRules_RegisterCVars();
+    // Zombie Infection owns its spawn inventory; do not leak the generic
+    // Gunmod multiplayer kit or HEV suit into either role.
+    if (GunmodZombie_IsActive())
+    {
+        GunmodZombie_GiveSpawnLoadout(player);
+        player->m_fKnownItem = false;
+        return;
+    }
     // This callback is invoked only for non-Co-op multiplayer spawns. It
     // restores Gunmod's mp_allow_weapon/mp_allow_ammo-driven starting kit.
     GunmodRules_GiveSpawnLoadout(player);
