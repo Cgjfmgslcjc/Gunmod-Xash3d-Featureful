@@ -12,6 +12,7 @@ extern DLL_GLOBAL CGameRules *g_pGameRules;
 #include "gunmod_rules.h"
 #include "multiplayer_modes.h"
 #include "zombie_mode.h"
+#include "ctf_mode.h"
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 #include "gunmod_entity_registry.h"
@@ -802,10 +803,16 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
 
     GunmodRules_RegisterCVars();
 
-    // If the server has switched away from Infection, restore each player's
-    // pre-Infection model before applying the destination mode's loadout.
+    // Infection owns its temporary HECU skin. On leaving it, restore the
+    // previous user model first; if CTF is the destination, immediately hand
+    // control to CTF's team-specific randomizer exactly once. Its cached
+    // choice then remains stable through normal deaths and respawns.
     if (!GunmodZombie_IsActive())
-        GunmodZombie_RestorePlayerModel(player);
+    {
+        const bool leftInfection = GunmodZombie_RestorePlayerModel(player);
+        if (GunmodCTF_IsActive() && leftInfection)
+            GunmodCTF_RefreshPlayerModel(player, true);
+    }
 
     // Zombie Infection alone owns the randomized five-weapon human loadout
     // and the infected crowbar-only loadout. Do not leak either into DM/CTF.
