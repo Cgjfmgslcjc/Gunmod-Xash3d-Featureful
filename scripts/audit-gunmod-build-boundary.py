@@ -302,6 +302,7 @@ def main() -> int:
                   "Ignoring map config override for server-selected mode CVar", "continue;"):
         if token not in gameplay_rules_patch:
             failures.append(f"Map config can override server-selected multiplayer mode: missing {token}")
+    mode_values = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
     for token in ("GunmodModes_CapturePreGameConfigCoop();",
                   "GunmodModes_RestorePreGameConfigCoop();"):
         if token not in gameplay_rules_patch:
@@ -311,7 +312,6 @@ def main() -> int:
                   "restored coop=1 after game.cfg override"):
         if token not in mode_values:
             failures.append(f"Mode coordinator cannot preserve explicit coop=1 across game.cfg: missing {token}")
-    mode_values = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
     if "if (activeCount > 1)" not in mode_values or "WriteModeValues(selected);" not in mode_values:
         failures.append("Multiplayer mode coordinator must keep native Co-op, CTF and Zombie mutually exclusive")
     if 'CVAR_SET_STRING("coop", mode == GUNMOD_MODE_COOP ? "1" : "0");' not in mode_values:
