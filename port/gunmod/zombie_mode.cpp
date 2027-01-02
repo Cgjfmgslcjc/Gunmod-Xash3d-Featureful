@@ -184,7 +184,7 @@ void EnforceZombieEquipment(CBasePlayer* player)
 
         // Defensive cleanup for any script/admin/custom pickup path that
         // bypassed GameRules::CanHavePlayerItem.
-        player->RemovePlayerItem(weapon);
+        player->RemovePlayerItem(weapon, true);
         UTIL_Remove(weapon);
     }
 
