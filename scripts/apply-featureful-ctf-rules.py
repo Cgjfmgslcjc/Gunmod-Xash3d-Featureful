@@ -5,7 +5,7 @@ import argparse
 
 def transform(source: str) -> str:
     declaration = 'extern CGameRules* GunmodCTF_InstallGameRules();\n'
-    coop_declaration = 'extern CGameRules* GunmodCoop_InstallGameRules();\\n'
+    coop_declaration = 'extern CGameRules* GunmodCoop_InstallGameRules();\n'
     zombie_declaration = 'extern CGameRules* GunmodZombie_InstallGameRules();\n'
     restore_declaration = 'extern void GunmodCTF_RestoreTeamList();\n'
     anchor = 'DLL_GLOBAL CGameRules *g_pGameRules = NULL;\n'
@@ -79,8 +79,8 @@ def transform(source: str) -> str:
     restore_end = source.index("#endif", source.index(restore_call)) + len("#endif")
     source = source[:restore_end] + "\n\n" + hook.rstrip() + source[restore_end:]
 
-    if source.count(declaration) != 1 or source.count(restore_declaration) != 1 or source.count(zombie_declaration) != 1 or source.count(hook) != 1:
-        raise SystemExit("CTF GameRules selection hook is not unique")
+    if source.count(declaration) != 1 or source.count(coop_declaration) != 1 or source.count(restore_declaration) != 1 or source.count(zombie_declaration) != 1 or source.count(hook) != 1:
+        raise SystemExit("Gunmod multiplayer GameRules selection hook is not unique")
     coop_selector = "return new CHalfLifeMultiplay();"
     if coop_selector not in hook:
         raise SystemExit("Independent Gunmod Co-op GameRules selector is missing")
