@@ -163,6 +163,10 @@ def main() -> int:
     for token in ("GunmodZombie_IsPlayerZombie(this)",
                   "const int infectionTeamMask = 0x30000000",
                   "(pe->iuser4 & infectionTeamMask) == (pmove->iuser4 & infectionTeamMask)",
+                  "GunmodCTF_GetPlayerTeamIndex(this)",
+                  "const int ctfTeamMask = 0x0C000000",
+                  "(pe->iuser4 & ctfTeamMask) == (pmove->iuser4 & ctfTeamMask)",
+                  "GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict())",
                   "if (pe && pe->player && (pe->iuser4 & 0x40000000))"):
         if token not in semclip_patch:
             failures.append(f"Featureful player collision policy is missing: {token}")
@@ -422,6 +426,7 @@ def main() -> int:
 
     for token in ("g_bCTFActiveRules = true;", "g_bCTFActiveRules = false;",
                   "bool GunmodCTF_ShouldIgnoreTeammateCollision(",
+                  "int GunmodCTF_GetPlayerTeamIndex(CBasePlayer* player)",
                   "firstIsCTFTeam && secondIsCTFTeam && !stricmp(firstTeam, secondTeam)"):
         if token not in ctf_mode:
             failures.append(f"CTF teammate collision policy is incomplete: {token}")
