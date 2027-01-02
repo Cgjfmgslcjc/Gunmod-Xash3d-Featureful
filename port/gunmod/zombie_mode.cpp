@@ -4,6 +4,7 @@
 #include "player.h"
 #include "gamerules.h"
 #include "multiplayer_modes.h"
+#include "gunmod_rules.h"
 #include "weapons.h"
 
 #include <cstdio>
@@ -315,6 +316,17 @@ public:
     bool IsCoOp() override { return false; }
     bool IsTeamplay() override { return true; }
     const char* GetGameDescription() override { return "Gunmod Zombie Infection"; }
+
+    void ClientUserInfoChanged(CBasePlayer* player, char* info) override
+    {
+        CHalfLifeMultiplay::ClientUserInfoChanged(player, info);
+        if (player && (IsZombie(player) || IsHuman(player)))
+        {
+            // Re-apply the role model after the engine processes userinfo so
+            // clients cannot replace the Infection model through the model key.
+            SetZombieTeam(player, IsZombie(player), false, false);
+        }
+    }
 
     bool FPlayerCanTakeDamage(CBasePlayer* player, CBaseEntity* attacker) override
     {
@@ -815,18 +827,21 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory)
         return;
     }
 
-    // Only pick from this single pool, and shuffle without replacement.
-    static const char* const kHumanWeaponPool[] = {
-        "weapon_9mmhandgun", "weapon_357", "weapon_9mmAR",
-        "weapon_shotgun", "weapon_crossbow", "weapon_ar2",
-        "weapon_m249", "weapon_rpg", "weapon_gauss", "weapon_egon",
-        "weapon_hornetgun", "weapon_displacer", "weapon_handgrenade",
-        "weapon_satchel", "weapon_tripmine", "weapon_snark",
-        "weapon_shockrifle", "weapon_big_cock", "weapon_gateofbabylon",
-        "weapon_portalgun", "weapon_gravgun", "weapon_knife"
-    };
-    constexpr int kPoolCount = static_cast<int>(sizeof(kHumanWeaponPool) / sizeof(kHumanWeaponPool[0]));
-    int indices[kPoolCount];
+    // Build the pool from Gunmod's active weapon allow-list. This keeps the
+    // Infection randomizer synchronized with mp_allow_weapon / feature config
+    // instead of maintaining a second hard-coded list that can grant disabled
+    // or omit newly supported weapons. Names here are Featureful entity classes.
+    const char* kHumanWeaponPool[64] = {};
+    const int kPoolCount = GunmodRules_GetAllowedWeapons(
+        kHumanWeaponPool, static_cast<int>(ARRAYSIZE(kHumanWeaponPool)));
+    if (kPoolCount <= 0)
+    {
+        ClientPrint(player->pev, HUD_PRINTCENTER,
+            "僵尸感染模式：当前没有允许使用的武器，请检查武器配置。\n");
+        ALERT(at_error, "Gunmod Zombie: weapon allow-list is empty; cannot grant survivor loadout.\n");
+        return;
+    }
+    int indices[64];
     for (int i = 0; i < kPoolCount; ++i)
         indices[i] = i;
 
