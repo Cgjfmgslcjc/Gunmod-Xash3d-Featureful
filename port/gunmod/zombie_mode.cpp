@@ -187,19 +187,30 @@ public:
     void PlayerSpawn(CBasePlayer* player) override
     {
         CHalfLifeMultiplay::PlayerSpawn(player);
-        const bool assignedInitialHuman = player && !IsZombie(player) && !IsHuman(player);
+        if (!player || !player->pev)
+            return;
+
+        const bool assignedInitialHuman = !IsZombie(player) && !IsHuman(player);
         if (assignedInitialHuman)
             SetZombieTeam(player, false, false, false);
-        if (player && IsZombie(player))
+
+        if (IsZombie(player))
         {
             // Re-apply the zombie userinfo model after every respawn.
-            SetZombieTeam(player, true, false);
+            // This call deliberately suppresses team-change loadout handling;
+            // the single spawn loadout is granted once at the end below.
+            SetZombieTeam(player, true, false, false);
             float health = mp_zombie_infected_health.value;
             if (health < 1.0f) health = 1.0f;
             player->pev->health = health;
             player->pev->armorvalue = 0.0f;
             player->pev->maxspeed = 320.0f;
         }
+
+        // Every life receives exactly one role loadout. Team assignment above
+        // is intentionally configured not to grant a second copy.
+        if (player->IsAlive())
+            GunmodZombie_GiveSpawnLoadout(player);
     }
 
     void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
