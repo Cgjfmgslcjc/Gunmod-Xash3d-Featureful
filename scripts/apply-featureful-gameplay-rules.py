@@ -95,10 +95,14 @@ def patch_gamerules(source: str) -> str:
 \tSERVER_EXECUTE();
 
 \tif( !gpGlobals->deathmatch"""
-    new = """\tALERT(at_console, "[CTFTRACE] InstallGameRules entered; executing game.cfg\\\\n");
+    new = """\tALERT(at_console, "[COOPTRACE] before game.cfg dm=%d coop=%d cvar_dm=%g cvar_coop=%g\\\\n",
+\t\t(int)gpGlobals->deathmatch, (int)gpGlobals->coop,
+\t\tCVAR_GET_FLOAT("deathmatch"), CVAR_GET_FLOAT("coop"));
 \tSERVER_COMMAND( "exec game.cfg\\n" );
 \tSERVER_EXECUTE();
-\tALERT(at_console, "[CTFTRACE] game.cfg execution returned\\\\n");
+\tALERT(at_console, "[COOPTRACE] after game.cfg dm=%d coop=%d cvar_dm=%g cvar_coop=%g\\\\n",
+\t\t(int)gpGlobals->deathmatch, (int)gpGlobals->coop,
+\t\tCVAR_GET_FLOAT("deathmatch"), CVAR_GET_FLOAT("coop"));
 
 #ifdef GUNMOD_EXTENSION_BUILD
 \t// Restore the previous game mode only when a map transition snapshot exists.
