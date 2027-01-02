@@ -47,6 +47,25 @@ const char* const kZombieVictorySound = "buttons/bell1.wav";
 const char* const kZombieDefeatSound = "buttons/button10.wav";
 const char* const kZombieMusicTrack = "media/Half-Life01.mp3";
 
+// Reuse the stock Half-Life zombie NPC voice set for player infection events.
+const char* const kZombieAlertSounds[] = {
+    "zombie/zo_alert10.wav", "zombie/zo_alert20.wav", "zombie/zo_alert30.wav"
+};
+const char* const kZombieAttackSounds[] = {
+    "zombie/zo_attack1.wav", "zombie/zo_attack2.wav"
+};
+const char* const kZombiePainSounds[] = {
+    "zombie/zo_pain1.wav", "zombie/zo_pain2.wav"
+};
+float g_zombiePainSoundNext[33] = {};
+
+void PlayZombieVoice(CBasePlayer* player, const char* const* sounds, int count)
+{
+    if (!player || !player->pev || !sounds || count <= 0)
+        return;
+    const int selected = RANDOM_LONG(0, count - 1);
+    EMIT_SOUND(player->edict(), CHAN_VOICE, sounds[selected], VOL_NORM, ATTN_NORM);
+}
 
 bool IsZombie(const CBasePlayer* player)
 {
@@ -184,6 +203,9 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
         else player->pev->gravity = 1.0f;
     }
 
+    if (zombie && !wasZombie)
+        PlayZombieVoice(player, kZombieAlertSounds, ARRAYSIZE(kZombieAlertSounds));
+
     if (announce)
     {
         const char* name = STRING(player->pev->netname);
@@ -230,8 +252,21 @@ public:
                 stricmp(activeWeapon->pszName(), "weapon_crowbar") != 0)
                 return false;
 
+            PlayZombieVoice(attackingPlayer, kZombieAttackSounds, ARRAYSIZE(kZombieAttackSounds));
             SetZombieTeam(player, true, true);
             return false;
+        }
+
+        if (IsZombie(player) && IsHuman(attackingPlayer))
+        {
+            const int index = player->entindex();
+            if (index > 0 && index < static_cast<int>(ARRAYSIZE(g_zombiePainSoundNext)) &&
+                gpGlobals && gpGlobals->time >= g_zombiePainSoundNext[index])
+            {
+                g_zombiePainSoundNext[index] = gpGlobals->time + 0.6f;
+                PlayZombieVoice(player, kZombiePainSounds, ARRAYSIZE(kZombiePainSounds));
+            }
+            return true;
         }
 
         if ((IsZombie(attackingPlayer) && IsZombie(player)) ||
@@ -581,6 +616,12 @@ CGameRules* GunmodZombie_InstallGameRules()
         PRECACHE_SOUND(kCountdownSounds[i]);
     PRECACHE_SOUND(kZombieVictorySound);
     PRECACHE_SOUND(kZombieDefeatSound);
+    for (int i = 0; i < ARRAYSIZE(kZombieAlertSounds); ++i)
+        PRECACHE_SOUND(kZombieAlertSounds[i]);
+    for (int i = 0; i < ARRAYSIZE(kZombieAttackSounds); ++i)
+        PRECACHE_SOUND(kZombieAttackSounds[i]);
+    for (int i = 0; i < ARRAYSIZE(kZombiePainSounds); ++i)
+        PRECACHE_SOUND(kZombiePainSounds[i]);
     ALERT(at_console, "Gunmod Zombie: installing independent infection GameRules.\n");
     return new CGunmodZombieGameRules();
 }
