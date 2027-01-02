@@ -60,14 +60,18 @@ def patch_cbase(source: str) -> str:
     return source
 
 def patch_player_cpp(source: str) -> str:
-    declaration = ("extern bool GunmodRules_CoopPlayerNoCollisionEnabled();\\n"
-        "extern bool GunmodZombie_IsActive();\\n"
-        "extern bool GunmodZombie_IsPlayerZombie(CBasePlayer* player);")
-    if "extern bool GunmodZombie_IsActive();" not in source:
+    declarations = (
+        "class CBasePlayer;",
+        "extern bool GunmodRules_CoopPlayerNoCollisionEnabled();",
+        "extern bool GunmodZombie_IsActive();",
+        "extern bool GunmodZombie_IsPlayerZombie(CBasePlayer* player);",
+    )
+    missing = [line for line in declarations if line not in source]
+    if missing:
         anchor = '#include "extdll.h"'
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate player.cpp include anchor")
-        source = source.replace(anchor, anchor + "\n\n" + declaration, 1)
+        source = source.replace(anchor, anchor + "\n\n" + "\n".join(missing), 1)
     old = """void CBasePlayer::PreThink()
 {"""
     new = """void CBasePlayer::PreThink()
