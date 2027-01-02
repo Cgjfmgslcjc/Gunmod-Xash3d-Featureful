@@ -201,23 +201,19 @@ def main() -> int:
             failures.append(f"Featureful player collision policy is missing: {token}")
     if "GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)" in semclip_patch:
         failures.append("CTF must not unconditionally filter player physents in shared PM")
-    for token in (
-        "void PlayerSpawn(CBasePlayer* player) override",
-        "GunmodCoop_OnPlayerSpawn(player);",
-        "GunmodCoop_OnPlayerGotWeapon(player, weapon);",
-        "GunmodCoop_OnPlayerGotItem(player, item);",
-        "GunmodCoop_OnPlayerGotAmmo(player, name, count);",
-        "GunmodCoop_ClientCommand(player, command)",
-        "GunmodCoop_OnPlayerKilled(victim);",
-        "GunmodCoop_OnBeforeChangeLevel();",
-        "GunmodCoop_Think();",
-        "gpGlobals->coop = 1;"
-    ):
-        if token not in coop:
-            failures.append(f"Standalone Gunmod Co-op GameRules hook is missing: {token}")
+    coop_patch = (ROOT / "scripts" / "apply-featureful-coop-pickups.py").read_text(encoding="utf-8")
+    for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);",
+                  "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);",
+                  "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);",
+                  "GunmodCoop_OnPlayerSpawn(pPlayer);",
+                  "GunmodCoop_ClientCommand(pPlayer, pcmd)",
+                  "GunmodCoop_OnPlayerKilled(pVictim);",
+                  "GunmodCoop_OnBeforeChangeLevel();"):
+        if token not in coop_patch:
+            failures.append(f"Featureful native Co-op callback adapter is missing: {token}")
     build_script = (ROOT / "scripts" / "build-android-baseline.sh").read_text(encoding="utf-8")
-    if "apply-featureful-coop-pickups.py" in build_script or "apply-featureful-coop-rules.py" in build_script:
-        failures.append("Gunmod Co-op callbacks must not be injected into Featureful's native multiplayer rules")
+    if "apply-featureful-coop-pickups.py" not in build_script:
+        failures.append("Android build does not apply Featureful native Co-op callbacks")
 
     zombie = (GUNMOD / "zombie_mode.cpp").read_text(encoding="utf-8")
     for token in (
@@ -303,27 +299,14 @@ def main() -> int:
     if "g_bGunmodTransitionRulesPending = false;" not in gameplay_rules_patch:
         failures.append("mp_allowmonsters transition snapshot must clear before StartFrame")
     mode_values = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
-    if 'if (ctf || zombie)' not in mode_values or 'CVAR_SET_STRING("mp_gunmod_coop", "0")' not in mode_values:
-        failures.append("CTF/Zombie activation must override the independent Co-op mode flag")
-    if "GunmodModes_CaptureRequestedCoop()" not in mode_values:
-        failures.append("Co-op request capture function is missing")
-    if "void GunmodModes_CompleteMapLoad()" not in mode_values or "g_coopRestoreAfterLoad = coop != 0;" not in mode_values:
-        failures.append("Co-op must schedule a one-shot post-load restoration")
-    if "GunmodModes_CompleteMapLoad();" not in (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8"):
-        failures.append("Co-op post-load restoration hook is not connected to the first server frame")
-    coop_apply_start = mode_values.find("void GunmodModes_ApplyPendingBeforeGameRules()")
-    coop_apply_end = mode_values.find("\nvoid GunmodModes_EnforceExclusive()", coop_apply_start)
-    coop_apply_body = mode_values[coop_apply_start:coop_apply_end] if coop_apply_start >= 0 and coop_apply_end > coop_apply_start else ""
-    if 'if (!ReadModeValue("mp_gunmod_modes_initialized"))' not in coop_apply_body:
-        failures.append("Co-op initialization guard is missing")
-    if "coop = nativeCoop;" not in coop_apply_body or coop_apply_body.find("coop = nativeCoop;") < coop_apply_body.find('if (!ReadModeValue("mp_gunmod_modes_initialized"))'):
-        failures.append("Initial captured native coop import must remain inside initialization guard")
-    if "else if (hadCapturedCoopRequest && nativeCoop && !ctf && !zombie)" not in coop_apply_body:
-        failures.append("Captured coop 1 requests must override stale persistent state after initialization")
-    if 'CVAR_SET_STRING("coop", coop ? "1" : "0");' not in coop_apply_body or "gpGlobals->coop = coop ? 1 : 0;" not in coop_apply_body:
-        failures.append("Co-op persistent mode must reassert public CVar and engine global before GameRules selection")
-    if 'if (CVAR_GET_FLOAT("coop") != 0.0f || CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)' not in ctf_rules_patch:
-        failures.append("Co-op GameRules selector must use persistent mp_gunmod_coop state")
+    if 'if (ctf || zombie)' not in mode_values:
+        failures.append("CTF/Zombie activation must remain mutually exclusive with native Co-op")
+    if 'CVAR_SET_STRING("coop", mode == GUNMOD_MODE_COOP ? "1" : "0");' not in mode_values:
+        failures.append("Native Featureful Co-op CVar is not included in mode exclusivity")
+    if "bool GunmodModes_CoopEnabled()" not in mode_values:
+        failures.append("Mode-aware teammate HUD Co-op query is missing")
+    if "GunmodCoop_InstallGameRules" in ctf_rules_patch:
+        failures.append("CTF selector must leave Co-op GameRules selection to Featureful")
     restore_hook = "Gunmod_RestoreTransitionRules();"
     if restore_hook not in gameplay_rules_patch:
         failures.append("Featureful transition restore hook is missing")
@@ -510,26 +493,22 @@ def main() -> int:
         if token not in teammate_helper:
             failures.append(f"Mode-aware teammate HUD relationship helper is missing: {token}")
     mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
-    for token in ("coopCommandChanged", "mp_gunmod_modes_initialized",
-                  "void GunmodModes_ApplyPendingBeforeGameRules()",
-                  "gpGlobals->coop = coop ? 1 : 0;", "gpGlobals->deathmatch = 0;",
-                  'std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);',
-                  "SERVER_COMMAND(command);"):
-        if token not in mode_source:
-            failures.append(f"Native Co-op restart handoff is missing: {token}")
     mode_patch = (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8")
-    capture_token = "GunmodModes_CaptureRequestedCoop();"
-    if capture_token not in mode_patch:
-        failures.append("Co-op request is not captured before game.cfg")
-    else:
-        capture_position = mode_patch.index(capture_token)
-        game_cfg_command_position = mode_patch.find("SERVER_COMMAND")
-        if game_cfg_command_position < 0 or capture_position > game_cfg_command_position:
-            failures.append("Co-op request capture must execute before Featureful queues game.cfg")
+    for token in ("GunmodModes_Register();", "GunmodModes_EnforceExclusive();",
+                  "GunmodZombie_InstallGameRules();"):
+        if token not in mode_patch:
+            failures.append(f"Native mode coordinator hook is missing: {token}")
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
-    # Exercise the real adapter chain against the pinned upstream source and
-    # prove that Gunmod's Co-op factory is inserted before Featureful's
-    # stock selector, and that its maxClients restriction is removed.
+    for token in ("GunmodCTF_InstallGameRules();", "GunmodZombie_InstallGameRules();",
+                  "GunmodCTF_RestoreTeamList();"):
+        if token not in ctf_rules_patch:
+            failures.append(f"CTF/Zombie GameRules selector is missing: {token}")
+    if "GunmodCoop_InstallGameRules" in ctf_rules_patch or "CGunmodCoopGameRules" in coop:
+        failures.append("Co-op must use Featureful's native GameRules implementation")
+
+    # Exercise the actual adapter chain: restore transition state, enforce
+    # mutually exclusive flags, then select Zombie/CTF before Featureful's
+    # unchanged native Deathmatch/Co-op selector.
     def load_adapter(path: Path, module_name: str):
         spec = importlib.util.spec_from_file_location(module_name, path)
         if spec is None or spec.loader is None:
@@ -550,42 +529,16 @@ def main() -> int:
         generated_gamerules = ""
     if generated_gamerules:
         ordered_tokens = (
-            "GunmodModes_CaptureRequestedCoop();",
-            'SERVER_COMMAND( "exec game.cfg\\n" );',
-            "SERVER_EXECUTE();",
             "Gunmod_RestoreTransitionRules();",
-            "GunmodModes_ApplyPendingBeforeGameRules();",
+            "GunmodModes_Register();",
+            "GunmodModes_EnforceExclusive();",
             'if (CVAR_GET_FLOAT("mp_zombie")',
-            'if (CVAR_GET_FLOAT("coop") != 0.0f || CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)',
-            "if( !gpGlobals->deathmatch && !gpGlobals->coop )",
+            'if (gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f)',
+            "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )",
         )
         positions = [generated_gamerules.find(token) for token in ordered_tokens]
         if any(position < 0 for position in positions) or positions != sorted(positions):
-            failures.append("Generated GameRules order must capture Co-op before game.cfg, apply modes after transition restore, and bypass stock maxClients Co-op gate")
-    for token in ("GunmodModes_ApplyPendingBeforeGameRules();",
-                  "GunmodModes_EnforceExclusive();",
-                  "return GunmodCoop_InstallGameRules();"):
-        if token not in ctf_rules_patch:
-            failures.append(f"Unified multiplayer GameRules selector is missing: {token}")
-    apply_pending_position = ctf_rules_patch.find("GunmodModes_ApplyPendingBeforeGameRules();")
-    zombie_selector_position = ctf_rules_patch.find('if (CVAR_GET_FLOAT("mp_zombie")')
-    coop_selector_position = ctf_rules_patch.find('if (CVAR_GET_FLOAT("mp_gunmod_coop")')
-    enforce_position = ctf_rules_patch.find("GunmodModes_EnforceExclusive();")
-    if (apply_pending_position < 0 or enforce_position < apply_pending_position or
-        zombie_selector_position < enforce_position or coop_selector_position < zombie_selector_position):
-        failures.append("GameRules selector must apply pending modes before ordered Zombie/CTF/Co-op selection")
-    mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
-    if "const bool hadCapturedCoopRequest = g_requestedCoopCaptured;" not in mode_source or "g_requestedCoopCaptured = false;" not in mode_source:
-        failures.append("Pre-game.cfg Co-op snapshot is not consumed on every GameRules installation")
-    coop_source = (ROOT / "port" / "gunmod" / "coop.cpp").read_text(encoding="utf-8")
-    for token in ("class CGunmodCoopGameRules : public CHalfLifeMultiplay",
-                  "bool IsMultiplayer() override { return true; }",
-                  "bool IsDeathmatch() override { return false; }",
-                  "bool IsCoOp() override { return true; }",
-                  "gpGlobals->coop = 1;",
-                  "CGameRules* GunmodCoop_InstallGameRules()"):
-        if token not in coop_source:
-            failures.append(f"Independent Co-op GameRules implementation is missing: {token}")
+            failures.append("Generated GameRules selector must preserve native Co-op selection after Zombie/CTF mode routing")
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
                   "GunmodZombie_IsPlayerZombie(player)",
@@ -670,7 +623,7 @@ def main() -> int:
     if "GunmodRules_CoopCheckpointsEnabled()" not in coop:
         failures.append("Co-op checkpoint commands and respawn do not respect the checkpoint CVar")
     autosave_patch = (ROOT / "scripts" / "apply-featureful-coop-autosave.py").read_text(encoding="utf-8")
-    if "GunmodCoop_OnAutosave" not in autosave_patch or '"autosave' not in autosave_patch or "GunmodModes_CoopEnabled()" not in autosave_patch:
+    if "GunmodCoop_OnAutosave" not in autosave_patch or '"autosave' not in autosave_patch or "IsCoOp()" not in autosave_patch:
         failures.append("Native trigger_autosave checkpoint hook is missing")
     coop_ai_patch = (ROOT / "scripts" / "apply-featureful-coop-ai.py").read_text(encoding="utf-8")
     if "ReactToPlayerHit" not in coop_ai_patch or "GunmodRules_CoopNoAngryEnabled()" not in coop_ai_patch:
