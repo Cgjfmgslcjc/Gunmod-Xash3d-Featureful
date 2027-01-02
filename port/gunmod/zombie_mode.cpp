@@ -343,6 +343,84 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
 }
 }
 
+namespace
+{
+// Find a nearby player-sized position that does not overlap another living
+// player. Prefer the exact requested origin; only move a respawn when that
+// position is occupied. This keeps infection respawns visually local while
+// preventing player hulls from being stacked into an immovable pile.
+bool FindZombieClearSpawn(CBasePlayer* player, const Vector& preferred, Vector& result)
+{
+    if (!player || !player->edict() || !gpGlobals)
+        return false;
+
+    static const Vector offsets[] = {
+        Vector(0, 0, 0),
+        Vector(56, 0, 0), Vector(0, 56, 0), Vector(-56, 0, 0), Vector(0, -56, 0),
+        Vector(80, 56, 0), Vector(-80, 56, 0), Vector(80, -56, 0), Vector(-80, -56, 0),
+        Vector(112, 0, 0), Vector(0, 112, 0), Vector(-112, 0, 0), Vector(0, -112, 0),
+        Vector(56, 112, 0), Vector(-56, 112, 0), Vector(56, -112, 0), Vector(-56, -112, 0),
+        Vector(160, 0, 0), Vector(0, 160, 0), Vector(-160, 0, 0), Vector(0, -160, 0)
+    };
+
+    float bestSeparation = -1.0f;
+    Vector bestOrigin = preferred;
+    bool foundWorldClear = false;
+
+    for (unsigned int offsetIndex = 0;
+         offsetIndex < sizeof(offsets) / sizeof(offsets[0]); ++offsetIndex)
+    {
+        const Vector candidate = preferred + offsets[offsetIndex];
+        TraceResult hull;
+        UTIL_TraceHull(candidate, candidate, dont_ignore_monsters, 1,
+            player->edict(), &hull);
+        if (hull.fStartSolid || hull.fAllSolid)
+            continue;
+
+        foundWorldClear = true;
+        float nearestPlayerDistance = 1.0e30f;
+        bool overlapsPlayer = false;
+        for (int i = 1; i <= gpGlobals->maxClients; ++i)
+        {
+            CBasePlayer* other = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+            if (!other || other == player || !other->IsPlayer() ||
+                other->IsObserver() || !other->IsAlive())
+                continue;
+
+            const Vector delta = other->pev->origin - candidate;
+            if (std::fabs(delta.z) >= 72.0f)
+                continue;
+            const float distanceSquared = delta.x * delta.x + delta.y * delta.y;
+            if (distanceSquared < nearestPlayerDistance)
+                nearestPlayerDistance = distanceSquared;
+            if (distanceSquared < 48.0f * 48.0f)
+                overlapsPlayer = true;
+        }
+
+        if (!overlapsPlayer)
+        {
+            result = candidate;
+            return true;
+        }
+
+        if (nearestPlayerDistance > bestSeparation)
+        {
+            bestSeparation = nearestPlayerDistance;
+            bestOrigin = candidate;
+        }
+    }
+
+    // If the map has no fully clear point nearby, choose the world-clear
+    // candidate with the greatest player separation rather than exact overlap.
+    if (foundWorldClear)
+    {
+        result = bestOrigin;
+        return true;
+    }
+    return false;
+}
+}
+
 class CGunmodZombieGameRules : public CHalfLifeMultiplay
 {
 public:
@@ -356,6 +434,18 @@ public:
         m_roundEndTime = 0.0f;
         m_nextZombieRegenTime = 0.0f;
         ALERT(at_console, "Gunmod Zombie: independent infection rules initialized.\n");
+    }
+
+    edict_t* GetPlayerSpawnSpot(CBasePlayer* player) override
+    {
+        edict_t* spot = CHalfLifeMultiplay::GetPlayerSpawnSpot(player);
+        if (player && player->pev)
+        {
+            Vector separatedOrigin;
+            if (FindZombieClearSpawn(player, player->pev->origin, separatedOrigin))
+                UTIL_SetOrigin(player->pev, separatedOrigin);
+        }
+        return spot;
     }
 
     bool IsMultiplayer() override { return true; }
@@ -668,7 +758,11 @@ public:
                 player->pev->iuser2 = 0;
                 player->m_afPhysicsFlags = 0;
                 player->Spawn();
-                UTIL_SetOrigin(player->pev, destination);
+                Vector separatedOrigin = destination;
+                if (FindZombieClearSpawn(player, destination, separatedOrigin))
+                    UTIL_SetOrigin(player->pev, separatedOrigin);
+                else
+                    UTIL_SetOrigin(player->pev, destination);
                 player->pev->angles = viewAngles;
                 player->pev->v_angle = viewAngles;
                 player->pev->velocity = g_vecZero;
