@@ -89,6 +89,29 @@ def main() -> int:
         if forbidden in text.split("target_sources(server", 1)[-1].split(")", 1)[0]:
             failures.append(f"server source list contains client-only metadata: {forbidden}")
 
+    # Build Block server collision and client surface rendering contract.
+    buildblock = (GUNMOD / "buildblock.cpp").read_text(encoding="utf-8")
+    buildblock_client = (GUNMOD / "buildblock_client.cpp").read_text(encoding="utf-8")
+    render_patch = (ROOT / "scripts" / "apply-featureful-buildblock-render.py").read_text(encoding="utf-8")
+    sprite_generator = (ROOT / "scripts" / "generate-buildblock-sprite.py").read_text(encoding="utf-8")
+    for token in ("SOLID_BBOX", "BUILDBLOCK_TEXTURE", "UTIL_SetSize"):
+        if token not in buildblock:
+            failures.append(f"Build Block server collision contract is missing: {token}")
+    for token in ("TRI_QUADS", "SpriteTexture", "DrawCube", "GunmodBuildBlock_AddEntity", "GunmodBuildBlock_Draw"):
+        if token not in buildblock_client:
+            failures.append(f"Build Block surface renderer is missing: {token}")
+    for token in ("HUD_AddEntity", "HUD_DrawNormalTriangles", "GunmodBuildBlock_Draw"):
+        if token not in render_patch:
+            failures.append(f"Build Block post-world renderer hook is missing: {token}")
+    if "models/xash/error.mdl" in buildblock:
+        failures.append("Build Block must not use the rejected StudioMDL placeholder")
+    if 'struct.pack("<10i"' not in sprite_generator:
+        failures.append("Build Block deterministic SPR texture generator is missing")
+    if "apply-featureful-buildblock-render.py" not in build_script:
+        failures.append("Android build does not apply the Build Block renderer hook")
+    if "TRI_RENDER_FILE" not in build_script or "TRI_RENDER_BACKUP" not in build_script:
+        failures.append("Build Block tri.cpp hook is not restored after Android builds")
+
     for name in ("ar2_ammo.cpp", "ar2_server.cpp", "big_cock_ammo.cpp"):
         source = (GUNMOD / name).read_text(encoding="utf-8")
         if "#ifndef CLIENT_DLL" not in source or "#error" not in source:
