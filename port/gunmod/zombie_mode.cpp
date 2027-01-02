@@ -121,7 +121,8 @@ struct ZombiePendingRespawn
 {
     edict_t* entity = nullptr;
     int serial = 0;
-    bool pending = false;
+    bool pendingRespawn = false;
+    bool pendingObserver = false;
     Vector origin = g_vecZero;
     Vector angles = g_vecZero;
 };
@@ -352,39 +353,19 @@ public:
         CBasePlayer* attackingPlayer = static_cast<CBasePlayer*>(attacker);
         if (IsZombie(attackingPlayer) && IsHuman(player))
         {
-            // A zombie claw infects, while every other opposing-player damage
-            // source remains enabled. Do not let the global mp_friendlyfire
-            // setting suppress attacks between the two infection teams.
+            // Zombie claw hits are lethal infections. Route the lethal damage
+            // through the normal death pipeline using world as attacker so
+            // PlayerKilled records the death exactly once and queues the
+            // infected player's same-position zombie respawn.
             CBasePlayerWeapon* activeWeapon = attackingPlayer->m_pActiveItem;
             if (activeWeapon && activeWeapon->pszName() &&
                 stricmp(activeWeapon->pszName(), "weapon_crowbar") == 0)
             {
                 PlayZombieVoice(attackingPlayer, kZombieAttackSounds, ARRAYSIZE(kZombieAttackSounds));
                 PlayZombieClawHit(attackingPlayer);
-                const int victimIndex = player->entindex();
-                if (victimIndex > 0 && victimIndex < static_cast<int>(ARRAYSIZE(g_zombiePendingRespawn)))
-                {
-                    ZombiePendingRespawn& pending = g_zombiePendingRespawn[victimIndex];
-                    pending.entity = player->edict();
-                    pending.serial = player->edict()->serialnumber;
-                    pending.origin = player->pev->origin;
-                    pending.angles = player->pev->angles;
-                    pending.pending = true;
-                }
-                // Visible blood burst at the infection point; respawn is
-                // deferred to GameRules::Think to avoid re-entering damage.
-                MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, &player->pev->origin.x, static_cast<edict_t*>(nullptr));
-                    WRITE_BYTE(TE_BLOODSTREAM);
-                    WRITE_COORD(player->pev->origin.x);
-                    WRITE_COORD(player->pev->origin.y);
-                    WRITE_COORD(player->pev->origin.z + 24.0f);
-                    WRITE_COORD(0);
-                    WRITE_COORD(0);
-                    WRITE_COORD(1);
-                    WRITE_BYTE(247);
-                    WRITE_BYTE(100);
-                MESSAGE_END();
-                SetZombieTeam(player, true, true, false);
+                entvars_t* world = VARS(INDEXENT(0));
+                DamageInfo infectionDamage{9999.0f, DMG_CLUB};
+                player->TakeDamage(world, world, infectionDamage);
                 return false;
             }
             return true;
@@ -477,7 +458,60 @@ public:
 
     void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
     {
+        if (!victim || !victim->pev)
+        {
+            CHalfLifeMultiplay::PlayerKilled(victim, killer, inflictor);
+            return;
+        }
+
+        const bool wasZombie = IsZombie(victim);
+        const Vector deathOrigin = victim->pev->origin;
+        const Vector deathAngles = victim->pev->angles;
         CHalfLifeMultiplay::PlayerKilled(victim, killer, inflictor);
+
+        const int index = victim->entindex();
+        if (index <= 0 || index >= static_cast<int>(ARRAYSIZE(g_zombiePendingRespawn)))
+            return;
+
+        ZombiePendingRespawn& pending = g_zombiePendingRespawn[index];
+        pending = {};
+        pending.entity = victim->edict();
+        pending.serial = victim->edict()->serialnumber;
+        pending.origin = deathOrigin;
+        pending.angles = deathAngles;
+
+        if (wasZombie)
+        {
+            // A dead zombie is eliminated for the remainder of this round.
+            // Move them into GoldSrc's normal multiplayer observer system.
+            pending.pendingObserver = true;
+            return;
+        }
+
+        // Every human death (infection, weapon, NPC, fall, world, etc.)
+        // converts that player into a zombie and queues an immediate
+        // respawn at the exact death position.
+        SetZombieTeam(victim, true, true, false);
+        pending.pendingRespawn = true;
+
+        MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, &deathOrigin.x, static_cast<edict_t*>(nullptr));
+            WRITE_BYTE(TE_BLOODSTREAM);
+            WRITE_COORD(deathOrigin.x);
+            WRITE_COORD(deathOrigin.y);
+            WRITE_COORD(deathOrigin.z + 24.0f);
+            WRITE_COORD(0);
+            WRITE_COORD(0);
+            WRITE_COORD(1);
+            WRITE_BYTE(247);
+            WRITE_BYTE(100);
+        MESSAGE_END();
+    }
+
+    bool FPlayerCanRespawn(CBasePlayer* player) override
+    {
+        // Respawns are exclusively controlled by the Infection round state:
+        // humans return as zombies; eliminated zombies remain observers.
+        return false;
     }
 
     void InitHUD(CBasePlayer* player) override
@@ -557,29 +591,45 @@ public:
         if (!gpGlobals)
             return;
 
-        // Complete queued infection respawns outside the damage callback.
+        // Complete queued human-to-zombie respawns and zombie eliminations
+        // outside PlayerKilled/TakeDamage callbacks.
         for (int i = 1; i <= gpGlobals->maxClients && i < static_cast<int>(ARRAYSIZE(g_zombiePendingRespawn)); ++i)
         {
             ZombiePendingRespawn& pending = g_zombiePendingRespawn[i];
-            if (!pending.pending)
+            if (!pending.pendingRespawn && !pending.pendingObserver)
                 continue;
-            CBasePlayer* infected = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-            if (!infected || infected->edict() != pending.entity ||
-                infected->edict()->serialnumber != pending.serial || !IsZombie(infected))
+
+            CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+            if (!player || player->edict() != pending.entity ||
+                player->edict()->serialnumber != pending.serial)
             {
                 pending = {};
                 continue;
             }
-            const Vector spawnOrigin = pending.origin;
-            const Vector spawnAngles = pending.angles;
+
+            const Vector destination = pending.origin;
+            const Vector viewAngles = pending.angles;
+            const bool respawnAsZombie = pending.pendingRespawn;
+            const bool enterObserver = pending.pendingObserver;
             pending = {};
-            infected->Spawn();
-            UTIL_SetOrigin(infected->pev, spawnOrigin);
-            infected->pev->angles = spawnAngles;
-            infected->pev->v_angle = spawnAngles;
-            infected->pev->velocity = g_vecZero;
-            infected->pev->fixangle = 1;
-            ForceZombiePlayerModel(infected);
+
+            if (respawnAsZombie)
+            {
+                player->pev->iuser1 = 0;
+                player->pev->iuser2 = 0;
+                player->m_afPhysicsFlags = 0;
+                player->Spawn();
+                UTIL_SetOrigin(player->pev, destination);
+                player->pev->angles = viewAngles;
+                player->pev->v_angle = viewAngles;
+                player->pev->velocity = g_vecZero;
+                player->pev->fixangle = 1;
+                SetZombieTeam(player, true, false, false);
+                continue;
+            }
+
+            if (enterObserver && !player->IsObserver())
+                player->StartObserver(destination, viewAngles);
         }
 
         if (m_roundEndPending)
@@ -592,9 +642,19 @@ public:
                 for (int i = 1; i <= gpGlobals->maxClients; ++i)
                 {
                     CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-                    if (!player || !player->IsPlayer() || player->IsObserver())
+                    if (!player || !player->IsPlayer())
                         continue;
 
+                    const int playerIndex = player->entindex();
+                    if (playerIndex > 0 && playerIndex < static_cast<int>(ARRAYSIZE(g_zombiePendingRespawn)))
+                        g_zombiePendingRespawn[playerIndex] = {};
+
+                    // Re-admit players eliminated as zombies, as well as
+                    // living players, into the next round as humans.
+                    player->pev->iuser1 = 0;
+                    player->pev->iuser2 = 0;
+                    player->m_afPhysicsFlags = 0;
+                    player->pev->effects &= ~EF_NODRAW;
                     SetZombieTeam(player, false, false, false);
                     player->Spawn();
                 }
@@ -616,18 +676,28 @@ public:
         int livingZombies = 0;
         int livingPlayers = 0;
         int connectedPlayers = 0;
+        int realConnectedPlayers = 0;
+        int livingRealPlayers = 0;
         CBasePlayer* candidates[33] = {};
         int candidateCount = 0;
 
         for (int i = 1; i <= gpGlobals->maxClients && i < 33; ++i)
         {
             CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-            if (!player || !player->IsPlayer() || player->IsObserver())
+            if (!player || !player->IsPlayer())
                 continue;
+
             ++connectedPlayers;
-            if (!player->IsAlive())
+            const bool isRealPlayer = (player->edict()->v.flags & FL_FAKECLIENT) == 0;
+            if (isRealPlayer)
+                ++realConnectedPlayers;
+
+            if (player->IsObserver() || !player->IsAlive())
                 continue;
+
             ++livingPlayers;
+            if (isRealPlayer)
+                ++livingRealPlayers;
             if (IsZombie(player))
                 ++livingZombies;
             else
@@ -730,9 +800,14 @@ public:
 
         const bool timeExpired = m_roundDeadline > 0.0f &&
             gpGlobals->time >= m_roundDeadline && livingHumans > 0 && livingZombies > 0;
-        if (connectedPlayers >= 2 &&
-            (livingHumans == 0 || livingZombies == 0 || timeExpired))
+        const bool allRealPlayersEliminated = realConnectedPlayers > 0
+            ? livingRealPlayers == 0
+            : (connectedPlayers > 0 && livingPlayers == 0);
+        if (allRealPlayersEliminated || timeExpired)
         {
+            // Infection does not end merely because the last human was
+            // converted: zombies continue fighting until every real player
+            // has been eliminated, or the configured round timer expires.
             const bool zombiesWon = livingHumans == 0;
             m_roundEndPending = true;
             m_roundEndTime = gpGlobals->time + 5.0f;
