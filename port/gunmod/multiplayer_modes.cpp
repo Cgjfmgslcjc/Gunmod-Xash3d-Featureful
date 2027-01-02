@@ -154,7 +154,8 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     if (!g_registered || !gpGlobals)
         return;
 
-    int nativeCoop = g_requestedCoopCaptured
+    const bool hadCapturedCoopRequest = g_requestedCoopCaptured;
+    int nativeCoop = hadCapturedCoopRequest
         ? g_requestedCoopBeforeGameConfig : ReadModeValue("coop");
     g_requestedCoopCaptured = false;
     int ctf = ReadModeValue("mp_ctf");
@@ -165,7 +166,7 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     // game.cfg. That captured request must be consumed on EVERY GameRules
     // installation; limiting it to the first map leaves later coop 1/0 changes
     // ignored after mp_gunmod_modes_initialized has become 1.
-    if (g_requestedCoopCaptured)
+    if (hadCapturedCoopRequest)
     {
         coop = nativeCoop;
         CVAR_SET_STRING("mp_gunmod_modes_initialized", "1");
