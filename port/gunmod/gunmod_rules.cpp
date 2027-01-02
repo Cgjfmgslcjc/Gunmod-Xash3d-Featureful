@@ -492,6 +492,24 @@ bool GunmodRules_UseCustomSpawnLoadout()
     return true;
 }
 
+int GunmodRules_GetAllowedWeapons(const char** classnames, int maxCount)
+{
+    if (!classnames || maxCount <= 0)
+        return 0;
+
+    int count = 0;
+    for (size_t i = 0; i < (sizeof(g_weapons) / sizeof(g_weapons[0])); ++i)
+    {
+        if (!g_weapons[i].enabled || !g_weapons[i].featurefulClassname ||
+            !g_weapons[i].featurefulClassname[0])
+            continue;
+        if (count >= maxCount)
+            break;
+        classnames[count++] = g_weapons[i].featurefulClassname;
+    }
+    return count;
+}
+
 void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 {
     if (!player)
