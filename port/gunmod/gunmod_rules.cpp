@@ -293,29 +293,14 @@ static void GM_RunGarbageCollector(int flags, bool automatic = false)
         if (ent->v.flags & FL_KILLME)
             continue;
 
-        bool shouldRemove = strcmp(classname, "spark_shower") == 0;
+        // GoldSrc queues player and FakeClient Bot death bodies as
+        // "bodyque" entities. Never sweep generic dead entities here:
+        // monster_* corpses and their gibs belong to the map/gameplay.
+        const bool isPlayerOrBotCorpse =
+            strcmp(classname, "bodyque") == 0 &&
+            (flags & GM_GC_COMMON) != 0;
 
-        const bool isPickup =
-            strncmp(classname, "weapon_", 7) == 0 ||
-            strncmp(classname, "ammo_", 5) == 0 ||
-            strncmp(classname, "item_", 5) == 0 ||
-            strcmp(classname, "prop") == 0;
-        if (isPickup && ent->v.velocity.z < -1600.0f)
-            shouldRemove = true;
-
-        if ((flags & GM_GC_COMMON) != 0)
-        {
-            if (strcmp(classname, "gib") == 0 ||
-                ent->v.deadflag != DEAD_NO ||
-                (strncmp(classname, "monster_", 8) == 0 && ent->v.health <= 0.0f))
-                shouldRemove = true;
-
-            CBaseEntity* entity = CBaseEntity::Instance(ent);
-            if (!entity || !entity->IsInWorld())
-                shouldRemove = true;
-        }
-
-        if (shouldRemove)
+        if (isPlayerOrBotCorpse)
         {
             ent->v.flags |= FL_KILLME;
             ++removed;
@@ -508,10 +493,22 @@ bool GunmodRules_UseCustomSpawnLoadout()
 
 void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 {
-    // One shared five-weapon random loadout is used by every non-Co-op
-    // multiplayer mode. Zombie Infection selects the human or infected role
-    // inside the helper; Co-op calls it separately with inventory preservation.
-    GunmodZombie_GiveSpawnLoadout(player);
+    if (!player)
+        return;
+
+    // Preserve the original Gunmod DM/CTF allow-list loadout. Infection mode
+    // owns its separate randomized role loadout in zombie_mode.cpp.
+    for (size_t i = 0; i < (sizeof(g_weapons) / sizeof(g_weapons[0])); ++i)
+    {
+        if (g_weapons[i].enabled)
+            player->GiveNamedItem(g_weapons[i].featurefulClassname);
+    }
+
+    for (size_t i = 0; i < (sizeof(g_ammo) / sizeof(g_ammo[0])); ++i)
+    {
+        if (g_ammo[i].amount > 0)
+            player->GiveAmmo(g_ammo[i].amount, g_ammo[i].name);
+    }
 }
 
 
@@ -804,14 +801,22 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
         return;
 
     GunmodRules_RegisterCVars();
-    // Shared five-weapon randomized loadout for DM, CTF and Zombie.
-    // Co-op has its own inventory-preserving spawn path in coop.cpp.
+
+    // Zombie Infection alone owns the randomized five-weapon human loadout
+    // and the infected crowbar-only loadout. Do not leak either into DM/CTF.
+    if (GunmodZombie_IsActive())
+    {
+        GunmodZombie_GiveSpawnLoadout(player);
+        player->m_fKnownItem = false;
+        return;
+    }
+
+    // Preserve the original non-Co-op multiplayer inventory and HEV behavior.
     GunmodRules_GiveSpawnLoadout(player);
+    player->SetJustSuit();
 
     // Featureful sends the complete WeaponList only while m_fKnownItem is
-    // false. The first client-data update can happen before this spawn hook,
-    // so force one fresh metadata sync after the Gunmod loadout is granted.
-    // ItemInfoArray has already been rebuilt by W_Precache for this map.
+    // false. The first client-data update can happen before this spawn hook.
     player->m_fKnownItem = false;
 }
 
