@@ -191,7 +191,18 @@ void ForceZombiePlayerModel(CBasePlayer* player)
     char modelPath[128];
     std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
         modelName, modelName);
-    SET_MODEL(player->edict(), modelPath);
+    const char* currentModelPath = STRING(player->pev->model);
+    if (!currentModelPath || stricmp(currentModelPath, modelPath) != 0)
+    {
+        SET_MODEL(player->edict(), modelPath);
+        // Model changes invalidate player sequence/gait indices. Rebuild the
+        // locomotion animation through CBasePlayer's normal animation path.
+        player->pev->gaitsequence = 0;
+        player->pev->frame = 0.0f;
+        player->pev->framerate = 1.0f;
+        player->SetAnimation(PLAYER_IDLE);
+        player->ResetSequenceInfo();
+    }
 }
 
 void BroadcastZombieMessage(const char* message)
