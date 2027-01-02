@@ -481,10 +481,32 @@ public:
 
     bool FPlayerCanTakeDamage(CBasePlayer* player, CBaseEntity* attacker) override
     {
-        if (!player || !attacker || !attacker->IsPlayer() || attacker == player)
+        if (!player || !attacker || attacker == player)
             return CHalfLifeMultiplay::FPlayerCanTakeDamage(player, attacker);
 
-        CBasePlayer* attackingPlayer = static_cast<CBasePlayer*>(attacker);
+        // Resolve both direct player attacks and player-owned projectiles /
+        // damage entities. Teammate protection must cover splash damage too,
+        // not only hits where the attacker argument is the player edict.
+        CBasePlayer* attackingPlayer = nullptr;
+        if (attacker->IsPlayer())
+            attackingPlayer = static_cast<CBasePlayer*>(attacker);
+        else if (attacker->pev && attacker->pev->owner)
+        {
+            CBaseEntity* owner = CBaseEntity::Instance(attacker->pev->owner);
+            if (owner && owner->IsPlayer())
+                attackingPlayer = static_cast<CBasePlayer*>(owner);
+        }
+
+        if (!attackingPlayer)
+            return CHalfLifeMultiplay::FPlayerCanTakeDamage(player, attacker);
+
+        // Same-team damage is always zero in Infection, including grenades,
+        // rockets and other player-owned damage sources. This is independent
+        // of global mp_friendlyfire settings.
+        if ((IsZombie(attackingPlayer) && IsZombie(player)) ||
+            (IsHuman(attackingPlayer) && IsHuman(player)))
+            return false;
+
         if (IsZombie(attackingPlayer) && IsHuman(player))
         {
             // Zombie claw hits are lethal infections. Route the lethal damage
@@ -516,10 +538,6 @@ public:
             }
             return true;
         }
-
-        if ((IsZombie(attackingPlayer) && IsZombie(player)) ||
-            (IsHuman(attackingPlayer) && IsHuman(player)))
-            return false;
 
         // Opposing infection teams can always damage one another, regardless
         // of mp_friendlyfire or the stock teamplay damage gate.
