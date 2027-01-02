@@ -144,6 +144,31 @@ bool IsHuman(const CBasePlayer* player)
     return player && !stricmp(player->m_szTeamName, kZombieTeams[0]);
 }
 
+void ForceZombiePlayerModel(CBasePlayer* player)
+{
+    if (!player || !player->pev || !player->edict())
+        return;
+
+    const int playerIndex = player->entindex();
+    const char* modelName = "zombie";
+    if (IsHuman(player) && playerIndex > 0 &&
+        playerIndex < static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)) &&
+        g_zombieOriginalModels[playerIndex].entity == player->edict() &&
+        g_zombieOriginalModels[playerIndex].serial == player->edict()->serialnumber &&
+        g_zombieOriginalModels[playerIndex].humanModel[0])
+        modelName = g_zombieOriginalModels[playerIndex].humanModel;
+
+    char* userInfo = g_engfuncs.pfnGetInfoKeyBuffer(player->edict());
+    if (userInfo)
+        g_engfuncs.pfnSetClientKeyValue(playerIndex, userInfo, "model",
+            const_cast<char*>(modelName));
+
+    char modelPath[128];
+    std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+        modelName, modelName);
+    SET_MODEL(player->edict(), modelPath);
+}
+
 void BroadcastZombieMessage(const char* message)
 {
     if (!gpGlobals || !message)
@@ -248,26 +273,8 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
             GunmodZombie_GiveSpawnLoadout(player);
     }
 
-    // GoldSrc player-model selection uses the client userinfo "model" key.
-    // Humans receive a randomly selected installed Half-Life/OpFor HECU skin;
-    // missing expansion assets are excluded before precaching, so clients
-    // without Opposing Force safely fall back to the stock Hgrunt model.
-    const char* playerModel = "zombie";
-    if (zombie)
-        playerModel = "zombie";
-    else if (playerIndex > 0 &&
-        playerIndex < static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)) &&
-        g_zombieOriginalModels[playerIndex].humanModel[0])
-        playerModel = g_zombieOriginalModels[playerIndex].humanModel;
-    else
-        playerModel = "hgrunt";
-
-    char modelPath[128];
-    std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
-        playerModel, playerModel);
-    g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "model",
-        const_cast<char*>(playerModel));
-    SET_MODEL(player->edict(), modelPath);
+    // Apply the server-authoritative role model after team assignment.
+    ForceZombiePlayerModel(player);
 
     MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
         WRITE_BYTE(player->entindex());
@@ -324,7 +331,7 @@ public:
         {
             // Re-apply the role model after the engine processes userinfo so
             // clients cannot replace the Infection model through the model key.
-            SetZombieTeam(player, IsZombie(player), false, false);
+            ForceZombiePlayerModel(player);
         }
     }
 
