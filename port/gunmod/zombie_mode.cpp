@@ -171,13 +171,13 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
     }
 
     // GoldSrc player-model selection uses the client userinfo "model" key.
-    // "zombie" resolves to models/player/zombie.mdl on each connected client.
+    // "zombie" resolves to models/player/zombie/zombie.mdl on each connected client.
     // Re-apply it on spawn as well as infection so respawns cannot revert it.
     if (zombie)
     {
         g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "model", "zombie");
         // Keep the server entity on the exact requested model path as well.
-        SET_MODEL(player->edict(), "models/player/zombie.mdl");
+        SET_MODEL(player->edict(), "models/player/zombie/zombie.mdl");
     }
 
     MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
@@ -536,7 +536,7 @@ CGameRules* GunmodZombie_InstallGameRules()
     GunmodZombie_RegisterCVars();
     LIGHT_STYLE(0, "fefg");
     // Register the player model before assigning it through client userinfo.
-    PRECACHE_MODEL("models/player/zombie.mdl");
+    PRECACHE_MODEL("models/player/zombie/zombie.mdl");
     for (int i = 1; i <= 10; ++i)
         PRECACHE_SOUND(kCountdownSounds[i]);
     PRECACHE_SOUND(kZombieVictorySound);
