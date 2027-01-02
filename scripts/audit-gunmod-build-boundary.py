@@ -174,6 +174,27 @@ def main() -> int:
         if token not in coop_patch:
             failures.append(f"Featureful Co-op callback adapter is missing: {token}")
 
+    zombie = (GUNMOD / "zombie_mode.cpp").read_text(encoding="utf-8")
+    for token in (
+        "GunmodZombie_GiveSpawnLoadout",
+        "RemoveAllItems(STRIP_ALL_ITEMS)",
+        '"weapon_crowbar"',
+        '"你的身份：人类',
+        '"你的身份：僵尸',
+        "kHumanWeaponPool",
+        "RANDOM_LONG(i, kPoolCount - 1)",
+        '"vox/ten.wav"',
+        '"vox/one.wav"',
+        "BroadcastZombieMessage",
+        "PlayZombieCountdownSound",
+        "PRECACHE_SOUND(kCountdownSounds[i])",
+        "游戏正式开始",
+    ):
+        if token not in zombie:
+            failures.append(f"Zombie Infection role loadout or countdown feature is missing: {token}")
+    if '"models/player/zombie.mdl"' not in zombie:
+        failures.append("Zombie Infection player model precache is missing")
+
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
     if "GunmodCTF_RegisterCVars();" not in rules:
         failures.append("CTF score-limit CVar must register during GameDLLInit before game.cfg")
