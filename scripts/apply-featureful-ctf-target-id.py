@@ -37,14 +37,13 @@ NEW_FRIEND = """const bool isFriendPlayer = isPlayer &&
 				  !stricmp(m_szTeamName, static_cast<CBasePlayer*>(pEntity)->m_szTeamName)));"""
 
 OLD_NAME = "if (isFriendPlayer) {"
-NEW_NAME = """if (isPlayer) {
-					displayName = STRING(pEntity->pev->netname);
+NEW_NAME = "if (isPlayer) {"
+BOT_NAME_FALLBACK = """displayName = STRING(pEntity->pev->netname);
 					if ((!displayName || !*displayName) && isFakeClient)
 					{
 						snprintf(buf, sizeof(buf), "Bot %d", entityIndex);
 						displayName = buf;
-					}
-				}"""
+					}"""
 
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
@@ -73,6 +72,8 @@ def transform(source: str) -> str:
     source = replace_once(source, OLD_SHOW, NEW_SHOW, "player target visibility")
     source = replace_once(source, OLD_FRIEND, NEW_FRIEND, "FakeClient and mode-aware teammate detection")
     source = replace_once(source, OLD_NAME, NEW_NAME, "player netname selection")
+    source = replace_once(source, "displayName = STRING(pEntity->pev->netname);",
+        BOT_NAME_FALLBACK, "FakeClient Bot display-name fallback")
     source = replace_once(source, OLD_TEAM_VITALS, NEW_TEAM_VITALS, "stock player status-bar vitals")
     source = replace_once(source, "if (pEntity)\n\t{\n\t\tif (pEntity->IsPlayer())",
         "if (pEntity)\n\t{\n\t\tif (pEntity->IsPlayer() || (pEntity->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0)",
@@ -90,7 +91,7 @@ def main() -> int:
     if args.check:
         required = (NEW_GATE, NEW_VALID, NEW_SHOW, NEW_FRIEND, NEW_NAME, NEW_TEAM_VITALS,
                     "const bool isFakeClient = (pEntity->pev->flags & FL_FAKECLIENT) != 0;",
-                    "Bot %d", "FL_CLIENT | FL_FAKECLIENT")
+                    "Bot %d", "FL_CLIENT | FL_FAKECLIENT", BOT_NAME_FALLBACK)
         if not all(token in updated for token in required):
             raise SystemExit("Multiplayer stock player target status-bar patch is incomplete")
         print("OK: player targets use stock status bar; COOP players, team allies and DM targets expose vitals")
