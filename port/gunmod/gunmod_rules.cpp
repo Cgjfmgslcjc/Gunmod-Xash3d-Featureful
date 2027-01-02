@@ -192,6 +192,8 @@ static void GM_CTF()
     else
     {
         CVAR_SET_STRING("mp_ctf", "0");
+        CVAR_SET_STRING("coop", "0");
+        CVAR_SET_STRING("mp_zombie", "0");
         if (g_bCTFPreviousModeSaved)
         {
             CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);
