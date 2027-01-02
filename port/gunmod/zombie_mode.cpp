@@ -33,6 +33,30 @@ bool IsHuman(const CBasePlayer* player)
     return player && !stricmp(player->m_szTeamName, kZombieTeams[0]);
 }
 
+void BroadcastZombieMessage(const char* message)
+{
+    if (!gpGlobals || !message)
+        return;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (player && player->pev)
+            ClientPrint(player->pev, HUD_PRINTTALK, message);
+    }
+}
+
+void PlayZombieCountdownSound(int number)
+{
+    if (!gpGlobals || number < 1 || number > 10)
+        return;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (player && player->IsPlayer())
+            EMIT_SOUND(player->edict(), CHAN_VOICE, kCountdownSounds[number], VOL_NORM, ATTN_NORM);
+    }
+}
+
 void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
 {
     if (!player || !player->pev)
@@ -254,7 +278,7 @@ public:
                 if (duration < 1.0f) duration = 1.0f;
                 m_nextRoundTime = gpGlobals->time + duration;
                 m_lastCountdown = -1;
-                ClientPrintAll(HUD_PRINTTALK, "Zombie Infection: round starts soon!\n");
+                BroadcastZombieMessage("僵尸感染模式：准备阶段开始！\\n");
             }
 
             if (m_countdownStarted)
@@ -263,8 +287,8 @@ public:
                 if (remaining > 0 && remaining <= 10 && remaining != m_lastCountdown)
                 {
                     m_lastCountdown = remaining;
-                    ClientPrintAll(HUD_PRINTTALK, UTIL_VarArgs("Zombie Infection: %d\n", remaining));
-                    EMIT_SOUND(ENT(0), CHAN_VOICE, kCountdownSounds[remaining], VOL_NORM, ATTN_NONE);
+                    BroadcastZombieMessage(UTIL_VarArgs("僵尸感染模式：%d\\n", remaining));
+                    PlayZombieCountdownSound(remaining);
                 }
             }
 
@@ -277,7 +301,7 @@ public:
                 m_roundStarted = true;
                 m_countdownStarted = false;
                 m_lastCountdown = -1;
-                ClientPrintAll(HUD_PRINTTALK, "Zombie Infection: game started!\n");
+                BroadcastZombieMessage("僵尸感染模式：游戏正式开始！\\n");
                 ALERT(at_console, "Gunmod Zombie: round started with %d players.\n", livingPlayers);
             }
             return;
@@ -361,7 +385,7 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         player->pev->armorvalue = 0.0f;
         player->pev->maxspeed = 320.0f;
         ClientPrint(player->pev, HUD_PRINTTALK,
-            "Your role: ZOMBIE\nWeapon: weapon_crowbar\n");
+            "你的身份：僵尸\\n获得武器：weapon_crowbar\\n");
         return;
     }
 
@@ -381,7 +405,7 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         indices[i] = i;
 
     // Partial Fisher-Yates shuffle: five picks without replacement.
-    ClientPrint(player->pev, HUD_PRINTTALK, "Your role: HUMAN\nRandom weapons:\n");
+    ClientPrint(player->pev, HUD_PRINTTALK, "你的身份：人类\\n随机获得武器：\\n");
     for (int i = 0; i < 5; ++i)
     {
         const int selected = RANDOM_LONG(i, kPoolCount - 1);
