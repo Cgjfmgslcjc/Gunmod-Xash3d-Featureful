@@ -161,17 +161,25 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     int zombie = ReadModeValue("mp_zombie");
     int coop = ReadModeValue("mp_gunmod_coop");
 
-    // Import the native coop CVar only once, on the first GameRules install.
-    // Afterwards mp_gunmod_coop is authoritative across game.cfg execution,
-    // map changes and GameDLL reloads, including an explicit coop 0 request.
-    if (!ReadModeValue("mp_gunmod_modes_initialized"))
+    // The coordinator captures the public coop CVar before Featureful runs
+    // game.cfg. That captured request must be consumed on EVERY GameRules
+    // installation; limiting it to the first map leaves later coop 1/0 changes
+    // ignored after mp_gunmod_modes_initialized has become 1.
+    if (g_requestedCoopCaptured)
     {
-        if (nativeCoop && !ctf && !zombie)
-            coop = 1;
+        coop = nativeCoop;
+        CVAR_SET_STRING("mp_gunmod_modes_initialized", "1");
+    }
+    else if (!ReadModeValue("mp_gunmod_modes_initialized") && nativeCoop)
+    {
+        coop = 1;
         CVAR_SET_STRING("mp_gunmod_modes_initialized", "1");
     }
     if (ctf || zombie)
         coop = 0;
+
+    ALERT(at_console, "[GunmodMode] captured coop=%d; selected coop=%d ctf=%d zombie=%d\\n",
+        nativeCoop, coop, ctf, zombie);
 
     CVAR_SET_STRING("mp_gunmod_coop", coop ? "1" : "0");
     CVAR_SET_STRING("coop", coop ? "1" : "0");
