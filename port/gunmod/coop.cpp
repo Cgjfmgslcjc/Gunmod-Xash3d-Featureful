@@ -357,7 +357,7 @@ void GunmodCoop_CaptureTransitionPositions(const char* landmarkName)
     }
 
     if (!hasFirstFinisher)
-        ALERT(at_error, "Gunmod Co-op: no first finisher observer found; falling back to individual transition positions.\\n");
+        ALERT(at_error, "Gunmod Co-op: no first finisher observer found; falling back to individual transition positions.\n");
 
     // Save participant identity and their view transform independently, but
     // use the first finisher's shared location for every participant.
