@@ -11,6 +11,11 @@
 #include <cstring>
 #include <cmath>
 
+namespace GunmodBot
+{
+void GunmodBot_ResetZombieRoundRelations();
+}
+
 void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory = false);
 
 // These HUD message IDs are defined by the game DLL at global scope.
