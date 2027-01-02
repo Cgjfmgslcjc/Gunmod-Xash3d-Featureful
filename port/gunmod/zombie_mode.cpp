@@ -22,9 +22,9 @@ namespace
 const char* const kZombieTeams[2] = {"Humans", "Zombies"};
 cvar_t mp_zombie_roundtime = {"mp_zombie_roundtime", "10", FCVAR_SERVER};
 cvar_t mp_zombie_human_health = {"mp_zombie_human_health", "100", FCVAR_SERVER};
-cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "800", FCVAR_SERVER};
+cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "2000", FCVAR_SERVER};
 cvar_t mp_zombie_infected_speed = {"mp_zombie_infected_speed", "360", FCVAR_SERVER};
-cvar_t mp_zombie_regen = {"mp_zombie_regen", "8", FCVAR_SERVER};
+cvar_t mp_zombie_regen = {"mp_zombie_regen", "20", FCVAR_SERVER};
 bool g_zombieCvarsRegistered = false;
 
 struct ZombieOriginalModel
@@ -38,8 +38,7 @@ ZombieOriginalModel g_zombieOriginalModels[33] = {};
 const char* const kCountdownSounds[11] = {nullptr, "vox/one.wav", "vox/two.wav", "vox/three.wav", "vox/four.wav", "vox/five.wav", "vox/six.wav", "vox/seven.wav", "vox/eight.wav", "vox/nine.wav", "vox/ten.wav"};
 const char* const kZombieVictorySound = "buttons/bell1.wav";
 const char* const kZombieDefeatSound = "buttons/button10.wav";
-constexpr int kZombieFadeOut = 0x0001;
-constexpr int kZombieFadeStay = 0x0004;
+const char* const kZombieMusicTrack = "media/Half-Life01.mp3";
 
 
 bool IsZombie(const CBasePlayer* player)
@@ -77,16 +76,36 @@ void SendZombieScreenFade(CBasePlayer* player, float fadeSeconds, float holdSeco
 
 void ApplyZombieAtmosphere(CBasePlayer* player)
 {
-    SendZombieScreenFade(player, 1.8f, 0.0f, kZombieFadeOut | kZombieFadeStay, 18, 0, 0, 42);
+    (void)player;
+    // Darken the actual world lighting with a slow, subtle pulse instead of
+    // repeatedly covering the player's view with a full-screen fade.
+    LIGHT_STYLE(0, "fefg");
+}
+
+void PlayZombieMusic(CBasePlayer* player)
+{
+    if (!player || !player->pev || !g_engfuncs.pfnClientCommand)
+        return;
+    char command[96];
+    std::snprintf(command, sizeof(command), "mp3 loop %s\\n", kZombieMusicTrack);
+    g_engfuncs.pfnClientCommand(player->edict(), command);
+}
+
+void StopZombieMusic(CBasePlayer* player)
+{
+    if (!player || !player->pev || !g_engfuncs.pfnClientCommand)
+        return;
+    char command[] = "mp3 stop\\n";
+    g_engfuncs.pfnClientCommand(player->edict(), command);
 }
 
 void PlayZombieResult(CBasePlayer* player, bool won)
 {
     if (!player || !player->pev) return;
-    const char* command = won ? "spk buttons/bell1.wav\n" : "spk buttons/button10.wav\n";
+    const char* command = won ? "spk buttons/bell1.wav\\n" : "spk buttons/button10.wav\\n";
     if (g_engfuncs.pfnClientCommand)
         g_engfuncs.pfnClientCommand(player->edict(), const_cast<char*>(command));
-    SendZombieScreenFade(player, 2.4f, 0.0f, kZombieFadeOut | kZombieFadeStay, 0, 0, 0, 190);
+    StopZombieMusic(player);
 }
 
 void PlayZombieCountdownSound(int number)
@@ -265,7 +284,7 @@ public:
         MESSAGE_BEGIN(MSG_ONE, gmsgGameMode, nullptr, player->edict());
             WRITE_BYTE(1);
         MESSAGE_END();
-        if (m_roundStarted && !m_roundEndPending) ApplyZombieAtmosphere(player);
+        if (m_roundStarted && !m_roundEndPending) { ApplyZombieAtmosphere(player); PlayZombieMusic(player); }
         MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames, nullptr, player->edict());
             WRITE_BYTE(2);
             WRITE_STRING(kZombieTeams[0]);
@@ -450,7 +469,7 @@ public:
                 for (int i = 1; i <= gpGlobals->maxClients; ++i)
                 {
                     CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-                    if (player && player->IsPlayer()) ApplyZombieAtmosphere(player);
+                    if (player && player->IsPlayer()) { ApplyZombieAtmosphere(player); PlayZombieMusic(player); }
                 }
                 m_nextZombieRegenTime = gpGlobals->time + 1.0f;
                 ALERT(at_console, "Gunmod Zombie: round started with %d players.\n", livingPlayers);
@@ -508,6 +527,7 @@ void GunmodZombie_RegisterCVars()
 CGameRules* GunmodZombie_InstallGameRules()
 {
     GunmodZombie_RegisterCVars();
+    LIGHT_STYLE(0, "fefg");
     // Register the player model before assigning it through client userinfo.
     PRECACHE_MODEL("models/player/zombie.mdl");
     for (int i = 1; i <= 10; ++i)
@@ -529,14 +549,15 @@ bool GunmodZombie_IsPlayerZombie(CBasePlayer* player)
     return IsZombie(player);
 }
 
-void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
+void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory)
 {
     if (!player || !player->pev)
         return;
 
     // Zombie Infection owns its inventory. Strip the previous life before
     // granting a fresh role loadout, so map transitions/respawns cannot stack it.
-    player->RemoveAllItems(STRIP_ALL_ITEMS);
+    if (!preserveInventory)
+        player->RemoveAllItems(STRIP_ALL_ITEMS);
 
     if (IsZombie(player))
     {
@@ -636,5 +657,6 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
     if (granted != 5)
         ALERT(at_error, "Gunmod Zombie: only %d of 5 random survivor weapons were granted.\n", granted);
 
-    player->SetJustSuit();
+    if (!preserveInventory)
+        player->SetJustSuit();
 }
