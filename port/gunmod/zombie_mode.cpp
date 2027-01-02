@@ -168,16 +168,16 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
             original.serial = player->edict()->serialnumber;
         }
 
-        if (zombie && !original.model[0] && g_engfuncs.pfnInfoKeyValue)
+        // Preserve the player's pre-Infection model once, then use the
+        // stock HECU multiplayer model for humans and the Infection model
+        // for zombies. The saved model is restored when leaving this mode.
+        if (!original.model[0] && g_engfuncs.pfnInfoKeyValue)
         {
             const char* currentModel = g_engfuncs.pfnInfoKeyValue(userInfo, "model");
-            if (currentModel && currentModel[0] && stricmp(currentModel, "zombie") != 0)
+            if (currentModel && currentModel[0] &&
+                stricmp(currentModel, "zombie") != 0 &&
+                stricmp(currentModel, "hgrunt") != 0)
                 std::snprintf(original.model, sizeof(original.model), "%s", currentModel);
-        }
-        else if (!zombie && original.model[0])
-        {
-            g_engfuncs.pfnSetClientKeyValue(playerIndex, userInfo, "model", original.model);
-            original.model[0] = '\0';
         }
     }
 
@@ -190,14 +190,14 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
     }
 
     // GoldSrc player-model selection uses the client userinfo "model" key.
-    // "zombie" resolves to models/player/zombie/zombie.mdl on each connected client.
-    // Re-apply it on spawn as well as infection so respawns cannot revert it.
-    if (zombie)
-    {
-        g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "model", "zombie");
-        // Keep the server entity on the exact requested model path as well.
-        SET_MODEL(player->edict(), "models/player/zombie/zombie.mdl");
-    }
+    // Mirror Zombie Mod X's HECU human team model while keeping a separate
+    // zombie player model. Both models are stock/precached Half-Life assets.
+    const char* playerModel = zombie ? "zombie" : "hgrunt";
+    g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "model",
+        const_cast<char*>(playerModel));
+    SET_MODEL(player->edict(), zombie
+        ? "models/player/zombie/zombie.mdl"
+        : "models/player/hgrunt/hgrunt.mdl");
 
     MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
         WRITE_BYTE(player->entindex());
@@ -605,6 +605,33 @@ private:
     float m_nextZombieRegenTime = 0.0f;
 };
 
+void GunmodZombie_RestorePlayerModel(CBasePlayer* player)
+{
+    if (!player || !player->pev)
+        return;
+
+    const int playerIndex = player->entindex();
+    if (playerIndex <= 0 || playerIndex >= static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)))
+        return;
+
+    ZombieOriginalModel& original = g_zombieOriginalModels[playerIndex];
+    if (original.entity != player->edict() ||
+        original.serial != player->edict()->serialnumber ||
+        !original.model[0])
+        return;
+
+    char* userInfo = g_engfuncs.pfnGetInfoKeyBuffer(player->edict());
+    if (!userInfo)
+        return;
+
+    g_engfuncs.pfnSetClientKeyValue(playerIndex, userInfo, "model", original.model);
+    char modelPath[128];
+    std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+        original.model, original.model);
+    SET_MODEL(player->edict(), modelPath);
+    original.model[0] = '\0';
+}
+
 void GunmodZombie_RegisterCVars()
 {
     if (g_zombieCvarsRegistered)
@@ -622,7 +649,8 @@ CGameRules* GunmodZombie_InstallGameRules()
 {
     GunmodZombie_RegisterCVars();
     LIGHT_STYLE(0, "g");
-    // Register the player model before assigning it through client userinfo.
+    // Precache both team models before assigning them through client userinfo.
+    PRECACHE_MODEL("models/player/hgrunt/hgrunt.mdl");
     PRECACHE_MODEL("models/player/zombie/zombie.mdl");
     for (int i = 1; i <= 10; ++i)
         PRECACHE_SOUND(kCountdownSounds[i]);
