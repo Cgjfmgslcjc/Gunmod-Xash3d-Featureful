@@ -8,6 +8,7 @@
 namespace
 {
 cvar_t mp_zombie = {"mp_zombie", "0", FCVAR_SERVER};
+cvar_t mp_gunmod_coop = {"mp_gunmod_coop", "0", FCVAR_SERVER};
 bool g_registered = false;
 bool g_haveSnapshot = false;
 int g_previousCoop = 0;
@@ -28,6 +29,8 @@ void WriteModeValues(GunmodMultiplayerMode mode)
     CVAR_SET_STRING("coop", mode == GUNMOD_MODE_COOP ? "1" : "0");
     CVAR_SET_STRING("mp_ctf", mode == GUNMOD_MODE_CTF ? "1" : "0");
     CVAR_SET_STRING("mp_zombie", mode == GUNMOD_MODE_ZOMBIE ? "1" : "0");
+    // Persistent mirror: game.cfg and GameDLL reload paths can reset native coop.
+    CVAR_SET_STRING("mp_gunmod_coop", mode == GUNMOD_MODE_COOP ? "1" : "0");
 
     if (mode == GUNMOD_MODE_COOP)
         CVAR_SET_STRING("deathmatch", "0");
@@ -102,6 +105,7 @@ void GunmodModes_Register()
         return;
     g_registered = true;
     CVAR_REGISTER(&mp_zombie);
+    CVAR_REGISTER(&mp_gunmod_coop);
     g_engfuncs.pfnAddServerCommand("zombie", GM_Zombie);
 }
 
@@ -143,6 +147,7 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     if (g_pendingCoopApply)
     {
         coop = g_pendingCoopValue;
+        CVAR_SET_STRING("mp_gunmod_coop", coop ? "1" : "0");
         if (coop)
         {
             CVAR_SET_STRING("coop", "1");
@@ -155,6 +160,18 @@ void GunmodModes_ApplyPendingBeforeGameRules()
             CVAR_SET_STRING("coop", "0");
         }
         g_pendingCoopApply = false;
+    }
+
+    // Recover Co-op even if game.cfg reset the native CVar or the GameDLL
+    // was reloaded. CTF/Zombie always take priority over this persistent flag.
+    if (ctf || zombie)
+    {
+        CVAR_SET_STRING("mp_gunmod_coop", "0");
+        coop = 0;
+    }
+    else if (ReadModeValue("mp_gunmod_coop"))
+    {
+        coop = 1;
     }
 
     if (coop && !ctf && !zombie)
@@ -198,6 +215,10 @@ void GunmodModes_EnforceExclusive()
     if (!g_haveSnapshot)
     {
         SaveSnapshot(coop, ctf, zombie);
+        if (coop && !ctf && !zombie)
+            CVAR_SET_STRING("mp_gunmod_coop", "1");
+        else if (ctf || zombie)
+            CVAR_SET_STRING("mp_gunmod_coop", "0");
         if (activeCount > 1)
         {
             GunmodMultiplayerMode selected = zombie ? GUNMOD_MODE_ZOMBIE :
@@ -220,6 +241,7 @@ void GunmodModes_EnforceExclusive()
 
     if (coopChangedAtRuntime)
     {
+        CVAR_SET_STRING("mp_gunmod_coop", coop ? "1" : "0");
         g_pendingCoopApply = true;
         g_pendingCoopValue = ReadModeValue("coop");
 
