@@ -113,7 +113,11 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
     // "zombie" resolves to models/player/zombie.mdl on each connected client.
     // Re-apply it on spawn as well as infection so respawns cannot revert it.
     if (zombie)
+    {
         g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "model", "zombie");
+        // Keep the server entity on the exact requested model path as well.
+        SET_MODEL(player->edict(), "models/player/zombie.mdl");
+    }
 
     MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
         WRITE_BYTE(player->entindex());
