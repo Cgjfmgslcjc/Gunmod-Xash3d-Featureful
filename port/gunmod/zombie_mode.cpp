@@ -39,8 +39,11 @@ struct ZombieOriginalModel
 };
 
 const char* const kHumanHecuModelCandidates[] = {
+    // Opposing Force / HECU survivor models.
     "hgrunt", "recon", "grunt", "recruit", "dril",
-    "fassn", "massn", "beret", "tower", "shephard"
+    "fassn", "massn", "beret", "tower", "shephard",
+    // Black Mesa personnel and security faction models, matching CTF assets.
+    "ctf_barney", "cl_suit", "ctf_gina", "ctf_gordon", "otis", "ctf_scientist"
 };
 const char* g_availableHumanHecuModels[ARRAYSIZE(kHumanHecuModelCandidates)] = {};
 int g_availableHumanHecuModelCount = 0;
@@ -833,6 +836,7 @@ public:
                     player->Spawn();
                 }
 
+                GunmodBot_ResetZombieRoundRelations();
                 m_roundStarted = false;
                 m_countdownStarted = false;
                 m_lastCountdown = -1;
@@ -958,6 +962,10 @@ public:
                     SetZombieTeam(candidates[i], true, true);
                 }
                 m_roundStarted = true;
+                // Team assignment has just changed. Clear every Bot's cached
+                // hostile target so the next AI scan uses the new Infection
+                // team relationships instead of attacking former teammates.
+                GunmodBot_ResetZombieRoundRelations();
                 const float roundDuration = mp_zombie_duration.value;
                 m_roundDeadline = roundDuration > 0.0f
                     ? gpGlobals->time + roundDuration : 0.0f;
