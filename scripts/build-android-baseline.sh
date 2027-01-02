@@ -226,6 +226,9 @@ python3 "$ROOT/scripts/apply-featureful-server-bot-sound.py" "$SOUNDENT_FILE"
 python3 "$ROOT/scripts/apply-featureful-server-bot-player.py" "$PLAYER_FILE"
 # Add OP4-style CTF powerup drop, damage and regeneration hooks.
 python3 "$ROOT/scripts/apply-featureful-ctf-powerups.py" "$CBASE_CPP" "$PLAYER_FILE"
+# Restore branch-era Co-op callbacks in Featureful native multiplayer rules.
+python3 "$ROOT/scripts/apply-featureful-coop-pickups.py" "$MULTIPLAY_FILE"
+python3 "$ROOT/scripts/apply-featureful-coop-rules.py" "$MULTIPLAY_FILE"
 python3 "$ROOT/scripts/apply-featureful-world-precache.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-bodyqueue-guard.py" "$WORLD_FILE"
 python3 "$ROOT/scripts/apply-featureful-player-transition.py" "$PLAYER_FILE"

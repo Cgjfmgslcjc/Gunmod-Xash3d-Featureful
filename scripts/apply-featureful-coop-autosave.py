@@ -6,7 +6,6 @@ from pathlib import Path
 
 DECLARATION = """#ifdef GUNMOD_EXTENSION_BUILD
 void GunmodCoop_OnAutosave(CBasePlayer* player);
-bool GunmodModes_CoopEnabled();
 #endif
 """
 
@@ -28,7 +27,7 @@ def transform(source: str) -> str:
         indent = original_line[:len(original_line) - len(original_line.lstrip())]
         hook = (
             indent + "#ifdef GUNMOD_EXTENSION_BUILD\n"
-            + indent + "if (GunmodModes_CoopEnabled())\n"
+            + indent + "if (g_pGameRules && (g_pGameRules->IsCoOp() && !gpGlobals->deathmatch))\n"
             + indent + "\tGunmodCoop_OnAutosave(static_cast<CBasePlayer*>(pOther));\n"
             + indent + "#endif\n"
         )

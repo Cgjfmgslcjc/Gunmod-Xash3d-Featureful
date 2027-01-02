@@ -5,11 +5,11 @@ import argparse
 from pathlib import Path
 
 INCLUDE_ANCHOR = '#include\t"string_utils.h"\n'
-INCLUDE_ADD = '#include "gunmod_rules.h"\n#include "multiplayer_modes.h"\n'
+INCLUDE_ADD = '#include "gunmod_rules.h"\n'
 FUNCTION_START = 'void CTalkMonster::ReactToPlayerHit('
 FUNCTION_END = '\nvoid CTalkMonster::TalkMonsterInit()'
 REMEMBER = 'Remember( bits_MEMORY_PROVOKED );'
-REPLACEMENT = 'if (!GunmodModes_CoopEnabled() || !GunmodRules_CoopNoAngryEnabled())\n\t\t\tRemember( bits_MEMORY_PROVOKED );'
+REPLACEMENT = 'if (!gpGlobals->coop || gpGlobals->deathmatch || !GunmodRules_CoopNoAngryEnabled())\n\t\t\tRemember( bits_MEMORY_PROVOKED );'
 
 def transform(source: str) -> str:
     if INCLUDE_ADD not in source:

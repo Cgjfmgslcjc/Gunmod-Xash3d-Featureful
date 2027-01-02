@@ -24,16 +24,13 @@ def transform(source: str) -> str:
         source = source.replace(anchor, insert + anchor, 1)
 
     hook = '''#ifdef GUNMOD_EXTENSION_BUILD
-    // Apply the pre-game.cfg Co-op request before testing the active mode.
-    // This is the single authoritative selector for Zombie, CTF and Co-op.
+    // The mode coordinator applies native Co-op state before this selector.
     extern void GunmodModes_Register();
-    extern void GunmodModes_ApplyPendingBeforeGameRules();
     extern void GunmodModes_EnforceExclusive();
     GunmodModes_Register();
-    GunmodModes_ApplyPendingBeforeGameRules();
     GunmodModes_EnforceExclusive();
-    ALERT(at_console, "[GunmodMode] selector coop=%g mp_coop=%g dm=%d zombie=%g ctf=%g\\n",
-        CVAR_GET_FLOAT("coop"), CVAR_GET_FLOAT("mp_gunmod_coop"),
+    ALERT(at_console, "[GunmodMode] selector coop=%g dm=%d zombie=%g ctf=%g\\n",
+        CVAR_GET_FLOAT("coop"),
         (int)gpGlobals->deathmatch, CVAR_GET_FLOAT("mp_zombie"), CVAR_GET_FLOAT("mp_ctf"));
     // Zombie Infection has priority over ordinary deathmatch and CTF.
     if (CVAR_GET_FLOAT("mp_zombie") != 0.0f)
@@ -51,7 +48,7 @@ def transform(source: str) -> str:
 
     // Co-op owns a separate Gunmod GameRules class and bypasses Featureful's
     // stock mode selector entirely, following the CTF/Zombie factory pattern.
-    if (CVAR_GET_FLOAT("coop") != 0.0f || CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)
+    if (CVAR_GET_FLOAT("coop") != 0.0f || gpGlobals->coop)
     {
         ALERT(at_console, "[GunmodMode] selecting Featureful Co-op rules directly\\n");
         CVAR_SET_STRING("coop", "1");
@@ -81,14 +78,14 @@ def transform(source: str) -> str:
 
     # Also update a previously generated selector when the adapter is rerun.
     old_selector = 'if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)'
-    new_selector = 'if (CVAR_GET_FLOAT("coop") != 0.0f || CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)'
+    new_selector = 'if (CVAR_GET_FLOAT("coop") != 0.0f || gpGlobals->coop)'
     source = source.replace(old_selector, new_selector, 1)
 
     # The audit may run after the build pipeline has already patched
     # this same upstream checkout. Make the adapter safely idempotent.
-    if ("GunmodModes_ApplyPendingBeforeGameRules();" in source and
-        "return GunmodCoop_InstallGameRules();" in source and
-        "GunmodZombie_InstallGameRules();" in source):
+    if ("return GunmodCoop_InstallGameRules();" in source and
+        "GunmodZombie_InstallGameRules();" in source and
+        "CVAR_GET_FLOAT(\\"coop\\") != 0.0f || gpGlobals->coop" in source):
         return source
 
     # Place CTF selection after the transition restore call. Match the call

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture Co-op before game.cfg and enforce mode exclusivity on server frames."""
+"""Enforce mutually exclusive Gunmod multiplayer modes at rules selection and every server frame."""
 from pathlib import Path
 import argparse
 
@@ -10,31 +10,32 @@ def once(source: str, old: str, new: str, label: str) -> str:
         raise SystemExit(f"Could not uniquely locate {label} (found {source.count(old)})")
     return source.replace(old, new, 1)
 
-def patch_gamerules(source: str, check_only: bool = False) -> str:
-    # Featureful executes game.cfg inside InstallGameRules. Capture the user's
-    # coop request before game.cfg can overwrite the native CVar.
-    pre_config = """#ifdef GUNMOD_EXTENSION_BUILD
-    extern void GunmodModes_Register();
-    extern void GunmodModes_CaptureRequestedCoop();
-    GunmodModes_Register();
-    GunmodModes_CaptureRequestedCoop();
-#endif
-"""
-    source = once(source, "\tSERVER_COMMAND( \"exec game.cfg\\n\" );",
-                  pre_config + "\tSERVER_COMMAND( \"exec game.cfg\\n\" );",
-                  "pre-game.cfg Co-op request capture")
-    # GameRules selection is owned by apply-featureful-ctf-rules.py, which
-    # selects Zombie, CTF and Gunmod Co-op in one ordered hook. This script
-    # only captures coop before game.cfg and keeps runtime mode flags in sync.
+def patch_gamerules(source: str) -> str:
+    old = "\tGunmod_RestoreTransitionRules();"
+    new = old + "\n#ifdef GUNMOD_EXTENSION_BUILD\n    // Register the coordinator before reading mode CVars, including first map load.\n    extern void GunmodModes_Register();\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_Register();\n    GunmodModes_EnforceExclusive();\n    extern void GunmodModes_ApplyPendingBeforeGameRules();\n    GunmodModes_ApplyPendingBeforeGameRules();\n    if (CVAR_GET_FLOAT(\"mp_zombie\") != 0.0f)\n    {\n        extern CGameRules* GunmodZombie_InstallGameRules();\n        return GunmodZombie_InstallGameRules();\n    }\n#endif"
+    source = once(source, old, new, "transition mode restore call")
+
+    # An explicit coop 1 request must select multiplayer Co-op rules even when
+    # the engine currently reports maxClients == 1 (e.g. a local server that
+    # was started with the single-player slot count). maxClients controls how
+    # many clients may connect; it must not silently override the requested
+    # game mode's rules selection.
+    old_condition = "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )"
+    new_condition = "if( !gpGlobals->deathmatch && !gpGlobals->coop )"
+    source = once(source, old_condition, new_condition, "native Co-op GameRules selection condition")
+
+    trace = '''\tALERT(at_console, "[GunmodMode] GameRules select: coop=%d deathmatch=%d maxClients=%d ctf=%g zombie=%g\\\\n",
+\t\t(int)gpGlobals->coop, (int)gpGlobals->deathmatch, (int)gpGlobals->maxClients,
+\t\tCVAR_GET_FLOAT("mp_ctf"), CVAR_GET_FLOAT("mp_zombie"));
+'''
+    anchor = "\tif( !gpGlobals->deathmatch && !gpGlobals->coop )"
+    if trace not in source:
+        source = once(source, anchor, trace + anchor, "Co-op GameRules selection diagnostic")
     return source
 
-def patch_client(source: str, check_only: bool = False) -> str:
+def patch_client(source: str) -> str:
     old = "    Gunmod_CompleteTransitionRulesRestore();"
-    if old not in source:
-        if check_only:
-            return source
-        raise SystemExit("Gameplay-rules adapter must run before the Gunmod client mode coordinator")
-    new = old + "\n    // Restore the persistent Co-op CVar after map startup, without restarting.\n    extern void GunmodModes_CompleteMapLoad();\n    GunmodModes_CompleteMapLoad();\n    // Observe direct console changes each server frame.\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_EnforceExclusive();"
+    new = old + "\n    // coop is a native Featureful CVar; observe direct console changes each server frame.\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_EnforceExclusive();"
     return once(source, old, new, "first-frame transition restore hook")
 
 def main() -> int:
@@ -45,10 +46,10 @@ def main() -> int:
     args = parser.parse_args()
     original_gamerules = args.gamerules_cpp.read_text(encoding="utf-8-sig")
     original_client = args.client_cpp.read_text(encoding="utf-8-sig")
-    updated_gamerules = patch_gamerules(original_gamerules, args.check)
-    updated_client = patch_client(original_client, args.check)
+    updated_gamerules = patch_gamerules(original_gamerules)
+    updated_client = patch_client(original_client)
     if args.check:
-        print("OK: Co-op is captured before game.cfg; runtime mode exclusivity is enforced on server frames")
+        print("OK: mode exclusivity is enforced before GameRules selection and on server frames")
     else:
         args.gamerules_cpp.write_text(updated_gamerules, encoding="utf-8")
         args.client_cpp.write_text(updated_client, encoding="utf-8")

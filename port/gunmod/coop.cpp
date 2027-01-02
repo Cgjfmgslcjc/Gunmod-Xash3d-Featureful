@@ -12,7 +12,6 @@
 
 extern int gmsgShowMenu;
 extern int g_teamplay;
-extern bool GunmodCTF_ClientCommand(CBasePlayer* player, const char* command);
 
 #ifndef CLIENT_DLL
 
@@ -1342,13 +1341,13 @@ class CGunmodCoopGameRules : public CHalfLifeMultiplay
 public:
     CGunmodCoopGameRules()
     {
-        // The custom factory selects this GameRules class independently,
-        // but Featureful's inherited multiplayer code still reads coop global
-        // for movement, spawn and map behavior. Keep the Co-op runtime flag on.
+        // Featureful's multiplayer base constructor reads IsCoOp() while
+        // initializing map config and skill data. Set engine mode flags first.
         gpGlobals->coop = 1;
         gpGlobals->deathmatch = 0;
+        CVAR_SET_STRING("coop", "1");
         CVAR_SET_STRING("deathmatch", "0");
-        ALERT(at_console, "Gunmod Co-op: standalone GameRules initialized.\\n");
+        ALERT(at_console, "Gunmod Co-op: independent GameRules initialized.\\n");
     }
 
     bool IsMultiplayer() override { return true; }
@@ -1356,110 +1355,18 @@ public:
     bool IsCoOp() override { return true; }
     bool IsTeamplay() override { return false; }
     const char* GetGameDescription() override { return "Gunmod Co-op"; }
-
-    void Think() override
-    {
-        CHalfLifeMultiplay::Think();
-        GunmodCoop_Think();
-    }
-
-    void PlayerSpawn(CBasePlayer* player) override
-    {
-        if (!player)
-            return;
-
-        const int oldAutoSwitch = player->m_iAutoWepSwitch;
-        player->m_iAutoWepSwitch = 1;
-        player->m_playerSpawnTriggered = false;
-
-        // Gunmod Co-op owns its spawn inventory. Keep map-authored equipment
-        // and map config, but never run Featureful's native DM/Co-op defaults.
-        if (mapConfig.valid)
-        {
-            EquipPlayerFromMapConfig(player, mapConfig);
-        }
-        else
-        {
-            player->SetSuitAndDefaultLight();
-            CBaseEntity* weaponEntity = nullptr;
-            while ((weaponEntity = UTIL_FindEntityByClassname(weaponEntity, "game_player_equip")))
-                weaponEntity->Touch(player);
-        }
-
-        player->m_iAutoWepSwitch = oldAutoSwitch;
-        GunmodCoop_OnPlayerSpawn(player);
-    }
-
-    bool FPlayerCanTakeDamage(CBasePlayer* player, CBaseEntity* attacker) override
-    {
-        if (player && attacker && attacker != player && attacker->IsPlayer())
-            return GunmodRules_CoopFriendlyFireEnabled();
-        return CHalfLifeMultiplay::FPlayerCanTakeDamage(player, attacker);
-    }
-
-    int PlayerRelationship(CBaseEntity* player, CBaseEntity* target) override
-    {
-        if (player && target && target->IsPlayer())
-            return GR_TEAMMATE;
-        return GR_NOTTEAMMATE;
-    }
-
-    bool FAllowMonsters() override { return true; }
-
-    void PlayerGotWeapon(CBasePlayer* player, CBasePlayerWeapon* weapon) override
-    {
-        GunmodCoop_OnPlayerGotWeapon(player, weapon);
-    }
-
-    void PlayerGotItem(CBasePlayer* player, CItem* item) override
-    {
-        GunmodCoop_OnPlayerGotItem(player, item);
-    }
-
-    void PlayerGotAmmo(CBasePlayer* player, char* name, int count) override
-    {
-        GunmodCoop_OnPlayerGotAmmo(player, name, count);
-    }
-
-    void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
-    {
-        GunmodCoop_OnPlayerKilled(victim);
-        CHalfLifeMultiplay::PlayerKilled(victim, killer, inflictor);
-    }
-
-    bool ClientCommand(CBasePlayer* player, const char* command) override
-    {
-        if (GunmodCoop_ClientCommand(player, command) ||
-            GunmodCTF_ClientCommand(player, command))
-            return true;
-        return CHalfLifeMultiplay::ClientCommand(player, command);
-    }
-
-    void BeforeChangeLevel(const char* nextMap) override
-    {
-        (void)nextMap;
-        GunmodCoop_OnBeforeChangeLevel();
-        // Player loadouts and transition observers are captured by the
-        // Gunmod transition barrier, not Featureful keepinventory snapshots.
-    }
 };
 
 CGameRules* GunmodCoop_InstallGameRules()
 {
-    CVAR_SET_STRING("mp_gunmod_coop", "1");
     CVAR_SET_STRING("mp_ctf", "0");
     CVAR_SET_STRING("mp_zombie", "0");
-    CVAR_SET_STRING("coop", "1");
     CVAR_SET_STRING("deathmatch", "0");
-    // CHalfLifeMultiplay's base constructor initializes map-config and skill
-    // context from this flag. The derived constructor clears it immediately.
+    CVAR_SET_STRING("coop", "1");
     gpGlobals->coop = 1;
     gpGlobals->deathmatch = 0;
     g_teamplay = 0;
-    CGameRules* rules = new CGunmodCoopGameRules();
-    // Do not clear gpGlobals->coop after construction: inherited Featureful
-    // multiplayer routines use this flag to choose Co-op rather than DM paths.
-    return rules;
+    return new CGunmodCoopGameRules();
 }
 
 #endif // CLIENT_DLL

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preserve mp_allowmonsters across map transitions without restoring native Featureful Co-op state."""
+"""Preserve Co-op and mp_allowmonsters rules across map transitions."""
 from __future__ import annotations
 import argparse
 from pathlib import Path
@@ -15,6 +15,7 @@ def once(source: str, old: str, new: str, label: str) -> str:
 
 def patch_multiplay(source: str) -> str:
     state = """static bool g_bGunmodTransitionRulesPending = false;
+static bool g_bGunmodTransitionCoop = false;
 static bool g_bGunmodTransitionAllowMonsters = false;
 """
     source = once(source,
@@ -27,6 +28,21 @@ void Gunmod_RestoreTransitionRules()
     if (!g_bGunmodTransitionRulesPending)
         return;
 
+    // Explicit CTF activation overrides the previous map's Co-op snapshot.
+    // Otherwise the first StartFrame restore can turn coop back on after
+    // CTF GameRules have already been selected.
+    if (CVAR_GET_FLOAT("mp_ctf") != 0.0f)
+    {
+        gpGlobals->deathmatch = 1;
+        gpGlobals->coop = 0;
+        CVAR_SET_STRING("deathmatch", "1");
+        CVAR_SET_STRING("coop", "0");
+    }
+    else
+    {
+        gpGlobals->coop = g_bGunmodTransitionCoop ? 1 : 0;
+        CVAR_SET_STRING("coop", g_bGunmodTransitionCoop ? "1" : "0");
+    }
     CVAR_SET_STRING("mp_allowmonsters", g_bGunmodTransitionAllowMonsters ? "1" : "0");
     g_bGunmodTransitionRulesPending = false;
 }
@@ -43,6 +59,7 @@ void Gunmod_CompleteTransitionRulesRestore()
                   "transition restore function insertion")
     before_signature = "void CHalfLifeMultiplay::BeforeChangeLevel(const char *nextMap)\n{"
     before_state = """#ifdef GUNMOD_EXTENSION_BUILD
+    g_bGunmodTransitionCoop = !gpGlobals->deathmatch && gpGlobals->coop != 0;
     g_bGunmodTransitionAllowMonsters = allowmonsters.value != 0.0f;
     g_bGunmodTransitionRulesPending = true;
 #endif
@@ -54,22 +71,27 @@ void Gunmod_CompleteTransitionRulesRestore()
 
 
 def patch_gamerules(source: str) -> str:
-    # The CTF/Co-op selector may already have inserted this barrier directly
-    # after SERVER_EXECUTE. Treat that as success so adapter ordering remains
-    # safe in both build pipelines.
-    if "Gunmod_RestoreTransitionRules();" in source:
-        return source
-    execute_call = "\tSERVER_EXECUTE();"
-    if source.count(execute_call) != 1:
-        raise SystemExit("Could not uniquely locate SERVER_EXECUTE in InstallGameRules")
-    restore_block = """\n#ifdef GUNMOD_EXTENSION_BUILD
-\t// Restore only the independent mp_allowmonsters setting. Gunmod Co-op
-\t// activation is selected through mp_gunmod_coop, never native coop state.
+    old = """\tSERVER_COMMAND( "exec game.cfg\\n" );
+\tSERVER_EXECUTE();
+
+\tif( !gpGlobals->deathmatch"""
+    new = """\tALERT(at_console, "[CTFTRACE] InstallGameRules entered; executing game.cfg\\\\n");
+\tSERVER_COMMAND( "exec game.cfg\\n" );
+\tSERVER_EXECUTE();
+\tALERT(at_console, "[CTFTRACE] game.cfg execution returned\\\\n");
+
+#ifdef GUNMOD_EXTENSION_BUILD
+\t// Restore the previous game mode only when a map transition snapshot exists.
+\tALERT(at_console, "[CTFTRACE] before transition mode restore\\\\n");
 \textern void Gunmod_RestoreTransitionRules();
 \tGunmod_RestoreTransitionRules();
-#endif"""
-    execute_end = source.index(execute_call) + len(execute_call)
-    return source[:execute_end] + restore_block + source[execute_end:]
+\tALERT(at_console, "[CTFTRACE] after transition mode restore dm=%d coop=%d ctf=%g\\\\n",
+\t\t(int)gpGlobals->deathmatch, (int)gpGlobals->coop, CVAR_GET_FLOAT("mp_ctf"));
+#endif
+
+\tif( !gpGlobals->deathmatch"""
+    return once(source, old, new, "InstallGameRules transition restore hook")
+
 
 def patch_client(source: str) -> str:
     hook = """void StartFrame()
@@ -88,6 +110,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("game_cpp", type=Path)
     parser.add_argument("game_h", type=Path)
+    # Retain the old positional interface for the build script, but never
+    # read or modify monsters.cpp/combat.cpp: corpse behavior is upstream.
     parser.add_argument("monsters_cpp", type=Path)
     parser.add_argument("multiplay_cpp", type=Path)
     parser.add_argument("gamerules_cpp", type=Path)
@@ -103,13 +127,11 @@ def main() -> int:
     if args.check:
         if "npc_corpse_fade" in updated[0] or "npc_corpse_fade" in updated[1]:
             raise SystemExit("Obsolete npc_corpse_fade CVar must not be registered")
-        if "g_bGunmodTransitionCoop" in updated[2] or "gpGlobals->coop =" in updated[2]:
-            raise SystemExit("Native Featureful Co-op transition state must not be restored")
-        print("OK: transition adapter preserves mp_allowmonsters only; Gunmod Co-op state is independent")
+        print("OK: map-transition rules adapter only; Featureful corpse behavior remains untouched")
     else:
         for path, source in zip(paths, updated):
             path.write_text(source, encoding="utf-8")
-        print("Applied mp_allowmonsters-only transition adapter")
+        print("Applied map-transition rules adapter; Featureful corpse behavior remains upstream")
     return 0
 
 
