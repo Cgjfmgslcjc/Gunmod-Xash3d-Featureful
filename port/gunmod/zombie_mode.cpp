@@ -13,10 +13,11 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player);
 namespace
 {
 const char* const kZombieTeams[2] = {"Humans", "Zombies"};
-cvar_t mp_zombie_roundtime = {"mp_zombie_roundtime", "8", FCVAR_SERVER};
+cvar_t mp_zombie_roundtime = {"mp_zombie_roundtime", "10", FCVAR_SERVER};
 cvar_t mp_zombie_human_health = {"mp_zombie_human_health", "100", FCVAR_SERVER};
 cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "300", FCVAR_SERVER};
 bool g_zombieCvarsRegistered = false;
+const char* const kCountdownSounds[11] = {nullptr, "vox/one.wav", "vox/two.wav", "vox/three.wav", "vox/four.wav", "vox/five.wav", "vox/six.wav", "vox/seven.wav", "vox/eight.wav", "vox/nine.wav", "vox/ten.wav"};
 
 extern int gmsgGameMode;
 extern int gmsgTeamInfo;
@@ -45,8 +46,6 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
     {
         std::snprintf(player->m_szTeamName, sizeof(player->m_szTeamName), "%s", team);
         g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "team", team);
-        if (player->IsAlive())
-            GunmodZombie_GiveSpawnLoadout(player);
     }
 
     // GoldSrc player-model selection uses the client userinfo "model" key.
@@ -83,7 +82,9 @@ public:
     CGunmodZombieGameRules()
     {
         m_roundStarted = false;
-        m_nextRoundTime = gpGlobals ? gpGlobals->time + mp_zombie_roundtime.value : mp_zombie_roundtime.value;
+        m_countdownStarted = false;
+        m_lastCountdown = -1;
+        m_nextRoundTime = 0.0f;
         ALERT(at_console, "Gunmod Zombie: independent infection rules initialized.\n");
     }
 
@@ -130,6 +131,8 @@ public:
             player->pev->armorvalue = 0.0f;
             player->pev->maxspeed = 320.0f;
         }
+        if (player && player->IsAlive())
+            GunmodZombie_GiveSpawnLoadout(player);
     }
 
     void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
@@ -242,16 +245,47 @@ public:
 
         if (!m_roundStarted)
         {
-            if (livingPlayers >= 2 && gpGlobals->time >= m_nextRoundTime && candidateCount > 0)
+            if (livingPlayers >= 2 && !m_countdownStarted)
+            {
+                m_countdownStarted = true;
+                float duration = mp_zombie_roundtime.value;
+                if (duration < 1.0f) duration = 1.0f;
+                m_nextRoundTime = gpGlobals->time + duration;
+                m_lastCountdown = -1;
+                ClientPrintAll(HUD_PRINTTALK, "Zombie Infection: round starts soon!\n");
+            }
+
+            if (m_countdownStarted)
+            {
+                const int remaining = static_cast<int>(m_nextRoundTime - gpGlobals->time + 0.999f);
+                if (remaining > 0 && remaining <= 10 && remaining != m_lastCountdown)
+                {
+                    m_lastCountdown = remaining;
+                    ClientPrintAll(HUD_PRINTTALK, UTIL_VarArgs("Zombie Infection: %d\n", remaining));
+                    EMIT_SOUND(ENT(0), CHAN_VOICE, kCountdownSounds[remaining], VOL_NORM, ATTN_NONE);
+                }
+            }
+
+            if (m_countdownStarted && gpGlobals->time >= m_nextRoundTime && candidateCount > 0)
             {
                 for (int i = 0; i < candidateCount; ++i)
                     SetZombieTeam(candidates[i], false, false);
                 CBasePlayer* firstZombie = candidates[RANDOM_LONG(0, candidateCount - 1)];
                 SetZombieTeam(firstZombie, true, true);
                 m_roundStarted = true;
+                m_countdownStarted = false;
+                m_lastCountdown = -1;
+                ClientPrintAll(HUD_PRINTTALK, "Zombie Infection: game started!\n");
                 ALERT(at_console, "Gunmod Zombie: round started with %d players.\n", livingPlayers);
             }
             return;
+        }
+
+        if (connectedPlayers < 2)
+        {
+            m_countdownStarted = false;
+            m_nextRoundTime = 0.0f;
+            m_lastCountdown = -1;
         }
 
         if (connectedPlayers >= 2 && (livingHumans == 0 || livingZombies == 0))
@@ -266,12 +300,16 @@ public:
                     SetZombieTeam(player, false, false);
             }
             m_roundStarted = false;
-            m_nextRoundTime = gpGlobals->time + mp_zombie_roundtime.value;
+            m_countdownStarted = false;
+            m_nextRoundTime = 0.0f;
+            m_lastCountdown = -1;
         }
     }
 
 private:
     bool m_roundStarted = false;
+    bool m_countdownStarted = false;
+    int m_lastCountdown = -1;
     float m_nextRoundTime = 0.0f;
 };
 
@@ -290,6 +328,8 @@ CGameRules* GunmodZombie_InstallGameRules()
     GunmodZombie_RegisterCVars();
     // Register the player model before assigning it through client userinfo.
     PRECACHE_MODEL("models/player/zombie.mdl");
+    for (int i = 1; i <= 10; ++i)
+        PRECACHE_SOUND(kCountdownSounds[i]);
     ALERT(at_console, "Gunmod Zombie: installing independent infection GameRules.\n");
     return new CGunmodZombieGameRules();
 }
@@ -318,6 +358,8 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         player->GiveNamedItem("weapon_crowbar");
         player->pev->armorvalue = 0.0f;
         player->pev->maxspeed = 320.0f;
+        ClientPrint(player->pev, HUD_PRINTTALK,
+            "Your role: ZOMBIE\nWeapon: weapon_crowbar\n");
         return;
     }
 
@@ -337,6 +379,7 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         indices[i] = i;
 
     // Partial Fisher-Yates shuffle: five picks without replacement.
+    ClientPrint(player->pev, HUD_PRINTTALK, "Your role: HUMAN\nRandom weapons:\n");
     for (int i = 0; i < 5; ++i)
     {
         const int selected = RANDOM_LONG(i, kPoolCount - 1);
@@ -344,6 +387,8 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         indices[i] = indices[selected];
         indices[selected] = swap;
         player->GiveNamedItem(kHumanWeaponPool[indices[i]]);
+        ClientPrint(player->pev, HUD_PRINTTALK,
+            UTIL_VarArgs("%s\n", kHumanWeaponPool[indices[i]]));
     }
 
     player->SetJustSuit();
