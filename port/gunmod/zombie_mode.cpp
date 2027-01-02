@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <cstring>
 
+void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player);
+
 namespace
 {
 const char* const kZombieTeams[2] = {"Humans", "Zombies"};
@@ -43,6 +45,8 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
     {
         std::snprintf(player->m_szTeamName, sizeof(player->m_szTeamName), "%s", team);
         g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "team", team);
+        if (player->IsAlive())
+            GunmodZombie_GiveSpawnLoadout(player);
     }
 
     // GoldSrc player-model selection uses the client userinfo "model" key.
