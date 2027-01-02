@@ -416,6 +416,18 @@ def main() -> int:
         if token not in powerup_patch:
             failures.append(f"Featureful CTF powerup hook is missing: {token}")
 
+    target_id_patch = (ROOT / "scripts" / "apply-featureful-ctf-target-id.py").read_text(encoding="utf-8")
+    for token in ("FL_FAKECLIENT", "FL_CLIENT | FL_FAKECLIENT",
+                  "isPlayer && isFakeClient && isFriendPlayer",
+                  "g_pGameRules->IsCoOp()",
+                  "static_cast<CBasePlayer*>(pEntity)->m_szTeamName",
+                  'snprintf(buf, sizeof(buf), "Bot %d", entityIndex)',
+                  "MONSTERINFO_FULLUPDATE"):
+        if token not in target_id_patch:
+            failures.append(f"COOP/CTF FakeClient teammate identification is missing: {token}")
+    if "apply-featureful-ctf-target-id.py" not in build_script:
+        failures.append("COOP/CTF player target HUD patch is not applied by the Android build")
+
     for token in ("kBlackMesaModels", "kOpposingForceModels",
                   '"cl_suit"', '"beret"', '"ctf_barney"', '"shephard"', "CTFPlayerModelExists",
                   "SetCTFPlayerModel(player, true)", "SetCTFPlayerModel(player, false)",
