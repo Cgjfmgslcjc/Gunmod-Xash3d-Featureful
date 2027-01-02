@@ -182,6 +182,8 @@ def main() -> int:
         '"你的身份：人类',
         '"你的身份：僵尸',
         "kHumanWeaponPool",
+        "CBasePlayerWeapon* activeWeapon = attackingPlayer->m_pActiveItem;",
+        'stricmp(activeWeapon->pszName(), "weapon_crowbar") != 0',
         "RANDOM_LONG(i, kPoolCount - 1)",
         '"vox/ten.wav"',
         '"vox/one.wav"',
