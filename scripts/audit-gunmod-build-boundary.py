@@ -210,7 +210,7 @@ def main() -> int:
         "GunmodCoop_OnPlayerKilled(victim);",
         "GunmodCoop_OnBeforeChangeLevel();",
         "GunmodCoop_Think();",
-        "gpGlobals->coop = 0;"
+        "gpGlobals->coop = 1;"
     ):
         if token not in coop:
             failures.append(f"Standalone Gunmod Co-op GameRules hook is missing: {token}")
