@@ -13,3 +13,4 @@ void GunmodModes_SetActive(GunmodMultiplayerMode mode, bool enabled);
 void GunmodModes_EnforceExclusive();
 void GunmodModes_ApplyPendingBeforeGameRules();
 bool GunmodModes_ZombieEnabled();
+bool GunmodModes_CoopEnabled();

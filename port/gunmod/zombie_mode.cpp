@@ -1193,6 +1193,14 @@ bool GunmodZombie_IsPlayerZombie(CBasePlayer* player)
     return IsZombie(player);
 }
 
+bool GunmodZombie_AreTeammates(CBasePlayer* first, CBasePlayer* second)
+{
+    if (!GunmodZombie_IsActive() || !first || !second || first == second)
+        return false;
+    return (IsZombie(first) && IsZombie(second)) ||
+        (IsHuman(first) && IsHuman(second));
+}
+
 int GunmodZombie_ShouldCollide(edict_t* touched, edict_t* other)
 {
     if (!GunmodZombie_IsActive() || !touched || !other)

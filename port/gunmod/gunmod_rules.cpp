@@ -886,8 +886,13 @@ bool GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target)
     if (!viewerIsPlayer || !targetIsPlayer)
         return false;
 
+    // Infection has two independent teams. Use its explicit role state
+    // rather than falling through to generic Featureful relationship rules.
+    if (GunmodZombie_IsActive())
+        return GunmodZombie_AreTeammates(viewer, target);
+
     // Co-op is a single team: every connected player is an ally.
-    if (g_pGameRules->IsCoOp())
+    if (GunmodModes_CoopEnabled())
         return true;
 
     // CTF has its own fixed team table. Use it directly rather than relying
