@@ -32,7 +32,62 @@ struct ZombieOriginalModel
     edict_t* entity = nullptr;
     int serial = 0;
     char model[64] = {};
+    char humanModel[32] = {};
 };
+
+const char* const kHumanHecuModelCandidates[] = {
+    "hgrunt", "recon", "grunt", "recruit", "dril",
+    "fassn", "massn", "beret", "tower", "shephard"
+};
+const char* g_availableHumanHecuModels[ARRAYSIZE(kHumanHecuModelCandidates)] = {};
+int g_availableHumanHecuModelCount = 0;
+
+bool IsModelFileAvailable(const char* modelName)
+{
+    if (!modelName || !modelName[0] ||
+        !g_engfuncs.pfnLoadFileForMe || !g_engfuncs.pfnFreeFile)
+        return false;
+
+    char modelPath[128];
+    std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+        modelName, modelName);
+    int fileLength = 0;
+    byte* fileData = g_engfuncs.pfnLoadFileForMe(modelPath, &fileLength);
+    if (!fileData || fileLength <= 0)
+    {
+        if (fileData)
+            g_engfuncs.pfnFreeFile(fileData);
+        return false;
+    }
+
+    g_engfuncs.pfnFreeFile(fileData);
+    return true;
+}
+
+void DiscoverHumanHecuModels()
+{
+    g_availableHumanHecuModelCount = 0;
+    for (int i = 0; i < ARRAYSIZE(kHumanHecuModelCandidates); ++i)
+    {
+        const char* modelName = kHumanHecuModelCandidates[i];
+        if (!IsModelFileAvailable(modelName))
+            continue;
+
+        g_availableHumanHecuModels[g_availableHumanHecuModelCount++] = modelName;
+        char modelPath[128];
+        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+            modelName, modelName);
+        PRECACHE_MODEL(modelPath);
+    }
+
+    // The stock Half-Life HECU multiplayer model is the compatibility
+    // fallback. It is expected to exist in every supported Valve game install.
+    if (g_availableHumanHecuModelCount == 0)
+    {
+        g_availableHumanHecuModels[g_availableHumanHecuModelCount++] = "hgrunt";
+        PRECACHE_MODEL("models/player/hgrunt/hgrunt.mdl");
+    }
+}
 ZombieOriginalModel g_zombieOriginalModels[33] = {};
 struct ZombieCoopLoadoutState
 {
@@ -168,9 +223,8 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
             original.serial = player->edict()->serialnumber;
         }
 
-        // Preserve the player's pre-Infection model once, then use the
-        // stock HECU multiplayer model for humans and the Infection model
-        // for zombies. The saved model is restored when leaving this mode.
+        // Preserve the player's pre-Infection model once. Pick one installed
+        // HECU model per player and keep it stable across respawns/map rounds.
         if (!original.model[0] && g_engfuncs.pfnInfoKeyValue)
         {
             const char* currentModel = g_engfuncs.pfnInfoKeyValue(userInfo, "model");
@@ -178,6 +232,12 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
                 stricmp(currentModel, "zombie") != 0 &&
                 stricmp(currentModel, "hgrunt") != 0)
                 std::snprintf(original.model, sizeof(original.model), "%s", currentModel);
+        }
+        if (!original.humanModel[0] && g_availableHumanHecuModelCount > 0)
+        {
+            const int selected = RANDOM_LONG(0, g_availableHumanHecuModelCount - 1);
+            std::snprintf(original.humanModel, sizeof(original.humanModel), "%s",
+                g_availableHumanHecuModels[selected]);
         }
     }
 
@@ -190,14 +250,25 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
     }
 
     // GoldSrc player-model selection uses the client userinfo "model" key.
-    // Mirror Zombie Mod X's HECU human team model while keeping a separate
-    // zombie player model. Both models are stock/precached Half-Life assets.
-    const char* playerModel = zombie ? "zombie" : "hgrunt";
+    // Humans receive a randomly selected installed Half-Life/OpFor HECU skin;
+    // missing expansion assets are excluded before precaching, so clients
+    // without Opposing Force safely fall back to the stock Hgrunt model.
+    const char* playerModel = "zombie";
+    if (zombie)
+        playerModel = "zombie";
+    else if (playerIndex > 0 &&
+        playerIndex < static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)) &&
+        g_zombieOriginalModels[playerIndex].humanModel[0])
+        playerModel = g_zombieOriginalModels[playerIndex].humanModel;
+    else
+        playerModel = "hgrunt";
+
+    char modelPath[128];
+    std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+        playerModel, playerModel);
     g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "model",
         const_cast<char*>(playerModel));
-    SET_MODEL(player->edict(), zombie
-        ? "models/player/zombie/zombie.mdl"
-        : "models/player/hgrunt/hgrunt.mdl");
+    SET_MODEL(player->edict(), modelPath);
 
     MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
         WRITE_BYTE(player->entindex());
@@ -649,8 +720,9 @@ CGameRules* GunmodZombie_InstallGameRules()
 {
     GunmodZombie_RegisterCVars();
     LIGHT_STYLE(0, "g");
-    // Precache both team models before assigning them through client userinfo.
-    PRECACHE_MODEL("models/player/hgrunt/hgrunt.mdl");
+    // Discover installed HECU player models before precaching. This avoids
+    // fatal missing-model errors on installations without Opposing Force.
+    DiscoverHumanHecuModels();
     PRECACHE_MODEL("models/player/zombie/zombie.mdl");
     for (int i = 1; i <= 10; ++i)
         PRECACHE_SOUND(kCountdownSounds[i]);
