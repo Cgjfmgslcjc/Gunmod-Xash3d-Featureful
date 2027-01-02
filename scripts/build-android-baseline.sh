@@ -243,6 +243,7 @@ python3 "$ROOT/scripts/apply-featureful-gameplay-rules.py" "$GAME_FILE" "$GAME_H
 # Fade NPC corpses only in multiplayer; keep single-player Featureful behavior.
 python3 "$ROOT/scripts/apply-featureful-multiplayer-corpse-fade.py" "$MONSTERS_FILE"
 python3 "$ROOT/scripts/apply-featureful-ctf-rules.py" "$GAMERULES_FILE"
+python3 "$ROOT/scripts/apply-featureful-mode-coordinator.py" "$GAMERULES_FILE" "$CLIENT_FILE"
 
 verify_featureful_sdk_clean() {
   git -C "$FEATUREFUL" diff --quiet -- dlls game_shared cl_dll common pm_shared public CMakeLists.txt cmake build.gradle app/build.gradle || {
