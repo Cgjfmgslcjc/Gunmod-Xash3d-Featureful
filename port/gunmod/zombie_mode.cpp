@@ -456,6 +456,12 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
     const char* grantedNames[5] = {};
     int granted = 0;
 
+    // Suppress AddToPlayerDefault's automatic pickup message while granting;
+    // we send one explicit notification below so all five icons appear once,
+    // including weapons whose entity class uses the exhaustible add path.
+    const bool previousHidePickups = player->m_hidePickups;
+    player->m_hidePickups = true;
+
     // Partial Fisher-Yates shuffle. Continue through the shuffled pool until
     // five registered weapon entities have actually been granted.
     for (int i = 0; i < kPoolCount && granted < 5; ++i)
@@ -487,13 +493,15 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         // Use Featureful's native weapon-pickup history message. The client
         // resolves WeaponId() through its weapon_<classname>.txt HUD manifest
         // and displays the same icon used by the weapon-selection HUD.
-        if (!player->m_hidePickups)
+        if (!previousHidePickups)
         {
             MESSAGE_BEGIN(MSG_ONE, gmsgWeapPickup, nullptr, player->pev);
                 WRITE_BYTE(weapon->WeaponId());
             MESSAGE_END();
         }
     }
+
+    player->m_hidePickups = previousHidePickups;
 
     if (granted > 0)
     {
