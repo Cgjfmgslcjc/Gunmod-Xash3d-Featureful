@@ -1342,10 +1342,10 @@ class CGunmodCoopGameRules : public CHalfLifeMultiplay
 public:
     CGunmodCoopGameRules()
     {
-        // The native coop global is deliberately cleared after the base
-        // constructor has initialized the map's Co-op skill/config context.
-        // Runtime mode selection uses mp_gunmod_coop instead.
-        gpGlobals->coop = 0;
+        // The custom factory selects this GameRules class independently,
+        // but Featureful's inherited multiplayer code still reads coop global
+        // for movement, spawn and map behavior. Keep the Co-op runtime flag on.
+        gpGlobals->coop = 1;
         gpGlobals->deathmatch = 0;
         CVAR_SET_STRING("deathmatch", "0");
         ALERT(at_console, "Gunmod Co-op: standalone GameRules initialized.\\n");
@@ -1457,7 +1457,8 @@ CGameRules* GunmodCoop_InstallGameRules()
     gpGlobals->deathmatch = 0;
     g_teamplay = 0;
     CGameRules* rules = new CGunmodCoopGameRules();
-    gpGlobals->coop = 0;
+    // Do not clear gpGlobals->coop after construction: inherited Featureful
+    // multiplayer routines use this flag to choose Co-op rather than DM paths.
     return rules;
 }
 
