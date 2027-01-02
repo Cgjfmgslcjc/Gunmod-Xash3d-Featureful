@@ -26,6 +26,8 @@ on:
       - "scripts/apply-featureful-bodyqueue-guard.py"
       - "scripts/apply-featureful-player-transition.py"
       - "scripts/apply-featureful-bot-chat.py"
+      - "scripts/apply-featureful-buildblock-render.py"
+      - "scripts/generate-buildblock-sprite.py"
       - "scripts/apply-featureful-bot-ai.py"
       - "scripts/apply-featureful-bot-collision.py"
       - "scripts/apply-featureful-server-bot-sound.py"
