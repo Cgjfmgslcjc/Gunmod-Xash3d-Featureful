@@ -1071,11 +1071,11 @@ public:
         const bool allRealPlayersEliminated = realConnectedPlayers > 0
             ? (livingRealPlayers + pendingRealRespawns) == 0
             : (connectedPlayers > 0 && livingPlayers == 0);
-        if (allRealPlayersEliminated || timeExpired)
+        // Zombies have no respawn path: once the final living zombie is
+        // eliminated while humans remain, award the round to the humans.
+        const bool allZombiesEliminated = livingZombies == 0 && livingHumans > 0;
+        if (allRealPlayersEliminated || allZombiesEliminated || timeExpired)
         {
-            // Infection does not end merely because the last human was
-            // converted: zombies continue fighting until every real player
-            // has been eliminated, or the configured round timer expires.
             const bool zombiesWon = livingHumans == 0;
             m_roundEndPending = true;
             m_roundEndTime = gpGlobals->time + 5.0f;
