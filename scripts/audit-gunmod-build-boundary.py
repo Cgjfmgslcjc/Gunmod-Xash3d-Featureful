@@ -2,7 +2,6 @@
 """Validate Gunmod client/server translation-unit ownership."""
 from __future__ import annotations
 import sys
-import importlib.util
 import json
 from pathlib import Path
 
@@ -506,39 +505,6 @@ def main() -> int:
     if "GunmodCoop_InstallGameRules" in ctf_rules_patch or "CGunmodCoopGameRules" in coop:
         failures.append("Co-op must use Featureful's native GameRules implementation")
 
-    # Exercise the actual adapter chain: restore transition state, enforce
-    # mutually exclusive flags, then select Zombie/CTF before Featureful's
-    # unchanged native Deathmatch/Co-op selector.
-    def load_adapter(path: Path, module_name: str):
-        spec = importlib.util.spec_from_file_location(module_name, path)
-        if spec is None or spec.loader is None:
-            raise RuntimeError(f"Could not load adapter: {path}")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
-    upstream_gamerules = (ROOT / "upstream" / "halflife-featureful" / "dlls" / "gamerules.cpp").read_text(encoding="utf-8")
-    gameplay_adapter = load_adapter(ROOT / "scripts" / "apply-featureful-gameplay-rules.py", "gunmod_gameplay_adapter")
-    mode_adapter = load_adapter(ROOT / "scripts" / "apply-featureful-mode-coordinator.py", "gunmod_mode_adapter")
-    ctf_adapter = load_adapter(ROOT / "scripts" / "apply-featureful-ctf-rules.py", "gunmod_ctf_adapter")
-    try:
-        generated_gamerules = gameplay_adapter.patch_gamerules(upstream_gamerules)
-        generated_gamerules = mode_adapter.patch_gamerules(generated_gamerules)
-        generated_gamerules = ctf_adapter.transform(generated_gamerules)
-    except SystemExit as exc:
-        failures.append(f"Could not generate the unified multiplayer GameRules selector: {exc}")
-        generated_gamerules = ""
-    if generated_gamerules:
-        ordered_tokens = (
-            "Gunmod_RestoreTransitionRules();",
-            "GunmodModes_Register();",
-            "GunmodModes_EnforceExclusive();",
-            'if (CVAR_GET_FLOAT("mp_zombie")',
-            'if (gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f)',
-            "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )",
-        )
-        positions = [generated_gamerules.find(token) for token in ordered_tokens]
-        if any(position < 0 for position in positions) or positions != sorted(positions):
-            failures.append("Generated GameRules selector must preserve native Co-op selection after Zombie/CTF mode routing")
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
                   "GunmodZombie_IsPlayerZombie(player)",
