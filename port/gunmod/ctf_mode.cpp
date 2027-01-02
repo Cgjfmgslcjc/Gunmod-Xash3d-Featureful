@@ -110,7 +110,18 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
         char modelPath[128] = {};
         std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
             choice.model, choice.model);
-        SET_MODEL(player->edict(), modelPath);
+
+        // CBasePlayer::Spawn assigns the generic player model before calling
+        // GameRules::PlayerSpawn. Apply the CTF model after that lifecycle
+        // point, but do not reset its sequence on unrelated userinfo updates.
+        const char* currentModelPath = STRING(player->pev->model);
+        if (!currentModelPath || stricmp(currentModelPath, modelPath) != 0)
+        {
+            SET_MODEL(player->edict(), modelPath);
+            player->pev->sequence = player->LookupActivity(ACT_IDLE);
+            player->pev->frame = 0.0f;
+            player->pev->framerate = 1.0f;
+        }
     }
 }
 
@@ -441,6 +452,10 @@ public:
     {
         m_ctfMatch.OnPlayerSpawn(player);
         CHalfLifeMultiplay::PlayerSpawn(player);
+        // CBasePlayer::Spawn overwrites the userinfo-selected model with the
+        // generic player model before reaching this hook. Re-apply the
+        // cached team model now, after the base spawn has completed.
+        SetCTFPlayerModel(player, false);
     }
 
     void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
