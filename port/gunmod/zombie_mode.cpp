@@ -118,6 +118,8 @@ public:
             SetZombieTeam(player, false, false);
         if (player && IsZombie(player))
         {
+            // Re-apply the zombie userinfo model after every respawn.
+            SetZombieTeam(player, true, false);
             float health = mp_zombie_infected_health.value;
             if (health < 1.0f) health = 1.0f;
             player->pev->health = health;
