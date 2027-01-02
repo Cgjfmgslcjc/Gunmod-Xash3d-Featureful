@@ -12,7 +12,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 EXPECTED = {
     "server": {
         "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "multiplayer_modes.cpp", "zombie_mode.cpp", "ctf_mode.cpp", "ctf_entities.cpp", "ctf_powerups.cpp", "gunmod_mod_identity.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp", "buildblock.cpp",
-        "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
+        "gravgun.cpp", "ar2ball.cpp", "volumetric_light.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
         "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai.cpp", "bot_collision.cpp", "bot_singleplayer.cpp",
@@ -144,6 +144,11 @@ def main() -> int:
             failures.append(f"Dynamic entity classname adapter is missing: {token}")
     if "gunmod_physics_interface.cpp" in lists["server"] or "gunmod_physics_interface.cpp" in lists["client"]:
         failures.append("Duplicate Gunmod PhysicsAPI export source must not be compiled")
+
+    volumetric = (GUNMOD / "volumetric_light.cpp").read_text(encoding="utf-8")
+    for token in ("env_volumetric_light", "CBeam::BeamCreate", "sprites/volumetric_beam.spr", "SF_BEAM_TEMPORARY"):
+        if token not in volumetric:
+            failures.append(f"Volumetric light prototype is missing: {token}")
 
     for name in ("ar2.cpp", "ar2_server.cpp", "ar2_ammo.cpp", "ar2ball.cpp",
                  "big_cock.cpp", "big_cock_ammo.cpp", "jumpkit.cpp", "jumpkit_shared.cpp"):
