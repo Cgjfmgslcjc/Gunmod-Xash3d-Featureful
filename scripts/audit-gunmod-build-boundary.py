@@ -177,6 +177,9 @@ def main() -> int:
     zombie = (GUNMOD / "zombie_mode.cpp").read_text(encoding="utf-8")
     for token in (
         "GunmodZombie_GiveSpawnLoadout",
+        "mp_zombie_duration",
+        "m_roundDeadline",
+        "timeExpired",
         "RemoveAllItems(STRIP_ALL_ITEMS)",
         '"weapon_crowbar"',
         '"你的身份：人类',
