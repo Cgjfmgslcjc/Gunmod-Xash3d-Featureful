@@ -701,6 +701,7 @@ void GunmodZombie_RestorePlayerModel(CBasePlayer* player)
         original.model, original.model);
     SET_MODEL(player->edict(), modelPath);
     original.model[0] = '\0';
+    original.humanModel[0] = '\0';
 }
 
 void GunmodZombie_RegisterCVars()
