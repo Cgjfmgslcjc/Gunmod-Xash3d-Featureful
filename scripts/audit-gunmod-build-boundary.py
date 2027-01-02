@@ -344,6 +344,10 @@ def main() -> int:
                   "g_teamplay = 0;", "return new CHalfLifeMultiplay;"):
         if token not in gameplay_rules_patch:
             failures.append(f"Native Co-op GameRules selection is not protected from Teamplay/Busters overrides: {token}")
+    for token in ("InstallGameRules inputs dm=%d coop=%d maxClients=%d",
+                  "Co-op rules require maxplayers >= 2 before map spawn"):
+        if token not in gameplay_rules_patch:
+            failures.append(f"Co-op single-client startup diagnostic is missing: {token}")
     if "restore_call =" not in ctf_rules_patch:
         failures.append("CTF selector must define a transition restore call matcher")
     if "source.count(restore_call) == 1" not in ctf_rules_patch or "source.count(restore_call) == 0" not in ctf_rules_patch:
