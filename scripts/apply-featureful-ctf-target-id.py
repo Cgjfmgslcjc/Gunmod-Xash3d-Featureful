@@ -20,7 +20,8 @@ NEW_SHOW = """// Player targets use the stock status bar below; MonsterInfo is r
 OLD_TEAM_VITALS = """if( g_pGameRules->PlayerRelationship( this, pEntity ) == GR_TEAMMATE )
 \t\t\t{"""
 NEW_TEAM_VITALS = """if( g_pGameRules->PlayerRelationship( this, pEntity ) == GR_TEAMMATE ||
-\t\t\t    (g_pGameRules->IsDeathmatch() && !g_pGameRules->IsTeamplay()) )
+\t\t\t    g_pGameRules->IsCoOp() ||
+			    (g_pGameRules->IsDeathmatch() && !g_pGameRules->IsTeamplay()) )
 \t\t\t{"""
 OLD_NAME = "if (isFriendPlayer) {"
 NEW_NAME = "if (isPlayer) {"
@@ -55,7 +56,7 @@ def main() -> int:
         required = (NEW_GATE, NEW_VALID, NEW_SHOW, NEW_NAME, NEW_TEAM_VITALS)
         if not all(token in updated for token in required):
             raise SystemExit("Multiplayer stock player target status-bar patch is incomplete")
-        print("OK: player targets use stock status bar; COOP/CTF teammates and DM targets expose vitals")
+        print("OK: player targets use stock status bar; COOP players, team allies and DM targets expose vitals")
     else:
         args.player_cpp.write_text(updated, encoding="utf-8")
         print("Routed multiplayer player identification through the stock status bar")
