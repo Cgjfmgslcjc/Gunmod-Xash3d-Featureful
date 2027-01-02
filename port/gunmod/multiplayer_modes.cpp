@@ -90,6 +90,39 @@ void SaveSnapshot(int coop, int ctf, int zombie)
     g_previousZombie = zombie;
     g_haveSnapshot = true;
 }
+
+// Featureful selects CHalfLifeRules vs CHalfLifeMultiplay using gpGlobals,
+// not the live CVar strings. Synchronize those engine globals every time the
+// coordinator runs, especially after exec game.cfg and transition restoration
+// but before InstallGameRules evaluates its native Co-op condition.
+void SyncEngineModeGlobals()
+{
+    if (!gpGlobals)
+        return;
+
+    int coop = ReadModeValue("coop");
+    int ctf = ReadModeValue("mp_ctf");
+    int zombie = ReadModeValue("mp_zombie");
+
+    if (coop)
+    {
+        CVAR_SET_STRING("deathmatch", "0");
+        gpGlobals->coop = 1;
+        gpGlobals->deathmatch = 0;
+    }
+    else if (ctf || zombie)
+    {
+        CVAR_SET_STRING("coop", "0");
+        CVAR_SET_STRING("deathmatch", "1");
+        gpGlobals->coop = 0;
+        gpGlobals->deathmatch = 1;
+    }
+    else
+    {
+        gpGlobals->coop = coop;
+        gpGlobals->deathmatch = ReadModeValue("deathmatch");
+    }
+}
 }
 
 void GunmodModes_Register()
@@ -149,6 +182,7 @@ void GunmodModes_EnforceExclusive()
             SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
                 ReadModeValue("mp_zombie"));
         }
+        SyncEngineModeGlobals();
         return;
     }
 
@@ -160,6 +194,8 @@ void GunmodModes_EnforceExclusive()
                 (ctf ? GUNMOD_MODE_CTF : GUNMOD_MODE_COOP);
         WriteModeValues(selected);
     }
+
+    SyncEngineModeGlobals();
 
     if (coopChangedAtRuntime)
     {
