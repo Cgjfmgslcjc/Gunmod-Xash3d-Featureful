@@ -12,6 +12,9 @@
 void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player);
 
 // These HUD message IDs are defined by the game DLL at global scope.
+extern int gmsgGameMode;
+extern int gmsgTeamInfo;
+extern int gmsgTeamNames;
 
 namespace
 {
@@ -31,9 +34,6 @@ ZombieOriginalModel g_zombieOriginalModels[33] = {};
 
 const char* const kCountdownSounds[11] = {nullptr, "vox/one.wav", "vox/two.wav", "vox/three.wav", "vox/four.wav", "vox/five.wav", "vox/six.wav", "vox/seven.wav", "vox/eight.wav", "vox/nine.wav", "vox/ten.wav"};
 
-extern int gmsgGameMode;
-extern int gmsgTeamInfo;
-extern int gmsgTeamNames;
 
 bool IsZombie(const CBasePlayer* player)
 {
