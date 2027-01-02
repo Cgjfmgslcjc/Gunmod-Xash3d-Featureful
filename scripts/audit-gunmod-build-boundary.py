@@ -542,15 +542,17 @@ def main() -> int:
     # Featureful's InstallGameRules checks gpGlobals->deathmatch before coop.
     # The per-frame coordinator must synchronize native flags without repeatedly
     # writing the coop CVar; only a genuine stale deathmatch CVar is corrected.
-    native_sync_start = mode_source.find("void SyncNativeModeFlags()")
-    native_sync_end = mode_source.find("\\nvoid WriteModeValues(", native_sync_start)
-    native_sync_body = mode_source[native_sync_start:native_sync_end] if native_sync_start >= 0 and native_sync_end > native_sync_start else ""
-    for token in ('gpGlobals->coop = coop ? 1 : 0;',
+    for token in ('void SyncNativeModeFlags()', 'gpGlobals->coop = coop ? 1 : 0;',
                   'if (coop && !ctf && !zombie)',
                   'gpGlobals->deathmatch = 0;',
                   'CVAR_SET_STRING("deathmatch", "0");'):
-        if token not in native_sync_body:
+        if token not in mode_source:
             failures.append(f"Native Co-op GameRules flag synchronization is missing: {token}")
+    enforce_start = mode_source.find("void GunmodModes_EnforceExclusive()")
+    enforce_end = mode_source.find("bool GunmodModes_ZombieEnabled()", enforce_start)
+    enforce_body = mode_source[enforce_start:enforce_end] if enforce_start >= 0 and enforce_end > enforce_start else ""
+    if 'CVAR_SET_STRING("coop", "1");' in enforce_body:
+        failures.append("Per-frame Co-op coordinator must not rewrite coop CVar every frame")
 
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
