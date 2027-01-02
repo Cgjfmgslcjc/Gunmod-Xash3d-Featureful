@@ -102,6 +102,7 @@ BotRuntimeMode GetBotRuntimeMode();
 const int MAX_GUNMOD_BOTS = 32;
 const float BOT_THINK_INTERVAL = 0.05f;
 const float BOT_MOVE_SPEED = 260.0f;
+const float BOT_ZOMBIE_SPRINT_SPEED = 320.0f;
 const float BOT_MAX_SIGHT = 2048.0f;
 
 enum BotHobby {
@@ -241,9 +242,43 @@ struct BotState {
     float chatCommandYaw;
     edict_t* chatCommandTarget;
     float chatCeaseFireUntil;
+    bool zombieSprintOverrideActive;
+    float zombieSavedMaxSpeedOverride;
+    bool zombieSavedMaxSpeedOverrideIsAbsolute;
 };
 
 void ResetPortalAssault(BotState& state);
+
+void UpdateZombieSprintOverride(BotState& state, CBasePlayer* player, bool enabled)
+{
+    if (!player)
+        return;
+
+    if (enabled)
+    {
+        if (!state.zombieSprintOverrideActive)
+        {
+            state.zombieSavedMaxSpeedOverride = player->m_maxSpeedOverride;
+            state.zombieSavedMaxSpeedOverrideIsAbsolute =
+                player->m_maxSpeedOverrideIsAbsolute;
+            state.zombieSprintOverrideActive = true;
+        }
+        // Weapon-specific movement caps can force an infected/human Bot into
+        // the walking footstep band. Temporarily use the normal full run cap
+        // while it is actively fleeing or pursuing in Infection mode.
+        player->m_maxSpeedOverride = BOT_ZOMBIE_SPRINT_SPEED;
+        player->m_maxSpeedOverrideIsAbsolute = true;
+        return;
+    }
+
+    if (state.zombieSprintOverrideActive)
+    {
+        player->m_maxSpeedOverride = state.zombieSavedMaxSpeedOverride;
+        player->m_maxSpeedOverrideIsAbsolute =
+            state.zombieSavedMaxSpeedOverrideIsAbsolute;
+        state.zombieSprintOverrideActive = false;
+    }
+}
 
 BotState g_bots[MAX_GUNMOD_BOTS] = {};
 
@@ -4440,6 +4475,16 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
         state.enemy->v.deadflag != DEAD_NO || state.enemy->v.health <= 0.0f)
         return false;
 
+    // Human survivors should not switch to melee and charge an infected player.
+    if (GunmodZombie_IsActive() && !GunmodZombie_IsPlayerZombie(player) &&
+        (state.enemy->v.flags & (FL_CLIENT | FL_FAKECLIENT)))
+    {
+        CBasePlayer* enemyPlayer =
+            (CBasePlayer*)CBasePlayer::Instance(&state.enemy->v);
+        if (enemyPlayer && GunmodZombie_IsPlayerZombie(enemyPlayer))
+            return false;
+    }
+
     CBasePlayerWeapon* crowbar = FindBotWeapon(player, "weapon_crowbar");
     // Do not switch to the crowbar merely because an enemy is nearby when
     // any usable firearm or other combat weapon is available.
@@ -4465,11 +4510,24 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
         }
     }
 
-    // Crowbar is a last-resort melee switch, not a general pursuit weapon.
-    // Crowbar is only a last-resort melee option, never a mid-range combat
-    // choice. Ranged weapons remain in control beyond immediate melee reach.
     const float distance = std::sqrt(
         DistanceSquared(state.entity->v.origin, state.enemy->v.origin));
+
+    // Infection-role movement is handled by the final role-aware controller:
+    // infected Bots close continuously for a claw hit, while survivors keep
+    // their firearm spacing and retreat. Do not start a crowbar throw here.
+    if (GunmodZombie_IsActive() && GunmodZombie_IsPlayerZombie(player))
+    {
+        buttons = 0;
+        sideMove = 0.0f;
+        forwardMove = distance > 80.0f ? BOT_ZOMBIE_SPRINT_SPEED : 0.0f;
+        if (distance <= 80.0f)
+            buttons |= IN_ATTACK;
+        return true;
+    }
+
+    // Crowbar is a last-resort melee switch, not a general pursuit weapon.
+    // Ranged weapons remain in control beyond immediate melee reach.
     if (distance > 96.0f) {
         if (player->m_pActiveItem == crowbar) {
             player->SwitchToBestWeapon();
@@ -4477,9 +4535,11 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
                 buttons = 0;
                 return true;
             }
-            // If the crowbar is the only weapon, close the gap without swinging.            forwardMove = BOT_MOVE_SPEED * 0.88f;
+            // If the crowbar is the only weapon, close the gap without swinging.
+            forwardMove = BOT_MOVE_SPEED * 0.88f;
             buttons = 0;
-            return true;        }
+            return true;
+        }
         return false;
     }
 
@@ -5707,6 +5767,7 @@ void ThinkBot(BotState& state, float now) {
     state.lastThinkTime = now;
 
     if (!player->IsFullyAlive()) {
+        UpdateZombieSprintOverride(state, player, false);
         const bool diedDuringDrop = state.dropTracking;
         if (state.dropTracking)
             RecordBotDrop(state, nullptr, false);
@@ -6356,13 +6417,105 @@ void ThinkBot(BotState& state, float now) {
         }
     }
 
+    // Infection has asymmetric player roles: zombies must close for a claw
+    // infection, while human Bots keep a firing lane and retreat from zombies.
+    // Explicit chat movement orders remain authoritative.
+    bool zombieRoleMovement = false;
+    if (movementOrder == 0 && GunmodZombie_IsActive() && state.enemy &&
+        !state.enemy->free && state.enemy->pvPrivateData &&
+        state.enemy->v.deadflag == DEAD_NO && state.enemy->v.health > 0.0f &&
+        (state.enemy->v.flags & (FL_CLIENT | FL_FAKECLIENT)))
+    {
+        CBasePlayer* enemyPlayer =
+            (CBasePlayer*)CBasePlayer::Instance(&state.enemy->v);
+        if (enemyPlayer)
+        {
+            const bool botIsZombie = GunmodZombie_IsPlayerZombie(player);
+            const bool enemyIsZombie = GunmodZombie_IsPlayerZombie(enemyPlayer);
+            const Vector toEnemy = state.enemy->v.origin - bot->v.origin;
+            const float distance = std::sqrt(toEnemy.x * toEnemy.x +
+                toEnemy.y * toEnemy.y);
+
+            if (botIsZombie && !enemyIsZombie)
+            {
+                const float desiredYaw = std::atan2(toEnemy.y, toEnemy.x) *
+                    57.29577951f;
+                viewAngles.x = 0.0f;
+                viewAngles.y = desiredYaw;
+                viewAngles.z = 0.0f;
+                state.yaw = desiredYaw;
+                forwardMove = distance > 80.0f
+                    ? BOT_ZOMBIE_SPRINT_SPEED : 0.0f;
+                sideMove = 0.0f;
+                buttons &= static_cast<unsigned short>(~(IN_ATTACK | IN_ATTACK2 | IN_DUCK));
+                if (distance <= 80.0f)
+                    buttons |= IN_ATTACK;
+                zombieRoleMovement = distance > 80.0f;
+            }
+            else if (!botIsZombie && enemyIsZombie)
+            {
+                const float desiredYaw = std::atan2(toEnemy.y, toEnemy.x) *
+                    57.29577951f;
+                viewAngles.x = 0.0f;
+                viewAngles.y = desiredYaw;
+                viewAngles.z = 0.0f;
+                state.yaw = desiredYaw;
+
+                if (distance < 900.0f)
+                {
+                    bool retreatBlocked = false;
+                    bool retreatSafe = false;
+                    TraceForwardAndFloor(bot,
+                        NormalizeAngle(desiredYaw + 180.0f),
+                        retreatBlocked, retreatSafe);
+                    if (!retreatBlocked && retreatSafe)
+                    {
+                        forwardMove = distance < 680.0f
+                            ? -BOT_ZOMBIE_SPRINT_SPEED : 0.0f;
+                        sideMove = 0.0f;
+                    }
+                    else
+                    {
+                        bool leftBlocked = false, leftSafe = false;
+                        bool rightBlocked = false, rightSafe = false;
+                        TraceForwardAndFloor(bot,
+                            NormalizeAngle(desiredYaw - 90.0f),
+                            leftBlocked, leftSafe);
+                        TraceForwardAndFloor(bot,
+                            NormalizeAngle(desiredYaw + 90.0f),
+                            rightBlocked, rightSafe);
+                        forwardMove = 0.0f;
+                        if (!leftBlocked && leftSafe)
+                            sideMove = -BOT_ZOMBIE_SPRINT_SPEED;
+                        else if (!rightBlocked && rightSafe)
+                            sideMove = BOT_ZOMBIE_SPRINT_SPEED;
+                        else
+                            sideMove = 0.0f;
+                    }
+                    buttons &= static_cast<unsigned short>(~IN_DUCK);
+                    zombieRoleMovement = distance < 680.0f &&
+                        (forwardMove < 0.0f || sideMove != 0.0f);
+                }
+                else
+                {
+                    forwardMove = 0.0f;
+                    sideMove = 0.0f;
+                }
+            }
+        }
+    }
+
+    UpdateZombieSprintOverride(state, player, zombieRoleMovement);
+
     // Keep Co-op bots from collapsing into the same position while following
     // the same human route. Explicit hold orders still take precedence.
     if (movementOrder != 1)
         ApplyBotSeparation(state, forwardMove, sideMove, viewAngles);
 
-    const float clampedForward = ClampFloat(forwardMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
-    const float clampedSide = ClampFloat(sideMove, -BOT_MOVE_SPEED, BOT_MOVE_SPEED);
+    const float movementLimit = zombieRoleMovement
+        ? BOT_ZOMBIE_SPRINT_SPEED : BOT_MOVE_SPEED;
+    const float clampedForward = ClampFloat(forwardMove, -movementLimit, movementLimit);
+    const float clampedSide = ClampFloat(sideMove, -movementLimit, movementLimit);
     const float angles[3] = {viewAngles.x, viewAngles.y, viewAngles.z};
 
     if (bot->v.flags & FL_FAKECLIENT) {
