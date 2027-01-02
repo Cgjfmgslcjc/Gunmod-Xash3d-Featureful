@@ -1,5 +1,4 @@
 // Grid-aligned, server-authoritative build blocks.
-// The deliberately unresolved sprite path is a replaceable visual placeholder.
 #include "extdll.h"
 #include "util.h"
 #include "cbase.h"
@@ -8,7 +7,6 @@
 #include "gunmod_weapon_ids.h"
 
 #include <cmath>
-#include <cstring>
 
 namespace
 {
@@ -16,7 +14,13 @@ constexpr float BUILDBLOCK_SIZE = 38.0f;
 constexpr float BUILDBLOCK_HALF = BUILDBLOCK_SIZE * 0.5f;
 constexpr float BUILDBLOCK_REACH = 160.0f;
 constexpr int BUILDBLOCK_MAX_PER_MAP = 96;
-constexpr const char* BUILDBLOCK_SPRITE = "sprites/laserbeam.spr";
+
+// Existing Gunmod/Xash error cube: a real 3D StudioMDL model with fixed
+// world-space faces, unlike a camera-facing sprite. Replace this asset later
+// with the final build-block model/texture.
+constexpr const char* BUILDBLOCK_MODEL = "models/xash/error.mdl";
+constexpr float BUILDBLOCK_MODEL_SCALE = 1.1875f; // 32-unit model -> 38-unit block.
+
 int g_buildBlockCount = 0;
 
 float SnapGrid(float value)
@@ -24,43 +28,24 @@ float SnapGrid(float value)
     return std::floor(value / BUILDBLOCK_SIZE + 0.5f) * BUILDBLOCK_SIZE;
 }
 
-class CBuildBlockFace final : public CBaseEntity
-{
-public:
-    void Spawn() override
-    {
-        Precache();
-        SET_MODEL(ENT(pev), BUILDBLOCK_SPRITE);
-        pev->movetype = MOVETYPE_NONE;
-        pev->solid = SOLID_NOT;
-        pev->rendermode = kRenderTransColor;
-        pev->renderamt = 255.0f;
-        pev->scale = 2.375f; // Placeholder sprite is expected to be 16x16.
-        UTIL_SetSize(pev, Vector(0, 0, 0), Vector(0, 0, 0));
-    }
-
-    void Precache() override
-    {
-        PRECACHE_MODEL(BUILDBLOCK_SPRITE);
-    }
-};
-
-LINK_ENTITY_TO_CLASS(buildblock_face, CBuildBlockFace);
-
 class CBuildBlock final : public CBaseEntity
 {
 public:
+    void Precache() override
+    {
+        PRECACHE_MODEL(BUILDBLOCK_MODEL);
+    }
+
     void Spawn() override
     {
+        Precache();
+        SET_MODEL(ENT(pev), BUILDBLOCK_MODEL);
         pev->movetype = MOVETYPE_NONE;
         pev->solid = SOLID_BBOX;
-        pev->rendermode = kRenderTransAlpha;
-        pev->renderamt = 0.0f;
-        pev->effects |= EF_NODRAW;
+        pev->scale = BUILDBLOCK_MODEL_SCALE;
         UTIL_SetSize(pev, Vector(-BUILDBLOCK_HALF, -BUILDBLOCK_HALF, -BUILDBLOCK_HALF),
             Vector(BUILDBLOCK_HALF, BUILDBLOCK_HALF, BUILDBLOCK_HALF));
         UTIL_SetOrigin(pev, pev->origin);
-        CreateFaces();
         ++g_buildBlockCount;
     }
 
@@ -68,48 +53,10 @@ public:
 
     void UpdateOnRemove() override
     {
-        for (int i = 0; i < 6; ++i)
-        {
-            CBaseEntity* face = m_hFaces[i].Entity();
-            if (face)
-                UTIL_Remove(face);
-            m_hFaces[i] = nullptr;
-        }
         if (g_buildBlockCount > 0)
             --g_buildBlockCount;
         CBaseEntity::UpdateOnRemove();
     }
-
-private:
-    void CreateFaces()
-    {
-        // Each face is a separately oriented sprite plane. The placeholder
-        // sprite is intentionally replaceable without changing entity code.
-        static const Vector offsets[6] = {
-            Vector(BUILDBLOCK_HALF, 0, 0), Vector(-BUILDBLOCK_HALF, 0, 0),
-            Vector(0, BUILDBLOCK_HALF, 0), Vector(0, -BUILDBLOCK_HALF, 0),
-            Vector(0, 0, BUILDBLOCK_HALF), Vector(0, 0, -BUILDBLOCK_HALF)
-        };
-        static const Vector angles[6] = {
-            Vector(0, 90, 0), Vector(0, -90, 0),
-            Vector(-90, 0, 0), Vector(90, 0, 0),
-            Vector(0, 0, 0), Vector(180, 0, 0)
-        };
-        for (int i = 0; i < 6; ++i)
-        {
-            CBuildBlockFace* face = GetClassPtr(static_cast<CBuildBlockFace*>(nullptr));
-            if (!face)
-                continue;
-            face->pev->classname = MAKE_STRING("buildblock_face");
-            face->pev->origin = pev->origin + offsets[i];
-            face->pev->angles = angles[i];
-            face->pev->rendercolor = (i & 1) ? Vector(48, 0, 80) : Vector(190, 0, 255);
-            face->Spawn();
-            m_hFaces[i] = face;
-        }
-    }
-
-    EHANDLE m_hFaces[6];
 };
 
 LINK_ENTITY_TO_CLASS(buildblock, CBuildBlock);
@@ -142,7 +89,7 @@ public:
     void PrecacheDefaultModelSounds() override
     {
         PRECACHE_GENERIC("sprites/weapon_buildblock.txt");
-        PRECACHE_MODEL(BUILDBLOCK_SPRITE);
+        PRECACHE_MODEL(BUILDBLOCK_MODEL);
     }
     void PrimaryAttack() override
     {
@@ -162,7 +109,7 @@ public:
             return;
         }
 
-        Vector normal = trace.vecPlaneNormal;
+        const Vector normal = trace.vecPlaneNormal;
         Vector target = trace.vecEndPos + normal * (BUILDBLOCK_HALF + 0.5f);
         target.x = SnapGrid(target.x);
         target.y = SnapGrid(target.y);
@@ -184,9 +131,9 @@ public:
         if (!m_pPlayer)
             return;
         UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
+        const Vector start = m_pPlayer->GetGunPosition();
         TraceResult trace;
-        UTIL_TraceLine(m_pPlayer->GetGunPosition(),
-            m_pPlayer->GetGunPosition() + gpGlobals->v_forward * BUILDBLOCK_REACH,
+        UTIL_TraceLine(start, start + gpGlobals->v_forward * BUILDBLOCK_REACH,
             dont_ignore_monsters, m_pPlayer->edict(), &trace);
         if (trace.pHit && !FNullEnt(trace.pHit) &&
             FClassnameIs(&trace.pHit->v, "buildblock"))
