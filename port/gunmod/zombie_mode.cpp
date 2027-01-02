@@ -15,7 +15,6 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory =
 extern int gmsgGameMode;
 extern int gmsgTeamInfo;
 extern int gmsgTeamNames;
-extern int gmsgFade;
 
 namespace
 {
@@ -68,17 +67,6 @@ void BroadcastZombieMessage(const char* message)
         if (player && player->pev)
             ClientPrint(player->pev, HUD_PRINTCENTER, message);
     }
-}
-
-void SendZombieScreenFade(CBasePlayer* player, float fadeSeconds, float holdSeconds, int flags, int red, int green, int blue, int alpha)
-{
-    if (!player || !player->pev) return;
-    MESSAGE_BEGIN(MSG_ONE, gmsgFade, nullptr, player->edict());
-        WRITE_SHORT(static_cast<int>(fadeSeconds * 4096.0f));
-        WRITE_SHORT(static_cast<int>(holdSeconds * 4096.0f));
-        WRITE_SHORT(flags);
-        WRITE_BYTE(red); WRITE_BYTE(green); WRITE_BYTE(blue); WRITE_BYTE(alpha);
-    MESSAGE_END();
 }
 
 void ApplyZombieAtmosphere(CBasePlayer* player)
@@ -534,7 +522,7 @@ void GunmodZombie_RegisterCVars()
 CGameRules* GunmodZombie_InstallGameRules()
 {
     GunmodZombie_RegisterCVars();
-    LIGHT_STYLE(0, "fefg");
+    LIGHT_STYLE(0, "g");
     // Register the player model before assigning it through client userinfo.
     PRECACHE_MODEL("models/player/zombie/zombie.mdl");
     for (int i = 1; i <= 10; ++i)
