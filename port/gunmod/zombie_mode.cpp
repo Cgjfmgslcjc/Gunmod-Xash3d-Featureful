@@ -235,6 +235,39 @@ public:
         return true;
     }
 
+    bool CanHavePlayerItem(CBasePlayer* player, CBasePlayerWeapon* weapon) override
+    {
+        if (IsZombie(player))
+        {
+            // Zombies keep only their crowbar/claws. The role loadout grants it
+            // directly; this also permits a dropped crowbar but rejects guns.
+            return weapon && weapon->pszName() &&
+                !stricmp(weapon->pszName(), "weapon_crowbar");
+        }
+        return CHalfLifeMultiplay::CanHavePlayerItem(player, weapon);
+    }
+
+    bool CanHaveItem(CBasePlayer* player, CItem* item) override
+    {
+        if (IsZombie(player))
+            return false;
+        return CHalfLifeMultiplay::CanHaveItem(player, item);
+    }
+
+    bool CanHaveAmmo(CBasePlayer* player, const char* ammoName) override
+    {
+        if (IsZombie(player))
+            return false;
+        return CHalfLifeMultiplay::CanHaveAmmo(player, ammoName);
+    }
+
+    bool PlayerCanDropWeapon(CBasePlayer* player) override
+    {
+        if (IsZombie(player))
+            return false;
+        return CHalfLifeMultiplay::PlayerCanDropWeapon(player);
+    }
+
     void PlayerSpawn(CBasePlayer* player) override
     {
         CHalfLifeMultiplay::PlayerSpawn(player);
