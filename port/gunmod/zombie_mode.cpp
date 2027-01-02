@@ -155,7 +155,7 @@ bool IsHuman(const CBasePlayer* player)
     return player && !stricmp(player->m_szTeamName, kZombieTeams[0]);
 }
 
-bool IsZombieRoundParticipant(const CBasePlayer* player)
+bool IsZombieRoundParticipant(CBasePlayer* player)
 {
     if (!player || !player->edict())
         return false;
