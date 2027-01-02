@@ -14,6 +14,7 @@ void GunmodCTF_ResetMatchScores();
 
 bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other);
 bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex);
+int GunmodCTF_GetPlayerTeamIndex(CBasePlayer* player);
 
 void GunmodCTF_RefreshPlayerModel(CBasePlayer* player, bool chooseNew);
 bool GunmodCTF_IsActive();
