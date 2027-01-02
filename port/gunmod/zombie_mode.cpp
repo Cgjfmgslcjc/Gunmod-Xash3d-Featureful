@@ -20,6 +20,7 @@ namespace
 {
 const char* const kZombieTeams[2] = {"Humans", "Zombies"};
 cvar_t mp_zombie_roundtime = {"mp_zombie_roundtime", "10", FCVAR_SERVER};
+cvar_t mp_zombie_duration = {"mp_zombie_duration", "240", FCVAR_SERVER};
 cvar_t mp_zombie_human_health = {"mp_zombie_human_health", "100", FCVAR_SERVER};
 cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "2000", FCVAR_SERVER};
 cvar_t mp_zombie_infected_speed = {"mp_zombie_infected_speed", "360", FCVAR_SERVER};
@@ -410,6 +411,7 @@ public:
                 m_nextZombieRegenTime = 0.0f;
                 m_roundEndPending = false;
                 m_roundEndTime = 0.0f;
+                m_roundDeadline = 0.0f;
                 BroadcastZombieMessage("僵尸感染模式：新一局即将开始！\n");
             }
             return;
@@ -496,6 +498,9 @@ public:
                 CBasePlayer* firstZombie = candidates[RANDOM_LONG(0, candidateCount - 1)];
                 SetZombieTeam(firstZombie, true, true);
                 m_roundStarted = true;
+                const float roundDuration = mp_zombie_duration.value;
+                m_roundDeadline = roundDuration > 0.0f
+                    ? gpGlobals->time + roundDuration : 0.0f;
                 m_countdownStarted = false;
                 m_lastCountdown = -1;
                 BroadcastZombieMessage("僵尸感染模式：游戏正式开始！\n");
@@ -517,21 +522,28 @@ public:
             m_lastCountdown = -1;
         }
 
-        if (connectedPlayers >= 2 && (livingHumans == 0 || livingZombies == 0))
+        const bool timeExpired = m_roundDeadline > 0.0f &&
+            gpGlobals->time >= m_roundDeadline && livingHumans > 0;
+        if (connectedPlayers >= 2 &&
+            (livingHumans == 0 || livingZombies == 0 || timeExpired))
         {
             const bool zombiesWon = livingHumans == 0;
             m_roundEndPending = true;
             m_roundEndTime = gpGlobals->time + 5.0f;
-            BroadcastZombieMessage(zombiesWon
-                ? "僵尸感染模式：僵尸胜利！本局将在数秒后重新开始。\n"
-                : "僵尸感染模式：人类胜利！本局将在数秒后重新开始。\n");
+            m_roundDeadline = 0.0f;
+            if (timeExpired && !zombiesWon)
+                BroadcastZombieMessage("僵尸感染模式：人类成功坚持到时间！人类胜利！本局将在数秒后重新开始。\n");
+            else
+                BroadcastZombieMessage(zombiesWon
+                    ? "僵尸感染模式：僵尸胜利！本局将在数秒后重新开始。\n"
+                    : "僵尸感染模式：人类胜利！本局将在数秒后重新开始。\n");
             for (int i = 1; i <= gpGlobals->maxClients; ++i)
             {
                 CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
                 if (!player || !player->IsPlayer()) continue;
                 PlayZombieResult(player, IsZombie(player) == zombiesWon);
             }
-            ALERT(at_console, "Gunmod Zombie: %s win; full map restart scheduled.\n", zombiesWon ? "Zombies" : "Humans");
+            ALERT(at_console, "Gunmod Zombie: %s win; round ended.\n", zombiesWon ? "Zombies" : "Humans");
         }
     }
 
@@ -542,6 +554,7 @@ private:
     float m_nextRoundTime = 0.0f;
     bool m_roundEndPending = false;
     float m_roundEndTime = 0.0f;
+    float m_roundDeadline = 0.0f;
     float m_nextZombieRegenTime = 0.0f;
 };
 
@@ -551,6 +564,7 @@ void GunmodZombie_RegisterCVars()
         return;
     g_zombieCvarsRegistered = true;
     CVAR_REGISTER(&mp_zombie_roundtime);
+    CVAR_REGISTER(&mp_zombie_duration);
     CVAR_REGISTER(&mp_zombie_human_health);
     CVAR_REGISTER(&mp_zombie_infected_health);
     CVAR_REGISTER(&mp_zombie_infected_speed);
