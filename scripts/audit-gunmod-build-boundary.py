@@ -534,7 +534,7 @@ def main() -> int:
     if generated_gamerules:
         ordered_tokens = (
             "GunmodModes_CaptureRequestedCoop();",
-            'SERVER_COMMAND( "exec game.cfg\\\\n" );',
+            'SERVER_COMMAND( "exec game.cfg\\n" );',
             "SERVER_EXECUTE();",
             "Gunmod_RestoreTransitionRules();",
             "GunmodModes_ApplyPendingBeforeGameRules();",
