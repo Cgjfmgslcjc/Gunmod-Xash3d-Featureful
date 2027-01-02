@@ -49,15 +49,12 @@ void PlayZombieCountdownSound(int number)
 {
     if (!gpGlobals || number < 1 || number > 10)
         return;
-    for (int i = 1; i <= gpGlobals->maxClients; ++i)
-    {
-        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-        if (player && player->IsPlayer())
-            edict_t* world = g_engfuncs.pfnPEntityOfEntIndex
+
+    // Emit once from the world so every connected player hears the cue.
+    edict_t* world = g_engfuncs.pfnPEntityOfEntIndex
         ? g_engfuncs.pfnPEntityOfEntIndex(0) : nullptr;
     if (world)
         EMIT_SOUND(world, CHAN_VOICE, kCountdownSounds[number], VOL_NORM, ATTN_NONE);
-    }
 }
 
 void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
@@ -160,6 +157,7 @@ public:
             player->pev->health = health;
             player->pev->armorvalue = 0.0f;
             player->pev->maxspeed = 320.0f;
+            GunmodZombie_GiveSpawnLoadout(player);
         }
         if (player && player->IsAlive() && !assignedInitialHuman)
             GunmodZombie_GiveSpawnLoadout(player);
