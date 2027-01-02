@@ -556,7 +556,7 @@ def main() -> int:
             "Gunmod_RestoreTransitionRules();",
             "GunmodModes_ApplyPendingBeforeGameRules();",
             'if (CVAR_GET_FLOAT("mp_zombie")',
-            'if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)',
+            'if (CVAR_GET_FLOAT("coop") != 0.0f || CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)',
             "if( !gpGlobals->deathmatch && !gpGlobals->coop )",
         )
         positions = [generated_gamerules.find(token) for token in ordered_tokens]
