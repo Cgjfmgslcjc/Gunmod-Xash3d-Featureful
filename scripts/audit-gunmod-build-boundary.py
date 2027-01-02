@@ -985,9 +985,9 @@ def main() -> int:
     ):
         if token not in portal:
             failures.append(f"Portal Gun implementation is missing: {token}")
-    allowed_client_sources = {"gunmod_client_weapons.cpp"}
+    allowed_client_sources = {"gunmod_client_weapons.cpp", "buildblock_client.cpp"}
     if lists["client"] != allowed_client_sources:
-        failures.append(f"Featureful client may compile only weapon metadata/shared prediction sources; got {sorted(lists['client'])}")
+        failures.append(f"Featureful client may compile only extension-owned weapon metadata and explicit render/prediction adapters; got {sorted(lists['client'])}")
     if "portalgun.cpp" not in lists["server"]:
         failures.append("Portal Gun implementation must be server-authoritative")
     if "WEAPON_PORTALGUN 36" not in (GUNMOD / "gunmod_weapon_ids.h").read_text(encoding="utf-8"):
