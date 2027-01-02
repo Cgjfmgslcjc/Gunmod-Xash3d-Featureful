@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
-void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player);
+void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory = false);
 
 // These HUD message IDs are defined by the game DLL at global scope.
 extern int gmsgGameMode;
@@ -34,6 +34,13 @@ struct ZombieOriginalModel
     char model[64] = {};
 };
 ZombieOriginalModel g_zombieOriginalModels[33] = {};
+struct ZombieCoopLoadoutState
+{
+    edict_t* entity = nullptr;
+    int serial = 0;
+    bool granted = false;
+};
+ZombieCoopLoadoutState g_zombieCoopLoadouts[33] = {};
 
 const char* const kCountdownSounds[11] = {nullptr, "vox/one.wav", "vox/two.wav", "vox/three.wav", "vox/four.wav", "vox/five.wav", "vox/six.wav", "vox/seven.wav", "vox/eight.wav", "vox/nine.wav", "vox/ten.wav"};
 const char* const kZombieVictorySound = "buttons/bell1.wav";
@@ -87,7 +94,7 @@ void PlayZombieMusic(CBasePlayer* player)
     if (!player || !player->pev || !g_engfuncs.pfnClientCommand)
         return;
     char command[96];
-    std::snprintf(command, sizeof(command), "mp3 loop %s\\n", kZombieMusicTrack);
+    std::snprintf(command, sizeof(command), "mp3 loop %s\n", kZombieMusicTrack);
     g_engfuncs.pfnClientCommand(player->edict(), command);
 }
 
@@ -95,14 +102,14 @@ void StopZombieMusic(CBasePlayer* player)
 {
     if (!player || !player->pev || !g_engfuncs.pfnClientCommand)
         return;
-    char command[] = "mp3 stop\\n";
+    char command[] = "mp3 stop\n";
     g_engfuncs.pfnClientCommand(player->edict(), command);
 }
 
 void PlayZombieResult(CBasePlayer* player, bool won)
 {
     if (!player || !player->pev) return;
-    const char* command = won ? "spk buttons/bell1.wav\\n" : "spk buttons/button10.wav\\n";
+    const char* command = won ? "spk buttons/bell1.wav\n" : "spk buttons/button10.wav\n";
     if (g_engfuncs.pfnClientCommand)
         g_engfuncs.pfnClientCommand(player->edict(), const_cast<char*>(command));
     StopZombieMusic(player);
@@ -554,8 +561,26 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory)
     if (!player || !player->pev)
         return;
 
-    // Zombie Infection owns its inventory. Strip the previous life before
-    // granting a fresh role loadout, so map transitions/respawns cannot stack it.
+    if (preserveInventory)
+    {
+        const int index = player->entindex();
+        if (index <= 0 || index >= static_cast<int>(ARRAYSIZE(g_zombieCoopLoadouts)))
+            return;
+        ZombieCoopLoadoutState& state = g_zombieCoopLoadouts[index];
+        if (state.entity != player->edict() || state.serial != player->edict()->serialnumber)
+        {
+            state = {};
+            state.entity = player->edict();
+            state.serial = player->edict()->serialnumber;
+        }
+        if (state.granted)
+            return;
+        state.granted = true;
+    }
+
+    // Non-Co-op multiplayer owns its full spawn inventory. Co-op preserves
+    // its shared-pickup and saved-inventory rules while receiving the random
+    // five-weapon starter set once per player.
     if (!preserveInventory)
         player->RemoveAllItems(STRIP_ALL_ITEMS);
 
