@@ -5,6 +5,14 @@ import argparse
 from pathlib import Path
 
 OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
+#ifndef CLIENT_DLL
+        // Filter only physical body blocking for CTF teammates. Keep both
+        // entities solid so server-side aim traces and status-bar targeting
+        // continue to hit the player normally.
+        if (pOther && IsPlayer() && pOther->IsPlayer() &&
+            GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict()))
+            return false;
+#endif
 \t\tif (IsTinyCreature())
 \t\t\treturn pOther->ShouldCollideWithTinyCreatures();
 \t\treturn true;
@@ -38,6 +46,8 @@ NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 DECL = "bool GunmodRules_SemClipEnabled();\nextern bool GunmodZombie_IsActive();"
 COOP_PLAYER_DECL = "bool GunmodRules_CoopPlayerNoCollisionEnabled();"
 CTF_COLLISION_DECL = "bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other);"
+CTF_ACTIVE_DECL = "bool GunmodCTF_IsActive();"
+CTF_TEAM_DECL = "int GunmodCTF_GetPlayerTeamIndex(CBasePlayer* player);"
 COOP_DECL = "class CBaseEntity;\nbool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
 PLAYER_FLAG = "0x40000000"
 
@@ -47,14 +57,14 @@ def patch_cbase(source: str) -> str:
             raise SystemExit("Could not uniquely locate Featureful ShouldCollide implementation")
         source = source.replace(OLD, NEW, 1)
     anchor = '#include "extdll.h"'
-    if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source or CTF_COLLISION_DECL not in source:
+    if DECL not in source or COOP_DECL not in source or COOP_PLAYER_DECL not in source or CTF_COLLISION_DECL not in source or CTF_ACTIVE_DECL not in source or CTF_TEAM_DECL not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate CBaseEntity header declaration anchor")
         if DECL not in source:
-            declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n" + CTF_COLLISION_DECL + "\n#endif"
+            declarations = "\n\n#ifndef CLIENT_DLL\n" + DECL + "\n" + COOP_DECL + "\n" + COOP_PLAYER_DECL + "\n" + CTF_COLLISION_DECL + "\n" + CTF_ACTIVE_DECL + "\n" + CTF_TEAM_DECL + "\n#endif"
             source = source.replace(anchor, anchor + declarations, 1)
         else:
-            for declaration in (COOP_DECL, COOP_PLAYER_DECL, CTF_COLLISION_DECL):
+            for declaration in (COOP_DECL, COOP_PLAYER_DECL, CTF_COLLISION_DECL, CTF_ACTIVE_DECL, CTF_TEAM_DECL):
                 if declaration not in source:
                     source = source.replace(DECL, DECL + "\n" + declaration, 1)
     return source
@@ -65,6 +75,8 @@ def patch_player_cpp(source: str) -> str:
         "extern bool GunmodRules_CoopPlayerNoCollisionEnabled();",
         "extern bool GunmodZombie_IsActive();",
         "extern bool GunmodZombie_IsPlayerZombie(CBasePlayer* player);",
+        "extern bool GunmodCTF_IsActive();",
+        "extern int GunmodCTF_GetPlayerTeamIndex(CBasePlayer* player);",
     )
     missing = [line for line in declarations if line not in source]
     if missing:
@@ -84,6 +96,22 @@ def patch_player_cpp(source: str) -> str:
         pev->iuser4 |= 0x40000000;
     else
         pev->iuser4 &= ~0x40000000;
+
+    // Replicate the CTF faction for shared client movement prediction.
+    // These bits affect only body movement filtering; server entities remain
+    // SOLID_SLIDEBOX and can still be hit by aim/status-bar traces.
+    const int ctfTeamMask = 0x0C000000;
+    if (GunmodCTF_IsActive())
+    {
+        const int ctfTeam = GunmodCTF_GetPlayerTeamIndex(this);
+        pev->iuser4 &= ~ctfTeamMask;
+        if (ctfTeam == 0)
+            pev->iuser4 |= 0x04000000;
+        else if (ctfTeam == 1)
+            pev->iuser4 |= 0x08000000;
+    }
+    else
+        pev->iuser4 &= ~ctfTeamMask;
 
     // Tag each Infection player's movement state with a replicated team bit.
     // PM_Ignore compares the local player's bit with each remote physent and
@@ -111,6 +139,12 @@ def patch_pm_shared(source: str) -> str:
 }"""
     new = """int PM_Ignore(physent_t *pe)
 {
+	// CTF teammate semiclip: filter same-faction physents only from movement
+	// prediction. Server entities remain solid and traceable for player HUD.
+	const int ctfTeamMask = 0x0C000000;
+	if (pe && pe->player && (pmove->iuser4 & ctfTeamMask) != 0 &&
+		(pe->iuser4 & ctfTeamMask) == (pmove->iuser4 & ctfTeamMask))
+		return 1;
 	// Infection teammate semiclip: ignore only player physents whose replicated
 	// role bit matches our local player. The entity itself remains present for
 	// weapon traces, use interactions and the server damage rules.
