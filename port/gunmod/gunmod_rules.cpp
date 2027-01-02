@@ -508,20 +508,10 @@ bool GunmodRules_UseCustomSpawnLoadout()
 
 void GunmodRules_GiveSpawnLoadout(CBasePlayer* player)
 {
-    if (!player)
-        return;
-
-    for (size_t i = 0; i < (sizeof(g_weapons) / sizeof(g_weapons[0])); ++i)
-    {
-        if (g_weapons[i].enabled)
-            player->GiveNamedItem(g_weapons[i].featurefulClassname);
-    }
-
-    for (size_t i = 0; i < (sizeof(g_ammo) / sizeof(g_ammo[0])); ++i)
-    {
-        if (g_ammo[i].amount > 0)
-            player->GiveAmmo(g_ammo[i].amount, g_ammo[i].name);
-    }
+    // One shared five-weapon random loadout is used by every non-Co-op
+    // multiplayer mode. Zombie Infection selects the human or infected role
+    // inside the helper; Co-op calls it separately with inventory preservation.
+    GunmodZombie_GiveSpawnLoadout(player);
 }
 
 
@@ -814,10 +804,9 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
         return;
 
     GunmodRules_RegisterCVars();
-    // All non-Co-op multiplayer modes use the same five-weapon random
-    // survivor loadout. Zombie Infection changes the role-specific branch
-    // inside this helper; DM and CTF receive the human loadout as well.
-    GunmodZombie_GiveSpawnLoadout(player);
+    // Shared five-weapon randomized loadout for DM, CTF and Zombie.
+    // Co-op has its own inventory-preserving spawn path in coop.cpp.
+    GunmodRules_GiveSpawnLoadout(player);
 
     // Featureful sends the complete WeaponList only while m_fKnownItem is
     // false. The first client-data update can happen before this spawn hook,
