@@ -164,9 +164,10 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     CVAR_SET_STRING("mp_gunmod_coop", coop ? "1" : "0");
     CVAR_SET_STRING("coop", coop ? "1" : "0");
 
-    // Never leave Featureful's native coop global enabled. The Gunmod factory
-    // is selected independently by mp_gunmod_coop.
-    gpGlobals->coop = 0;
+    // The Gunmod factory is selected independently by mp_gunmod_coop.
+    // Keep the engine Co-op runtime flag synchronized: inherited Featureful
+    // routines use gpGlobals->coop to select spawn, movement and rule paths.
+    gpGlobals->coop = coop ? 1 : 0;
     if (coop)
     {
         CVAR_SET_STRING("deathmatch", "0");
