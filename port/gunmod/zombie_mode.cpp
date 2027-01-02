@@ -157,6 +157,8 @@ void PlayZombieClawHit(CBasePlayer* player)
 
 float g_zombieEquipmentNextCheck[33] = {};
 
+bool IsZombie(const CBasePlayer* player);
+
 void EnforceZombieEquipment(CBasePlayer* player)
 {
     if (!player || !player->pev || !player->IsAlive() || !IsZombie(player))
