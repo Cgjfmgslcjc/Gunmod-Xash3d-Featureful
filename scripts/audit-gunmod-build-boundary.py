@@ -484,14 +484,14 @@ def main() -> int:
         failures.append("COOP/CTF player target HUD patch is not applied by the Android build")
     teammate_helper = (ROOT / "port" / "gunmod" / "gunmod_rules.cpp").read_text(encoding="utf-8")
     for token in ("bool GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target)",
-                  "g_pGameRules->IsCoOp()", "GunmodCTF_GetPlayerTeamIndex(viewer)",
+                  "GunmodModes_CoopEnabled()", "GunmodCTF_GetPlayerTeamIndex(viewer)",
                   "g_pGameRules->PlayerRelationship(viewer, target) == GR_TEAMMATE"):
         if token not in teammate_helper:
             failures.append(f"Mode-aware teammate HUD relationship helper is missing: {token}")
     mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
-    for token in ("coopChangedAtRuntime", "g_pendingCoopApply = true;",
+    for token in ("coopCommandChanged", "mp_gunmod_modes_initialized",
                   "void GunmodModes_ApplyPendingBeforeGameRules()",
-                  "gpGlobals->coop = 1;", "gpGlobals->deathmatch = 0;",
+                  "gpGlobals->coop = 0;", "gpGlobals->deathmatch = 0;",
                   'std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);',
                   "SERVER_COMMAND(command);"):
         if token not in mode_source:
