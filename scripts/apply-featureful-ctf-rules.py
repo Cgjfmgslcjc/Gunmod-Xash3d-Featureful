@@ -69,6 +69,13 @@ def transform(source: str) -> str:
     GunmodCTF_RestoreTeamList();
 #endif
 '''
+    # The audit may run after the build pipeline has already patched
+    # this same upstream checkout. Make the adapter safely idempotent.
+    if ("GunmodModes_ApplyPendingBeforeGameRules();" in source and
+        "return GunmodCoop_InstallGameRules();" in source and
+        "GunmodZombie_InstallGameRules();" in source):
+        return source
+
     # Place CTF selection after the transition restore call. Match the call
     # itself rather than a whole formatted block so diagnostics/comments in
     # the gameplay patch cannot break this patch's insertion point.
