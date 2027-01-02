@@ -7,5 +7,5 @@ void GunmodZombie_RegisterCVars();
 CGameRules* GunmodZombie_InstallGameRules();
 bool GunmodZombie_IsActive();
 
-void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player);
+void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory = false);
 bool GunmodZombie_IsPlayerZombie(CBasePlayer* player);
