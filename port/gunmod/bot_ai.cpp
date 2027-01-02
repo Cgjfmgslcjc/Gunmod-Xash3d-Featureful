@@ -6453,7 +6453,9 @@ void ThinkBot(BotState& state, float now) {
                 forwardMove = distance > 80.0f
                     ? BOT_ZOMBIE_SPRINT_SPEED : 0.0f;
                 sideMove = 0.0f;
-                buttons &= static_cast<unsigned short>(~(IN_ATTACK | IN_ATTACK2 | IN_DUCK));
+                buttons &= static_cast<unsigned short>(~(IN_ATTACK | IN_ATTACK2));
+                if (!(buttons & IN_JUMP))
+                    buttons &= static_cast<unsigned short>(~IN_DUCK);
                 if (distance <= 80.0f)
                     buttons |= IN_ATTACK;
                 zombieRoleMovement = distance > 80.0f;
@@ -6500,7 +6502,8 @@ void ThinkBot(BotState& state, float now) {
                         else
                             sideMove = 0.0f;
                     }
-                    buttons &= static_cast<unsigned short>(~IN_DUCK);
+                    if (!(buttons & IN_JUMP))
+                        buttons &= static_cast<unsigned short>(~IN_DUCK);
                     zombieRoleMovement = distance < 680.0f &&
                         (forwardMove < 0.0f || sideMove != 0.0f);
                 }
