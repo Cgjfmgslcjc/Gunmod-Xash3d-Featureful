@@ -10,7 +10,7 @@
 
 namespace
 {
-constexpr const char* VOLUMETRIC_BEAM_SPRITE = "sprites/volumetric_beam.spr";
+constexpr const char* VOLUMETRIC_BEAM_SPRITE = "sprites/laserbeam.spr";
 constexpr int MAX_VOLUMETRIC_LAYERS = 3;
 constexpr int WIDTH_SCALE[MAX_VOLUMETRIC_LAYERS] = { 200, 125, 70 };
 constexpr int BRIGHTNESS_SCALE[MAX_VOLUMETRIC_LAYERS] = { 22, 42, 72 };
