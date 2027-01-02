@@ -53,7 +53,10 @@ void PlayZombieCountdownSound(int number)
     {
         CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (player && player->IsPlayer())
-            EMIT_SOUND(ENT(0), CHAN_VOICE, kCountdownSounds[number], VOL_NORM, ATTN_NONE);
+            edict_t* world = g_engfuncs.pfnPEntityOfEntIndex
+        ? g_engfuncs.pfnPEntityOfEntIndex(0) : nullptr;
+    if (world)
+        EMIT_SOUND(world, CHAN_VOICE, kCountdownSounds[number], VOL_NORM, ATTN_NONE);
     }
 }
 
@@ -385,7 +388,7 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         return;
 
     // Replace the ordinary multiplayer inventory with the selected role kit.
-    player->RemoveAllItems(true);
+    player->RemoveAllItems(STRIP_ALL_ITEMS);
 
     if (IsZombie(player))
     {
