@@ -329,7 +329,7 @@ public:
                 if (duration < 1.0f) duration = 1.0f;
                 m_nextRoundTime = gpGlobals->time + duration;
                 m_lastCountdown = -1;
-                BroadcastZombieMessage("僵尸感染模式：准备阶段开始！\\n");
+                BroadcastZombieMessage("僵尸感染模式：准备阶段开始！\n");
             }
 
             if (m_countdownStarted)
@@ -338,7 +338,7 @@ public:
                 if (remaining > 0 && remaining <= 10 && remaining != m_lastCountdown)
                 {
                     m_lastCountdown = remaining;
-                    BroadcastZombieMessage(UTIL_VarArgs("僵尸感染模式：%d\\n", remaining));
+                    BroadcastZombieMessage(UTIL_VarArgs("僵尸感染模式：%d\n", remaining));
                     PlayZombieCountdownSound(remaining);
                 }
             }
@@ -352,7 +352,7 @@ public:
                 m_roundStarted = true;
                 m_countdownStarted = false;
                 m_lastCountdown = -1;
-                BroadcastZombieMessage("僵尸感染模式：游戏正式开始！\\n");
+                BroadcastZombieMessage("僵尸感染模式：游戏正式开始！\n");
                 ALERT(at_console, "Gunmod Zombie: round started with %d players.\n", livingPlayers);
             }
             return;
@@ -437,7 +437,7 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         player->pev->armorvalue = 0.0f;
         player->pev->maxspeed = 320.0f;
         ClientPrint(player->pev, HUD_PRINTCENTER,
-            "你的身份：僵尸\\n获得武器：撬棍\\n");
+            "你的身份：僵尸\n获得武器：撬棍\n");
         return;
     }
 
@@ -502,13 +502,13 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
     {
         char message[512];
         std::snprintf(message, sizeof(message),
-            "你的身份：人类\\n随机获得武器（%d/5）：\\n", granted);
+            "你的身份：人类\n随机获得武器（%d/5）：\n", granted);
         for (int i = 0; i < granted; ++i)
         {
             const char* name = grantedNames[i] ? grantedNames[i] : "未知武器";
             const size_t used = std::strlen(message);
             if (used < sizeof(message) - 1)
-                std::snprintf(message + used, sizeof(message) - used, "%s%s\\n",
+                std::snprintf(message + used, sizeof(message) - used, "%s%s\n",
                     i == 0 ? "" : "、", name);
         }
         ClientPrint(player->pev, HUD_PRINTCENTER, message);
@@ -517,7 +517,7 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
     // A malformed/partial registry must never silently claim that five were
     // granted. Keep a diagnostic for server logs and preserve the normal suit.
     if (granted != 5)
-        ALERT(at_error, "Gunmod Zombie: only %d of 5 random survivor weapons were granted.\\n", granted);
+        ALERT(at_error, "Gunmod Zombie: only %d of 5 random survivor weapons were granted.\n", granted);
 
     player->SetJustSuit();
 }
