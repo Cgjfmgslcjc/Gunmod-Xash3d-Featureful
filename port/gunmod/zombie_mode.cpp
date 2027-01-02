@@ -37,12 +37,19 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
 
     const char* team = zombie ? kZombieTeams[1] : kZombieTeams[0];
     const bool wasZombie = IsZombie(player);
-    if ((zombie && wasZombie) || (!zombie && IsHuman(player)))
-        return;
+    char* userInfo = g_engfuncs.pfnGetInfoKeyBuffer(player->edict());
 
-    std::snprintf(player->m_szTeamName, sizeof(player->m_szTeamName), "%s", team);
-    g_engfuncs.pfnSetClientKeyValue(player->entindex(),
-        g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", team);
+    if (!((zombie && wasZombie) || (!zombie && IsHuman(player))))
+    {
+        std::snprintf(player->m_szTeamName, sizeof(player->m_szTeamName), "%s", team);
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "team", team);
+    }
+
+    // GoldSrc player-model selection uses the client userinfo "model" key.
+    // "zombie" resolves to models/player/zombie.mdl on each connected client.
+    // Re-apply it on spawn as well as infection so respawns cannot revert it.
+    if (zombie)
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "model", "zombie");
 
     MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
         WRITE_BYTE(player->entindex());
@@ -274,6 +281,8 @@ void GunmodZombie_RegisterCVars()
 CGameRules* GunmodZombie_InstallGameRules()
 {
     GunmodZombie_RegisterCVars();
+    // Register the player model before assigning it through client userinfo.
+    PRECACHE_MODEL("models/player/zombie.mdl");
     ALERT(at_console, "Gunmod Zombie: installing independent infection GameRules.\n");
     return new CGunmodZombieGameRules();
 }
