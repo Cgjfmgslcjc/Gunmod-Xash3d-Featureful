@@ -15,11 +15,9 @@ constexpr float BUILDBLOCK_HALF = BUILDBLOCK_SIZE * 0.5f;
 constexpr float BUILDBLOCK_REACH = 160.0f;
 constexpr int BUILDBLOCK_MAX_PER_MAP = 96;
 
-// Existing Gunmod/Xash error cube: a real 3D StudioMDL model with fixed
-// world-space faces, unlike a camera-facing sprite. Replace this asset later
-// with the final build-block model/texture.
-constexpr const char* BUILDBLOCK_MODEL = "models/xash/error.mdl";
-constexpr float BUILDBLOCK_MODEL_SCALE = 1.1875f; // 32-unit model -> 38-unit block.
+// The sprite is used only as a texture source by the client-side TriAPI
+// cube renderer. HUD_AddEntity suppresses its normal camera-facing sprite draw.
+constexpr const char* BUILDBLOCK_TEXTURE = "sprites/buildblock.spr";
 
 int g_buildBlockCount = 0;
 
@@ -33,16 +31,15 @@ class CBuildBlock final : public CBaseEntity
 public:
     void Precache() override
     {
-        PRECACHE_MODEL(BUILDBLOCK_MODEL);
+        PRECACHE_MODEL(BUILDBLOCK_TEXTURE);
     }
 
     void Spawn() override
     {
         Precache();
-        SET_MODEL(ENT(pev), BUILDBLOCK_MODEL);
+        SET_MODEL(ENT(pev), BUILDBLOCK_TEXTURE);
         pev->movetype = MOVETYPE_NONE;
         pev->solid = SOLID_BBOX;
-        pev->scale = BUILDBLOCK_MODEL_SCALE;
         UTIL_SetSize(pev, Vector(-BUILDBLOCK_HALF, -BUILDBLOCK_HALF, -BUILDBLOCK_HALF),
             Vector(BUILDBLOCK_HALF, BUILDBLOCK_HALF, BUILDBLOCK_HALF));
         UTIL_SetOrigin(pev, pev->origin);
@@ -89,7 +86,7 @@ public:
     void PrecacheDefaultModelSounds() override
     {
         PRECACHE_GENERIC("sprites/weapon_buildblock.txt");
-        PRECACHE_MODEL(BUILDBLOCK_MODEL);
+        PRECACHE_MODEL(BUILDBLOCK_TEXTURE);
     }
     void PrimaryAttack() override
     {
