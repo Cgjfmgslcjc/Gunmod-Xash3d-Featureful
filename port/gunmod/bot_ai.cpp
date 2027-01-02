@@ -4540,8 +4540,8 @@ bool UpdateCrowbarCombat(BotState& state, CBasePlayer* player, float now,
                 buttons = 0;
                 return true;
             }
-            // If the crowbar is the only weapon, close the gap without swinging.
-            forwardMove = BOT_MOVE_SPEED * 0.88f;
+            // Preserve legacy non-Infection crowbar behavior. Infection-role
+            // pursuit is handled by the guarded branch above.
             buttons = 0;
             return true;
         }
