@@ -7,17 +7,21 @@ from pathlib import Path
 
 DECL = """#ifdef GUNMOD_EXTENSION_BUILD
 int GunmodBot_ShouldCollide(edict_t* touched, edict_t* other);
+int GunmodZombie_ShouldCollide(edict_t* touched, edict_t* other);
 #endif
 """
 CALL = """#ifdef GUNMOD_EXTENSION_BUILD
 	const int gunmodBotCollision = GunmodBot_ShouldCollide(pentTouched, pentOther);
 	if (gunmodBotCollision >= 0)
 		return gunmodBotCollision;
+	const int gunmodZombieCollision = GunmodZombie_ShouldCollide(pentTouched, pentOther);
+	if (gunmodZombieCollision >= 0)
+		return gunmodZombieCollision;
 #endif
 """
 
 def transform(source: str) -> str:
-    if "GunmodBot_ShouldCollide(pentTouched, pentOther)" in source:
+    if "GunmodBot_ShouldCollide(pentTouched, pentOther)" in source and "GunmodZombie_ShouldCollide(pentTouched, pentOther)" in source:
         return source
     matches = list(re.finditer(r'^\s*#include\s+"cbase\.h"\s*$', source, re.MULTILINE))
     if len(matches) != 1:
