@@ -152,6 +152,9 @@ grep -Fq 'GunmodModes_CoopEnabled()' scripts/apply-featureful-coop-transition-ba
 grep -Fq 'GunmodModes_CoopEnabled()' scripts/apply-featureful-coop-ai.py || fail "Co-op NPC behavior is not keyed to Gunmod's independent mode flag"
 grep -Fq 'GunmodModes_CoopEnabled()' scripts/apply-featureful-coop-autosave.py || fail "Co-op autosave is not keyed to Gunmod's independent mode flag"
 grep -Fq 'mp_gunmod_coop' port/gunmod/multiplayer_modes.cpp || fail "Independent Co-op mode CVar is missing"
+grep -Fq 'gpGlobals->coop = coop ? 1 : 0;' port/gunmod/multiplayer_modes.cpp || fail "Co-op runtime global is not synchronized with the standalone mode"
+grep -Fq 'gpGlobals->coop = 1;' port/gunmod/coop.cpp || fail "Standalone Co-op does not preserve Featureful's Co-op runtime paths"
+grep -Fq 'allZombiesEliminated = livingZombies == 0 && livingHumans > 0' port/gunmod/zombie_mode.cpp || fail "Zombie mode does not award humans a win when all zombies are eliminated"
 if grep -Fq 'g_bGunmodTransitionCoop =' scripts/apply-featureful-gameplay-rules.py; then
    fail "Transition adapter still snapshots Featureful's native Co-op mode"
 fi
