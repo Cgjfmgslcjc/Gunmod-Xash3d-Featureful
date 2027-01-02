@@ -46,6 +46,8 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
     {
         std::snprintf(player->m_szTeamName, sizeof(player->m_szTeamName), "%s", team);
         g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "team", team);
+        if (player->IsAlive())
+            GunmodZombie_GiveSpawnLoadout(player);
     }
 
     // GoldSrc player-model selection uses the client userinfo "model" key.
