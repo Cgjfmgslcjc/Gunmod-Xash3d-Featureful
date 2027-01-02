@@ -810,22 +810,10 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
         return;
 
     GunmodRules_RegisterCVars();
-    // Zombie Infection owns its spawn inventory; do not leak the generic
-    // Gunmod multiplayer kit or HEV suit into either role.
-    if (GunmodZombie_IsActive())
-    {
-        GunmodZombie_GiveSpawnLoadout(player);
-        player->m_fKnownItem = false;
-        return;
-    }
-    // This callback is invoked only for non-Co-op multiplayer spawns. It
-    // restores Gunmod's mp_allow_weapon/mp_allow_ammo-driven starting kit.
-    GunmodRules_GiveSpawnLoadout(player);
-
-    // This hook is only used for non-Co-op multiplayer spawns. Give the
-    // standard HEV suit here; story Co-op intentionally keeps its first-pickup
-    // unlock behavior in coop.cpp.
-    player->SetJustSuit();
+    // All non-Co-op multiplayer modes use the same five-weapon random
+    // survivor loadout. Zombie Infection changes the role-specific branch
+    // inside this helper; DM and CTF receive the human loadout as well.
+    GunmodZombie_GiveSpawnLoadout(player);
 
     // Featureful sends the complete WeaponList only while m_fKnownItem is
     // false. The first client-data update can happen before this spawn hook,
