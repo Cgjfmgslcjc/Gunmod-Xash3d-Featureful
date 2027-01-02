@@ -307,6 +307,10 @@ def main() -> int:
         failures.append("CTF/Zombie activation must override the independent Co-op mode flag")
     if "GunmodModes_CaptureRequestedCoop()" not in mode_values:
         failures.append("Co-op request capture function is missing")
+    if "void GunmodModes_CompleteMapLoad()" not in mode_values or "g_coopRestoreAfterLoad = coop != 0;" not in mode_values:
+        failures.append("Co-op must schedule a one-shot post-load restoration")
+    if "GunmodModes_CompleteMapLoad();" not in (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8"):
+        failures.append("Co-op post-load restoration hook is not connected to the first server frame")
     coop_apply_start = mode_values.find("void GunmodModes_ApplyPendingBeforeGameRules()")
     coop_apply_end = mode_values.find("\nvoid GunmodModes_EnforceExclusive()", coop_apply_start)
     coop_apply_body = mode_values[coop_apply_start:coop_apply_end] if coop_apply_start >= 0 and coop_apply_end > coop_apply_start else ""
