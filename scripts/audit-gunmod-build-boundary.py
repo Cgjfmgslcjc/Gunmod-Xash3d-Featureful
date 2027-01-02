@@ -500,19 +500,33 @@ def main() -> int:
         if token not in mode_source:
             failures.append(f"Native Co-op restart handoff is missing: {token}")
     mode_patch = (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8")
-    if "GunmodModes_CaptureRequestedCoop();" not in mode_patch:
+    capture_token = "GunmodModes_CaptureRequestedCoop();"
+    if capture_token not in mode_patch:
         failures.append("Co-op request is not captured before game.cfg")
+    else:
+        capture_position = mode_patch.index(capture_token)
+        game_cfg_command_position = mode_patch.find("SERVER_COMMAND")
+        if game_cfg_command_position < 0 or capture_position > game_cfg_command_position:
+            failures.append("Co-op request capture must execute before Featureful queues game.cfg")
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
     for token in ("GunmodModes_ApplyPendingBeforeGameRules();",
                   "GunmodModes_EnforceExclusive();",
                   "return GunmodCoop_InstallGameRules();"):
         if token not in ctf_rules_patch:
             failures.append(f"Unified multiplayer GameRules selector is missing: {token}")
+    apply_pending_position = ctf_rules_patch.find("GunmodModes_ApplyPendingBeforeGameRules();")
+    zombie_selector_position = ctf_rules_patch.find('if (CVAR_GET_FLOAT("mp_zombie")')
+    coop_selector_position = ctf_rules_patch.find('if (CVAR_GET_FLOAT("coop")')
+    enforce_position = ctf_rules_patch.find("GunmodModes_EnforceExclusive();")
+    if (apply_pending_position < 0 or enforce_position < apply_pending_position or
+        zombie_selector_position < enforce_position or coop_selector_position < zombie_selector_position):
+        failures.append("GameRules selector must apply pending modes before ordered Zombie/CTF/Co-op selection")
     mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
     if "const bool hadCapturedCoopRequest = g_requestedCoopCaptured;" not in mode_source or "if (hadCapturedCoopRequest)" not in mode_source:
         failures.append("Captured Co-op request is not consumed on every GameRules installation")
     coop_source = (ROOT / "port" / "gunmod" / "coop.cpp").read_text(encoding="utf-8")
     for token in ("class CGunmodCoopGameRules : public CHalfLifeMultiplay",
+                  "bool IsMultiplayer() override { return true; }",
                   "bool IsDeathmatch() override { return false; }",
                   "bool IsCoOp() override { return true; }",
                   "gpGlobals->coop = 1;",
