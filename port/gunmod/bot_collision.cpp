@@ -43,8 +43,7 @@ int ShouldFilterSinglePlayerBotCollision(edict_t* touched, edict_t* other) {
 
 // -1 means no Gunmod override; retain Featureful's native collision policy.
 int GunmodBot_ShouldCollide(edict_t* touched, edict_t* other) {
-    // CTF teammates pass through one another; leave enemy and world collision intact.
-    if (GunmodCTF_ShouldIgnoreTeammateCollision(touched, other))
-        return 0;
+    // CTF players retain normal movement collision. Only the isolated
+    // single-player NPC Bot filter is handled by this adapter.
     return ShouldFilterSinglePlayerBotCollision(touched, other);
 }
