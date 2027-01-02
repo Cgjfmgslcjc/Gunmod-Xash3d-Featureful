@@ -49,8 +49,12 @@ def patch_gamerules(source: str, check_only: bool = False) -> str:
         source = once(source, anchor, trace + anchor, "Co-op GameRules selection diagnostic")
     return source
 
-def patch_client(source: str) -> str:
+def patch_client(source: str, check_only: bool = False) -> str:
     old = "    Gunmod_CompleteTransitionRulesRestore();"
+    if old not in source:
+        if check_only:
+            return source
+        raise SystemExit("Gameplay-rules adapter must run before the Gunmod client mode coordinator")
     new = old + "\n    // coop is a native Featureful CVar; observe direct console changes each server frame.\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_EnforceExclusive();"
     return once(source, old, new, "first-frame transition restore hook")
 
@@ -63,7 +67,7 @@ def main() -> int:
     original_gamerules = args.gamerules_cpp.read_text(encoding="utf-8-sig")
     original_client = args.client_cpp.read_text(encoding="utf-8-sig")
     updated_gamerules = patch_gamerules(original_gamerules, args.check)
-    updated_client = patch_client(original_client)
+    updated_client = patch_client(original_client, args.check)
     if args.check:
         print("OK: mode exclusivity is enforced before GameRules selection and on server frames")
     else:
