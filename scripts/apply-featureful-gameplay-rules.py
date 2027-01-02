@@ -54,23 +54,22 @@ void Gunmod_CompleteTransitionRulesRestore()
 
 
 def patch_gamerules(source: str) -> str:
-    old = """\tSERVER_COMMAND( "exec game.cfg\\n" );
-\tSERVER_EXECUTE();
-
-\tif( !gpGlobals->deathmatch"""
-    new = """\tSERVER_COMMAND( "exec game.cfg\\n" );
-\tSERVER_EXECUTE();
-
-#ifdef GUNMOD_EXTENSION_BUILD
+    # The CTF/Co-op selector may already have inserted this barrier directly
+    # after SERVER_EXECUTE. Treat that as success so adapter ordering remains
+    # safe in both build pipelines.
+    if "Gunmod_RestoreTransitionRules();" in source:
+        return source
+    execute_call = "\tSERVER_EXECUTE();"
+    if source.count(execute_call) != 1:
+        raise SystemExit("Could not uniquely locate SERVER_EXECUTE in InstallGameRules")
+    restore_block = """\n#ifdef GUNMOD_EXTENSION_BUILD
 \t// Restore only the independent mp_allowmonsters setting. Gunmod Co-op
 \t// activation is selected through mp_gunmod_coop, never native coop state.
 \textern void Gunmod_RestoreTransitionRules();
 \tGunmod_RestoreTransitionRules();
-#endif
-
-\tif( !gpGlobals->deathmatch"""
-    return once(source, old, new, "InstallGameRules transition restore hook")
-
+#endif"""
+    execute_end = source.index(execute_call) + len(execute_call)
+    return source[:execute_end] + restore_block + source[execute_end:]
 
 def patch_client(source: str) -> str:
     hook = """void StartFrame()
