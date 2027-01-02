@@ -15,6 +15,7 @@
 #include "gunmod_rules.h"
 #include "ctf_mode.h"
 #include "ctf_entities.h"
+#include "zombie_mode.h"
 
 extern unsigned int GunmodPortalGun_GetBotTeleportSerial(CBasePlayer* player);
 extern unsigned int GunmodPortalGun_GetBotPortalFireSerial(CBasePlayer* player, int color);
@@ -2201,12 +2202,16 @@ const int BOT_FORWARD_FAN_SAMPLES = 37; // -90..+90 degrees, 5-degree spacing
 const float BOT_FORWARD_FAN_RANGE = 512.0f;
 
 void ScanBotForwardFan(edict_t* bot, float forwardYaw,
-    BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES]) {
+    BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES], bool reducedCost = false) {
     if (!bot)
         return;
 
     const Vector eyeStart = bot->v.origin + Vector(0.0f, 0.0f, 36.0f);
-    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; ++i) {
+    // Infection matches many FakeClients against one another. Keep the same
+    // 180-degree navigation coverage but sample every third bearing and
+    // interpolate the gaps, cutting expensive geometry traces by two thirds.
+    const int sampleStride = reducedCost ? 3 : 1;
+    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; i += sampleStride) {
         const float offset = -90.0f + static_cast<float>(i) * 5.0f;
         const float yaw = NormalizeAngle(forwardYaw + offset);
         const float radians = yaw * 0.01745329252f;
@@ -2249,6 +2254,29 @@ void ScanBotForwardFan(edict_t* bot, float forwardYaw,
             ? 0.0f : BOT_FORWARD_FAN_RANGE * downwardTrace.flFraction;
         samples[i].doorwayHint = 0.0f;
         samples[i].openingWidth = 0.0f;
+    }
+
+    if (sampleStride > 1)
+    {
+        for (int i = 1; i < BOT_FORWARD_FAN_SAMPLES - 1; ++i)
+        {
+            if (i % sampleStride == 0)
+                continue;
+            const int lower = (i / sampleStride) * sampleStride;
+            const int upper = std::min(lower + sampleStride, BOT_FORWARD_FAN_SAMPLES - 1);
+            const float fraction = static_cast<float>(i - lower) /
+                static_cast<float>(upper - lower);
+            samples[i].yaw = samples[lower].yaw +
+                (samples[upper].yaw - samples[lower].yaw) * fraction;
+            samples[i].distance = samples[lower].distance +
+                (samples[upper].distance - samples[lower].distance) * fraction;
+            samples[i].upwardDistance = samples[lower].upwardDistance +
+                (samples[upper].upwardDistance - samples[lower].upwardDistance) * fraction;
+            samples[i].downwardDistance = samples[lower].downwardDistance +
+                (samples[upper].downwardDistance - samples[lower].downwardDistance) * fraction;
+            samples[i].doorwayHint = 0.0f;
+            samples[i].openingWidth = 0.0f;
+        }
     }
 
     // A long central sightline bordered by shorter side sightlines is a
@@ -2427,7 +2455,7 @@ bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
     }
 
     BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
-    ScanBotForwardFan(bot, currentYaw, samples);
+    ScanBotForwardFan(bot, currentYaw, samples, GunmodZombie_IsActive());
 
     // A clear first step is not enough: corner traps usually have a short
     // opening followed by a wall. Score each candidate through three
@@ -2555,9 +2583,10 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
     // before the 72-unit player-hull obstacle check would report contact.
     if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer &&
         now >= state.nextForwardFanScan) {
-        state.nextForwardFanScan = now + 0.25f;
+        const bool infectionMode = GunmodZombie_IsActive();
+        state.nextForwardFanScan = now + (infectionMode ? 0.9f : 0.25f);
         BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
-        ScanBotForwardFan(bot, state.yaw, samples);
+        ScanBotForwardFan(bot, state.yaw, samples, infectionMode);
 
         // Choose and lock a ground destination instead of changing the
         // movement heading every Bot think. Replanning happens only after
@@ -3346,7 +3375,9 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         state.enemy = nullptr;
         enemy = nullptr;
     } else if (now >= state.nextEnemyScan) {
-        state.nextEnemyScan = now + g_engfuncs.pfnRandomFloat(0.18f, 0.32f);
+        state.nextEnemyScan = now + (GunmodZombie_IsActive()
+            ? g_engfuncs.pfnRandomFloat(0.35f, 0.50f)
+            : g_engfuncs.pfnRandomFloat(0.18f, 0.32f));
         if (!enemy || enemy->free || !enemy->pvPrivateData ||
             (enemy->v.flags & FL_NOTARGET) || enemy->v.deadflag != DEAD_NO ||
             enemy->v.health <= 0.0f ||
