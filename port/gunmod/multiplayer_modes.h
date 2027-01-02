@@ -11,4 +11,5 @@ enum GunmodMultiplayerMode
 void GunmodModes_Register();
 void GunmodModes_SetActive(GunmodMultiplayerMode mode, bool enabled);
 void GunmodModes_EnforceExclusive();
+void GunmodModes_ApplyPendingBeforeGameRules();
 bool GunmodModes_ZombieEnabled();
