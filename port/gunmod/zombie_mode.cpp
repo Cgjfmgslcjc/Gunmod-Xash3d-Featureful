@@ -13,7 +13,7 @@ namespace
 const char* const kZombieTeams[2] = {"Humans", "Zombies"};
 cvar_t mp_zombie_roundtime = {"mp_zombie_roundtime", "8", FCVAR_SERVER};
 cvar_t mp_zombie_human_health = {"mp_zombie_human_health", "100", FCVAR_SERVER};
-cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "250", FCVAR_SERVER};
+cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "300", FCVAR_SERVER};
 bool g_zombieCvarsRegistered = false;
 
 extern int gmsgGameMode;
@@ -61,7 +61,7 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
         float health = zombie ? mp_zombie_infected_health.value : mp_zombie_human_health.value;
         if (health < 1.0f) health = 1.0f;
         player->pev->health = health;
-        if (zombie) player->pev->armorvalue = 0.0f;
+        if (zombie) { player->pev->armorvalue = 0.0f; player->pev->maxspeed = 320.0f; }
     }
 
     if (announce)
@@ -124,6 +124,7 @@ public:
             if (health < 1.0f) health = 1.0f;
             player->pev->health = health;
             player->pev->armorvalue = 0.0f;
+            player->pev->maxspeed = 320.0f;
         }
     }
 
@@ -292,4 +293,54 @@ CGameRules* GunmodZombie_InstallGameRules()
 bool GunmodZombie_IsActive()
 {
     return GunmodModes_ZombieEnabled();
+}
+
+
+bool GunmodZombie_IsPlayerZombie(CBasePlayer* player)
+{
+    return IsZombie(player);
+}
+
+void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
+{
+    if (!player)
+        return;
+
+    // Replace the ordinary multiplayer inventory with the selected role kit.
+    player->RemoveAllItems(true);
+
+    if (IsZombie(player))
+    {
+        player->GiveNamedItem("weapon_crowbar");
+        player->pev->armorvalue = 0.0f;
+        player->pev->maxspeed = 320.0f;
+        return;
+    }
+
+    // Five unique survivor weapons, selected independently for each player.
+    static const char* const kHumanWeaponPool[] = {
+        "weapon_9mmhandgun", "weapon_357", "weapon_9mmAR",
+        "weapon_shotgun", "weapon_crossbow", "weapon_ar2",
+        "weapon_m249", "weapon_rpg", "weapon_gauss", "weapon_egon",
+        "weapon_hornetgun", "weapon_displacer", "weapon_handgrenade",
+        "weapon_satchel", "weapon_tripmine", "weapon_snark",
+        "weapon_shockrifle", "weapon_big_cock", "weapon_gateofbabylon",
+        "weapon_portalgun", "weapon_gravgun", "weapon_knife"
+    };
+    constexpr int kPoolCount = static_cast<int>(sizeof(kHumanWeaponPool) / sizeof(kHumanWeaponPool[0]));
+    int indices[kPoolCount];
+    for (int i = 0; i < kPoolCount; ++i)
+        indices[i] = i;
+
+    // Partial Fisher-Yates shuffle: five picks without replacement.
+    for (int i = 0; i < 5; ++i)
+    {
+        const int selected = RANDOM_LONG(i, kPoolCount - 1);
+        const int swap = indices[i];
+        indices[i] = indices[selected];
+        indices[selected] = swap;
+        player->GiveNamedItem(kHumanWeaponPool[indices[i]]);
+    }
+
+    player->SetJustSuit();
 }
