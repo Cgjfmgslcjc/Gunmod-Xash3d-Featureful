@@ -162,18 +162,17 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     int zombie = ReadModeValue("mp_zombie");
     int coop = ReadModeValue("mp_gunmod_coop");
 
-    // The coordinator captures the public coop CVar before Featureful runs
-    // game.cfg. That captured request must be consumed on EVERY GameRules
-    // installation; limiting it to the first map leaves later coop 1/0 changes
-    // ignored after mp_gunmod_modes_initialized has become 1.
-    if (hadCapturedCoopRequest)
+    // Import the public native coop CVar only once. After initialization,
+    // mp_gunmod_coop is the persistent mode state, just like mp_ctf/mp_zombie.
+    // game.cfg may reset native coop during a map transition; that must not
+    // erase an already-active Co-op session. Runtime manual coop 0/1 changes
+    // are handled by GunmodModes_EnforceExclusive(), not by this load hook.
+    if (!ReadModeValue("mp_gunmod_modes_initialized"))
     {
-        coop = nativeCoop;
-        CVAR_SET_STRING("mp_gunmod_modes_initialized", "1");
-    }
-    else if (!ReadModeValue("mp_gunmod_modes_initialized") && nativeCoop)
-    {
-        coop = 1;
+        if (hadCapturedCoopRequest)
+            coop = nativeCoop;
+        else if (nativeCoop)
+            coop = 1;
         CVAR_SET_STRING("mp_gunmod_modes_initialized", "1");
     }
     if (ctf || zombie)
@@ -185,9 +184,9 @@ void GunmodModes_ApplyPendingBeforeGameRules()
     CVAR_SET_STRING("mp_gunmod_coop", coop ? "1" : "0");
     CVAR_SET_STRING("coop", coop ? "1" : "0");
 
-    // The Gunmod factory is selected independently by mp_gunmod_coop.
-    // Keep the engine Co-op runtime flag synchronized: inherited Featureful
-    // routines use gpGlobals->coop to select spawn, movement and rule paths.
+    // Reassert both public and engine state from the persistent mode value
+    // after game.cfg and transition restoration, without scheduling a restart.
+    // This runs before GameRules selection, so the new map starts in Co-op.
     gpGlobals->coop = coop ? 1 : 0;
     if (coop)
     {
