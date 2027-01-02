@@ -13,6 +13,7 @@ bool g_haveSnapshot = false;
 int g_previousCoop = 0;
 int g_previousCTF = 0;
 int g_previousZombie = 0;
+bool g_coopRequestedBeforeGameConfig = false;
 
 int ReadModeValue(const char* name)
 {
@@ -119,6 +120,21 @@ void GunmodModes_Register()
     g_registered = true;
     CVAR_REGISTER(&mp_zombie);
     g_engfuncs.pfnAddServerCommand("zombie", GM_Zombie);
+}
+
+void GunmodModes_CapturePreGameConfigCoop()
+{
+    g_coopRequestedBeforeGameConfig = ReadModeValue("coop") != 0;
+}
+
+void GunmodModes_RestorePreGameConfigCoop()
+{
+    if (g_coopRequestedBeforeGameConfig && !ReadModeValue("coop"))
+    {
+        CVAR_SET_STRING("coop", "1");
+        ALERT(at_console, "[COOPTRACE] restored coop=1 after game.cfg override\\n");
+    }
+    g_coopRequestedBeforeGameConfig = false;
 }
 
 void GunmodModes_SetActive(GunmodMultiplayerMode mode, bool enabled)
