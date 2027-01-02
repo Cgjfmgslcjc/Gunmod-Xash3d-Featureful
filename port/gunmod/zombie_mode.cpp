@@ -486,8 +486,16 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
             player->GiveAmmo(9999, weapon->pszAmmo2());
 
         grantedNames[granted++] = weapon->pszName();
-        // Reuse Featureful's native item-pickup notification for the weapon.
-        player->NotifyPickup(weapon->pszName());
+
+        // Use Featureful's native weapon-pickup history message. The client
+        // resolves WeaponId() through its weapon_<classname>.txt HUD manifest
+        // and displays the same icon used by the weapon-selection HUD.
+        if (!player->m_hidePickups)
+        {
+            MESSAGE_BEGIN(MSG_ONE, gmsgWeapPickup, nullptr, player->pev);
+                WRITE_BYTE(weapon->WeaponId());
+            MESSAGE_END();
+        }
     }
 
     if (granted > 0)
