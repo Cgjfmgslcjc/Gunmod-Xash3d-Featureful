@@ -49,12 +49,12 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
         WRITE_STRING(team);
     MESSAGE_END();
 
-    if (zombie)
+    if (player->IsAlive())
     {
-        float health = mp_zombie_infected_health.value;
+        float health = zombie ? mp_zombie_infected_health.value : mp_zombie_human_health.value;
         if (health < 1.0f) health = 1.0f;
         player->pev->health = health;
-        player->pev->armorvalue = 0.0f;
+        if (zombie) player->pev->armorvalue = 0.0f;
     }
 
     if (announce)
@@ -72,7 +72,7 @@ public:
     CGunmodZombieGameRules()
     {
         m_roundStarted = false;
-        m_nextRoundTime = gpGlobals ? gpGlobals->time + 3.0f : 3.0f;
+        m_nextRoundTime = gpGlobals ? gpGlobals->time + mp_zombie_roundtime.value : mp_zombie_roundtime.value;
         ALERT(at_console, "Gunmod Zombie: independent infection rules initialized.\n");
     }
 
@@ -202,13 +202,17 @@ public:
         int livingHumans = 0;
         int livingZombies = 0;
         int livingPlayers = 0;
+        int connectedPlayers = 0;
         CBasePlayer* candidates[33] = {};
         int candidateCount = 0;
 
         for (int i = 1; i <= gpGlobals->maxClients && i < 33; ++i)
         {
             CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-            if (!player || !player->IsPlayer() || !player->IsAlive() || player->IsObserver())
+            if (!player || !player->IsPlayer() || player->IsObserver())
+                continue;
+            ++connectedPlayers;
+            if (!player->IsAlive())
                 continue;
             ++livingPlayers;
             if (IsZombie(player))
@@ -236,7 +240,7 @@ public:
             return;
         }
 
-        if (livingPlayers >= 2 && (livingHumans == 0 || livingZombies == 0))
+        if (connectedPlayers >= 2 && (livingHumans == 0 || livingZombies == 0))
         {
             const bool zombiesWon = livingHumans == 0;
             ALERT(at_console, "Gunmod Zombie: %s win; restarting round.\n",
@@ -248,7 +252,7 @@ public:
                     SetZombieTeam(player, false, false);
             }
             m_roundStarted = false;
-            m_nextRoundTime = gpGlobals->time + 8.0f;
+            m_nextRoundTime = gpGlobals->time + mp_zombie_roundtime.value;
         }
     }
 
