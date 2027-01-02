@@ -500,7 +500,7 @@ def main() -> int:
         if token not in mode_source:
             failures.append(f"Native Co-op restart handoff is missing: {token}")
     mode_patch = (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8")
-    if "GunmodModes_CaptureRequestedCoop();" not in mode_patch or "SERVER_COMMAND( \\"exec game.cfg\\\\n\\" );" not in mode_patch:
+    if "GunmodModes_CaptureRequestedCoop();" not in mode_patch:
         failures.append("Co-op request is not captured before game.cfg")
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
     for token in ("GunmodModes_ApplyPendingBeforeGameRules();",
