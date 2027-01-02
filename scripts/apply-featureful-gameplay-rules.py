@@ -22,6 +22,26 @@ static bool g_bGunmodTransitionAllowMonsters = false;
         "static char g_changelevelName[cchMapNameMost];",
         "static char g_changelevelName[cchMapNameMost];\n#ifdef GUNMOD_EXTENSION_BUILD\n" + state.rstrip() + "\n#endif",
         "map transition globals")
+    override_old = """                const char* name  = overrideCvar.name.c_str();
+                const char* value = overrideCvar.value.c_str();
+                ALERT(at_aiconsole, "Setting %s to %s\\n", name, value);
+                CVAR_SET_STRING(name, value);"""
+    override_new = """                const char* name  = overrideCvar.name.c_str();
+                const char* value = overrideCvar.value.c_str();
+#ifdef GUNMOD_EXTENSION_BUILD
+                // Map configs may tune gameplay CVars, but must not replace the
+                // server-selected multiplayer mode while constructing Co-op rules.
+                if (FStrEq(name, "coop") || FStrEq(name, "deathmatch") ||
+                    FStrEq(name, "mp_ctf") || FStrEq(name, "mp_zombie"))
+                {
+                    ALERT(at_aiconsole, "Ignoring map config override for server-selected mode CVar %s\\n", name);
+                    continue;
+                }
+#endif
+                ALERT(at_aiconsole, "Setting %s to %s\\n", name, value);
+                CVAR_SET_STRING(name, value);"""
+    source = once(source, override_old, override_new, "map-config mode CVar override guard")
+
     restore = """#ifdef GUNMOD_EXTENSION_BUILD
 void Gunmod_RestoreTransitionRules()
 {
