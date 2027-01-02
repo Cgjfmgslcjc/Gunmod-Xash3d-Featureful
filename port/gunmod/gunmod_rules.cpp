@@ -802,6 +802,11 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
 
     GunmodRules_RegisterCVars();
 
+    // If the server has switched away from Infection, restore each player's
+    // pre-Infection model before applying the destination mode's loadout.
+    if (!GunmodZombie_IsActive())
+        GunmodZombie_RestorePlayerModel(player);
+
     // Zombie Infection alone owns the randomized five-weapon human loadout
     // and the infected crowbar-only loadout. Do not leak either into DM/CTF.
     if (GunmodZombie_IsActive())
