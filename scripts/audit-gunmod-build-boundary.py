@@ -308,7 +308,7 @@ def main() -> int:
     if "GunmodModes_CaptureRequestedCoop()" not in mode_values:
         failures.append("Co-op request capture function is missing")
     coop_apply_start = mode_values.find("void GunmodModes_ApplyPendingBeforeGameRules()")
-    coop_apply_end = mode_values.find("\\nvoid GunmodModes_EnforceExclusive()", coop_apply_start)
+    coop_apply_end = mode_values.find("\nvoid GunmodModes_EnforceExclusive()", coop_apply_start)
     coop_apply_body = mode_values[coop_apply_start:coop_apply_end] if coop_apply_start >= 0 and coop_apply_end > coop_apply_start else ""
     if 'if (!ReadModeValue("mp_gunmod_modes_initialized"))' not in coop_apply_body:
         failures.append("Co-op persistent state must only import native coop on first initialization")
