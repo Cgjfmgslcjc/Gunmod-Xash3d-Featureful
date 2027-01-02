@@ -876,7 +876,14 @@ void GameDLL_ExtensionPlayerRestore(CBasePlayer* player)
 bool GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target)
 {
     if (!viewer || !target || viewer == target ||
-        !viewer->IsPlayer() || !target->IsPlayer() || !g_pGameRules)
+        !viewer->pev || !target->pev || !g_pGameRules)
+        return false;
+
+    const bool viewerIsPlayer = viewer->IsPlayer() ||
+        (viewer->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0;
+    const bool targetIsPlayer = target->IsPlayer() ||
+        (target->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0;
+    if (!viewerIsPlayer || !targetIsPlayer)
         return false;
 
     // Co-op is a single team: every connected player is an ally.
