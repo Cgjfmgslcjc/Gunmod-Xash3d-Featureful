@@ -2465,7 +2465,8 @@ bool FindSafeHeading(edict_t* bot, float currentYaw, float& resultYaw) {
     float bestScore = -1.0e30f;
     bool found = false;
 
-    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; ++i) {
+    const int routeSampleStride = GunmodZombie_IsActive() ? 3 : 1;
+    for (int i = 0; i < BOT_FORWARD_FAN_SAMPLES; i += routeSampleStride) {
         if (samples[i].distance < 72.0f)
             continue;
 
@@ -2584,7 +2585,7 @@ void UpdateWander(BotState& state, float now, float& forwardMove, float& sideMov
     if (GetBotRuntimeMode() != BotRuntimeMode::SinglePlayer &&
         now >= state.nextForwardFanScan) {
         const bool infectionMode = GunmodZombie_IsActive();
-        state.nextForwardFanScan = now + (infectionMode ? 0.9f : 0.25f);
+        state.nextForwardFanScan = now + (infectionMode ? 1.25f : 0.25f);
         BotForwardFanSample samples[BOT_FORWARD_FAN_SAMPLES] = {};
         ScanBotForwardFan(bot, state.yaw, samples, infectionMode);
 
@@ -3376,7 +3377,7 @@ void UpdateCombat(BotState& state, float now, float& forwardMove, float& sideMov
         enemy = nullptr;
     } else if (now >= state.nextEnemyScan) {
         state.nextEnemyScan = now + (GunmodZombie_IsActive()
-            ? g_engfuncs.pfnRandomFloat(0.35f, 0.50f)
+            ? g_engfuncs.pfnRandomFloat(0.45f, 0.65f)
             : g_engfuncs.pfnRandomFloat(0.18f, 0.32f));
         if (!enemy || enemy->free || !enemy->pvPrivateData ||
             (enemy->v.flags & FL_NOTARGET) || enemy->v.deadflag != DEAD_NO ||
