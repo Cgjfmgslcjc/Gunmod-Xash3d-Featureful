@@ -174,9 +174,12 @@ A per-map limit of 96 blocks prevents unrestricted edict growth. Each block
 uses one invisible `SOLID_BBOX` manager entity and six oriented visual-face
 entities.
 
-The face model currently reuses the stock `sprites/laserbeam.spr` resource
-with alternating magenta and dark-purple tint as a temporary checker-style
-placeholder. Replace this with a dedicated black/purple checker sprite later. The
-weapon currently borrows the Gauss view/player/world models. This is an initial
-implementation; overlap rejection, placement preview, and runtime validation
-are still pending.
+Each block now renders as a single fixed-orientation 3D StudioMDL cube
+using the existing `models/xash/error.mdl` magenta/black error-texture model.
+It is not a camera-facing sprite, and the cube's six faces remain fixed in
+world space. The block retains a `SOLID_BBOX` collision volume sized to
+38 units on each axis, so players and other solid entities cannot pass through
+it. The model is a temporary visual placeholder and can later be replaced by a
+dedicated checker-textured cube model. The weapon currently borrows the Gauss
+view/player/world models. Placement overlap rejection, placement preview, and
+runtime validation are still pending.
