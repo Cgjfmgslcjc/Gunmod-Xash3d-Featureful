@@ -37,7 +37,11 @@ void SyncNativeModeFlags()
             CVAR_SET_STRING("deathmatch", "0");
     }
     else if (ctf || zombie)
+    {
         gpGlobals->deathmatch = 1;
+        if (!ReadModeValue("deathmatch"))
+            CVAR_SET_STRING("deathmatch", "1");
+    }
     else
         gpGlobals->deathmatch = ReadModeValue("deathmatch");
 }
