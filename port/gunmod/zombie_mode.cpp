@@ -338,14 +338,27 @@ public:
         {
             if (gpGlobals->time >= m_roundEndTime)
             {
-                const char* mapName = STRING(gpGlobals->mapname);
-                if (mapName && mapName[0])
+                // Restart only the match: keep the current map and server
+                // session alive, restore every connected player to human,
+                // and use the normal Spawn path to reset health/inventory.
+                for (int i = 1; i <= gpGlobals->maxClients; ++i)
                 {
-                    char command[128];
-                    std::snprintf(command, sizeof(command), "changelevel %s\n", mapName);
-                    SERVER_COMMAND(command);
+                    CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+                    if (!player || !player->IsPlayer() || player->IsObserver())
+                        continue;
+
+                    SetZombieTeam(player, false, false, false);
+                    player->Spawn();
                 }
-                m_roundEndTime = gpGlobals->time + 3600.0f;
+
+                m_roundStarted = false;
+                m_countdownStarted = false;
+                m_lastCountdown = -1;
+                m_nextRoundTime = 0.0f;
+                m_nextZombieRegenTime = 0.0f;
+                m_roundEndPending = false;
+                m_roundEndTime = 0.0f;
+                BroadcastZombieMessage("僵尸感染模式：新一局即将开始！\\n");
             }
             return;
         }
@@ -458,7 +471,7 @@ public:
             m_roundEndPending = true;
             m_roundEndTime = gpGlobals->time + 5.0f;
             BroadcastZombieMessage(zombiesWon
-                ? "僵尸感染模式：僵尸胜利！地图将在数秒后重新开始。\n"
+                ? "僵尸感染模式：僵尸胜利！本局将在数秒后重新开始。\n"
                 : "僵尸感染模式：人类胜利！地图将在数秒后重新开始。\n");
             for (int i = 1; i <= gpGlobals->maxClients; ++i)
             {
