@@ -64,6 +64,35 @@ bool CTFPlayerModelExists(const char* model)
     return exists;
 }
 
+void PrecacheCTFPlayerModels()
+{
+    const char* const* modelSets[] = { kBlackMesaModels, kOpposingForceModels };
+    const int modelCounts[] = {
+        static_cast<int>(ARRAYSIZE(kBlackMesaModels)),
+        static_cast<int>(ARRAYSIZE(kOpposingForceModels))
+    };
+
+    for (int set = 0; set < ARRAYSIZE(modelSets); ++set)
+    {
+        for (int i = 0; i < modelCounts[set]; ++i)
+        {
+            const char* model = modelSets[set][i];
+            if (!CTFPlayerModelExists(model))
+                continue;
+            char path[128] = {};
+            std::snprintf(path, sizeof(path), "models/player/%s/%s.mdl", model, model);
+            PRECACHE_MODEL(path);
+        }
+    }
+
+    // Both fallbacks are stock models and must be available even when none
+    // of the expansion-specific candidates are installed.
+    if (CTFPlayerModelExists("gordon"))
+        PRECACHE_MODEL("models/player/gordon/gordon.mdl");
+    if (CTFPlayerModelExists("hgrunt"))
+        PRECACHE_MODEL("models/player/hgrunt/hgrunt.mdl");
+}
+
 void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
 {
     if (!player || !player->edict())
@@ -507,6 +536,7 @@ void GunmodCTF_RestoreTeamList()
 CGameRules* GunmodCTF_InstallGameRules()
 {
     ALERT(at_console, "[CTFTRACE] InstallGameRules factory entered\n");
+    PrecacheCTFPlayerModels();
     g_bCTFActiveRules = true;
     ALERT(at_console, "[CTFTRACE] before powerup reset\n");
     GunmodCTFPowerups_Reset();
