@@ -993,9 +993,10 @@ int GunmodZombie_ShouldCollide(edict_t* touched, edict_t* other)
     if (!first || !second || !first->IsPlayer() || !second->IsPlayer())
         return -1;
 
-    // Players pass through one another in Infection mode. Returning 0 only
-    // for player/player pairs preserves collision with world, doors and NPCs.
-    return 0;
+    // Do not override player/player collision in Infection. The stock
+    // GoldSrc/Xash movement and entity collision paths must remain active so
+    // humans and zombies can physically interact and use normal hit traces.
+    return -1;
 }
 
 void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory)
