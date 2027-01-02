@@ -5,9 +5,10 @@ import argparse
 
 def transform(source: str) -> str:
     declaration = 'extern CGameRules* GunmodCTF_InstallGameRules();\n'
+    zombie_declaration = 'extern CGameRules* GunmodZombie_InstallGameRules();\n'
     restore_declaration = 'extern void GunmodCTF_RestoreTeamList();\n'
     anchor = 'DLL_GLOBAL CGameRules *g_pGameRules = NULL;\n'
-    if declaration not in source or restore_declaration not in source:
+    if declaration not in source or restore_declaration not in source or zombie_declaration not in source:
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate the global GameRules definition in gamerules.cpp")
         insert = ""
@@ -15,6 +16,8 @@ def transform(source: str) -> str:
             insert += declaration
         if restore_declaration not in source:
             insert += restore_declaration
+        if zombie_declaration not in source:
+            insert += zombie_declaration
         source = source.replace(anchor, insert + anchor, 1)
 
     hook = '''#ifdef GUNMOD_EXTENSION_BUILD
@@ -23,6 +26,12 @@ def transform(source: str) -> str:
     // priority and clears that snapshot before returning.
     ALERT(at_console, "[CTFTRACE] CTF selector reached dm=%d coop=%d mp_ctf=%g\\n",
         (int)gpGlobals->deathmatch, (int)gpGlobals->coop, CVAR_GET_FLOAT("mp_ctf"));
+    // Zombie Infection has priority over ordinary deathmatch and CTF.
+    if (CVAR_GET_FLOAT("mp_zombie") != 0.0f)
+    {
+        ALERT(at_console, "Gunmod Zombie: selecting independent infection GameRules.\\n");
+        return GunmodZombie_InstallGameRules();
+    }
     if (gpGlobals->deathmatch && !gpGlobals->coop && CVAR_GET_FLOAT("mp_ctf") != 0.0f)
     {
         ALERT(at_console, "[CTFTRACE] entering CTF rules factory\\n");
@@ -48,7 +57,7 @@ def transform(source: str) -> str:
     restore_end = source.index("#endif", source.index(restore_call)) + len("#endif")
     source = source[:restore_end] + "\n\n" + hook.rstrip() + source[restore_end:]
 
-    if source.count(declaration) != 1 or source.count(restore_declaration) != 1 or source.count(hook) != 1:
+    if source.count(declaration) != 1 or source.count(restore_declaration) != 1 or source.count(zombie_declaration) != 1 or source.count(hook) != 1:
         raise SystemExit("CTF GameRules selection hook is not unique")
     return source
 
@@ -60,7 +69,7 @@ def main() -> int:
     original = args.gamerules_cpp.read_text(encoding="utf-8-sig")
     updated = transform(original)
     if args.check:
-        print("OK: mp_ctf selects independent Gunmod CTF GameRules before stock mode selection")
+        print("OK: mp_zombie and mp_ctf select independent Gunmod GameRules before stock mode selection")
     else:
         args.gamerules_cpp.write_text(updated, encoding="utf-8")
         print("Applied Gunmod CTF GameRules selection")

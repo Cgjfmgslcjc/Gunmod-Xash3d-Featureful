@@ -1,0 +1,539 @@
+#include "extdll.h"
+#include "util.h"
+#include "cbase.h"
+#include "player.h"
+#include "gamerules.h"
+#include "multiplayer_modes.h"
+#include "weapons.h"
+
+#include <cstdio>
+#include <cstring>
+
+void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player);
+
+// These HUD message IDs are defined by the game DLL at global scope.
+extern int gmsgGameMode;
+extern int gmsgTeamInfo;
+extern int gmsgTeamNames;
+
+namespace
+{
+const char* const kZombieTeams[2] = {"Humans", "Zombies"};
+cvar_t mp_zombie_roundtime = {"mp_zombie_roundtime", "10", FCVAR_SERVER};
+cvar_t mp_zombie_human_health = {"mp_zombie_human_health", "100", FCVAR_SERVER};
+cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "300", FCVAR_SERVER};
+bool g_zombieCvarsRegistered = false;
+
+struct ZombieOriginalModel
+{
+    edict_t* entity = nullptr;
+    int serial = 0;
+    char model[64] = {};
+};
+ZombieOriginalModel g_zombieOriginalModels[33] = {};
+
+const char* const kCountdownSounds[11] = {nullptr, "vox/one.wav", "vox/two.wav", "vox/three.wav", "vox/four.wav", "vox/five.wav", "vox/six.wav", "vox/seven.wav", "vox/eight.wav", "vox/nine.wav", "vox/ten.wav"};
+
+
+bool IsZombie(const CBasePlayer* player)
+{
+    return player && !stricmp(player->m_szTeamName, kZombieTeams[1]);
+}
+
+bool IsHuman(const CBasePlayer* player)
+{
+    return player && !stricmp(player->m_szTeamName, kZombieTeams[0]);
+}
+
+void BroadcastZombieMessage(const char* message)
+{
+    if (!gpGlobals || !message)
+        return;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (player && player->pev)
+            ClientPrint(player->pev, HUD_PRINTCENTER, message);
+    }
+}
+
+void PlayZombieCountdownSound(int number)
+{
+    if (!gpGlobals || number < 1 || number > 10)
+        return;
+
+    // Emit once from the world so every connected player hears the cue.
+    edict_t* world = g_engfuncs.pfnPEntityOfEntIndex
+        ? g_engfuncs.pfnPEntityOfEntIndex(0) : nullptr;
+    if (world)
+        EMIT_SOUND(world, CHAN_VOICE, kCountdownSounds[number], VOL_NORM, ATTN_NONE);
+}
+
+void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoadout = true)
+{
+    if (!player || !player->pev)
+        return;
+
+    const char* team = zombie ? kZombieTeams[1] : kZombieTeams[0];
+    const bool wasZombie = IsZombie(player);
+    char* userInfo = g_engfuncs.pfnGetInfoKeyBuffer(player->edict());
+    if (!userInfo)
+        return;
+    const int playerIndex = player->entindex();
+    if (playerIndex > 0 && playerIndex < static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)))
+    {
+        ZombieOriginalModel& original = g_zombieOriginalModels[playerIndex];
+        if (original.entity != player->edict() ||
+            original.serial != player->edict()->serialnumber)
+        {
+            original = {};
+            original.entity = player->edict();
+            original.serial = player->edict()->serialnumber;
+        }
+
+        if (zombie && !original.model[0] && g_engfuncs.pfnInfoKeyValue)
+        {
+            const char* currentModel = g_engfuncs.pfnInfoKeyValue(userInfo, "model");
+            if (currentModel && currentModel[0] && stricmp(currentModel, "zombie") != 0)
+                std::snprintf(original.model, sizeof(original.model), "%s", currentModel);
+        }
+        else if (!zombie && original.model[0])
+        {
+            g_engfuncs.pfnSetClientKeyValue(playerIndex, userInfo, "model", original.model);
+            original.model[0] = '\0';
+        }
+    }
+
+    if (!((zombie && wasZombie) || (!zombie && IsHuman(player))))
+    {
+        std::snprintf(player->m_szTeamName, sizeof(player->m_szTeamName), "%s", team);
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "team", team);
+        if (giveLoadout && player->IsAlive())
+            GunmodZombie_GiveSpawnLoadout(player);
+    }
+
+    // GoldSrc player-model selection uses the client userinfo "model" key.
+    // "zombie" resolves to models/player/zombie.mdl on each connected client.
+    // Re-apply it on spawn as well as infection so respawns cannot revert it.
+    if (zombie)
+    {
+        g_engfuncs.pfnSetClientKeyValue(player->entindex(), userInfo, "model", "zombie");
+        // Keep the server entity on the exact requested model path as well.
+        SET_MODEL(player->edict(), "models/player/zombie.mdl");
+    }
+
+    MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
+        WRITE_BYTE(player->entindex());
+        WRITE_STRING(team);
+    MESSAGE_END();
+
+    if (player->IsAlive())
+    {
+        float health = zombie ? mp_zombie_infected_health.value : mp_zombie_human_health.value;
+        if (health < 1.0f) health = 1.0f;
+        player->pev->health = health;
+        if (zombie) { player->pev->armorvalue = 0.0f; player->pev->maxspeed = 320.0f; }
+    }
+
+    if (announce)
+    {
+        const char* name = STRING(player->pev->netname);
+        ALERT(at_console, "Gunmod Zombie: %s has become %s.\n",
+            name ? name : "player", team);
+    }
+}
+}
+
+class CGunmodZombieGameRules : public CHalfLifeMultiplay
+{
+public:
+    CGunmodZombieGameRules()
+    {
+        m_roundStarted = false;
+        m_countdownStarted = false;
+        m_lastCountdown = -1;
+        m_nextRoundTime = 0.0f;
+        ALERT(at_console, "Gunmod Zombie: independent infection rules initialized.\n");
+    }
+
+    bool IsMultiplayer() override { return true; }
+    bool IsDeathmatch() override { return true; }
+    bool IsCoOp() override { return false; }
+    bool IsTeamplay() override { return true; }
+    const char* GetGameDescription() override { return "Gunmod Zombie Infection"; }
+
+    bool FPlayerCanTakeDamage(CBasePlayer* player, CBaseEntity* attacker) override
+    {
+        if (!player || !attacker || !attacker->IsPlayer() || attacker == player)
+            return CHalfLifeMultiplay::FPlayerCanTakeDamage(player, attacker);
+
+        CBasePlayer* attackingPlayer = static_cast<CBasePlayer*>(attacker);
+        if (IsZombie(attackingPlayer) && IsHuman(player))
+        {
+            // Infection is a team conversion, not lethal damage. All damage
+            // from a zombie currently infects; weapon-specific melee gating
+            // can be added without changing the round/team architecture.
+            SetZombieTeam(player, true, true);
+            return false;
+        }
+
+        if ((IsZombie(attackingPlayer) && IsZombie(player)) ||
+            (IsHuman(attackingPlayer) && IsHuman(player)))
+            return false;
+
+        return true;
+    }
+
+    void PlayerSpawn(CBasePlayer* player) override
+    {
+        CHalfLifeMultiplay::PlayerSpawn(player);
+        if (!player || !player->pev)
+            return;
+
+        const bool assignedInitialHuman = !IsZombie(player) && !IsHuman(player);
+        if (assignedInitialHuman)
+            SetZombieTeam(player, false, false, false);
+
+        if (IsZombie(player))
+        {
+            // Re-apply the zombie userinfo model after every respawn.
+            // This call deliberately suppresses team-change loadout handling;
+            // the single spawn loadout is granted once at the end below.
+            SetZombieTeam(player, true, false, false);
+            float health = mp_zombie_infected_health.value;
+            if (health < 1.0f) health = 1.0f;
+            player->pev->health = health;
+            player->pev->armorvalue = 0.0f;
+            player->pev->maxspeed = 320.0f;
+        }
+
+        // Every life receives exactly one role loadout. Team assignment above
+        // is intentionally configured not to grant a second copy.
+        if (player->IsAlive())
+            GunmodZombie_GiveSpawnLoadout(player);
+    }
+
+    void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
+    {
+        CHalfLifeMultiplay::PlayerKilled(victim, killer, inflictor);
+    }
+
+    void InitHUD(CBasePlayer* player) override
+    {
+        if (!player)
+            return;
+        CHalfLifeMultiplay::InitHUD(player);
+        MESSAGE_BEGIN(MSG_ONE, gmsgGameMode, nullptr, player->edict());
+            WRITE_BYTE(1);
+        MESSAGE_END();
+        MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames, nullptr, player->edict());
+            WRITE_BYTE(2);
+            WRITE_STRING(kZombieTeams[0]);
+            WRITE_STRING(kZombieTeams[1]);
+        MESSAGE_END();
+
+        for (int i = 1; i <= gpGlobals->maxClients; ++i)
+        {
+            CBasePlayer* other = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+            if (!other || (!IsZombie(other) && !IsHuman(other)))
+                continue;
+            MESSAGE_BEGIN(MSG_ONE, gmsgTeamInfo, nullptr, player->edict());
+                WRITE_BYTE(other->entindex());
+                WRITE_STRING(other->m_szTeamName);
+            MESSAGE_END();
+        }
+    }
+
+    void UpdateGameMode(CBasePlayer* player) override
+    {
+        if (!player)
+            return;
+        MESSAGE_BEGIN(MSG_ONE, gmsgGameMode, nullptr, player->edict());
+            WRITE_BYTE(1);
+        MESSAGE_END();
+    }
+
+    const char* GetTeamID(CBaseEntity* entity) override
+    {
+        if (!entity || !entity->IsPlayer())
+            return "";
+        return static_cast<CBasePlayer*>(entity)->m_szTeamName;
+    }
+
+    int PlayerRelationship(CBaseEntity* first, CBaseEntity* second) override
+    {
+        if (!first || !second || !first->IsPlayer() || !second->IsPlayer())
+            return GR_NOTTEAMMATE;
+        const CBasePlayer* a = static_cast<CBasePlayer*>(first);
+        const CBasePlayer* b = static_cast<CBasePlayer*>(second);
+        return (IsZombie(a) && IsZombie(b)) || (IsHuman(a) && IsHuman(b))
+            ? GR_TEAMMATE : GR_NOTTEAMMATE;
+    }
+
+    int GetTeamIndex(const char* teamName) override
+    {
+        if (!teamName) return -1;
+        if (!stricmp(teamName, kZombieTeams[0])) return 0;
+        if (!stricmp(teamName, kZombieTeams[1])) return 1;
+        return -1;
+    }
+
+    const char* GetIndexedTeamName(int index) override
+    {
+        return index >= 0 && index < 2 ? kZombieTeams[index] : "";
+    }
+
+    bool IsValidTeam(const char* teamName) override
+    {
+        return GetTeamIndex(teamName) >= 0;
+    }
+
+    void Think() override
+    {
+        CHalfLifeMultiplay::Think();
+        if (!gpGlobals)
+            return;
+
+        int livingHumans = 0;
+        int livingZombies = 0;
+        int livingPlayers = 0;
+        int connectedPlayers = 0;
+        CBasePlayer* candidates[33] = {};
+        int candidateCount = 0;
+
+        for (int i = 1; i <= gpGlobals->maxClients && i < 33; ++i)
+        {
+            CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+            if (!player || !player->IsPlayer() || player->IsObserver())
+                continue;
+            ++connectedPlayers;
+            if (!player->IsAlive())
+                continue;
+            ++livingPlayers;
+            if (IsZombie(player))
+                ++livingZombies;
+            else
+            {
+                if (!IsHuman(player))
+                    SetZombieTeam(player, false, false);
+                ++livingHumans;
+                candidates[candidateCount++] = player;
+            }
+        }
+
+        if (!m_roundStarted)
+        {
+            if (livingPlayers < 2)
+            {
+                m_countdownStarted = false;
+                m_nextRoundTime = 0.0f;
+                m_lastCountdown = -1;
+            }
+
+            if (livingPlayers >= 2 && !m_countdownStarted)
+            {
+                m_countdownStarted = true;
+                float duration = mp_zombie_roundtime.value;
+                if (duration < 1.0f) duration = 1.0f;
+                m_nextRoundTime = gpGlobals->time + duration;
+                m_lastCountdown = -1;
+                BroadcastZombieMessage("僵尸感染模式：准备阶段开始！\n");
+            }
+
+            if (m_countdownStarted)
+            {
+                const int remaining = static_cast<int>(m_nextRoundTime - gpGlobals->time + 0.999f);
+                if (remaining > 0 && remaining <= 10 && remaining != m_lastCountdown)
+                {
+                    m_lastCountdown = remaining;
+                    BroadcastZombieMessage(UTIL_VarArgs("僵尸感染模式：%d\n", remaining));
+                    PlayZombieCountdownSound(remaining);
+                }
+            }
+
+            if (m_countdownStarted && gpGlobals->time >= m_nextRoundTime && candidateCount > 0)
+            {
+                for (int i = 0; i < candidateCount; ++i)
+                    SetZombieTeam(candidates[i], false, false);
+                CBasePlayer* firstZombie = candidates[RANDOM_LONG(0, candidateCount - 1)];
+                SetZombieTeam(firstZombie, true, true);
+                m_roundStarted = true;
+                m_countdownStarted = false;
+                m_lastCountdown = -1;
+                BroadcastZombieMessage("僵尸感染模式：游戏正式开始！\n");
+                ALERT(at_console, "Gunmod Zombie: round started with %d players.\n", livingPlayers);
+            }
+            return;
+        }
+
+        if (connectedPlayers < 2)
+        {
+            m_countdownStarted = false;
+            m_nextRoundTime = 0.0f;
+            m_lastCountdown = -1;
+        }
+
+        if (connectedPlayers >= 2 && (livingHumans == 0 || livingZombies == 0))
+        {
+            const bool zombiesWon = livingHumans == 0;
+            ALERT(at_console, "Gunmod Zombie: %s win; restarting round.\n",
+                zombiesWon ? "Zombies" : "Humans");
+            for (int i = 1; i <= gpGlobals->maxClients; ++i)
+            {
+                CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+                if (player && player->IsPlayer())
+                    SetZombieTeam(player, false, false);
+            }
+            m_roundStarted = false;
+            m_countdownStarted = false;
+            m_nextRoundTime = 0.0f;
+            m_lastCountdown = -1;
+        }
+    }
+
+private:
+    bool m_roundStarted = false;
+    bool m_countdownStarted = false;
+    int m_lastCountdown = -1;
+    float m_nextRoundTime = 0.0f;
+};
+
+void GunmodZombie_RegisterCVars()
+{
+    if (g_zombieCvarsRegistered)
+        return;
+    g_zombieCvarsRegistered = true;
+    CVAR_REGISTER(&mp_zombie_roundtime);
+    CVAR_REGISTER(&mp_zombie_human_health);
+    CVAR_REGISTER(&mp_zombie_infected_health);
+}
+
+CGameRules* GunmodZombie_InstallGameRules()
+{
+    GunmodZombie_RegisterCVars();
+    // Register the player model before assigning it through client userinfo.
+    PRECACHE_MODEL("models/player/zombie.mdl");
+    for (int i = 1; i <= 10; ++i)
+        PRECACHE_SOUND(kCountdownSounds[i]);
+    ALERT(at_console, "Gunmod Zombie: installing independent infection GameRules.\n");
+    return new CGunmodZombieGameRules();
+}
+
+bool GunmodZombie_IsActive()
+{
+    return GunmodModes_ZombieEnabled();
+}
+
+
+bool GunmodZombie_IsPlayerZombie(CBasePlayer* player)
+{
+    return IsZombie(player);
+}
+
+void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
+{
+    if (!player || !player->pev)
+        return;
+
+    // Zombie Infection owns its inventory. Strip the previous life before
+    // granting a fresh role loadout, so map transitions/respawns cannot stack it.
+    player->RemoveAllItems(STRIP_ALL_ITEMS);
+
+    if (IsZombie(player))
+    {
+        player->GiveNamedItem("weapon_crowbar");
+        player->pev->armorvalue = 0.0f;
+        player->pev->maxspeed = 320.0f;
+        ClientPrint(player->pev, HUD_PRINTCENTER,
+            "你的身份：僵尸\n获得武器：撬棍\n");
+        return;
+    }
+
+    // Only pick from this single pool, and shuffle without replacement.
+    static const char* const kHumanWeaponPool[] = {
+        "weapon_9mmhandgun", "weapon_357", "weapon_9mmAR",
+        "weapon_shotgun", "weapon_crossbow", "weapon_ar2",
+        "weapon_m249", "weapon_rpg", "weapon_gauss", "weapon_egon",
+        "weapon_hornetgun", "weapon_displacer", "weapon_handgrenade",
+        "weapon_satchel", "weapon_tripmine", "weapon_snark",
+        "weapon_shockrifle", "weapon_big_cock", "weapon_gateofbabylon",
+        "weapon_portalgun", "weapon_gravgun", "weapon_knife"
+    };
+    constexpr int kPoolCount = static_cast<int>(sizeof(kHumanWeaponPool) / sizeof(kHumanWeaponPool[0]));
+    int indices[kPoolCount];
+    for (int i = 0; i < kPoolCount; ++i)
+        indices[i] = i;
+
+    const char* grantedNames[5] = {};
+    int granted = 0;
+
+    // Suppress AddToPlayerDefault's automatic pickup message while granting;
+    // we send one explicit notification below so all five icons appear once,
+    // including weapons whose entity class uses the exhaustible add path.
+    const bool previousHidePickups = player->m_hidePickups;
+    player->m_hidePickups = true;
+
+    // Partial Fisher-Yates shuffle. Continue through the shuffled pool until
+    // five registered weapon entities have actually been granted.
+    for (int i = 0; i < kPoolCount && granted < 5; ++i)
+    {
+        const int selected = RANDOM_LONG(i, kPoolCount - 1);
+        const int swap = indices[i];
+        indices[i] = indices[selected];
+        indices[selected] = swap;
+
+        const char* classname = kHumanWeaponPool[indices[i]];
+        player->GiveNamedItem(classname);
+        CBasePlayerWeapon* weapon = player->GetWeaponByName(classname);
+        if (!weapon)
+            continue;
+
+        // Fill both the magazine and reserve pools. GiveAmmo enforces the
+        // weapon/ammo registry's real carry limit rather than overflowing it.
+        const int maxClip = weapon->iMaxClip();
+        if (weapon->UsesClip() && maxClip > 0)
+            weapon->m_iClip = maxClip;
+
+        if (weapon->pszAmmo1() && weapon->pszAmmo1()[0])
+            player->GiveAmmo(9999, weapon->pszAmmo1());
+        if (weapon->pszAmmo2() && weapon->pszAmmo2()[0])
+            player->GiveAmmo(9999, weapon->pszAmmo2());
+
+        grantedNames[granted++] = weapon->pszName();
+
+        // Use Featureful's native weapon-pickup history message. The client
+        // resolves WeaponId() through its weapon_<classname>.txt HUD manifest
+        // and displays the same icon used by the weapon-selection HUD.
+        if (!previousHidePickups)
+        {
+            MESSAGE_BEGIN(MSG_ONE, gmsgWeapPickup, nullptr, player->pev);
+                WRITE_BYTE(weapon->WeaponId());
+            MESSAGE_END();
+        }
+    }
+
+    player->m_hidePickups = previousHidePickups;
+
+    if (granted > 0)
+    {
+        char message[512];
+        std::snprintf(message, sizeof(message),
+            "你的身份：人类\n随机获得武器（%d/5）：\n", granted);
+        for (int i = 0; i < granted; ++i)
+        {
+            const char* name = grantedNames[i] ? grantedNames[i] : "未知武器";
+            const size_t used = std::strlen(message);
+            if (used < sizeof(message) - 1)
+                std::snprintf(message + used, sizeof(message) - used, "%s%s\n",
+                    i == 0 ? "" : "、", name);
+        }
+        ClientPrint(player->pev, HUD_PRINTCENTER, message);
+    }
+
+    // A malformed/partial registry must never silently claim that five were
+    // granted. Keep a diagnostic for server logs and preserve the normal suit.
+    if (granted != 5)
+        ALERT(at_error, "Gunmod Zombie: only %d of 5 random survivor weapons were granted.\n", granted);
+
+    player->SetJustSuit();
+}

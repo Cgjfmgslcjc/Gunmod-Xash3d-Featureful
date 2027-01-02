@@ -10,6 +10,8 @@
 extern DLL_GLOBAL CGameRules *g_pGameRules;
 #include "ammoregistry.h"
 #include "gunmod_rules.h"
+#include "multiplayer_modes.h"
+#include "zombie_mode.h"
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 #include "gunmod_entity_registry.h"
@@ -190,14 +192,18 @@ static void GM_CTF()
         // CTF is a team-based deathmatch mode, never a Co-op or story override.
         CVAR_SET_STRING("deathmatch", "1");
         CVAR_SET_STRING("coop", "0");
+        GunmodModes_SetActive(GUNMOD_MODE_CTF, true);
     }
     else
     {
         CVAR_SET_STRING("mp_ctf", "0");
+        CVAR_SET_STRING("coop", "0");
+        CVAR_SET_STRING("mp_zombie", "0");
         if (g_bCTFPreviousModeSaved)
         {
             CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);
             CVAR_SET_STRING("coop", g_szCTFPreviousCoop);
+            CVAR_SET_STRING("mp_zombie", "0");
             g_bCTFPreviousModeSaved = false;
             g_szCTFPreviousDeathmatch[0] = '\0';
             g_szCTFPreviousCoop[0] = '\0';
@@ -412,6 +418,7 @@ static void GM_RunGarbageCollector_f()
 
 void GunmodRules_RegisterCVars()
 {
+    GunmodModes_Register();
     extern void GunmodCTF_RegisterCVars();
     GunmodCTF_RegisterCVars();
     static bool registered = false;
@@ -803,6 +810,14 @@ void GameDLL_ExtensionPlayerSpawn(CBasePlayer* player)
         return;
 
     GunmodRules_RegisterCVars();
+    // Zombie Infection owns its spawn inventory; do not leak the generic
+    // Gunmod multiplayer kit or HEV suit into either role.
+    if (GunmodZombie_IsActive())
+    {
+        GunmodZombie_GiveSpawnLoadout(player);
+        player->m_fKnownItem = false;
+        return;
+    }
     // This callback is invoked only for non-Co-op multiplayer spawns. It
     // restores Gunmod's mp_allow_weapon/mp_allow_ammo-driven starting kit.
     GunmodRules_GiveSpawnLoadout(player);

@@ -11,7 +11,7 @@ GUNMOD = ROOT / "port" / "gunmod"
 
 EXPECTED = {
     "server": {
-        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "ctf_mode.cpp", "ctf_entities.cpp", "ctf_powerups.cpp", "gunmod_mod_identity.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp", "buildblock.cpp",
+        "ar2.cpp", "big_cock.cpp", "gunmod_rules.cpp", "multiplayer_modes.cpp", "zombie_mode.cpp", "ctf_mode.cpp", "ctf_entities.cpp", "ctf_powerups.cpp", "gunmod_mod_identity.cpp", "gunmod_entity_registry.cpp", "gunmod_script_entity.cpp", "coop.cpp", "coop_checkpoint_state.cpp", "prop.cpp", "buildblock.cpp",
         "gravgun.cpp", "ar2ball.cpp", "ar2_ammo.cpp", "ar2_server.cpp",
         "big_cock_ammo.cpp", "flying_crowbar.cpp", "bottle.cpp",
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
@@ -174,6 +174,27 @@ def main() -> int:
         if token not in coop_patch:
             failures.append(f"Featureful Co-op callback adapter is missing: {token}")
 
+    zombie = (GUNMOD / "zombie_mode.cpp").read_text(encoding="utf-8")
+    for token in (
+        "GunmodZombie_GiveSpawnLoadout",
+        "RemoveAllItems(STRIP_ALL_ITEMS)",
+        '"weapon_crowbar"',
+        '"你的身份：人类',
+        '"你的身份：僵尸',
+        "kHumanWeaponPool",
+        "RANDOM_LONG(i, kPoolCount - 1)",
+        '"vox/ten.wav"',
+        '"vox/one.wav"',
+        "BroadcastZombieMessage",
+        "PlayZombieCountdownSound",
+        "PRECACHE_SOUND(kCountdownSounds[i])",
+        "游戏正式开始",
+    ):
+        if token not in zombie:
+            failures.append(f"Zombie Infection role loadout or countdown feature is missing: {token}")
+    if '"models/player/zombie.mdl"' not in zombie:
+        failures.append("Zombie Infection player model precache is missing")
+
     rules = (GUNMOD / "gunmod_rules.cpp").read_text(encoding="utf-8")
     if "GunmodCTF_RegisterCVars();" not in rules:
         failures.append("CTF score-limit CVar must register during GameDLLInit before game.cfg")
@@ -186,7 +207,6 @@ def main() -> int:
         'CVAR_SET_STRING("deathmatch", "1");',
         'CVAR_SET_STRING("coop", "0");',
         'CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);',
-        'CVAR_SET_STRING("coop", g_szCTFPreviousCoop);',
         "g_bCTFPreviousModeSaved = true;",
         "g_bCTFPreviousModeSaved = false;",
         'SERVER_COMMAND(command);',
