@@ -358,7 +358,7 @@ public:
                 m_nextZombieRegenTime = 0.0f;
                 m_roundEndPending = false;
                 m_roundEndTime = 0.0f;
-                BroadcastZombieMessage("僵尸感染模式：新一局即将开始！\\n");
+                BroadcastZombieMessage("僵尸感染模式：新一局即将开始！\n");
             }
             return;
         }
@@ -472,7 +472,7 @@ public:
             m_roundEndTime = gpGlobals->time + 5.0f;
             BroadcastZombieMessage(zombiesWon
                 ? "僵尸感染模式：僵尸胜利！本局将在数秒后重新开始。\n"
-                : "僵尸感染模式：人类胜利！地图将在数秒后重新开始。\n");
+                : "僵尸感染模式：人类胜利！本局将在数秒后重新开始。\n");
             for (int i = 1; i <= gpGlobals->maxClients; ++i)
             {
                 CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
