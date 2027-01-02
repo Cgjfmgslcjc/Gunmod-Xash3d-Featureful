@@ -60,7 +60,7 @@ void BroadcastZombieMessage(const char* message)
     {
         CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (player && player->pev)
-            ClientPrint(player->pev, HUD_PRINTTALK, message);
+            ClientPrint(player->pev, HUD_PRINTCENTER, message);
     }
 }
 
