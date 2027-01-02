@@ -9,6 +9,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <cmath>
 
 void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory = false);
 
@@ -370,9 +371,22 @@ bool FindZombieClearSpawn(CBasePlayer* player, const Vector& preferred, Vector& 
     for (unsigned int offsetIndex = 0;
          offsetIndex < sizeof(offsets) / sizeof(offsets[0]); ++offsetIndex)
     {
-        const Vector candidate = preferred + offsets[offsetIndex];
+        Vector candidate = preferred + offsets[offsetIndex];
+
+        // Validate map geometry independently of other players. Player
+        // separation is measured explicitly below so a crowded preferred
+        // point does not make every alternative appear start-solid.
+        TraceResult floor;
+        UTIL_TraceLine(candidate + Vector(0, 0, 36),
+            candidate - Vector(0, 0, 96), ignore_monsters,
+            player->edict(), &floor);
+        if (floor.fStartSolid || floor.flFraction >= 0.98f ||
+            floor.vecPlaneNormal[2] < 0.55f)
+            continue;
+        candidate.z = floor.vecEndPos.z + 1.0f;
+
         TraceResult hull;
-        UTIL_TraceHull(candidate, candidate, dont_ignore_monsters, 1,
+        UTIL_TraceHull(candidate, candidate, ignore_monsters, 1,
             player->edict(), &hull);
         if (hull.fStartSolid || hull.fAllSolid)
             continue;
