@@ -181,6 +181,11 @@ rendered as a billboard. The sprite generator is
 inside the build worktree and restored afterward. No StudioMDL model is used
 for the block itself.
 
+The ARM64 build workflow publishes the generated texture separately at
+`dist/game-resources/sprites/buildblock.spr`, because runtime game resources
+are installed outside the APK. Install it as `sprites/buildblock.spr` in the
+active game/mod directory before testing the block renderer.
+
 The weapon currently borrows the Gauss view/player/world models. Placement
 overlap rejection, placement preview, and runtime visual/collision validation
 remain pending.
