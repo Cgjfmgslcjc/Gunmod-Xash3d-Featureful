@@ -842,18 +842,34 @@ void GunmodCoopUpdateSpawnPoints()
 }
 void GunmodCoopUpdateOverlapCollision()
 {
-    if(!GunmodCoopCanShare()||!gpGlobals)return;
-    for(int i=1;i<=gpGlobals->maxClients&&i<(int)ARRAYSIZE(g_GunmodCoopOverlap);++i){
-        GunmodCoopOverlapState&st=g_GunmodCoopOverlap[i];if(!st.active)continue;
-        CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
-        if(!p||p->edict()!=st.playerEdict||p->edict()->serialnumber!=st.serialNumber||!p->IsAlive()||p->IsObserver()){st.active=false;continue;}
-        bool overlap=false;Vector amin=p->pev->origin+p->pev->mins,amax=p->pev->origin+p->pev->maxs;
-        for(int j=1;j<=gpGlobals->maxClients;++j){if(j==i)continue;CBasePlayer*q=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(j));if(!q||!q->pev||!q->IsAlive()||q->IsObserver())continue;
-            Vector bmin=q->pev->origin+q->pev->mins,bmax=q->pev->origin+q->pev->maxs;
-            if(amin.x<bmax.x&&amax.x>bmin.x&&amin.y<bmax.y&&amax.y>bmin.y&&amin.z<bmax.z&&amax.z>bmin.z){overlap=true;break;}}
-        if(overlap)p->pev->solid=SOLID_NOT;else{p->pev->solid=st.originalSolid;st.active=false;}
+    if (!gpGlobals)
+        return;
+
+    // Earlier code made overlapping players SOLID_NOT and waited for them to
+    // separate before restoring SOLID_SLIDEBOX. When several players spawned
+    // at the same origin this could leave them permanently non-interactive.
+    // Always restore normal player solidity; normal movement collision will
+    // resolve spawn overlap without disabling touch, use or weapon traces.
+    for (int i = 1; i <= gpGlobals->maxClients &&
+         i < static_cast<int>(ARRAYSIZE(g_GunmodCoopOverlap)); ++i)
+    {
+        GunmodCoopOverlapState& state = g_GunmodCoopOverlap[i];
+        if (!state.active)
+            continue;
+
+        CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!player || player->edict() != state.playerEdict ||
+            player->edict()->serialnumber != state.serialNumber)
+        {
+            state.active = false;
+            continue;
+        }
+
+        player->pev->solid = state.originalSolid;
+        state.active = false;
     }
 }
+
 bool GunmodCoopApplyCheckpoint(CBasePlayer* player, int index)
 {
     if (!player || !player->pev)
