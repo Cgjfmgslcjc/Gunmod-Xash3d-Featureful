@@ -7,6 +7,65 @@ from pathlib import Path
 
 OLD_GATE = "if (pEntity && (isSingleplayer || g_pGameRules->IsCoOp()))"
 NEW_GATE = "if (pEntity && (isSingleplayer || pEntity->IsPlayer() || (pEntity->pev->flags & FL_FAKECLIENT) != 0 || g_pGameRules->IsCoOp() || g_pGameRules->IsTeamplay()))"
+OLD_TRACE_TARGET = """\tCBaseEntity *pEntity = NULL;
+\tif( tr.flFraction != 1.0f && !FNullEnt( tr.pHit ) )
+\t{
+\t\tpEntity = CBaseEntity::Instance( tr.pHit );
+\t}
+
+\tbool showMonsterInfo = false;"""
+NEW_TRACE_TARGET = """\tCBaseEntity *pEntity = NULL;
+\tif( tr.flFraction != 1.0f && !FNullEnt( tr.pHit ) )
+\t{
+\t\tpEntity = CBaseEntity::Instance( tr.pHit );
+\t}
+
+\t// Semiclip can remove teammates from the normal entity trace. Recover
+\t// teammate targeting independently, but reject candidates hidden by world
+\t// geometry so this does not reveal players through BSP walls.
+\tif (!pEntity || !pEntity->IsPlayer())
+\t{
+\t\tCBasePlayer* bestTeammate = nullptr;
+\t\tfloat bestAlong = MAX_ID_RANGE;
+\t\tfor (int playerIndex = 1; playerIndex <= gpGlobals->maxClients; ++playerIndex)
+\t\t{
+\t\t\tedict_t* candidateEdict = INDEXENT(playerIndex);
+\t\t\tif (FNullEnt(candidateEdict) || candidateEdict == edict() ||
+\t\t\t\t(candidateEdict->v.flags & (FL_CLIENT | FL_FAKECLIENT)) == 0)
+\t\t\t\tcontinue;
+\t\t\tCBasePlayer* candidate = CBasePlayer::Instance(&candidateEdict->v);
+\t\t\tif (!candidate || candidate->IsObserver() || !candidate->IsFullyAlive())
+\t\t\t\tcontinue;
+\t\t\tbool isTeammate = g_pGameRules->IsCoOp();
+\t\t\tif (!isTeammate && g_pGameRules->IsTeamplay() &&
+\t\t\t\tm_szTeamName[0] && candidate->m_szTeamName[0] &&
+\t\t\t\t!stricmp(m_szTeamName, candidate->m_szTeamName))
+\t\t\t\tisTeammate = true;
+\t\t\tif (!isTeammate &&
+\t\t\t\tg_pGameRules->PlayerRelationship(this, candidate) == GR_TEAMMATE)
+\t\t\t\tisTeammate = true;
+\t\t\tif (!isTeammate)
+\t\t\t\tcontinue;
+\t\t\tconst Vector targetPoint = candidate->pev->origin + candidate->pev->view_ofs * 0.5f;
+\t\t\tconst Vector toTarget = targetPoint - vecSrc;
+\t\t\tconst float along = DotProduct(toTarget, gpGlobals->v_forward);
+\t\t\tif (along <= 0.0f || along > MAX_ID_RANGE || along >= bestAlong)
+\t\t\t\tcontinue;
+\t\t\tconst Vector lateral = toTarget - gpGlobals->v_forward * along;
+\t\t\tif (lateral.Length() > 30.0f)
+\t\t\t\tcontinue;
+\t\t\tTraceResult visibility;
+\t\t\tUTIL_TraceLine(vecSrc, targetPoint, ignore_monsters, edict(), &visibility);
+\t\t\tif (visibility.flFraction < 0.98f)
+\t\t\t\tcontinue;
+\t\t\tbestAlong = along;
+\t\t\tbestTeammate = candidate;
+\t\t}
+\t\tif (bestTeammate)
+\t\t\tpEntity = bestTeammate;
+\t}
+
+\tbool showMonsterInfo = false;"""
 OLD_VALID = "validInfoTarget = allowMonsterInfoValue > 0 && pMonster && pMonster->IsFullyAlive();"
 NEW_VALID = "validInfoTarget = isPlayer || (allowMonsterInfoValue > 0 && pMonster && pMonster->IsFullyAlive());"
 OLD_SHOW = """showMonsterInfo = isFriendPlayer || (allowMonsterInfoValue == 1 && !isPlayer) ||
@@ -57,6 +116,7 @@ def replace_once(source: str, old: str, new: str, label: str) -> str:
 
 def transform(source: str) -> str:
     source = replace_once(source, OLD_GATE, NEW_GATE, "target HUD mode gate")
+    source = replace_once(source, OLD_TRACE_TARGET, NEW_TRACE_TARGET, "semiclip-independent teammate target scan")
     old_player_detect = "bool validInfoTarget = false;"
     new_player_detect = """const bool isFakeClient = (pEntity->pev->flags & FL_FAKECLIENT) != 0;
 		const bool isPlayer = pEntity->IsPlayer() || isFakeClient ||
@@ -94,7 +154,8 @@ def main() -> int:
     if args.check:
         required = (NEW_GATE, NEW_VALID, NEW_SHOW, NEW_FRIEND, NEW_NAME, NEW_TEAM_VITALS,
                     "const bool isFakeClient = (pEntity->pev->flags & FL_FAKECLIENT) != 0;",
-                    "Bot %d", "FL_CLIENT | FL_FAKECLIENT", BOT_NAME_FALLBACK)
+                    "Bot %d", "FL_CLIENT | FL_FAKECLIENT", BOT_NAME_FALLBACK,
+                    "bestTeammate", "ignore_monsters", "candidate->m_szTeamName", NEW_TRACE_TARGET)
         if not all(token in updated for token in required):
             raise SystemExit("Multiplayer stock player target status-bar patch is incomplete")
         print("OK: player targets use stock status bar; COOP players, team allies and DM targets expose vitals")
