@@ -303,8 +303,9 @@ def main() -> int:
         failures.append("mp_allowmonsters transition snapshot must clear before StartFrame")
     mode_values = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
     if 'if (ctf || zombie)' not in mode_values or 'CVAR_SET_STRING("mp_gunmod_coop", "0")' not in mode_values:
-        "GunmodModes_CaptureRequestedCoop()",
         failures.append("CTF/Zombie activation must override the independent Co-op mode flag")
+    if "GunmodModes_CaptureRequestedCoop()" not in mode_values:
+        failures.append("Co-op request capture function is missing")
     restore_hook = "Gunmod_RestoreTransitionRules();"
     if restore_hook not in gameplay_rules_patch:
         failures.append("Featureful transition restore hook is missing")
@@ -499,17 +500,17 @@ def main() -> int:
         if token not in mode_source:
             failures.append(f"Native Co-op restart handoff is missing: {token}")
     mode_patch = (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8")
-    enforce_hook = mode_patch.find("    GunmodModes_EnforceExclusive();")
-    apply_hook = mode_patch.find("    GunmodModes_ApplyPendingBeforeGameRules();")
-    if apply_hook < 0 or enforce_hook <= apply_hook:
-        failures.append("Pending Co-op mode is not applied after transition restore and before GameRules selection")
-    if 'old_condition = "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )"' not in mode_patch or 'new_condition = "if( !gpGlobals->deathmatch && !gpGlobals->coop )"' not in mode_patch:
-        failures.append("Explicit Co-op mode is still blocked by the engine maxClients > 1 guard")
-    if '[GunmodMode] GameRules select:' not in mode_patch:
-        failures.append("Co-op GameRules selection diagnostic is missing")
+    if "GunmodModes_CaptureRequestedCoop();" not in mode_patch or "SERVER_COMMAND( \\"exec game.cfg\\\\n\\" );" not in mode_patch:
+        failures.append("Co-op request is not captured before game.cfg")
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
-    if "return GunmodCoop_InstallGameRules();" not in ctf_rules_patch:
-        failures.append("Co-op is not routed to its independent GameRules factory")
+    for token in ("GunmodModes_ApplyPendingBeforeGameRules();",
+                  "GunmodModes_EnforceExclusive();",
+                  "return GunmodCoop_InstallGameRules();"):
+        if token not in ctf_rules_patch:
+            failures.append(f"Unified multiplayer GameRules selector is missing: {token}")
+    mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
+    if "const bool hadCapturedCoopRequest = g_requestedCoopCaptured;" not in mode_source or "if (hadCapturedCoopRequest)" not in mode_source:
+        failures.append("Captured Co-op request is not consumed on every GameRules installation")
     coop_source = (ROOT / "port" / "gunmod" / "coop.cpp").read_text(encoding="utf-8")
     for token in ("class CGunmodCoopGameRules : public CHalfLifeMultiplay",
                   "bool IsDeathmatch() override { return false; }",
