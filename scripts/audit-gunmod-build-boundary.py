@@ -160,12 +160,14 @@ def main() -> int:
         if token not in checkpoint_state:
             failures.append(f"Co-op checkpoint save/transition persistence is missing: {token}")
     semclip_patch = (ROOT / "scripts" / "apply-featureful-semclip.py").read_text(encoding="utf-8")
-    for token in ("Preserve normal player/player movement collision in CTF and Infection",
+    for token in ("GunmodZombie_IsPlayerZombie(this)",
+                  "const int infectionTeamMask = 0x30000000",
+                  "(pe->iuser4 & infectionTeamMask) == (pmove->iuser4 & infectionTeamMask)",
                   "if (pe && pe->player && (pe->iuser4 & 0x40000000))"):
         if token not in semclip_patch:
             failures.append(f"Featureful player collision policy is missing: {token}")
-    if "GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)" in semclip_patch or "0x20000000" in semclip_patch:
-        failures.append("CTF/Infection must not unconditionally filter player physents in shared PM")
+    if "GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info)" in semclip_patch:
+        failures.append("CTF must not unconditionally filter player physents in shared PM")
     coop_patch = (ROOT / "scripts" / "apply-featureful-coop-pickups.py").read_text(encoding="utf-8")
     for token in ("GunmodCoop_OnPlayerGotWeapon(pPlayer, pWeapon);", "GunmodCoop_OnPlayerGotItem(pPlayer, pItem);", "GunmodCoop_OnPlayerGotAmmo(pPlayer, szName, iCount);", "GunmodCoop_OnPlayerSpawn(pPlayer);", "GunmodCoop_ClientCommand(pPlayer, pcmd)", "GunmodCoop_OnPlayerKilled(pVictim);", "GunmodCoop_OnBeforeChangeLevel();"):
         if token not in coop_patch:
