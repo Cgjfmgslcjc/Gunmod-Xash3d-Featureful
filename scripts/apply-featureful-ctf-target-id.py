@@ -33,7 +33,7 @@ NEW_TRACE_TARGET = """\tCBaseEntity *pEntity = NULL;
 \t\t\tif (FNullEnt(candidateEdict) || candidateEdict == edict() ||
 \t\t\t\t(candidateEdict->v.flags & (FL_CLIENT | FL_FAKECLIENT)) == 0)
 \t\t\t\tcontinue;
-\t\t\tCBasePlayer* candidate = CBasePlayer::Instance(&candidateEdict->v);
+\t\t\tCBasePlayer* candidate = static_cast<CBasePlayer*>(CBasePlayer::Instance(&candidateEdict->v));
 \t\t\tif (!candidate || candidate->IsObserver() || !candidate->IsFullyAlive())
 \t\t\t\tcontinue;
 \t\t\tbool isTeammate = g_pGameRules->IsCoOp();
