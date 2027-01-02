@@ -1,0 +1,738 @@
+{
+  "schema_version": 1,
+  "pinned_source": {
+    "repository": "nillerusr/gunmod",
+    "commit": "efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1"
+  },
+  "runtime_layout": {
+    "root": "user-selected Xash3D game-data directory",
+    "base_game": "valve/",
+    "mod": "gunmod/",
+    "description": "valve/ must be supplied from the user's own Half-Life installation; place the upstream android/pak files under gunmod/ preserving paths."
+  },
+  "upstream_asset_inventory": {
+    "file_count": 103,
+    "total_size_bytes": 9893079,
+    "redistribution_status": "Not mirrored: individual redistribution grants are not established.",
+    "required_by_current_packaging_script": [
+      "models/xash/error.mdl",
+      "models/combine_rifle_cartridge01.mdl",
+      "models/combine_rifle_ammo01.mdl",
+      "models/ar2grenade.mdl",
+      "models/player/nero/nero.mdl",
+      "models/winebottle.mdl",
+      "models/xash/barrel_blue.mdl",
+      "models/xash/barrel_brown.mdl",
+      "models/xash/toilet.mdl",
+      "models/w_bgrap.mdl",
+      "models/v_bgrap.mdl",
+      "models/p_bgrap.mdl",
+      "models/shock_effect.mdl",
+      "models/w_saw.mdl",
+      "models/v_saw.mdl",
+      "models/p_saw.mdl",
+      "models/w_displacer.mdl",
+      "models/v_displacer.mdl",
+      "models/p_displacer.mdl",
+      "models/w_shock.mdl",
+      "models/v_shock.mdl",
+      "models/p_shock.mdl",
+      "models/w_knife.mdl",
+      "models/v_knife.mdl",
+      "models/p_knife.mdl",
+      "models/w_gravcannon.mdl",
+      "models/w_gravcannonT.mdl",
+      "models/v_gravcannon.mdl",
+      "models/p_gravcannon.mdl",
+      "models/w_ar2.mdl",
+      "models/v_ar2.mdl",
+      "models/p_ar2.mdl",
+      "models/w_9mmcockgunn.mdl",
+      "models/v_9mmcockgunn.mdl",
+      "models/p_9mmcockgunn.mdl",
+      "models/w_saw_clip.mdl",
+      "sprites/tongue.spr",
+      "sprites/disp_ring.spr",
+      "sprites/ar2.spr",
+      "sprites/weapon_ar2.txt",
+      "sprites/weapon_big_cock.txt",
+      "sprites/weapon_displacer.txt",
+      "sprites/weapon_grapple.txt",
+      "sprites/weapon_gravgun.txt",
+      "sprites/weapon_knife.txt",
+      "sprites/weapon_m249.txt",
+      "sprites/weapon_shockrifle.txt",
+      "sprites/weapon_gateofbabylon.txt",
+      "sprites/weapon_portalgun.txt",
+      "sound/ar2/ar2launch1.wav",
+      "sound/ar2/ar2launch2.wav",
+      "sound/ar2/ar2gravgun.wav",
+      "sound/ar2/ar2strike1.wav",
+      "sound/ar2/ar2strike2.wav",
+      "sound/ar2/ar2bounce1.wav",
+      "sound/ar2/ar2bounce2.wav",
+      "sound/ar2/ar2explosion.wav",
+      "sound/ar2s1.wav",
+      "sound/ar2launch.wav",
+      "sound/weapons/alienweap_draw.wav",
+      "sound/weapons/bgrapple_release.wav",
+      "sound/weapons/bgrapple_impact.wav",
+      "sound/weapons/bgrapple_fire.wav",
+      "sound/weapons/bgrapple_cough.wav",
+      "sound/weapons/bgrapple_pull.wav",
+      "sound/weapons/bgrapple_wait.wav",
+      "sound/weapons/saw_fire1.wav",
+      "sound/weapons/saw_fire2.wav",
+      "sound/weapons/saw_fire3.wav",
+      "sound/weapons/saw_reload.wav",
+      "sound/weapons/saw_reload2.wav",
+      "sound/weapons/displacer_fire.wav",
+      "sound/weapons/displacer_self.wav",
+      "sound/weapons/displacer_spin.wav",
+      "sound/weapons/displacer_spin2.wav",
+      "sound/weapons/displacer_impact.wav",
+      "sound/weapons/displacer_teleport.wav",
+      "sound/weapons/shock_fire.wav",
+      "sound/weapons/shock_recharge.wav",
+      "sound/weapons/shock_draw.wav",
+      "sound/weapons/shock_impact.wav",
+      "sound/weapons/shock_discharge.wav",
+      "sound/weapons/knife1.wav",
+      "sound/weapons/knife2.wav",
+      "sound/weapons/knife3.wav",
+      "sound/weapons/knife_hit_flesh1.wav",
+      "sound/weapons/knife_hit_flesh2.wav",
+      "sound/weapons/knife_hit_wall1.wav",
+      "sound/weapons/knife_hit_wall2.wav"
+    ],
+    "files": [
+      {
+        "path": "models/ar2grenade.mdl",
+        "size_bytes": 22784,
+        "blob_sha": "df68100a700fca6048e39d3cabaad83d0d7eecb5",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/ar2grenade.mdl"
+      },
+      {
+        "path": "models/combine_rifle_ammo01.mdl",
+        "size_bytes": 76768,
+        "blob_sha": "6adca7896a2af87bfc6a42ab7deaa8368702494e",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/combine_rifle_ammo01.mdl"
+      },
+      {
+        "path": "models/combine_rifle_cartridge01.mdl",
+        "size_bytes": 261960,
+        "blob_sha": "7b1898847edddd900ab988aab2f411fbd2d00f09",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/combine_rifle_cartridge01.mdl"
+      },
+      {
+        "path": "models/p_9mmcockgunn.mdl",
+        "size_bytes": 573344,
+        "blob_sha": "9a535918ccf56f9d8a6e64e8d7e6dff543221c6f",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/p_9mmcockgunn.mdl"
+      },
+      {
+        "path": "models/p_ar2.mdl",
+        "size_bytes": 343240,
+        "blob_sha": "f250134d71ef0a088c083716328408311eb74ecc",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/p_ar2.mdl"
+      },
+      {
+        "path": "models/p_bgrap.mdl",
+        "size_bytes": 24876,
+        "blob_sha": "0c1f0f7b50d1c1c7da4054fb6099c986b9edd612",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/p_bgrap.mdl"
+      },
+      {
+        "path": "models/p_displacer.mdl",
+        "size_bytes": 32812,
+        "blob_sha": "ad077d329425cf68536cb902e17d50849d1f3d3a",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/p_displacer.mdl"
+      },
+      {
+        "path": "models/p_gravcannon.mdl",
+        "size_bytes": 167888,
+        "blob_sha": "53ebfe0eb71d3fcc77f3f9ed7cb326c42d988292",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/p_gravcannon.mdl"
+      },
+      {
+        "path": "models/p_knife.mdl",
+        "size_bytes": 39772,
+        "blob_sha": "d6f134913248d72b5904b9dc0c0bef581cd09500",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/p_knife.mdl"
+      },
+      {
+        "path": "models/p_saw.mdl",
+        "size_bytes": 54776,
+        "blob_sha": "fae40a090642fd460061aa6bc11d2d4c4dfd4897",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/p_saw.mdl"
+      },
+      {
+        "path": "models/p_shock.mdl",
+        "size_bytes": 39448,
+        "blob_sha": "d3f9d5ac115c94423845066cbf163ba4c5b4015c",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/p_shock.mdl"
+      },
+      {
+        "path": "models/player/nero/nero.mdl",
+        "size_bytes": 375336,
+        "blob_sha": "b1176b099e2788e7b0f273412ee9cb080a19707a",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/player/nero/nero.mdl"
+      },
+      {
+        "path": "models/saw_shell.mdl",
+        "size_bytes": 4024,
+        "blob_sha": "42338d4c5a83b4215a86bba4fd53fe0ac32bd6b4",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/saw_shell.mdl"
+      },
+      {
+        "path": "models/shock_effect.mdl",
+        "size_bytes": 6096,
+        "blob_sha": "31dd8f3472431b7e051e2fd5c28dfd0b3ab41062",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/shock_effect.mdl"
+      },
+      {
+        "path": "models/v_9mmcockgunn.mdl",
+        "size_bytes": 897324,
+        "blob_sha": "64c4709c03ca050e677504fb151373cca90ab0bd",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/v_9mmcockgunn.mdl"
+      },
+      {
+        "path": "models/v_ar2.mdl",
+        "size_bytes": 605264,
+        "blob_sha": "a752d4ff841f2413a39f894306a7b6f246c047f8",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/v_ar2.mdl"
+      },
+      {
+        "path": "models/v_bgrap.mdl",
+        "size_bytes": 255564,
+        "blob_sha": "bcedd9c99cb4a2c088a721d0fa9fcef0e62b68d4",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/v_bgrap.mdl"
+      },
+      {
+        "path": "models/v_displacer.mdl",
+        "size_bytes": 163496,
+        "blob_sha": "da1d1adc9cee767929165882d25152c9f0cbd9db",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/v_displacer.mdl"
+      },
+      {
+        "path": "models/v_gravcannon.mdl",
+        "size_bytes": 578976,
+        "blob_sha": "dd886c31ab7bbcfcb099a37de26641380d870493",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/v_gravcannon.mdl"
+      },
+      {
+        "path": "models/v_knife.mdl",
+        "size_bytes": 85140,
+        "blob_sha": "b3cc3ad0eec491d9b207c0778e64c12a37ca72b6",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/v_knife.mdl"
+      },
+      {
+        "path": "models/v_saw.mdl",
+        "size_bytes": 213088,
+        "blob_sha": "724874f33d5cd11a95090b55c6237642a32d0341",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/v_saw.mdl"
+      },
+      {
+        "path": "models/v_shock.mdl",
+        "size_bytes": 190708,
+        "blob_sha": "1ec9aeb6c4fdd1e39f8ac4dc68e692b94237ca92",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/v_shock.mdl"
+      },
+      {
+        "path": "models/w_9mmcockgunn.mdl",
+        "size_bytes": 572208,
+        "blob_sha": "c5bd77c0a19cc29e41fd3e407085802eb9320d40",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/w_9mmcockgunn.mdl"
+      },
+      {
+        "path": "models/w_ar2.mdl",
+        "size_bytes": 341876,
+        "blob_sha": "f7de278cea4130aa6fa53345fd12fb32f38fe29e",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/w_ar2.mdl"
+      },
+      {
+        "path": "models/w_bgrap.mdl",
+        "size_bytes": 24880,
+        "blob_sha": "93ef1466a417e1838085f13b0082fc90c1321d28",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/w_bgrap.mdl"
+      },
+      {
+        "path": "models/w_displacer.mdl",
+        "size_bytes": 31532,
+        "blob_sha": "088998d3177dad62da7aa8ec2721b0e27e710be7",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/w_displacer.mdl"
+      },
+      {
+        "path": "models/w_gravcannon.mdl",
+        "size_bytes": 15592,
+        "blob_sha": "a024326ef91de7feb54b35343adb0fe817a4bdca",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/w_gravcannon.mdl"
+      },
+      {
+        "path": "models/w_knife.mdl",
+        "size_bytes": 38252,
+        "blob_sha": "280d84335cc123aaf81433690bbf0939721faa36",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/w_knife.mdl"
+      },
+      {
+        "path": "models/w_saw.mdl",
+        "size_bytes": 53784,
+        "blob_sha": "38a7967e4764e6e87731be8a5c42b62ee21bda9f",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/w_saw.mdl"
+      },
+      {
+        "path": "models/w_saw_clip.mdl",
+        "size_bytes": 35292,
+        "blob_sha": "51e8c5a9533be266d26b60039b8ca334daeec31e",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/w_saw_clip.mdl"
+      },
+      {
+        "path": "models/w_shock.mdl",
+        "size_bytes": 41804,
+        "blob_sha": "cd2adf50fe1c3431d095102f75a72f4a71f8f06d",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/w_shock.mdl"
+      },
+      {
+        "path": "models/winebottle.mdl",
+        "size_bytes": 29912,
+        "blob_sha": "47e88544a3ef924570feb5a8d0af449eec377a8f",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/winebottle.mdl"
+      },
+      {
+        "path": "models/xash/barrel_blue.mdl",
+        "size_bytes": 139688,
+        "blob_sha": "09f9bc5c74c4e7640923ac97e473f6cfe1cf8ab0",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/xash/barrel_blue.mdl"
+      },
+      {
+        "path": "models/xash/barrel_brown.mdl",
+        "size_bytes": 139688,
+        "blob_sha": "cc72b3a30559b1b303090a14baa902444988df9b",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/xash/barrel_brown.mdl"
+      },
+      {
+        "path": "models/xash/error.mdl",
+        "size_bytes": 10524,
+        "blob_sha": "e2f513113bb7569ba2de0753291f3330fd92ad52",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/xash/error.mdl"
+      },
+      {
+        "path": "models/xash/toilet.mdl",
+        "size_bytes": 71008,
+        "blob_sha": "38dc1f2bbfffb915a117f608e57c655439f7fe72",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/models/xash/toilet.mdl"
+      },
+      {
+        "path": "sound/ar2/ar2bounce1.wav",
+        "size_bytes": 30886,
+        "blob_sha": "d153b7402533346d6c45bfa587fcd7f16ee8cfd4",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2/ar2bounce1.wav"
+      },
+      {
+        "path": "sound/ar2/ar2bounce2.wav",
+        "size_bytes": 27486,
+        "blob_sha": "18a584591b52df7077df4fad369be08fae5cef07",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2/ar2bounce2.wav"
+      },
+      {
+        "path": "sound/ar2/ar2explosion.wav",
+        "size_bytes": 138912,
+        "blob_sha": "8a02ed52a057355007c3315fab2a18b2b0a7e7cc",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2/ar2explosion.wav"
+      },
+      {
+        "path": "sound/ar2/ar2gravgun.wav",
+        "size_bytes": 150426,
+        "blob_sha": "baa1c1ac02e72ff6cd7a0bbd05b8336714dd641a",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2/ar2gravgun.wav"
+      },
+      {
+        "path": "sound/ar2/ar2launch1.wav",
+        "size_bytes": 79010,
+        "blob_sha": "2c72b14487d5efad170ec313a8aa9b551c370c20",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2/ar2launch1.wav"
+      },
+      {
+        "path": "sound/ar2/ar2launch2.wav",
+        "size_bytes": 107326,
+        "blob_sha": "b099e46af921a1517b75defb1876d67536120741",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2/ar2launch2.wav"
+      },
+      {
+        "path": "sound/ar2/ar2strike1.wav",
+        "size_bytes": 227538,
+        "blob_sha": "0db7ba6607d441fad3f3d893625711a88d380979",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2/ar2strike1.wav"
+      },
+      {
+        "path": "sound/ar2/ar2strike2.wav",
+        "size_bytes": 222830,
+        "blob_sha": "8dd01fc49973eca55a08b2007986bfa791500b4e",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2/ar2strike2.wav"
+      },
+      {
+        "path": "sound/ar2launch.wav",
+        "size_bytes": 64674,
+        "blob_sha": "69802689eea5d328786aff555f943150b3ea94e7",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2launch.wav"
+      },
+      {
+        "path": "sound/ar2s1.wav",
+        "size_bytes": 36568,
+        "blob_sha": "4561aac54076d81e1271f8fe5ce43ef12d3f1625",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/ar2s1.wav"
+      },
+      {
+        "path": "sound/gravgun/drop.wav",
+        "size_bytes": 97138,
+        "blob_sha": "2da87316bb712fd1e96cfcd67a3bd164083c2ba9",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/gravgun/drop.wav"
+      },
+      {
+        "path": "sound/gravgun/dry.wav",
+        "size_bytes": 24716,
+        "blob_sha": "f1fe0982a7d5deba8c818eeb4ef9dc319401918c",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/gravgun/dry.wav"
+      },
+      {
+        "path": "sound/gravgun/hold.wav",
+        "size_bytes": 108064,
+        "blob_sha": "65aa10482342027a7a1bc570e8fedf99745d1db1",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/gravgun/hold.wav"
+      },
+      {
+        "path": "sound/gravgun/pickup.wav",
+        "size_bytes": 186024,
+        "blob_sha": "392748909a94298b77f3aadaae06caa797b53349",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/gravgun/pickup.wav"
+      },
+      {
+        "path": "sound/misc/ear_ringing.wav",
+        "size_bytes": 529328,
+        "blob_sha": "11eed33d09fa99dd5ec249d58bb181a8435fe795",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/misc/ear_ringing.wav"
+      },
+      {
+        "path": "sound/weapons/alienweap_draw.wav",
+        "size_bytes": 22902,
+        "blob_sha": "c67df0db11530d4a1cf77dbcf11a11ab58e461c1",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/alienweap_draw.wav"
+      },
+      {
+        "path": "sound/weapons/bgrapple_cough.wav",
+        "size_bytes": 102282,
+        "blob_sha": "9b374be37c3dba7ab1df246eb6c6dcbead3683be",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/bgrapple_cough.wav"
+      },
+      {
+        "path": "sound/weapons/bgrapple_fire.wav",
+        "size_bytes": 13348,
+        "blob_sha": "ac2beccfec974c3d5b63ee8db2f55781beed2ea7",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/bgrapple_fire.wav"
+      },
+      {
+        "path": "sound/weapons/bgrapple_impact.wav",
+        "size_bytes": 25212,
+        "blob_sha": "f07949b78747b3fe1cada3508c83580b4926ce6a",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/bgrapple_impact.wav"
+      },
+      {
+        "path": "sound/weapons/bgrapple_pull.wav",
+        "size_bytes": 23058,
+        "blob_sha": "3582966dcfffc20f88249c4fe5f8fd800ab21554",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/bgrapple_pull.wav"
+      },
+      {
+        "path": "sound/weapons/bgrapple_release.wav",
+        "size_bytes": 22902,
+        "blob_sha": "1ba245befb77f786c9b00b30257a007032461c99",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/bgrapple_release.wav"
+      },
+      {
+        "path": "sound/weapons/bgrapple_wait.wav",
+        "size_bytes": 12768,
+        "blob_sha": "77849ac2abf34201a1d230eb43812ae0fe6b7ddc",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/bgrapple_wait.wav"
+      },
+      {
+        "path": "sound/weapons/displacer_fire.wav",
+        "size_bytes": 22898,
+        "blob_sha": "caa3ba367fc9c9b29b2c107734c11b4946b1d0cf",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/displacer_fire.wav"
+      },
+      {
+        "path": "sound/weapons/displacer_impact.wav",
+        "size_bytes": 34950,
+        "blob_sha": "a68130403f7c10ca1006ca7d05b8b0dddbf2e4e8",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/displacer_impact.wav"
+      },
+      {
+        "path": "sound/weapons/displacer_self.wav",
+        "size_bytes": 53974,
+        "blob_sha": "a5346647de988bdef4cac378a5dd266da9667523",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/displacer_self.wav"
+      },
+      {
+        "path": "sound/weapons/displacer_spin.wav",
+        "size_bytes": 25598,
+        "blob_sha": "834ef22bbeef0c367a85a2445af0d20da46bbe91",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/displacer_spin.wav"
+      },
+      {
+        "path": "sound/weapons/displacer_spin2.wav",
+        "size_bytes": 25598,
+        "blob_sha": "bc686f11cf4cd0ca8ce07e7c447ce1a1ef2ac02b",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/displacer_spin2.wav"
+      },
+      {
+        "path": "sound/weapons/displacer_start.wav",
+        "size_bytes": 27322,
+        "blob_sha": "02c9b49dd18bfdd507772c15af1545141c4e386f",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/displacer_start.wav"
+      },
+      {
+        "path": "sound/weapons/displacer_teleport.wav",
+        "size_bytes": 24506,
+        "blob_sha": "22832c5bbb40338bb78317e6b15056be319153a4",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/displacer_teleport.wav"
+      },
+      {
+        "path": "sound/weapons/displacer_teleport_player.wav",
+        "size_bytes": 24376,
+        "blob_sha": "0877fd29a009949268f5a44becb750f2f5773adc",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/displacer_teleport_player.wav"
+      },
+      {
+        "path": "sound/weapons/knife1.wav",
+        "size_bytes": 5168,
+        "blob_sha": "9210005ece4e618610dbe3c0d2aae23c533e76df",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/knife1.wav"
+      },
+      {
+        "path": "sound/weapons/knife2.wav",
+        "size_bytes": 6074,
+        "blob_sha": "0cc123dab3044c9b8618d5f659fdae1a28400f2a",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/knife2.wav"
+      },
+      {
+        "path": "sound/weapons/knife3.wav",
+        "size_bytes": 7240,
+        "blob_sha": "fdd578744d13d0638e16ee0725f21a6bb51c459c",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/knife3.wav"
+      },
+      {
+        "path": "sound/weapons/knife_hit_flesh1.wav",
+        "size_bytes": 6516,
+        "blob_sha": "cfe5f2c0231229d8739b399f055e606d19694505",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/knife_hit_flesh1.wav"
+      },
+      {
+        "path": "sound/weapons/knife_hit_flesh2.wav",
+        "size_bytes": 8548,
+        "blob_sha": "d1e97f5131407d96b22c0960e9e533896e76bfbf",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/knife_hit_flesh2.wav"
+      },
+      {
+        "path": "sound/weapons/knife_hit_wall1.wav",
+        "size_bytes": 5962,
+        "blob_sha": "c876216c94b7f40b13299af634c72b7d3c6846fc",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/knife_hit_wall1.wav"
+      },
+      {
+        "path": "sound/weapons/knife_hit_wall2.wav",
+        "size_bytes": 6734,
+        "blob_sha": "9733e08141767813061a52644e52a276f8264831",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/knife_hit_wall2.wav"
+      },
+      {
+        "path": "sound/weapons/saw_fire1.wav",
+        "size_bytes": 12120,
+        "blob_sha": "40b0a1b667069605aea7959f05b6bb21413f63dc",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/saw_fire1.wav"
+      },
+      {
+        "path": "sound/weapons/saw_fire2.wav",
+        "size_bytes": 12120,
+        "blob_sha": "40b0a1b667069605aea7959f05b6bb21413f63dc",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/saw_fire2.wav"
+      },
+      {
+        "path": "sound/weapons/saw_fire3.wav",
+        "size_bytes": 12120,
+        "blob_sha": "40b0a1b667069605aea7959f05b6bb21413f63dc",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/saw_fire3.wav"
+      },
+      {
+        "path": "sound/weapons/saw_reload.wav",
+        "size_bytes": 32262,
+        "blob_sha": "c7ebf22edc6d694c38cae707d4062b594bbbec17",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/saw_reload.wav"
+      },
+      {
+        "path": "sound/weapons/saw_reload2.wav",
+        "size_bytes": 40176,
+        "blob_sha": "0cd4667fa8e0e4df05da5f8c6d0b49d4919eaa32",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/saw_reload2.wav"
+      },
+      {
+        "path": "sound/weapons/shock_discharge.wav",
+        "size_bytes": 60366,
+        "blob_sha": "24473ce55486aa72a09e9f9ddda6b007ffef5360",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/shock_discharge.wav"
+      },
+      {
+        "path": "sound/weapons/shock_draw.wav",
+        "size_bytes": 22894,
+        "blob_sha": "ee40a05a5de9da3812f70853c1426e41bbeb62da",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/shock_draw.wav"
+      },
+      {
+        "path": "sound/weapons/shock_fire.wav",
+        "size_bytes": 13434,
+        "blob_sha": "461c5b9d47665d92ebd62a9b34d8e4013f9dc3ad",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/shock_fire.wav"
+      },
+      {
+        "path": "sound/weapons/shock_impact.wav",
+        "size_bytes": 19328,
+        "blob_sha": "c490e7a75fd938cf4afead29797f852d1e98bd04",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/shock_impact.wav"
+      },
+      {
+        "path": "sound/weapons/shock_recharge.wav",
+        "size_bytes": 22182,
+        "blob_sha": "c1026ce49c343f1d238c25a591d5e77c09d5a95c",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sound/weapons/shock_recharge.wav"
+      },
+      {
+        "path": "sprites/3202.spr",
+        "size_bytes": 17214,
+        "blob_sha": "8cb3986194f4aae7479884395a90c03a0db7b766",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/3202.spr"
+      },
+      {
+        "path": "sprites/320op.spr",
+        "size_bytes": 66366,
+        "blob_sha": "3207d776195bb85faea7211de877758197ec635b",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/320op.spr"
+      },
+      {
+        "path": "sprites/6407.spr",
+        "size_bytes": 33598,
+        "blob_sha": "0189bb4f89a178fe4f889e4134a1cfc9af1ebdb9",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/6407.spr"
+      },
+      {
+        "path": "sprites/640op1.spr",
+        "size_bytes": 66366,
+        "blob_sha": "f444b4f61378612dc7fedae6558ed0f436f03750",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/640op1.spr"
+      },
+      {
+        "path": "sprites/640op2.spr",
+        "size_bytes": 66366,
+        "blob_sha": "ceea44aded0eeae980d053c21555f8a7e5706d07",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/640op2.spr"
+      },
+      {
+        "path": "sprites/640op3.spr",
+        "size_bytes": 66366,
+        "blob_sha": "9b4160eec0e5baafb4e334023f229d609c0247ab",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/640op3.spr"
+      },
+      {
+        "path": "sprites/640op4.spr",
+        "size_bytes": 66366,
+        "blob_sha": "fb47ca99f81679ed6dd9e930ef4a02d0a96e1bd8",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/640op4.spr"
+      },
+      {
+        "path": "sprites/ar2.spr",
+        "size_bytes": 66366,
+        "blob_sha": "57b683ac52cc49660bc350da45b52e97332316ca",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/ar2.spr"
+      },
+      {
+        "path": "sprites/disp_ring.spr",
+        "size_bytes": 21390,
+        "blob_sha": "7097ed08230b15d762d178827390fa89fe4d25e8",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/disp_ring.spr"
+      },
+      {
+        "path": "sprites/grav.spr",
+        "size_bytes": 66366,
+        "blob_sha": "ea0e10bf896b832c2b0e8da8661d60eaa5aba2d9",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/grav.spr"
+      },
+      {
+        "path": "sprites/ofch1.spr",
+        "size_bytes": 6014,
+        "blob_sha": "f9d44a29d85a314ee1d773c1b8b571fe201c2a75",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/ofch1.spr"
+      },
+      {
+        "path": "sprites/tongue.spr",
+        "size_bytes": 2878,
+        "blob_sha": "2976a0cc4ab0ceb0a160f1ce9f03781ee68c24ea",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/tongue.spr"
+      },
+      {
+        "path": "sprites/weapon_ar2.txt",
+        "size_bytes": 436,
+        "blob_sha": "60ce490f255e4a70fc835ba39ad5104191dd0d1b",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/weapon_ar2.txt"
+      },
+      {
+        "path": "sprites/weapon_big_cock.txt",
+        "size_bytes": 352,
+        "blob_sha": "3c282ef17e5913c86d07f6977199132c6f650609",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/weapon_big_cock.txt"
+      },
+      {
+        "path": "sprites/weapon_displacer.txt",
+        "size_bytes": 445,
+        "blob_sha": "b9e5f62821607bd6832f1272b77c5c2619529409",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/weapon_displacer.txt"
+      },
+      {
+        "path": "sprites/weapon_grapple.txt",
+        "size_bytes": 264,
+        "blob_sha": "536998f90be01ad40b59877e416d6bc1761c2d70",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/weapon_grapple.txt"
+      },
+      {
+        "path": "sprites/weapon_gravgun.txt",
+        "size_bytes": 266,
+        "blob_sha": "16d1c925e7529dc447835f55459525dc87790c9c",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/weapon_gravgun.txt"
+      },
+      {
+        "path": "sprites/weapon_knife.txt",
+        "size_bytes": 179,
+        "blob_sha": "e8738c69356e17cd904902a90d77649c649cd761",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/weapon_knife.txt"
+      },
+      {
+        "path": "sprites/weapon_m249.txt",
+        "size_bytes": 449,
+        "blob_sha": "ea8c4940052279a1939db97f5c62460d8100098f",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/weapon_m249.txt"
+      },
+      {
+        "path": "sprites/weapon_shockrifle.txt",
+        "size_bytes": 444,
+        "blob_sha": "4e9efb30a6c0b24672e54d3ba25b84d5b43620f2",
+        "source_url": "https://github.com/nillerusr/gunmod/blob/efc110d0e90d4dc3cebcfdcc3cdecc399cbdd7d1/android/pak/sprites/weapon_shockrifle.txt"
+      }
+    ]
+  },
+  "project_integration_assets": {
+    "cfg/gunmod/entities.cfg": "// Gunmod dynamic entity definitions.\n// Map entities can use the registered classname directly.\n//\n// Bounds are local-space mins/maxs. If omitted, the prop adapter uses\n// a default 32x32x32-unit collision box.\n\nentity gm_example_crate\n{\n    type prop\n    model models/xash/barrel_brown.mdl\n    mins \"-16 -16 0\"\n    maxs \"16 16 32\"\n    health 0\n}\n\nentity gm_healthkit\n{\n    type item\n    item_effect health\n    model models/w_battery.mdl\n    pickup_health 25\n}\n\nentity gm_armor_pickup\n{\n    type item\n    item_effect armor\n    model models/w_battery.mdl\n    pickup_armor 25\n}\n\nentity gm_9mm_ammo\n{\n    type item\n    item_effect ammo\n    model models/w_9mmclip.mdl\n    ammo_type 9mm\n    ammo_amount 17\n}\n\nentity gm_mp5_alias\n{\n    type weapon\n    weapon_base weapon_9mmAR\n}\n\nentity gm_generic_scientist\n{\n    type npc\n    model models/scientist.mdl\n    health 50\n}\n",
+    "cfg/gunmod/entities.json": "[\n  {\n    \"classname\": \"gm_example_crate_json\",\n    \"type\": \"prop\",\n    \"model\": \"models/xash/barrel_blue.mdl\",\n    \"mins\": \"-16 -16 0\",\n    \"maxs\": \"16 16 32\",\n    \"health\": 0\n  },\n  {\n    \"classname\": \"gm_healthkit_json\",\n    \"type\": \"item\",\n    \"item_effect\": \"health\",\n    \"model\": \"models/w_battery.mdl\",\n    \"pickup_health\": 25\n  },\n  {\n    \"classname\": \"gm_armor_pickup_json\",\n    \"type\": \"item\",\n    \"item_effect\": \"armor\",\n    \"model\": \"models/w_battery.mdl\",\n    \"pickup_armor\": 25\n  },\n  {\n    \"classname\": \"gm_9mm_ammo_json\",\n    \"type\": \"item\",\n    \"item_effect\": \"ammo\",\n    \"model\": \"models/w_9mmclip.mdl\",\n    \"ammo_type\": \"9mm\",\n    \"ammo_amount\": 17\n  },\n  {\n    \"classname\": \"gm_mp5_alias_json\",\n    \"type\": \"weapon\",\n    \"weapon_base\": \"weapon_9mmAR\"\n  },\n  {\n    \"classname\": \"gm_generic_scientist_json\",\n    \"type\": \"npc\",\n    \"model\": \"models/scientist.mdl\",\n    \"health\": 50\n  }\n]\n",
+    "sprites/weapon_buildblock.txt": "5\nweapon          320 320hud2 0 0 80 20\nweapon_s        320 320hud2 0 20 80 20\nweapon          640 640hud7 0 0 170 45\nweapon_s        640 640hud7 0 45 170 45\ncrosshair       640 crosshairs 48 24 24 24\n",
+    "sprites/weapon_gateofbabylon.txt": "5\nweapon          320 320hud1 0 0 80 20\nweapon_s        320 320hud1 0 20 80 20\nweapon          640 640hud1 0 0 170 45\nweapon_s        640 640hud4 0 0 170 45\ncrosshair       640 crosshairs 48 24 24 24\n",
+    "sprites/weapon_portalgun.txt": "5\nweapon          320 320hud2 0 0 80 20\nweapon_s        320 320hud2 0 20 80 20\nweapon          640 640hud7 0 0 170 45\nweapon_s        640 640hud7 0 45 170 45\ncrosshair       640 crosshairs 48 24 24 24\n"
+  },
+  "generator": "tools/generate-buildblock-sprite.py",
+  "derived_asset": "models/w_gravcannonT.mdl is generated from upstream p_gravcannon.mdl at build time."
+}
