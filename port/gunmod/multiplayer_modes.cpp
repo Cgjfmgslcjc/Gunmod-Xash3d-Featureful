@@ -106,14 +106,17 @@ void SyncEngineModeGlobals()
 
     if (coop)
     {
-        CVAR_SET_STRING("deathmatch", "0");
+        if (ReadModeValue("deathmatch"))
+            CVAR_SET_STRING("deathmatch", "0");
         gpGlobals->coop = 1;
         gpGlobals->deathmatch = 0;
     }
     else if (ctf || zombie)
     {
-        CVAR_SET_STRING("coop", "0");
-        CVAR_SET_STRING("deathmatch", "1");
+        if (coop)
+            CVAR_SET_STRING("coop", "0");
+        if (!ReadModeValue("deathmatch"))
+            CVAR_SET_STRING("deathmatch", "1");
         gpGlobals->coop = 0;
         gpGlobals->deathmatch = 1;
     }
