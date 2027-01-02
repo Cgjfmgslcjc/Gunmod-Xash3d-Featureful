@@ -13,6 +13,8 @@ extern DLL_GLOBAL CGameRules *g_pGameRules;
 #include "multiplayer_modes.h"
 #include "zombie_mode.h"
 #include "ctf_mode.h"
+
+extern void GunmodCoop_RegisterCommands();
 #include "weapons.h"
 #include "gunmod_weapon_ids.h"
 #include "gunmod_entity_registry.h"
@@ -407,6 +409,7 @@ void GunmodRules_RegisterCVars()
     GunmodModes_Register();
     extern void GunmodCTF_RegisterCVars();
     GunmodCTF_RegisterCVars();
+    GunmodCoop_RegisterCommands();
     static bool registered = false;
     if (registered)
         return;
