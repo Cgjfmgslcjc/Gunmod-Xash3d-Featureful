@@ -36,6 +36,7 @@ function(_gunmod_attach_extension_targets)
         "${_gunmod_root}/buildblock.cpp"
         "${_gunmod_root}/gravgun.cpp"
         "${_gunmod_root}/ar2ball.cpp"
+        "${_gunmod_root}/volumetric_light.cpp"
         "${_gunmod_root}/ar2_ammo.cpp"
         "${_gunmod_root}/ar2_server.cpp"
         "${_gunmod_root}/big_cock_ammo.cpp"
