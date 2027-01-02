@@ -104,8 +104,14 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
     }
 
     if (choice.model[0])
+    {
         g_engfuncs.pfnSetClientKeyValue(player->entindex(),
             g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "model", choice.model);
+        char modelPath[128] = {};
+        std::snprintf(modelPath, sizeof(modelPath), "models/player/%s/%s.mdl",
+            choice.model, choice.model);
+        SET_MODEL(player->edict(), modelPath);
+    }
 }
 
 }
