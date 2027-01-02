@@ -139,6 +139,8 @@ python3 scripts/apply-gunmod-hud-colorful.py upstream/halflife-featureful/cl_dll
 python3 scripts/apply-featureful-gameplay-rules.py upstream/halflife-featureful/dlls/game.cpp upstream/halflife-featureful/dlls/game.h upstream/halflife-featureful/dlls/monsters.cpp upstream/halflife-featureful/dlls/multiplay_gamerules.cpp upstream/halflife-featureful/dlls/gamerules.cpp --check upstream/halflife-featureful/dlls/client.cpp upstream/halflife-featureful/dlls/combat.cpp || fail "Featureful gameplay-rules adapter cannot apply cleanly"
 python3 scripts/apply-featureful-mode-coordinator.py upstream/halflife-featureful/dlls/gamerules.cpp upstream/halflife-featureful/dlls/client.cpp --check || fail "Gunmod mode coordinator cannot capture Co-op before game.cfg"
 grep -Fq "GunmodModes_CaptureRequestedCoop();" scripts/apply-featureful-mode-coordinator.py || fail "Co-op request is not captured before game.cfg"
+grep -Fq "const bool hadCapturedCoopRequest = g_requestedCoopCaptured;" port/gunmod/multiplayer_modes.cpp || fail "Captured Co-op request is not retained before clearing its pending flag"
+grep -Fq "if (hadCapturedCoopRequest)" port/gunmod/multiplayer_modes.cpp || fail "Captured Co-op request is not consumed on each GameRules installation"
 grep -Fq "g_requestedCoopBeforeGameConfig" port/gunmod/multiplayer_modes.cpp || fail "Pre-game.cfg Co-op request snapshot is missing"
 python3 scripts/apply-featureful-multiplayer-corpse-fade.py upstream/halflife-featureful/dlls/monsters.cpp --check || fail "Featureful multiplayer-only corpse fade adapter cannot apply cleanly"
 grep -Fq "if( ShouldFadeOnDeath() )" upstream/halflife-featureful/dlls/schedule.cpp || fail "Featureful death animation no longer calls ShouldFadeOnDeath"
