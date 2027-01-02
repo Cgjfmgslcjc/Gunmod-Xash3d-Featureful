@@ -1101,10 +1101,15 @@ int GunmodZombie_ShouldCollide(edict_t* touched, edict_t* other)
     if (!first || !second || !first->IsPlayer() || !second->IsPlayer())
         return -1;
 
-    // Do not override player/player collision in Infection. The stock
-    // GoldSrc/Xash movement and entity collision paths must remain active so
-    // humans and zombies can physically interact and use normal hit traces.
-    return -1;
+    CBasePlayer* firstPlayer = static_cast<CBasePlayer*>(first);
+    CBasePlayer* secondPlayer = static_cast<CBasePlayer*>(second);
+    const bool sameZombieTeam = IsZombie(firstPlayer) && IsZombie(secondPlayer);
+    const bool sameHumanTeam = IsHuman(firstPlayer) && IsHuman(secondPlayer);
+
+    // Teammates pass through one another, but retain normal entity hitboxes,
+    // weapon traces, damage rules, use interactions and world collision.
+    // Opposing teams still collide physically as usual.
+    return (sameZombieTeam || sameHumanTeam) ? 0 : -1;
 }
 
 void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player, bool preserveInventory)
