@@ -125,6 +125,7 @@ struct ZombiePendingRespawn
     bool pendingObserver = false;
     Vector origin = g_vecZero;
     Vector angles = g_vecZero;
+    float actionTime = 0.0f;
 };
 ZombiePendingRespawn g_zombiePendingRespawn[33] = {};
 
@@ -237,7 +238,7 @@ void PlayZombieCountdownSound(int number)
         EMIT_SOUND(world, CHAN_VOICE, kCountdownSounds[number], VOL_NORM, ATTN_NONE);
 }
 
-void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoadout = true)
+void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoadout = true, bool applyModel = true)
 {
     if (!player || !player->pev)
         return;
@@ -284,7 +285,10 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
     }
 
     // Apply the server-authoritative role model after team assignment.
-    ForceZombiePlayerModel(player);
+    // Death handling can defer this until the actual respawn to preserve the
+    // player's normal death animation on the original human model.
+    if (applyModel)
+        ForceZombiePlayerModel(player);
 
     MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
         WRITE_BYTE(player->entindex());
@@ -496,14 +500,16 @@ public:
             // A dead zombie is eliminated for the remainder of this round.
             // Move them into GoldSrc's normal multiplayer observer system.
             pending.pendingObserver = true;
+            pending.actionTime = gpGlobals ? gpGlobals->time + 0.65f : 0.0f;
             return;
         }
 
         // Every human death (infection, weapon, NPC, fall, world, etc.)
         // converts that player into a zombie and queues an immediate
         // respawn at the exact death position.
-        SetZombieTeam(victim, true, true, false);
+        SetZombieTeam(victim, true, true, false, false);
         pending.pendingRespawn = true;
+        pending.actionTime = gpGlobals ? gpGlobals->time + 0.65f : 0.0f;
 
         MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, &deathOrigin.x, static_cast<edict_t*>(nullptr));
             WRITE_BYTE(TE_BLOODSTREAM);
@@ -607,7 +613,8 @@ public:
         for (int i = 1; i <= gpGlobals->maxClients && i < static_cast<int>(ARRAYSIZE(g_zombiePendingRespawn)); ++i)
         {
             ZombiePendingRespawn& pending = g_zombiePendingRespawn[i];
-            if (!pending.pendingRespawn && !pending.pendingObserver)
+            if ((!pending.pendingRespawn && !pending.pendingObserver) ||
+                (pending.actionTime > 0.0f && gpGlobals->time < pending.actionTime))
                 continue;
 
             CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
@@ -689,6 +696,7 @@ public:
         int connectedPlayers = 0;
         int realConnectedPlayers = 0;
         int livingRealPlayers = 0;
+        int pendingRealRespawns = 0;
         CBasePlayer* candidates[33] = {};
         int candidateCount = 0;
 
@@ -704,7 +712,16 @@ public:
                 ++realConnectedPlayers;
 
             if (player->IsObserver() || !player->IsAlive())
+            {
+                // A human who has died but is waiting for the short death
+                // animation before becoming a zombie is still in this round.
+                const int playerIndex = player->entindex();
+                if (isRealPlayer && playerIndex > 0 &&
+                    playerIndex < static_cast<int>(ARRAYSIZE(g_zombiePendingRespawn)) &&
+                    g_zombiePendingRespawn[playerIndex].pendingRespawn)
+                    ++pendingRealRespawns;
                 continue;
+            }
 
             ++livingPlayers;
             if (isRealPlayer)
@@ -812,7 +829,7 @@ public:
         const bool timeExpired = m_roundDeadline > 0.0f &&
             gpGlobals->time >= m_roundDeadline && livingHumans > 0 && livingZombies > 0;
         const bool allRealPlayersEliminated = realConnectedPlayers > 0
-            ? livingRealPlayers == 0
+            ? (livingRealPlayers + pendingRealRespawns) == 0
             : (connectedPlayers > 0 && livingPlayers == 0);
         if (allRealPlayersEliminated || timeExpired)
         {
