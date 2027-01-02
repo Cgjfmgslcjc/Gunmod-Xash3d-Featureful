@@ -10,7 +10,7 @@ def once(source: str, old: str, new: str, label: str) -> str:
         raise SystemExit(f"Could not uniquely locate {label} (found {source.count(old)})")
     return source.replace(old, new, 1)
 
-def patch_gamerules(source: str) -> str:
+def patch_gamerules(source: str, check_only: bool = False) -> str:
     # Featureful executes game.cfg inside InstallGameRules. Capture the user's
     # coop request before game.cfg can overwrite the native CVar.
     pre_config = """#ifdef GUNMOD_EXTENSION_BUILD
@@ -24,6 +24,10 @@ def patch_gamerules(source: str) -> str:
                   pre_config + "\tSERVER_COMMAND( \"exec game.cfg\\n\" );",
                   "pre-game.cfg Co-op request capture")
     old = "\tGunmod_RestoreTransitionRules();"
+    if old not in source:
+        if check_only:
+            return source
+        raise SystemExit("Gameplay-rules adapter must run before the Gunmod mode coordinator")
     new = old + """\n#ifdef GUNMOD_EXTENSION_BUILD\n    // Register the coordinator before reading mode CVars, including first map load.\n    extern void GunmodModes_Register();\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_Register();\n    extern void GunmodModes_ApplyPendingBeforeGameRules();\n    GunmodModes_ApplyPendingBeforeGameRules();\n    GunmodModes_EnforceExclusive();\n    if (CVAR_GET_FLOAT("mp_zombie") != 0.0f)\n    {\n        extern CGameRules* GunmodZombie_InstallGameRules();\n        ALERT(at_console, "[GunmodMode] selecting Zombie Infection GameRules\\n");\n        return GunmodZombie_InstallGameRules();\n    }\n    if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)\n    {\n        // Explicitly select Gunmod Co-op rules even when maxClients is one.\n        extern CGameRules* GunmodCoop_InstallGameRules();\n        ALERT(at_console, "[GunmodMode] selecting Gunmod Co-op GameRules\\n");\n        return GunmodCoop_InstallGameRules();\n    }\n#endif"""
     source = once(source, old, new, "transition mode restore call")
 
@@ -58,7 +62,7 @@ def main() -> int:
     args = parser.parse_args()
     original_gamerules = args.gamerules_cpp.read_text(encoding="utf-8-sig")
     original_client = args.client_cpp.read_text(encoding="utf-8-sig")
-    updated_gamerules = patch_gamerules(original_gamerules)
+    updated_gamerules = patch_gamerules(original_gamerules, args.check)
     updated_client = patch_client(original_client)
     if args.check:
         print("OK: mode exclusivity is enforced before GameRules selection and on server frames")
