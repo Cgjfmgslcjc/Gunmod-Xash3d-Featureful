@@ -5,51 +5,39 @@ import argparse
 from pathlib import Path
 
 OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
-#ifndef CLIENT_DLL
-        // Filter only physical body blocking for CTF teammates. Keep both
-        // entities solid so server-side aim traces and status-bar targeting
-        // continue to hit the player normally.
-        if (pOther && IsPlayer() && pOther->IsPlayer() &&
-            GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict()))
-            return false;
-#endif
-\t\tif (IsTinyCreature())
-\t\t\treturn pOther->ShouldCollideWithTinyCreatures();
-\t\treturn true;
-\t}"""
+		if (IsTinyCreature())
+			return pOther->ShouldCollideWithTinyCreatures();
+		return true;
+	}"""
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
-        // Keep ordinary player collision enabled in CTF and Infection.\n\t\tif (pOther && gpGlobals->coop) {
-\t\t\t// Use Featureful's existing pairwise collision callback. Ignore only
-\t\t\t// Co-op FakeClient Bot/human-player pairs; world and prop collisions
-\t\t\t// continue through the normal engine collision path.
-\t\t\tif (((pev->flags & FL_FAKECLIENT) && pOther->IsPlayer()) ||
-\t\t\t\t((pOther->pev->flags & FL_FAKECLIENT) && IsPlayer()))
-\t\t\t\treturn false;
-\t\t\tif (IsPlayer() && pOther->IsPlayer() && GunmodRules_CoopPlayerNoCollisionEnabled())
-\t\t\t\treturn false;
-\t\t\tif (GunmodCoop_IsSpawnCollisionProtected(this) ||
-\t\t\t\tGunmodCoop_IsSpawnCollisionProtected(pOther)) {
-\t\t\t\t// Keep collision with world geometry, doors and other BSP brushes.
-\t\t\t\tif (!IsBSPModel() && !pOther->IsBSPModel() &&
-\t\t\t\t\tpev->solid != SOLID_TRIGGER && pOther->pev->solid != SOLID_TRIGGER)
-\t\t\t\t\treturn false;
-\t\t\t}
-\t\t\tif (IsPlayer() && pOther->IsPlayer() && GunmodRules_SemClipEnabled())
-\t\t\t\treturn false;
-\t\t}
-#endif
-#ifndef CLIENT_DLL
-        // Filter physical blocking only. Keep the player entity solid so
-        // server-side aim traces and teammate HUD targeting still work.
+        // Co-op FakeClient/player collision filtering and optional player
+        // semiclip. This remains separate from CTF and Infection team rules.
+		if (pOther && gpGlobals->coop) {
+			if (((pev->flags & FL_FAKECLIENT) && pOther->IsPlayer()) ||
+				((pOther->pev->flags & FL_FAKECLIENT) && IsPlayer()))
+				return false;
+			if (IsPlayer() && pOther->IsPlayer() && GunmodRules_CoopPlayerNoCollisionEnabled())
+				return false;
+			if (GunmodCoop_IsSpawnCollisionProtected(this) ||
+				GunmodCoop_IsSpawnCollisionProtected(pOther)) {
+				if (!IsBSPModel() && !pOther->IsBSPModel() &&
+					pev->solid != SOLID_TRIGGER && pOther->pev->solid != SOLID_TRIGGER)
+					return false;
+			}
+			if (IsPlayer() && pOther->IsPlayer() && GunmodRules_SemClipEnabled())
+				return false;
+		}
+        // CTF: filter only same-team body blocking. Keep player entities
+        // solid and traceable so aim targeting and status HUD continue working.
         if (pOther && IsPlayer() && pOther->IsPlayer() &&
             GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict()))
             return false;
 #endif
-\t\tif (IsTinyCreature())
-\t\t\treturn pOther->ShouldCollideWithTinyCreatures();
-\t\treturn true;
-\t}"""
+		if (IsTinyCreature())
+			return pOther->ShouldCollideWithTinyCreatures();
+		return true;
+	}"""
 DECL = "bool GunmodRules_SemClipEnabled();\nextern bool GunmodZombie_IsActive();"
 COOP_PLAYER_DECL = "bool GunmodRules_CoopPlayerNoCollisionEnabled();"
 CTF_COLLISION_DECL = "bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other);"
