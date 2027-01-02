@@ -20,8 +20,8 @@ def patch_gamerules(source: str) -> str:
     GunmodModes_CaptureRequestedCoop();
 #endif
 """
-    source = once(source, '\\tSERVER_COMMAND( "exec game.cfg\\\\n" );',
-                  pre_config + '\\tSERVER_COMMAND( "exec game.cfg\\\\n" );',
+    source = once(source, "\tSERVER_COMMAND( \"exec game.cfg\\n\" );",
+                  pre_config + "\tSERVER_COMMAND( \"exec game.cfg\\n\" );",
                   "pre-game.cfg Co-op request capture")
     old = "\tGunmod_RestoreTransitionRules();"
     new = old + """\n#ifdef GUNMOD_EXTENSION_BUILD\n    // Register the coordinator before reading mode CVars, including first map load.\n    extern void GunmodModes_Register();\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_Register();\n    extern void GunmodModes_ApplyPendingBeforeGameRules();\n    GunmodModes_ApplyPendingBeforeGameRules();\n    GunmodModes_EnforceExclusive();\n    if (CVAR_GET_FLOAT("mp_zombie") != 0.0f)\n    {\n        extern CGameRules* GunmodZombie_InstallGameRules();\n        ALERT(at_console, "[GunmodMode] selecting Zombie Infection GameRules\\n");\n        return GunmodZombie_InstallGameRules();\n    }\n    if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)\n    {\n        // Explicitly select Gunmod Co-op rules even when maxClients is one.\n        extern CGameRules* GunmodCoop_InstallGameRules();\n        ALERT(at_console, "[GunmodMode] selecting Gunmod Co-op GameRules\\n");\n        return GunmodCoop_InstallGameRules();\n    }\n#endif"""
