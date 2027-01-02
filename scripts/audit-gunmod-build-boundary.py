@@ -421,7 +421,7 @@ def main() -> int:
                   "isPlayer && isFakeClient && isFriendPlayer",
                   "g_pGameRules->IsCoOp()",
                   "static_cast<CBasePlayer*>(pEntity)->m_szTeamName",
-                  'snprintf(buf, sizeof(buf), "Bot %d", entityIndex)"):
+                  'snprintf(buf, sizeof(buf), "Bot %d", entityIndex)',):
         if token not in target_id_patch:
             failures.append(f"COOP/CTF FakeClient teammate identification is missing: {token}")
     if "apply-featureful-ctf-target-id.py" not in build_script:
