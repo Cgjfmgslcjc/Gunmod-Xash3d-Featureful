@@ -16,6 +16,8 @@ int g_previousNativeCoop = 0;
 int g_previousCoop = 0;
 int g_previousCTF = 0;
 int g_previousZombie = 0;
+bool g_requestedCoopCaptured = false;
+int g_requestedCoopBeforeGameConfig = 0;
 
 int ReadModeValue(const char* name)
 {
@@ -139,12 +141,22 @@ void GunmodModes_SetActive(GunmodMultiplayerMode mode, bool enabled)
         ReadModeValue("mp_ctf"), ReadModeValue("mp_zombie"));
 }
 
+void GunmodModes_CaptureRequestedCoop()
+{
+    // Featureful executes game.cfg inside InstallGameRules(). Capture the
+    // requested coop CVar before that config can overwrite it.
+    g_requestedCoopBeforeGameConfig = ReadModeValue("coop");
+    g_requestedCoopCaptured = true;
+}
+
 void GunmodModes_ApplyPendingBeforeGameRules()
 {
     if (!g_registered || !gpGlobals)
         return;
 
-    int nativeCoop = ReadModeValue("coop");
+    int nativeCoop = g_requestedCoopCaptured
+        ? g_requestedCoopBeforeGameConfig : ReadModeValue("coop");
+    g_requestedCoopCaptured = false;
     int ctf = ReadModeValue("mp_ctf");
     int zombie = ReadModeValue("mp_zombie");
     int coop = ReadModeValue("mp_gunmod_coop");

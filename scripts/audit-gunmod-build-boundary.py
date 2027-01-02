@@ -303,6 +303,7 @@ def main() -> int:
         failures.append("mp_allowmonsters transition snapshot must clear before StartFrame")
     mode_values = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
     if 'if (ctf || zombie)' not in mode_values or 'CVAR_SET_STRING("mp_gunmod_coop", "0")' not in mode_values:
+        "GunmodModes_CaptureRequestedCoop()",
         failures.append("CTF/Zombie activation must override the independent Co-op mode flag")
     restore_hook = "Gunmod_RestoreTransitionRules();"
     if restore_hook not in gameplay_rules_patch:
