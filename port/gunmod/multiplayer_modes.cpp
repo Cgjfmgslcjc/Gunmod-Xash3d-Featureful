@@ -94,7 +94,7 @@ void SaveSnapshot(int coop, int ctf, int zombie)
     g_previousZombie = zombie;
     g_haveSnapshot = true;
 }
-
+}
 
 void GunmodModes_Register()
 {
@@ -128,36 +128,37 @@ void GunmodModes_SetActive(GunmodMultiplayerMode mode, bool enabled)
         ReadModeValue("mp_zombie"));
 }
 
-void GunmodModes_EnforceExclusive()
+void GunmodModes_ApplyPendingBeforeGameRules()
 {
-    if (!g_registered || !gpGlobals)
+    if (!g_registered || !gpGlobals || !g_pendingCoopApply)
         return;
 
-    // This function is also called from InstallGameRules after game.cfg and
-    // Gunmod_RestoreTransitionRules(). A pending request takes precedence over
-    // both: those steps may have restored the old map's Deathmatch values.
-    // Apply the requested mode here, before Featureful chooses its GameRules,
-    // and do not schedule another restart.
-    if (g_pendingCoopApply)
+    CVAR_SET_STRING("coop", g_pendingCoopValue ? "1" : "0");
+    if (g_pendingCoopValue)
     {
-        CVAR_SET_STRING("coop", g_pendingCoopValue ? "1" : "0");
-        if (g_pendingCoopValue)
-        {
-            CVAR_SET_STRING("mp_ctf", "0");
-            CVAR_SET_STRING("mp_zombie", "0");
-            CVAR_SET_STRING("deathmatch", "0");
-            gpGlobals->coop = 1;
-            gpGlobals->deathmatch = 0;
-        }
-        else
-        {
-            gpGlobals->coop = 0;
-        }
-        g_pendingCoopApply = false;
-        SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
-            ReadModeValue("mp_zombie"));
-        return;
+        CVAR_SET_STRING("mp_ctf", "0");
+        CVAR_SET_STRING("mp_zombie", "0");
+        CVAR_SET_STRING("deathmatch", "0");
+        gpGlobals->coop = 1;
+        gpGlobals->deathmatch = 0;
     }
+    else
+    {
+        gpGlobals->coop = 0;
+        const int useDeathmatch = gpGlobals->maxClients > 1 ? 1 : 0;
+        CVAR_SET_STRING("deathmatch", useDeathmatch ? "1" : "0");
+        gpGlobals->deathmatch = useDeathmatch;
+    }
+
+    g_pendingCoopApply = false;
+    SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
+        ReadModeValue("mp_zombie"));
+}
+
+void GunmodModes_EnforceExclusive()
+{
+    if (!g_registered || !gpGlobals || g_pendingCoopApply)
+        return;
 
     const int coop = ReadModeValue("coop");
     const int ctf = ReadModeValue("mp_ctf");
