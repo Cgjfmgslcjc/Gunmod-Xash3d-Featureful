@@ -465,8 +465,15 @@ def main() -> int:
     if '[GunmodMode] GameRules select:' not in mode_patch:
         failures.append("Co-op GameRules selection diagnostic is missing")
     ctf_rules_patch = (ROOT / "scripts" / "apply-featureful-ctf-rules.py").read_text(encoding="utf-8")
-    if "return new CHalfLifeMultiplay();" not in ctf_rules_patch or "gpGlobals->coop = 1;" not in ctf_rules_patch:
-        failures.append("Co-op does not bypass the stock maxClients GameRules selector like CTF/Zombie")
+    if "return GunmodCoop_InstallGameRules();" not in ctf_rules_patch:
+        failures.append("Co-op is not routed to its independent GameRules factory")
+    coop_source = (ROOT / "port" / "gunmod" / "coop.cpp").read_text(encoding="utf-8")
+    for token in ("class CGunmodCoopGameRules : public CHalfLifeMultiplay",
+                  "bool IsDeathmatch() override { return false; }",
+                  "bool IsCoOp() override { return true; }",
+                  "CGameRules* GunmodCoop_InstallGameRules()"):
+        if token not in coop_source:
+            failures.append(f"Independent Co-op GameRules implementation is missing: {token}")
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
                   "GunmodZombie_IsPlayerZombie(player)",
