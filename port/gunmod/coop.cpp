@@ -999,25 +999,25 @@ void GunmodCoop_SummonAllCommand()
 {
     if (!GunmodCoopCanShare())
     {
-        ALERT(at_console, "coop_summonall is available only in Co-op mode.\\n");
+        ALERT(at_console, "coop_summonall is available only in Co-op mode.\n");
         return;
     }
     if (CMD_ARGC() != 2)
     {
-        ALERT(at_console, "Usage: coop_summonall <admin_player_slot> (server console/RCON administrator)\\n");
+        ALERT(at_console, "Usage: coop_summonall <admin_player_slot> (server console/RCON administrator)\n");
         return;
     }
 
     const int targetIndex = atoi(CMD_ARGV(1));
     if (targetIndex <= 0 || targetIndex > gpGlobals->maxClients)
     {
-        ALERT(at_console, "Invalid administrator player slot. Use coop_players to list slots.\\n");
+        ALERT(at_console, "Invalid administrator player slot. Use coop_players to list slots.\n");
         return;
     }
     CBasePlayer* target = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(targetIndex));
     if (!target || !target->pev || !target->IsAlive() || target->IsObserver())
     {
-        ALERT(at_console, "Administrator target must be a living Co-op player.\\n");
+        ALERT(at_console, "Administrator target must be a living Co-op player.\n");
         return;
     }
 
@@ -1048,14 +1048,14 @@ void GunmodCoop_SummonAllCommand()
     }
 
     const char* targetName = STRING(target->pev->netname);
-    ALERT(at_console, "Co-op summon: moved %d teammates to %s (slot %d); %d could not be placed safely.\\n",
+    ALERT(at_console, "Co-op summon: moved %d teammates to %s (slot %d); %d could not be placed safely.\n",
         summoned, targetName ? targetName : "player", targetIndex, skipped);
     for (int i = 1; i <= gpGlobals->maxClients; ++i)
     {
         CBasePlayer* recipient = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (recipient && recipient->pev && recipient->IsAlive() && !recipient->IsObserver())
             ClientPrint(recipient->pev, HUD_PRINTTALK,
-                UTIL_VarArgs("管理员召集了全队！已召唤 %d 名队友。\\n", summoned));
+                UTIL_VarArgs("管理员召集了全队！已召唤 %d 名队友。\n", summoned));
     }
 }
 void GunmodCoop_RegisterCommands()
