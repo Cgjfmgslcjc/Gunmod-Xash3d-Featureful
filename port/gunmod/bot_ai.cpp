@@ -263,11 +263,16 @@ void UpdateZombieSprintOverride(BotState& state, CBasePlayer* player, bool enabl
                 player->m_maxSpeedOverrideIsAbsolute;
             state.zombieSprintOverrideActive = true;
         }
-        // Weapon-specific movement caps can force an infected/human Bot into
-        // the walking footstep band. Temporarily use the normal full run cap
-        // while it is actively fleeing or pursuing in Infection mode.
-        player->m_maxSpeedOverride = BOT_ZOMBIE_SPRINT_SPEED;
-        player->m_maxSpeedOverrideIsAbsolute = true;
+        // Featureful's absolute override is scaled by weapon speed. Use a
+        // relative multiplier so even a slow weapon reaches the normal server
+        // run cap, without changing the weapon's actual movement metadata.
+        const float baseSpeed = player->GetBaseMaxSpeed() > 1.0f
+            ? player->GetBaseMaxSpeed() : BOT_ZOMBIE_SPRINT_SPEED;
+        const float weaponSpeed = player->m_pActiveItem
+            ? player->m_pActiveItem->GetMaxSpeed() : 0.0f;
+        const float speedBasis = weaponSpeed > 1.0f ? weaponSpeed : baseSpeed;
+        player->m_maxSpeedOverride = BOT_ZOMBIE_SPRINT_SPEED / speedBasis;
+        player->m_maxSpeedOverrideIsAbsolute = false;
         return;
     }
 
