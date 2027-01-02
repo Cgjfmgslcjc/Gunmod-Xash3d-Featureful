@@ -882,7 +882,7 @@ void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
             g_GunmodCoopSpawnCollision[index].protectedUntil = 0.0f;
     }
     if (!player || !GunmodCoopCanShare()) return;
-    ClientPrint(player->pev, HUD_PRINTTALK, "你已死亡。输入 coop_players 查看存活队员，使用 coop_spawn <编号> 在其附近复活。\n");
+    ClientPrint(player->pev, HUD_PRINTCENTER, "你已死亡。输入 coop_players 查看存活队员，使用 coop_spawn <编号> 在其附近复活。\n");
     if (!GunmodRules_CoopCheckpointsEnabled()) return;
 
     GunmodCoopEnsureCheckpointMap();
@@ -890,19 +890,19 @@ void GunmodCoop_OnPlayerKilled(CBasePlayer* player)
     const int checkpointCount = GunmodCoopCheckpoint_Count(mapName);
     if (!checkpointCount)
     {
-        ClientPrint(player->pev, HUD_PRINTTALK, "No Co-op checkpoints are available.\n");
+        ClientPrint(player->pev, HUD_PRINTCENTER, "No Co-op checkpoints are available.\n");
         return;
     }
 
-    ClientPrint(player->pev, HUD_PRINTTALK, "You died. Available Co-op checkpoints:\n");
+    ClientPrint(player->pev, HUD_PRINTCENTER, "You died. Available Co-op checkpoints:\n");
     for (int i = 0; i < checkpointCount; ++i)
     {
         GunmodCoopCheckpointData checkpoint = {};
         if (GunmodCoopCheckpoint_Read(mapName, i, checkpoint))
-            ClientPrint(player->pev, HUD_PRINTTALK,
+            ClientPrint(player->pev, HUD_PRINTCENTER,
                 UTIL_VarArgs("%d: %s\n", i, checkpoint.displayName));
     }
-    ClientPrint(player->pev, HUD_PRINTTALK, "Use coop_loadcheckpoint <index> to respawn at one.\n");
+    ClientPrint(player->pev, HUD_PRINTCENTER, "Use coop_loadcheckpoint <index> to respawn at one.\n");
 }
 
 
@@ -923,7 +923,7 @@ void GunmodCoop_StartTransitionVote(const char*map)
         CBasePlayer*p=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if(GunmodCoopIsHuman(p))
         {
-            ClientPrint(p->pev,HUD_PRINTTALK,UTIL_VarArgs("下一关投票：%s（20秒）。请使用屏幕菜单选择。\\n",g_GunmodCoopTransitionVote.mapName));
+            ClientPrint(p->pev,HUD_PRINTCENTER,UTIL_VarArgs("下一关投票：%s（20秒）。请使用屏幕菜单选择。\\n",g_GunmodCoopTransitionVote.mapName));
             MESSAGE_BEGIN(MSG_ONE, gmsgShowMenu, NULL, p->edict());
             WRITE_SHORT((1 << 0) | (1 << 1));
             WRITE_CHAR(20);
@@ -1054,7 +1054,7 @@ void GunmodCoop_SummonAllCommand()
     {
         CBasePlayer* recipient = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (recipient && recipient->pev && recipient->IsAlive() && !recipient->IsObserver())
-            ClientPrint(recipient->pev, HUD_PRINTTALK,
+            ClientPrint(recipient->pev, HUD_PRINTCENTER,
                 UTIL_VarArgs("管理员召集了全队！已召唤 %d 名队友。\n", summoned));
     }
 }
@@ -1141,7 +1141,7 @@ bool GunmodCoop_OnChatMessage(CBasePlayer* player, const char* message)
     {
         CBasePlayer* recipient = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
         if (!GunmodCoopIsHuman(recipient)) continue;
-        ClientPrint(recipient->pev, HUD_PRINTTALK,
+        ClientPrint(recipient->pev, HUD_PRINTCENTER,
             UTIL_VarArgs("%s 投了%s票。当前：赞成 %d，反对 %d；需要 %d/%d 人赞成。\\n",
                 voterName ? voterName : "玩家", vote > 0 ? "赞成" : "反对",
                 yes, no, required, humans));
@@ -1158,27 +1158,27 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         return false;
 
     if(strcmp(command,"coop_players")==0){
-        ClientPrint(player->pev,HUD_PRINTTALK,"Co-op 玩家列表（编号为客户端槽位）：\n");int count=0;
+        ClientPrint(player->pev,HUD_PRINTCENTER,"Co-op 玩家列表（编号为客户端槽位）：\n");int count=0;
         for(int i=1;i<=gpGlobals->maxClients;++i){CBasePlayer*t=static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));if(!t||!t->pev||!t->IsAlive()||t->IsObserver())continue;++count;
             const char*n=STRING(t->pev->netname);const GunmodCoopDynamicSpawnPoint&p=g_GunmodCoopSpawnPoints[i];
-            ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("%d: %s%s%s\n",i,n?n:"Player",player->m_hObserverTarget==t?" [当前观战]":"",p.valid&&p.playerEdict==t->edict()&&p.serialNumber==t->edict()->serialnumber?" [可复活]":" [暂无安全复活点]"));}
-        if(!count)ClientPrint(player->pev,HUD_PRINTTALK,"当前没有可观战或复活的队员。\n");
-        ClientPrint(player->pev,HUD_PRINTTALK,"观战：coop_watch <编号>；在其附近复活：coop_spawn <编号>。\n");return true;
+            ClientPrint(player->pev,HUD_PRINTCENTER,UTIL_VarArgs("%d: %s%s%s\n",i,n?n:"Player",player->m_hObserverTarget==t?" [当前观战]":"",p.valid&&p.playerEdict==t->edict()&&p.serialNumber==t->edict()->serialnumber?" [可复活]":" [暂无安全复活点]"));}
+        if(!count)ClientPrint(player->pev,HUD_PRINTCENTER,"当前没有可观战或复活的队员。\n");
+        ClientPrint(player->pev,HUD_PRINTCENTER,"观战：coop_watch <编号>；在其附近复活：coop_spawn <编号>。\n");return true;
     }
     if(strcmp(command,"coop_watch")==0){
         int id=CMD_ARGC()>1?atoi(CMD_ARGV(1)):0;CBasePlayer*t=id>0&&id<=gpGlobals->maxClients?static_cast<CBasePlayer*>(UTIL_PlayerByIndex(id)):NULL;
-        if(!player->IsObserver()||!t||t==player||!t->IsAlive()||t->IsObserver()){ClientPrint(player->pev,HUD_PRINTTALK,"无效观战目标，请先使用 coop_players。\n");return true;}
-        player->Observer_SetMode(OBS_ROAMING);player->m_hObserverTarget=t;player->Observer_SetMode(OBS_IN_EYE);ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在观战：%s\n",STRING(t->pev->netname)));return true;
+        if(!player->IsObserver()||!t||t==player||!t->IsAlive()||t->IsObserver()){ClientPrint(player->pev,HUD_PRINTCENTER,"无效观战目标，请先使用 coop_players。\n");return true;}
+        player->Observer_SetMode(OBS_ROAMING);player->m_hObserverTarget=t;player->Observer_SetMode(OBS_IN_EYE);ClientPrint(player->pev,HUD_PRINTCENTER,UTIL_VarArgs("正在观战：%s\n",STRING(t->pev->netname)));return true;
     }
     if(strcmp(command,"coop_spawn")==0){
         int id=CMD_ARGC()>1?atoi(CMD_ARGV(1)):0;CBasePlayer*t=id>0&&id<=gpGlobals->maxClients?static_cast<CBasePlayer*>(UTIL_PlayerByIndex(id)):NULL;
-        if(GunmodCoop_IsTransitionObserver(player)){ClientPrint(player->pev,HUD_PRINTTALK,"正在等待下一关，不能在此时复活。\n");return true;}
-        if(player->IsAlive()&&!player->IsObserver()){ClientPrint(player->pev,HUD_PRINTTALK,"你仍然存活，不能选择复活。\n");return true;}
-        if(!t||t==player||!t->IsAlive()||t->IsObserver()){ClientPrint(player->pev,HUD_PRINTTALK,"无效复活目标，请使用 coop_players。\n");return true;}
-        Vector spot;if(!GunmodCoopFindSafeSpawn(t,spot)){ClientPrint(player->pev,HUD_PRINTTALK,"该队员附近没有安全复活点，请选择其他队员。\n");return true;}
-        if(!g_pGameRules->FPlayerCanRespawn(player)||gpGlobals->time<g_pGameRules->FlPlayerSpawnTime(player)){ClientPrint(player->pev,HUD_PRINTTALK,"当前还不能复活，请稍后重试。\n");return true;}
+        if(GunmodCoop_IsTransitionObserver(player)){ClientPrint(player->pev,HUD_PRINTCENTER,"正在等待下一关，不能在此时复活。\n");return true;}
+        if(player->IsAlive()&&!player->IsObserver()){ClientPrint(player->pev,HUD_PRINTCENTER,"你仍然存活，不能选择复活。\n");return true;}
+        if(!t||t==player||!t->IsAlive()||t->IsObserver()){ClientPrint(player->pev,HUD_PRINTCENTER,"无效复活目标，请使用 coop_players。\n");return true;}
+        Vector spot;if(!GunmodCoopFindSafeSpawn(t,spot)){ClientPrint(player->pev,HUD_PRINTCENTER,"该队员附近没有安全复活点，请选择其他队员。\n");return true;}
+        if(!g_pGameRules->FPlayerCanRespawn(player)||gpGlobals->time<g_pGameRules->FlPlayerSpawnTime(player)){ClientPrint(player->pev,HUD_PRINTCENTER,"当前还不能复活，请稍后重试。\n");return true;}
         int pi=GunmodCoopPlayerIndex(player);if(!pi)return true;g_GunmodCoopQueuedSpawns[pi].active=true;g_GunmodCoopQueuedSpawns[pi].origin=spot;
-        ClientPrint(player->pev,HUD_PRINTTALK,UTIL_VarArgs("正在队员 %s 附近复活。\n",STRING(t->pev->netname)));if(player->IsObserver())player->StopObserver();else player->Spawn();
+        ClientPrint(player->pev,HUD_PRINTCENTER,UTIL_VarArgs("正在队员 %s 附近复活。\n",STRING(t->pev->netname)));if(player->IsObserver())player->StopObserver();else player->Spawn();
         return true;
     }
     if(strcmp(command,"menuselect")==0 && g_GunmodCoopTransitionVote.active)
@@ -1193,19 +1193,19 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         return true;
     }
     if(strcmp(command,"coop_vote")==0){
-        if(!g_GunmodCoopTransitionVote.active){ClientPrint(player->pev,HUD_PRINTTALK,"当前没有进行中的下一关投票。\n");return true;}
-        if(!GunmodCoopIsHuman(player)){ClientPrint(player->pev,HUD_PRINTTALK,"Bot 不能参与投票。\n");return true;}
+        if(!g_GunmodCoopTransitionVote.active){ClientPrint(player->pev,HUD_PRINTCENTER,"当前没有进行中的下一关投票。\n");return true;}
+        if(!GunmodCoopIsHuman(player)){ClientPrint(player->pev,HUD_PRINTCENTER,"Bot 不能参与投票。\n");return true;}
         const char*x=CMD_ARGC()>1?CMD_ARGV(1):"";int v=(!strcmp(x,"yes")||!strcmp(x,"1"))?1:((!strcmp(x,"no")||!strcmp(x,"0"))?-1:0);
-        if(!v){ClientPrint(player->pev,HUD_PRINTTALK,"用法：coop_vote yes 或 coop_vote no。\n");return true;}
+        if(!v){ClientPrint(player->pev,HUD_PRINTCENTER,"用法：coop_vote yes 或 coop_vote no。\n");return true;}
         int pi=GunmodCoopPlayerIndex(player);if(pi){g_GunmodCoopTransitionVote.votes[pi]=v;g_GunmodCoopTransitionVote.voterEdicts[pi]=player->edict();g_GunmodCoopTransitionVote.voterSerials[pi]=player->edict()->serialnumber;}
-        ClientPrint(player->pev,HUD_PRINTTALK,v>0?"已投赞成票。\n":"已投反对票。\n");return true;
+        ClientPrint(player->pev,HUD_PRINTCENTER,v>0?"已投赞成票。\n":"已投反对票。\n");return true;
     }
 
     if (!GunmodRules_CoopCheckpointsEnabled())
     {
         if (strncmp(command, "coop_checkpoint", 15) == 0 || strcmp(command, "coop_loadcheckpoint") == 0)
         {
-            ClientPrint(player->pev, HUD_PRINTTALK, "Co-op checkpoints are disabled by mp_coop_checkpoints.\n");
+            ClientPrint(player->pev, HUD_PRINTCENTER, "Co-op checkpoints are disabled by mp_coop_checkpoints.\n");
             return true;
         }
         return false;
@@ -1217,7 +1217,7 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
     {
         if (!player->IsAlive())
         {
-            ClientPrint(player->pev, HUD_PRINTTALK, "You must be alive to create a checkpoint.\n");
+            ClientPrint(player->pev, HUD_PRINTCENTER, "You must be alive to create a checkpoint.\n");
             return true;
         }
 
@@ -1231,11 +1231,11 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         checkpoint.velocity = player->pev->velocity;
         if (!GunmodCoopCheckpoint_Push(g_szGunmodCoopCheckpointMap, checkpoint))
         {
-            ClientPrint(player->pev, HUD_PRINTTALK, "Could not create Co-op checkpoint.\n");
+            ClientPrint(player->pev, HUD_PRINTCENTER, "Could not create Co-op checkpoint.\n");
             return true;
         }
 
-        ClientPrint(player->pev, HUD_PRINTTALK,
+        ClientPrint(player->pev, HUD_PRINTCENTER,
             UTIL_VarArgs("Co-op checkpoint created: %s\n", checkpoint.displayName));
         return true;
     }
@@ -1246,7 +1246,7 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         const int checkpointCount = GunmodCoopCheckpoint_Count(g_szGunmodCoopCheckpointMap);
         if (index < 0 || index >= checkpointCount)
         {
-            ClientPrint(player->pev, HUD_PRINTTALK, "Invalid checkpoint index. Use coop_checkpoint_list.\n");
+            ClientPrint(player->pev, HUD_PRINTCENTER, "Invalid checkpoint index. Use coop_checkpoint_list.\n");
             return true;
         }
 
@@ -1256,13 +1256,13 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
             if (playerIndex > 0 && playerIndex < (int)ARRAYSIZE(g_iGunmodCoopPendingCheckpoint))
             {
                 g_iGunmodCoopPendingCheckpoint[playerIndex] = index + 1;
-                ClientPrint(player->pev, HUD_PRINTTALK, "Checkpoint queued for your next spawn.\n");
+                ClientPrint(player->pev, HUD_PRINTCENTER, "Checkpoint queued for your next spawn.\n");
             }
             return true;
         }
 
         if (!GunmodCoopApplyCheckpoint(player, index))
-            ClientPrint(player->pev, HUD_PRINTTALK, "Checkpoint belongs to another map.\n");
+            ClientPrint(player->pev, HUD_PRINTCENTER, "Checkpoint belongs to another map.\n");
         return true;
     }
 
@@ -1273,11 +1273,11 @@ bool GunmodCoop_ClientCommand(CBasePlayer* player, const char* command)
         {
             GunmodCoopCheckpointData checkpoint = {};
             if (GunmodCoopCheckpoint_Read(g_szGunmodCoopCheckpointMap, i, checkpoint))
-                ClientPrint(player->pev, HUD_PRINTTALK,
+                ClientPrint(player->pev, HUD_PRINTCENTER,
                     UTIL_VarArgs("%d: %s\n", i, checkpoint.displayName));
         }
         if (!checkpointCount)
-            ClientPrint(player->pev, HUD_PRINTTALK, "No checkpoints on this map.\n");
+            ClientPrint(player->pev, HUD_PRINTCENTER, "No checkpoints on this map.\n");
         return true;
     }
 
