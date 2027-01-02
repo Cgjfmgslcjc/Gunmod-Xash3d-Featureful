@@ -428,7 +428,7 @@ def main() -> int:
             failures.append(f"COOP/CTF semiclip-independent teammate HUD targeting is missing: {token}")
     bot_ai_source = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     bot_kill_start = bot_ai_source.find("void BotKillCommand()")
-    bot_kill_end = bot_ai_source.find("\\nvoid BotDifficultyCommand()", bot_kill_start)
+    bot_kill_end = bot_ai_source.find("\nvoid BotDifficultyCommand()", bot_kill_start)
     bot_kill_body = bot_ai_source[bot_kill_start:bot_kill_end] if bot_kill_start >= 0 and bot_kill_end > bot_kill_start else ""
     for token in ('? g_engfuncs.pfnCmd_Argv(1) : "all"', "player->m_buddha = false;",
                   "player->Killed(&entity->v, &entity->v, GIB_NEVER);"):
