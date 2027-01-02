@@ -11,7 +11,7 @@ OLD = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t}"""
 NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 #ifndef CLIENT_DLL
-\t\t// CTF teammate noclip uses the server pairwise collision callback.\n\t\tif (pOther && GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict()))\n\t\t\treturn false;\n\t\tif (pOther && gpGlobals->coop) {
+\t\t// CTF teammate noclip uses the server pairwise collision callback.\n\t\tif (pOther && GunmodCTF_ShouldIgnoreTeammateCollision(edict(), pOther->edict()))\n\t\t\treturn false;\n\t\tif (pOther && IsPlayer() && pOther->IsPlayer() && GunmodZombie_IsActive())\n\t\t\treturn false;\n\t\tif (pOther && gpGlobals->coop) {
 \t\t\t// Use Featureful's existing pairwise collision callback. Ignore only
 \t\t\t// Co-op FakeClient Bot/human-player pairs; world and prop collisions
 \t\t\t// continue through the normal engine collision path.
