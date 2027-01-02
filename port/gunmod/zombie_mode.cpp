@@ -1,0 +1,280 @@
+#include "extdll.h"
+#include "util.h"
+#include "cbase.h"
+#include "player.h"
+#include "gamerules.h"
+#include "multiplayer_modes.h"
+
+#include <cstdio>
+#include <cstring>
+
+namespace
+{
+const char* const kZombieTeams[2] = {"Humans", "Zombies"};
+cvar_t mp_zombie_roundtime = {"mp_zombie_roundtime", "8", FCVAR_SERVER};
+cvar_t mp_zombie_human_health = {"mp_zombie_human_health", "100", FCVAR_SERVER};
+cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "250", FCVAR_SERVER};
+bool g_zombieCvarsRegistered = false;
+
+extern int gmsgGameMode;
+extern int gmsgTeamInfo;
+extern int gmsgTeamNames;
+
+bool IsZombie(const CBasePlayer* player)
+{
+    return player && !stricmp(player->m_szTeamName, kZombieTeams[1]);
+}
+
+bool IsHuman(const CBasePlayer* player)
+{
+    return player && !stricmp(player->m_szTeamName, kZombieTeams[0]);
+}
+
+void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
+{
+    if (!player || !player->pev)
+        return;
+
+    const char* team = zombie ? kZombieTeams[1] : kZombieTeams[0];
+    const bool wasZombie = IsZombie(player);
+    if ((zombie && wasZombie) || (!zombie && IsHuman(player)))
+        return;
+
+    std::snprintf(player->m_szTeamName, sizeof(player->m_szTeamName), "%s", team);
+    g_engfuncs.pfnSetClientKeyValue(player->entindex(),
+        g_engfuncs.pfnGetInfoKeyBuffer(player->edict()), "team", team);
+
+    MESSAGE_BEGIN(MSG_ALL, gmsgTeamInfo);
+        WRITE_BYTE(player->entindex());
+        WRITE_STRING(team);
+    MESSAGE_END();
+
+    if (zombie)
+    {
+        float health = mp_zombie_infected_health.value;
+        if (health < 1.0f) health = 1.0f;
+        player->pev->health = health;
+        player->pev->armorvalue = 0.0f;
+    }
+
+    if (announce)
+    {
+        const char* name = STRING(player->pev->netname);
+        ALERT(at_console, "Gunmod Zombie: %s has become %s.\n",
+            name ? name : "player", team);
+    }
+}
+}
+
+class CGunmodZombieGameRules : public CHalfLifeMultiplay
+{
+public:
+    CGunmodZombieGameRules()
+    {
+        m_roundStarted = false;
+        m_nextRoundTime = gpGlobals ? gpGlobals->time + 3.0f : 3.0f;
+        ALERT(at_console, "Gunmod Zombie: independent infection rules initialized.\n");
+    }
+
+    bool IsMultiplayer() override { return true; }
+    bool IsDeathmatch() override { return true; }
+    bool IsCoOp() override { return false; }
+    bool IsTeamplay() override { return true; }
+    const char* GetGameDescription() override { return "Gunmod Zombie Infection"; }
+
+    bool FPlayerCanTakeDamage(CBasePlayer* player, CBaseEntity* attacker) override
+    {
+        if (!player || !attacker || !attacker->IsPlayer() || attacker == player)
+            return CHalfLifeMultiplay::FPlayerCanTakeDamage(player, attacker);
+
+        CBasePlayer* attackingPlayer = static_cast<CBasePlayer*>(attacker);
+        if (IsZombie(attackingPlayer) && IsHuman(player))
+        {
+            // Infection is a team conversion, not lethal damage. All damage
+            // from a zombie currently infects; weapon-specific melee gating
+            // can be added without changing the round/team architecture.
+            SetZombieTeam(player, true, true);
+            return false;
+        }
+
+        if ((IsZombie(attackingPlayer) && IsZombie(player)) ||
+            (IsHuman(attackingPlayer) && IsHuman(player)))
+            return false;
+
+        return true;
+    }
+
+    void PlayerSpawn(CBasePlayer* player) override
+    {
+        CHalfLifeMultiplay::PlayerSpawn(player);
+        if (player && !IsZombie(player) && !IsHuman(player))
+            SetZombieTeam(player, false, false);
+        if (player && IsZombie(player))
+        {
+            float health = mp_zombie_infected_health.value;
+            if (health < 1.0f) health = 1.0f;
+            player->pev->health = health;
+            player->pev->armorvalue = 0.0f;
+        }
+    }
+
+    void PlayerKilled(CBasePlayer* victim, entvars_t* killer, entvars_t* inflictor) override
+    {
+        CHalfLifeMultiplay::PlayerKilled(victim, killer, inflictor);
+    }
+
+    void InitHUD(CBasePlayer* player) override
+    {
+        if (!player)
+            return;
+        CHalfLifeMultiplay::InitHUD(player);
+        MESSAGE_BEGIN(MSG_ONE, gmsgGameMode, nullptr, player->edict());
+            WRITE_BYTE(1);
+        MESSAGE_END();
+        MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames, nullptr, player->edict());
+            WRITE_BYTE(2);
+            WRITE_STRING(kZombieTeams[0]);
+            WRITE_STRING(kZombieTeams[1]);
+        MESSAGE_END();
+
+        for (int i = 1; i <= gpGlobals->maxClients; ++i)
+        {
+            CBasePlayer* other = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+            if (!other || (!IsZombie(other) && !IsHuman(other)))
+                continue;
+            MESSAGE_BEGIN(MSG_ONE, gmsgTeamInfo, nullptr, player->edict());
+                WRITE_BYTE(other->entindex());
+                WRITE_STRING(other->m_szTeamName);
+            MESSAGE_END();
+        }
+    }
+
+    void UpdateGameMode(CBasePlayer* player) override
+    {
+        if (!player)
+            return;
+        MESSAGE_BEGIN(MSG_ONE, gmsgGameMode, nullptr, player->edict());
+            WRITE_BYTE(1);
+        MESSAGE_END();
+    }
+
+    const char* GetTeamID(CBaseEntity* entity) override
+    {
+        if (!entity || !entity->IsPlayer())
+            return "";
+        return static_cast<CBasePlayer*>(entity)->m_szTeamName;
+    }
+
+    int PlayerRelationship(CBaseEntity* first, CBaseEntity* second) override
+    {
+        if (!first || !second || !first->IsPlayer() || !second->IsPlayer())
+            return GR_NOTTEAMMATE;
+        const CBasePlayer* a = static_cast<CBasePlayer*>(first);
+        const CBasePlayer* b = static_cast<CBasePlayer*>(second);
+        return (IsZombie(a) && IsZombie(b)) || (IsHuman(a) && IsHuman(b))
+            ? GR_TEAMMATE : GR_NOTTEAMMATE;
+    }
+
+    int GetTeamIndex(const char* teamName) override
+    {
+        if (!teamName) return -1;
+        if (!stricmp(teamName, kZombieTeams[0])) return 0;
+        if (!stricmp(teamName, kZombieTeams[1])) return 1;
+        return -1;
+    }
+
+    const char* GetIndexedTeamName(int index) override
+    {
+        return index >= 0 && index < 2 ? kZombieTeams[index] : "";
+    }
+
+    bool IsValidTeam(const char* teamName) override
+    {
+        return GetTeamIndex(teamName) >= 0;
+    }
+
+    void Think() override
+    {
+        CHalfLifeMultiplay::Think();
+        if (!gpGlobals)
+            return;
+
+        int livingHumans = 0;
+        int livingZombies = 0;
+        int livingPlayers = 0;
+        CBasePlayer* candidates[33] = {};
+        int candidateCount = 0;
+
+        for (int i = 1; i <= gpGlobals->maxClients && i < 33; ++i)
+        {
+            CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+            if (!player || !player->IsPlayer() || !player->IsAlive() || player->IsObserver())
+                continue;
+            ++livingPlayers;
+            if (IsZombie(player))
+                ++livingZombies;
+            else
+            {
+                if (!IsHuman(player))
+                    SetZombieTeam(player, false, false);
+                ++livingHumans;
+                candidates[candidateCount++] = player;
+            }
+        }
+
+        if (!m_roundStarted)
+        {
+            if (livingPlayers >= 2 && gpGlobals->time >= m_nextRoundTime && candidateCount > 0)
+            {
+                for (int i = 0; i < candidateCount; ++i)
+                    SetZombieTeam(candidates[i], false, false);
+                CBasePlayer* firstZombie = candidates[RANDOM_LONG(0, candidateCount - 1)];
+                SetZombieTeam(firstZombie, true, true);
+                m_roundStarted = true;
+                ALERT(at_console, "Gunmod Zombie: round started with %d players.\n", livingPlayers);
+            }
+            return;
+        }
+
+        if (livingPlayers >= 2 && (livingHumans == 0 || livingZombies == 0))
+        {
+            const bool zombiesWon = livingHumans == 0;
+            ALERT(at_console, "Gunmod Zombie: %s win; restarting round.\n",
+                zombiesWon ? "Zombies" : "Humans");
+            for (int i = 1; i <= gpGlobals->maxClients; ++i)
+            {
+                CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+                if (player && player->IsPlayer())
+                    SetZombieTeam(player, false, false);
+            }
+            m_roundStarted = false;
+            m_nextRoundTime = gpGlobals->time + 8.0f;
+        }
+    }
+
+private:
+    bool m_roundStarted = false;
+    float m_nextRoundTime = 0.0f;
+};
+
+void GunmodZombie_RegisterCVars()
+{
+    if (g_zombieCvarsRegistered)
+        return;
+    g_zombieCvarsRegistered = true;
+    CVAR_REGISTER(&mp_zombie_roundtime);
+    CVAR_REGISTER(&mp_zombie_human_health);
+    CVAR_REGISTER(&mp_zombie_infected_health);
+}
+
+CGameRules* GunmodZombie_InstallGameRules()
+{
+    GunmodZombie_RegisterCVars();
+    ALERT(at_console, "Gunmod Zombie: installing independent infection GameRules.\n");
+    return new CGunmodZombieGameRules();
+}
+
+bool GunmodZombie_IsActive()
+{
+    return GunmodModes_ZombieEnabled();
+}
