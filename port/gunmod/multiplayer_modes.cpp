@@ -19,6 +19,24 @@ int ReadModeValue(const char* name)
     return CVAR_GET_FLOAT(name) != 0.0f ? 1 : 0;
 }
 
+void SyncNativeModeFlags()
+{
+    if (!gpGlobals)
+        return;
+
+    const int coop = ReadModeValue("coop");
+    const int ctf = ReadModeValue("mp_ctf");
+    const int zombie = ReadModeValue("mp_zombie");
+
+    gpGlobals->coop = coop ? 1 : 0;
+    if (coop && !ctf && !zombie)
+        gpGlobals->deathmatch = 0;
+    else if (ctf || zombie)
+        gpGlobals->deathmatch = 1;
+    else
+        gpGlobals->deathmatch = ReadModeValue("deathmatch");
+}
+
 void WriteModeValues(GunmodMultiplayerMode mode)
 {
     CVAR_SET_STRING("coop", mode == GUNMOD_MODE_COOP ? "1" : "0");
@@ -29,6 +47,8 @@ void WriteModeValues(GunmodMultiplayerMode mode)
         CVAR_SET_STRING("deathmatch", "0");
     else if (mode == GUNMOD_MODE_CTF || mode == GUNMOD_MODE_ZOMBIE)
         CVAR_SET_STRING("deathmatch", "1");
+
+    SyncNativeModeFlags();
 }
 
 void GM_Zombie()
@@ -114,6 +134,7 @@ void GunmodModes_SetActive(GunmodMultiplayerMode mode, bool enabled)
         else if (mode == GUNMOD_MODE_ZOMBIE)
             CVAR_SET_STRING("mp_zombie", "0");
 
+        SyncNativeModeFlags();
         SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
             ReadModeValue("mp_zombie"));
         return;
@@ -154,8 +175,13 @@ void GunmodModes_EnforceExclusive()
             GunmodMultiplayerMode selected = zombie ? GUNMOD_MODE_ZOMBIE :
                 (ctf ? GUNMOD_MODE_CTF : GUNMOD_MODE_COOP);
             WriteModeValues(selected);
+            SyncNativeModeFlags();
             SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
                 ReadModeValue("mp_zombie"));
+        }
+        else
+        {
+            SyncNativeModeFlags();
         }
         return;
     }
@@ -169,6 +195,7 @@ void GunmodModes_EnforceExclusive()
         WriteModeValues(selected);
     }
 
+    SyncNativeModeFlags();
     SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
         ReadModeValue("mp_zombie"));
 }
