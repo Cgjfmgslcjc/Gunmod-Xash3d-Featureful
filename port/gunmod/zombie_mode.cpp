@@ -221,9 +221,14 @@ public:
         CBasePlayer* attackingPlayer = static_cast<CBasePlayer*>(attacker);
         if (IsZombie(attackingPlayer) && IsHuman(player))
         {
-            // Infection is a team conversion, not lethal damage. All damage
-            // from a zombie currently infects; weapon-specific melee gating
-            // can be added without changing the round/team architecture.
+            // Match the classic Half-Life infection-plugin rule: only the
+            // zombie crowbar/claw attack converts a human. Block any other
+            // damage source instead of letting stray projectiles infect.
+            CBasePlayerWeapon* activeWeapon = attackingPlayer->m_pActiveItem;
+            if (!activeWeapon || !activeWeapon->pszName() ||
+                stricmp(activeWeapon->pszName(), "weapon_crowbar") != 0)
+                return false;
+
             SetZombieTeam(player, true, true);
             return false;
         }
