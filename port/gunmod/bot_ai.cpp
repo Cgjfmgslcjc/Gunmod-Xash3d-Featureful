@@ -6421,8 +6421,9 @@ void ThinkBot(BotState& state, float now) {
     // infection, while human Bots keep a firing lane and retreat from zombies.
     // Explicit chat movement orders remain authoritative.
     bool zombieRoleMovement = false;
-    if (movementOrder == 0 && GunmodZombie_IsActive() && state.enemy &&
-        !state.enemy->free && state.enemy->pvPrivateData &&
+    if (movementOrder == 0 && !pursuingTransition && !pursuingPickup &&
+        !pursuingElevator && !pursuingNearbyLadder && !hazardAction &&
+        GunmodZombie_IsActive() && state.enemy && !state.enemy->free && state.enemy->pvPrivateData &&
         state.enemy->v.deadflag == DEAD_NO && state.enemy->v.health > 0.0f &&
         (state.enemy->v.flags & (FL_CLIENT | FL_FAKECLIENT)))
     {
@@ -6485,10 +6486,12 @@ void ThinkBot(BotState& state, float now) {
                             NormalizeAngle(desiredYaw + 90.0f),
                             rightBlocked, rightSafe);
                         forwardMove = 0.0f;
+                        // sideMove positive is yaw -90 (left in this view),
+                        // while negative is yaw +90.
                         if (!leftBlocked && leftSafe)
-                            sideMove = -BOT_ZOMBIE_SPRINT_SPEED;
-                        else if (!rightBlocked && rightSafe)
                             sideMove = BOT_ZOMBIE_SPRINT_SPEED;
+                        else if (!rightBlocked && rightSafe)
+                            sideMove = -BOT_ZOMBIE_SPRINT_SPEED;
                         else
                             sideMove = 0.0f;
                     }
