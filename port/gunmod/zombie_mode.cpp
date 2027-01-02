@@ -271,6 +271,13 @@ public:
 
         if (!m_roundStarted)
         {
+            if (livingPlayers < 2)
+            {
+                m_countdownStarted = false;
+                m_nextRoundTime = 0.0f;
+                m_lastCountdown = -1;
+            }
+
             if (livingPlayers >= 2 && !m_countdownStarted)
             {
                 m_countdownStarted = true;
