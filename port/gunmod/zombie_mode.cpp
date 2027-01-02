@@ -17,6 +17,15 @@ cvar_t mp_zombie_roundtime = {"mp_zombie_roundtime", "10", FCVAR_SERVER};
 cvar_t mp_zombie_human_health = {"mp_zombie_human_health", "100", FCVAR_SERVER};
 cvar_t mp_zombie_infected_health = {"mp_zombie_infected_health", "300", FCVAR_SERVER};
 bool g_zombieCvarsRegistered = false;
+
+struct ZombieOriginalModel
+{
+    edict_t* entity = nullptr;
+    int serial = 0;
+    char model[64] = {};
+};
+ZombieOriginalModel g_zombieOriginalModels[33] = {};
+
 const char* const kCountdownSounds[11] = {nullptr, "vox/one.wav", "vox/two.wav", "vox/three.wav", "vox/four.wav", "vox/five.wav", "vox/six.wav", "vox/seven.wav", "vox/eight.wav", "vox/nine.wav", "vox/ten.wav"};
 
 extern int gmsgGameMode;
@@ -65,6 +74,30 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce)
     const char* team = zombie ? kZombieTeams[1] : kZombieTeams[0];
     const bool wasZombie = IsZombie(player);
     char* userInfo = g_engfuncs.pfnGetInfoKeyBuffer(player->edict());
+    const int playerIndex = player->entindex();
+    if (playerIndex > 0 && playerIndex < static_cast<int>(ARRAYSIZE(g_zombieOriginalModels)))
+    {
+        ZombieOriginalModel& original = g_zombieOriginalModels[playerIndex];
+        if (original.entity != player->edict() ||
+            original.serial != player->edict()->serialnumber)
+        {
+            original = {};
+            original.entity = player->edict();
+            original.serial = player->edict()->serialnumber;
+        }
+
+        if (zombie && !original.model[0] && g_engfuncs.pfnInfoKeyValue)
+        {
+            const char* currentModel = g_engfuncs.pfnInfoKeyValue(userInfo, "model");
+            if (currentModel && currentModel[0] && stricmp(currentModel, "zombie") != 0)
+                std::snprintf(original.model, sizeof(original.model), "%s", currentModel);
+        }
+        else if (!zombie && original.model[0])
+        {
+            g_engfuncs.pfnSetClientKeyValue(playerIndex, userInfo, "model", original.model);
+            original.model[0] = '\\0';
+        }
+    }
 
     if (!((zombie && wasZombie) || (!zombie && IsHuman(player))))
     {
