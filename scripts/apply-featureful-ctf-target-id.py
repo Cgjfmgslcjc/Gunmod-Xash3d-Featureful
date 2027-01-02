@@ -28,6 +28,14 @@ NEW_TEAM_VITALS = """if( g_pGameRules->PlayerRelationship( this, pEntity ) == GR
 			     !stricmp(m_szTeamName, static_cast<CBasePlayer*>(pEntity)->m_szTeamName)) ||
 			    (g_pGameRules->IsDeathmatch() && !g_pGameRules->IsTeamplay()) )
 			{"""
+OLD_FRIEND = "const bool isFriendPlayer = isPlayer && g_pGameRules->PlayerRelationship(this, pEntity) == GR_TEAMMATE;"
+NEW_FRIEND = """const bool isFriendPlayer = isPlayer &&
+				(g_pGameRules->PlayerRelationship(this, pEntity) == GR_TEAMMATE ||
+				 g_pGameRules->IsCoOp() ||
+				 (g_pGameRules->IsTeamplay() && m_szTeamName[0] &&
+				  static_cast<CBasePlayer*>(pEntity)->m_szTeamName[0] &&
+				  !stricmp(m_szTeamName, static_cast<CBasePlayer*>(pEntity)->m_szTeamName)));"""
+
 OLD_NAME = "if (isFriendPlayer) {"
 NEW_NAME = """if (isPlayer) {
 					displayName = STRING(pEntity->pev->netname);
@@ -60,6 +68,7 @@ def transform(source: str) -> str:
     source = source.replace("const bool isPlayer = pEntity->IsPlayer();",
         "const bool isPlayer = pEntity->IsPlayer() || (pEntity->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0;")
     source = replace_once(source, OLD_SHOW, NEW_SHOW, "player target visibility")
+    source = replace_once(source, OLD_FRIEND, NEW_FRIEND, "FakeClient and mode-aware teammate detection")
     source = replace_once(source, OLD_NAME, NEW_NAME, "player netname selection")
     source = replace_once(source, OLD_TEAM_VITALS, NEW_TEAM_VITALS, "stock player status-bar vitals")
     source = replace_once(source, "if (pEntity->IsPlayer())", "if (pEntity->IsPlayer() || (pEntity->pev->flags & (FL_CLIENT | FL_FAKECLIENT)) != 0)", "FakeClient stock status-bar target")
@@ -74,7 +83,7 @@ def main() -> int:
     original = args.player_cpp.read_text(encoding="utf-8-sig")
     updated = transform(original)
     if args.check:
-        required = (NEW_GATE, NEW_VALID, NEW_SHOW, NEW_NAME, NEW_TEAM_VITALS,
+        required = (NEW_GATE, NEW_VALID, NEW_SHOW, NEW_FRIEND, NEW_NAME, NEW_TEAM_VITALS,
                     "const bool isFakeClient = (pEntity->pev->flags & FL_FAKECLIENT) != 0;",
                     "Bot %d", "FL_CLIENT | FL_FAKECLIENT")
         if not all(token in updated for token in required):
