@@ -80,6 +80,11 @@ jobs:
       - name: Build ARM64 Gunmod Android APK
         run: bash scripts/build-android-baseline.sh --abi "arm64-v8a"
 
+      - name: Generate Build Block runtime surface texture
+        run: |
+          mkdir -p dist/game-resources/sprites
+          python3 scripts/generate-buildblock-sprite.py dist/game-resources/sprites/buildblock.spr
+
       - name: Recompress and align APK (DEFLATE level 8)
         shell: bash
         run: |
@@ -152,6 +157,7 @@ jobs:
           path: |
             dist/gunmod-featureful-arm64-debug.apk
             dist/apk-entries.txt
+            dist/game-resources/sprites/buildblock.spr
           if-no-files-found: error
           retention-days: 14
 
@@ -164,5 +170,7 @@ jobs:
           prerelease: true
           make_latest: false
           overwrite_files: true
-          files: dist/gunmod-featureful-arm64-debug.apk
+          files: |
+            dist/gunmod-featureful-arm64-debug.apk
+            dist/game-resources/sprites/buildblock.spr
           fail_on_unmatched_files: true
