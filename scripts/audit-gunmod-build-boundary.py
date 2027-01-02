@@ -305,7 +305,7 @@ def main() -> int:
     if "bool GunmodModes_CoopEnabled()" not in mode_values:
         failures.append("Mode-aware teammate HUD Co-op query is missing")
     native_sync_start = mode_values.find("void SyncNativeModeFlags()")
-    native_sync_end = mode_values.find("\\nvoid WriteModeValues(", native_sync_start)
+    native_sync_end = mode_values.find("\nvoid WriteModeValues(", native_sync_start)
     native_sync_body = mode_values[native_sync_start:native_sync_end] if native_sync_start >= 0 and native_sync_end > native_sync_start else ""
     for token in ('gpGlobals->coop = coop ? 1 : 0;',
                   'gpGlobals->deathmatch = 0;',
@@ -316,8 +316,8 @@ def main() -> int:
     if "SyncNativeModeFlags();" not in mode_values:
         failures.append("Mode coordinator does not apply native globalvars synchronization")
     if ctf_command_start >= 0 and ctf_command_end > ctf_command_start:
-        ctf_disable_start = ctf_command.find("\\n    else\\n    {", ctf_command.find("if (enabled)"))
-        ctf_disable_end = ctf_command.find("\\n    }\\n\\n    const char* mapName", ctf_disable_start)
+        ctf_disable_start = ctf_command.find("\n    else\n    {", ctf_command.find("if (enabled)"))
+        ctf_disable_end = ctf_command.find("\n    }\n\n    const char* mapName", ctf_disable_start)
         ctf_disable_body = ctf_command[ctf_disable_start:ctf_disable_end] if ctf_disable_start >= 0 and ctf_disable_end > ctf_disable_start else ""
         if 'CVAR_SET_STRING("coop", "0");' in ctf_disable_body:
             failures.append("Disabling inactive CTF must not unconditionally clear the native Co-op CVar")
