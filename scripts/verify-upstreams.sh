@@ -44,7 +44,6 @@ grep -Fq 'apply-featureful-weapon-registry.py' scripts/build-android-baseline.sh
 grep -Fq 'GAME_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not back up and restore Featureful game.cpp"
 python3 scripts/apply-featureful-weapon-registry.py upstream/halflife-featureful/dlls/game.cpp --check || fail "Featureful weapon-registry adapter cannot apply cleanly"
 [[ -f scripts/apply-featureful-extension-hook.py ]] || fail "Temporary Featureful multiplayer spawn hook is missing"
-[[ -f scripts/apply-featureful-coop-pickups.py ]] || fail "Temporary Featureful Co-op pickup hook is missing"
 [[ -f scripts/apply-featureful-semclip.py ]] || fail "Temporary server-side Semiclip adapter is missing"
 grep -Fq 'apply-featureful-semclip.py' scripts/build-android-baseline.sh || fail "Android build does not apply the server-side Semiclip adapter"
 grep -Fq 'CBASE_HEADER_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not restore Featureful cbase.h after Semiclip injection"
@@ -65,12 +64,15 @@ grep -Fq 'TALKMONSTER_BACKUP' scripts/build-android-baseline.sh || fail "Android
 python3 scripts/apply-featureful-coop-ai.py upstream/halflife-featureful/dlls/talkmonster.cpp --check || fail "Featureful Co-op NPC no-angry adapter cannot apply cleanly"
 [[ -f port/gunmod/coop_checkpoint_state.cpp ]] || fail "Saveable server-side Co-op checkpoint entity is missing"
 [[ -f port/gunmod/coop_checkpoint_state.h ]] || fail "Co-op checkpoint state interface is missing"
-grep -Fq 'apply-featureful-coop-pickups.py' scripts/build-android-baseline.sh || fail "Android build does not apply Co-op pickup hooks"
-grep -Fq 'GunmodCoop_OnPlayerSpawn(pPlayer);' scripts/apply-featureful-coop-pickups.py || fail "Co-op spawn does not restore the shared weapon set"
-grep -Fq 'GunmodCoop_ClientCommand(pPlayer, pcmd)' scripts/apply-featureful-coop-pickups.py || fail "Co-op checkpoint commands are not connected to Featureful client commands"
-grep -Fq 'GunmodCoop_OnPlayerKilled(pVictim);' scripts/apply-featureful-coop-pickups.py || fail "Co-op death checkpoint prompt is not connected to Featureful PlayerKilled"
-grep -Fq 'GunmodCoop_OnBeforeChangeLevel();' scripts/apply-featureful-coop-pickups.py || fail "Co-op checkpoint state is not preserved before map transitions"
-python3 scripts/apply-featureful-coop-pickups.py upstream/halflife-featureful/dlls/multiplay_gamerules.cpp --check || fail "Featureful Co-op pickup adapter cannot apply cleanly"
+grep -Fq 'GunmodCoop_OnPlayerSpawn(player);' port/gunmod/coop.cpp || fail "Standalone Co-op spawn callback is missing"
+grep -Fq 'GunmodCoop_OnPlayerGotWeapon(player, weapon);' port/gunmod/coop.cpp || fail "Standalone Co-op pickup sharing is missing"
+grep -Fq 'GunmodCoop_ClientCommand(player, command)' port/gunmod/coop.cpp || fail "Standalone Co-op commands are not connected"
+grep -Fq 'GunmodCoop_OnPlayerKilled(victim);' port/gunmod/coop.cpp || fail "Standalone Co-op death callback is missing"
+grep -Fq 'GunmodCoop_OnBeforeChangeLevel();' port/gunmod/coop.cpp || fail "Standalone Co-op transition callback is missing"
+if grep -Fq 'apply-featureful-coop-pickups.py' scripts/build-android-baseline.sh ||
+   grep -Fq 'apply-featureful-coop-rules.py' scripts/build-android-baseline.sh; then
+    fail "Gunmod Co-op callbacks must not be injected into Featureful native multiplayer rules"
+fi
 grep -Fq 'apply-featureful-extension-hook.py' scripts/build-android-baseline.sh || fail "Android build does not apply the multiplayer spawn hook"
 grep -Fq 'MULTIPLAY_BACKUP' scripts/build-android-baseline.sh || fail "Android build does not back up and restore Featureful multiplayer gamerules"
 grep -Fq 'GameDLL_ExtensionPlayerSpawn(pPlayer);' scripts/apply-featureful-extension-hook.py || fail "Temporary Featureful multiplayer spawn callback is missing"
@@ -146,11 +148,13 @@ if grep -Fq 'CVAR_SET_STRING("coop", "1")' scripts/apply-featureful-gameplay-rul
    grep -Fq 'gpGlobals->coop = 1;' scripts/apply-featureful-gameplay-rules.py; then
   fail "Gameplay-rules adapter still forces Coop globally and can break Deathmatch damage rules"
 fi
-grep -Fq '!gpGlobals->deathmatch' scripts/apply-featureful-coop-rules.py || fail "Co-op friendly-fire adapter does not protect Deathmatch"
-grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-pickups.py || fail "Co-op pickup hooks are not isolated from Deathmatch"
-grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-transition-barrier.py || fail "Co-op transition hooks are not isolated from Deathmatch"
-grep -Fq 'gpGlobals->deathmatch' scripts/apply-featureful-coop-ai.py || fail "Co-op NPC behavior is not isolated from Deathmatch"
-grep -Fq '!gpGlobals->deathmatch && gpGlobals->coop != 0' scripts/apply-featureful-gameplay-rules.py || fail "Transition snapshot can leak a stale Coop flag into Deathmatch"
+grep -Fq 'GunmodModes_CoopEnabled()' scripts/apply-featureful-coop-transition-barrier.py || fail "Co-op transition barrier is not keyed to Gunmod's independent mode flag"
+grep -Fq 'GunmodModes_CoopEnabled()' scripts/apply-featureful-coop-ai.py || fail "Co-op NPC behavior is not keyed to Gunmod's independent mode flag"
+grep -Fq 'GunmodModes_CoopEnabled()' scripts/apply-featureful-coop-autosave.py || fail "Co-op autosave is not keyed to Gunmod's independent mode flag"
+grep -Fq 'mp_gunmod_coop' port/gunmod/multiplayer_modes.cpp || fail "Independent Co-op mode CVar is missing"
+if grep -Fq 'g_bGunmodTransitionCoop' scripts/apply-featureful-gameplay-rules.py; then
+   fail "Transition adapter still snapshots Featureful's native Co-op mode"
+fi
 if grep -Fq 'CVAR_SET_STRING("coop", "1")' scripts/apply-featureful-gameplay-rules.py ||
    grep -Fq 'gpGlobals->coop = 1;' scripts/apply-featureful-gameplay-rules.py; then
   fail "Gameplay-rules adapter still forces Coop globally and can break Deathmatch damage rules"
