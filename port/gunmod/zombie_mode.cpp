@@ -34,6 +34,7 @@ struct ZombieOriginalModel
     int serial = 0;
     char model[64] = {};
     char humanModel[32] = {};
+    bool participant = false;
 };
 
 const char* const kHumanHecuModelCandidates[] = {
@@ -165,7 +166,7 @@ bool IsZombieRoundParticipant(CBasePlayer* player)
     const ZombieOriginalModel& original = g_zombieOriginalModels[index];
     return original.entity == player->edict() &&
         original.serial == player->edict()->serialnumber &&
-        original.humanModel[0] != '\0';
+        original.participant;
 }
 
 void ForceZombiePlayerModel(CBasePlayer* player)
@@ -272,6 +273,7 @@ void SetZombieTeam(CBasePlayer* player, bool zombie, bool announce, bool giveLoa
             original.entity = player->edict();
             original.serial = player->edict()->serialnumber;
         }
+        original.participant = true;
 
         // Preserve the player's pre-Infection model once. Pick one installed
         // HECU model per player and keep it stable across respawns/map rounds.
