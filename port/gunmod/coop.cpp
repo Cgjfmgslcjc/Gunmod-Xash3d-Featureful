@@ -11,7 +11,6 @@
 #include "zombie_mode.h"
 
 extern int gmsgShowMenu;
-extern int g_teamplay;
 
 #ifndef CLIENT_DLL
 
@@ -1333,40 +1332,6 @@ void GunmodCoop_OnBeforeChangeLevel()
             return;
         }
     }
-}
-
-
-class CGunmodCoopGameRules : public CHalfLifeMultiplay
-{
-public:
-    CGunmodCoopGameRules()
-    {
-        // Featureful's multiplayer base constructor reads IsCoOp() while
-        // initializing map config and skill data. Set engine mode flags first.
-        gpGlobals->coop = 1;
-        gpGlobals->deathmatch = 0;
-        CVAR_SET_STRING("coop", "1");
-        CVAR_SET_STRING("deathmatch", "0");
-        ALERT(at_console, "Gunmod Co-op: independent GameRules initialized.\\n");
-    }
-
-    bool IsMultiplayer() override { return true; }
-    bool IsDeathmatch() override { return false; }
-    bool IsCoOp() override { return true; }
-    bool IsTeamplay() override { return false; }
-    const char* GetGameDescription() override { return "Gunmod Co-op"; }
-};
-
-CGameRules* GunmodCoop_InstallGameRules()
-{
-    CVAR_SET_STRING("mp_ctf", "0");
-    CVAR_SET_STRING("mp_zombie", "0");
-    CVAR_SET_STRING("deathmatch", "0");
-    CVAR_SET_STRING("coop", "1");
-    gpGlobals->coop = 1;
-    gpGlobals->deathmatch = 0;
-    g_teamplay = 0;
-    return new CGunmodCoopGameRules();
 }
 
 #endif // CLIENT_DLL

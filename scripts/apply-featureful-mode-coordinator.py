@@ -12,26 +12,8 @@ def once(source: str, old: str, new: str, label: str) -> str:
 
 def patch_gamerules(source: str) -> str:
     old = "\tGunmod_RestoreTransitionRules();"
-    new = old + "\n#ifdef GUNMOD_EXTENSION_BUILD\n    // Register the coordinator before reading mode CVars, including first map load.\n    extern void GunmodModes_Register();\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_Register();\n    GunmodModes_EnforceExclusive();\n    extern void GunmodModes_ApplyPendingBeforeGameRules();\n    GunmodModes_ApplyPendingBeforeGameRules();\n    if (CVAR_GET_FLOAT(\"mp_zombie\") != 0.0f)\n    {\n        extern CGameRules* GunmodZombie_InstallGameRules();\n        return GunmodZombie_InstallGameRules();\n    }\n#endif"
-    source = once(source, old, new, "transition mode restore call")
-
-    # An explicit coop 1 request must select multiplayer Co-op rules even when
-    # the engine currently reports maxClients == 1 (e.g. a local server that
-    # was started with the single-player slot count). maxClients controls how
-    # many clients may connect; it must not silently override the requested
-    # game mode's rules selection.
-    old_condition = "if( !gpGlobals->deathmatch && !(gpGlobals->coop && gpGlobals->maxClients > 1) )"
-    new_condition = "if( !gpGlobals->deathmatch && !gpGlobals->coop )"
-    source = once(source, old_condition, new_condition, "native Co-op GameRules selection condition")
-
-    trace = '''\tALERT(at_console, "[GunmodMode] GameRules select: coop=%d deathmatch=%d maxClients=%d ctf=%g zombie=%g\\\\n",
-\t\t(int)gpGlobals->coop, (int)gpGlobals->deathmatch, (int)gpGlobals->maxClients,
-\t\tCVAR_GET_FLOAT("mp_ctf"), CVAR_GET_FLOAT("mp_zombie"));
-'''
-    anchor = "\tif( !gpGlobals->deathmatch && !gpGlobals->coop )"
-    if trace not in source:
-        source = once(source, anchor, trace + anchor, "Co-op GameRules selection diagnostic")
-    return source
+    new = old + "\n#ifdef GUNMOD_EXTENSION_BUILD\n    // Register the coordinator before reading mode CVars, including first map load.\n    extern void GunmodModes_Register();\n    extern void GunmodModes_EnforceExclusive();\n    GunmodModes_Register();\n    GunmodModes_EnforceExclusive();\n    if (CVAR_GET_FLOAT(\"mp_zombie\") != 0.0f)\n    {\n        extern CGameRules* GunmodZombie_InstallGameRules();\n        return GunmodZombie_InstallGameRules();\n    }\n#endif"
+    return once(source, old, new, "transition mode restore call")
 
 def patch_client(source: str) -> str:
     old = "    Gunmod_CompleteTransitionRulesRestore();"
