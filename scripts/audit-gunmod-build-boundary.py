@@ -297,6 +297,11 @@ def main() -> int:
     gameplay_rules_patch = (ROOT / "scripts" / "apply-featureful-gameplay-rules.py").read_text(encoding="utf-8")
     if "g_bGunmodTransitionRulesPending = false;" not in gameplay_rules_patch:
         failures.append("mp_allowmonsters transition snapshot must clear before StartFrame")
+    for token in ('FStrEq(name, "coop")', 'FStrEq(name, "deathmatch")',
+                  'FStrEq(name, "mp_ctf")', 'FStrEq(name, "mp_zombie")',
+                  "Ignoring map config override for server-selected mode CVar", "continue;"):
+        if token not in gameplay_rules_patch:
+            failures.append(f"Map config can override server-selected multiplayer mode: missing {token}")
     mode_values = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
     if "if (activeCount > 1)" not in mode_values or "WriteModeValues(selected);" not in mode_values:
         failures.append("Multiplayer mode coordinator must keep native Co-op, CTF and Zombie mutually exclusive")
