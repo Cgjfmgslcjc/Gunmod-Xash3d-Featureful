@@ -20,6 +20,7 @@ DEST = ROOT / "upstream" / "halflife-featureful" / "android" / "app" / "src" / "
 
 REQUIRED = (
     # Every Gunmod-owned model, sprite and sound reported missing in the supplied engine.log.
+    "models/xash/error.mdl",
     "models/combine_rifle_cartridge01.mdl",
     "models/combine_rifle_ammo01.mdl",
     "models/ar2grenade.mdl",
