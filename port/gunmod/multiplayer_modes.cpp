@@ -170,14 +170,14 @@ void GunmodModes_EnforceExclusive()
         if (mapName && mapName[0])
         {
             char command[128];
-            std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);
-            ALERT(at_console, "Gunmod Co-op: %s; reloading map %s.\\n",
+            std::snprintf(command, sizeof(command), "changelevel %s\n", mapName);
+            ALERT(at_console, "Gunmod Co-op: %s; reloading map %s.\n",
                 ReadModeValue("coop") ? "enabled" : "disabled", mapName);
             SERVER_COMMAND(command);
         }
         else
         {
-            ALERT(at_console, "Gunmod Co-op: mode flag updated; load a map to apply it.\\n");
+            ALERT(at_console, "Gunmod Co-op: mode flag updated; load a map to apply it.\n");
         }
     }
 
