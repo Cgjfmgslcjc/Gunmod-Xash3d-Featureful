@@ -200,8 +200,9 @@ static void GM_CTF()
     else
     {
         CVAR_SET_STRING("mp_ctf", "0");
-        CVAR_SET_STRING("coop", "0");
         CVAR_SET_STRING("mp_zombie", "0");
+        // Do not clear coop here: only restore it when this command actually
+        // saved a previous mode. Otherwise ctf 0 must leave native Co-op intact.
         if (g_bCTFPreviousModeSaved)
         {
             CVAR_SET_STRING("deathmatch", g_szCTFPreviousDeathmatch);
