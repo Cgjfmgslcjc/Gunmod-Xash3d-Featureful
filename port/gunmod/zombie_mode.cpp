@@ -83,7 +83,7 @@ void ApplyZombieAtmosphere(CBasePlayer* player)
 void PlayZombieResult(CBasePlayer* player, bool won)
 {
     if (!player || !player->pev) return;
-    const char* command = won ? "spk buttons/bell1.wav\\n" : "spk buttons/button10.wav\\n";
+    const char* command = won ? "spk buttons/bell1.wav\n" : "spk buttons/button10.wav\n";
     if (g_engfuncs.pfnClientCommand)
         g_engfuncs.pfnClientCommand(player->edict(), const_cast<char*>(command));
     SendZombieScreenFade(player, 2.4f, 0.0f, kZombieFadeOut | kZombieFadeStay, 0, 0, 0, 190);
@@ -342,7 +342,7 @@ public:
                 if (mapName && mapName[0])
                 {
                     char command[128];
-                    std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);
+                    std::snprintf(command, sizeof(command), "changelevel %s\n", mapName);
                     SERVER_COMMAND(command);
                 }
                 m_roundEndTime = gpGlobals->time + 3600.0f;
@@ -458,8 +458,8 @@ public:
             m_roundEndPending = true;
             m_roundEndTime = gpGlobals->time + 5.0f;
             BroadcastZombieMessage(zombiesWon
-                ? "僵尸感染模式：僵尸胜利！地图将在数秒后重新开始。\\n"
-                : "僵尸感染模式：人类胜利！地图将在数秒后重新开始。\\n");
+                ? "僵尸感染模式：僵尸胜利！地图将在数秒后重新开始。\n"
+                : "僵尸感染模式：人类胜利！地图将在数秒后重新开始。\n");
             for (int i = 1; i <= gpGlobals->maxClients; ++i)
             {
                 CBasePlayer* player = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
