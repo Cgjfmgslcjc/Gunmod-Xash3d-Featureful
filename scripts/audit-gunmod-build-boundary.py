@@ -450,9 +450,19 @@ def main() -> int:
     mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
     for token in ("coopChangedAtRuntime", "CVAR_SET_STRING(\"deathmatch\", \"0\")",
                   'std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);',
-                  "SERVER_COMMAND(command);"):
+                  "SERVER_COMMAND(command);", "void SyncEngineModeGlobals()",
+                  "gpGlobals->coop = 1;", "gpGlobals->deathmatch = 0;",
+                  "SyncEngineModeGlobals();"):
         if token not in mode_source:
-            failures.append(f"Native Co-op runtime restart behavior is missing: {token}")
+            failures.append(f"Native Co-op runtime restart/GameRules synchronization is missing: {token}")
+    bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
+    for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
+                  "GunmodZombie_IsPlayerZombie(player)",
+                  "forwardMove = distance > 80.0f",
+                  "distance < 680.0f",
+                  "m_maxSpeedOverrideIsAbsolute"):
+        if token not in bot_ai:
+            failures.append(f"Zombie Infection Bot role movement is missing: {token}")
     zombie_pickup_patch = (ROOT / "scripts" / "apply-featureful-zombie-pickup-guard.py").read_text(encoding="utf-8")
     for token in ("GunmodZombie_IsActive()", "GunmodZombie_IsPlayerZombie(this)",
                   'stricmp(pItem->pszName(), "weapon_crowbar")', "return DID_NOT_GET_ITEM;"):
