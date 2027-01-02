@@ -51,7 +51,7 @@ def transform(source: str) -> str:
 
     // Co-op owns a separate Gunmod GameRules class and bypasses Featureful's
     // stock mode selector entirely, following the CTF/Zombie factory pattern.
-    if (CVAR_GET_FLOAT("coop") != 0.0f || gpGlobals->coop)
+    if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)
     {
         ALERT(at_console, "[GunmodMode] selecting Featureful Co-op rules directly\\n");
         CVAR_SET_STRING("coop", "1");
