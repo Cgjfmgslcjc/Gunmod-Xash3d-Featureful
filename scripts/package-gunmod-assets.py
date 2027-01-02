@@ -59,6 +59,7 @@ REQUIRED = (
     "models/p_9mmcockgunn.mdl",
     "models/w_saw_clip.mdl",
     "sprites/tongue.spr",
+    "sprites/volumetric_beam.spr",
     "sprites/disp_ring.spr",
     "sprites/ar2.spr",
     "sprites/weapon_ar2.txt",
@@ -205,7 +206,12 @@ def verify_ar2_hud_metadata() -> None:
 
 
 def collect_files() -> list[tuple[str, Path, int]]:
-    # Build Block uses this SPR only as a texture source for six TriAPI faces.
+    # Generate the Build Block texture and the soft additive volumetric beam texture.
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "generate-volumetric-beam-sprite.py"),
+         str(INTEGRATION_ASSETS / "sprites" / "volumetric_beam.spr")],
+        check=True,
+    )
     subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "generate-buildblock-sprite.py"),
          str(INTEGRATION_ASSETS / "sprites" / "buildblock.spr")],
