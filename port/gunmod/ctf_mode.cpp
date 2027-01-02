@@ -150,6 +150,7 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
             player->pev->sequence = player->LookupActivity(ACT_IDLE);
             player->pev->frame = 0.0f;
             player->pev->framerate = 1.0f;
+            player->ResetSequenceInfo();
         }
     }
 }
