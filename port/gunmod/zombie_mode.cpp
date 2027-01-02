@@ -373,7 +373,7 @@ public:
                 }
                 // Visible blood burst at the infection point; respawn is
                 // deferred to GameRules::Think to avoid re-entering damage.
-                MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, &player->pev->origin.x, nullptr);
+                MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, &player->pev->origin.x, static_cast<edict_t*>(nullptr));
                     WRITE_BYTE(TE_BLOODSTREAM);
                     WRITE_COORD(player->pev->origin.x);
                     WRITE_COORD(player->pev->origin.y);
