@@ -17,7 +17,7 @@ EXPECTED = {
         "gmgrenade.cpp", "gateofbabylon.cpp", "portalgun.cpp", "jumpkit.cpp", "jumpkit_shared.cpp",
         "bot_drop_memory.cpp", "bot_cliff_behavior.cpp", "bot_panic_fall.cpp", "bot_chat_lines.cpp", "bot_chat_interaction.cpp", "bot_ai.cpp", "bot_collision.cpp", "bot_singleplayer.cpp",
     },
-    "client": {"gunmod_client_weapons.cpp"},
+    "client": {"gunmod_client_weapons.cpp", "buildblock_client.cpp"},
 }
 
 def source_list(text: str, marker_name: str) -> set[str]:
