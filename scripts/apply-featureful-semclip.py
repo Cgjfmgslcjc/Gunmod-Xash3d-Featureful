@@ -35,7 +35,7 @@ NEW = """virtual bool ShouldCollide(CBaseEntity* pOther) {
 \t\t\treturn pOther->ShouldCollideWithTinyCreatures();
 \t\treturn true;
 \t}"""
-DECL = "bool GunmodRules_SemClipEnabled();"
+DECL = "bool GunmodRules_SemClipEnabled();\nextern bool GunmodZombie_IsActive();"
 COOP_PLAYER_DECL = "bool GunmodRules_CoopPlayerNoCollisionEnabled();"
 CTF_COLLISION_DECL = "bool GunmodCTF_ShouldIgnoreTeammateCollision(edict_t* touched, edict_t* other);"
 COOP_DECL = "class CBaseEntity;\nbool GunmodCoop_IsSpawnCollisionProtected(CBaseEntity* entity);"
@@ -60,8 +60,8 @@ def patch_cbase(source: str) -> str:
     return source
 
 def patch_player_cpp(source: str) -> str:
-    declaration = "extern bool GunmodRules_CoopPlayerNoCollisionEnabled();"
-    if declaration not in source:
+    declaration = "extern bool GunmodRules_CoopPlayerNoCollisionEnabled();\nextern bool GunmodZombie_IsActive();"
+    if "extern bool GunmodZombie_IsActive();" not in source:
         anchor = '#include "extdll.h"'
         if source.count(anchor) != 1:
             raise SystemExit("Could not locate player.cpp include anchor")
@@ -77,7 +77,15 @@ def patch_player_cpp(source: str) -> str:
         GunmodRules_CoopPlayerNoCollisionEnabled()))
         pev->iuser4 |= 0x40000000;
     else
-        pev->iuser4 &= ~0x40000000;"""
+        pev->iuser4 &= ~0x40000000;
+
+    // Replicate a dedicated movement flag so both server and client PM_Ignore
+    // filter player physents in Zombie Infection, without disabling world
+    // collision or touching the Co-op semiclip bit.
+    if (GunmodZombie_IsActive())
+        pev->iuser4 |= 0x20000000;
+    else
+        pev->iuser4 &= ~0x20000000;"""
     if new not in source:
         if source.count(old) != 1:
             raise SystemExit("Could not uniquely locate CBasePlayer::PreThink")
@@ -104,6 +112,10 @@ int PM_Ignore(physent_t *pe)
 		GunmodCTF_ShouldIgnorePMPlayer(pmove->player_index, pe->info))
 		return 1;
 #endif
+	// Zombie Infection player/player semiclip is active in both client and
+	// server movement prediction; it does not affect world/NPC collision.
+	if (pe && pe->player && (pe->iuser4 & 0x20000000))
+		return 1;
 	// Co-op FakeClient/player semiclip remains independent of CTF.
 	if (pe && pe->player && (pe->iuser4 & 0x40000000))
 		return 1;
