@@ -143,7 +143,7 @@ def main() -> int:
         required = (NEW_GATE, NEW_VALID, NEW_SHOW, NEW_FRIEND, NEW_NAME, NEW_TEAM_VITALS,
                     "const bool isFakeClient = (pEntity->pev->flags & FL_FAKECLIENT) != 0;",
                     "Bot %d", "FL_CLIENT | FL_FAKECLIENT", BOT_NAME_FALLBACK,
-                    "bestTeammate", "ignore_monsters", "candidate->m_szTeamName", NEW_TRACE_TARGET)
+                    "bestTeammate", "ignore_monsters", "GunmodHUD_AreTeammates(this, candidate)", NEW_TRACE_TARGET)
         if not all(token in updated for token in required):
             raise SystemExit("Multiplayer stock player target status-bar patch is incomplete")
         print("OK: player targets use stock status bar; COOP players, team allies and DM targets expose vitals")
