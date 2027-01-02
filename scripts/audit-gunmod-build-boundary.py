@@ -540,15 +540,16 @@ def main() -> int:
     if "GunmodCoop_InstallGameRules" in ctf_rules_patch or "CGunmodCoopGameRules" in coop:
         failures.append("Co-op must use Featureful's native GameRules implementation")
     # Featureful's InstallGameRules checks gpGlobals->deathmatch before coop.
-    # Require the coordinator to normalize both globalvars and CVar state when
-    # Co-op is the sole Gunmod multiplayer mode, including coop=1/deathmatch=1.
-    coop_guard = mode_source.find("if (coop && !ctf && !zombie)")
-    coop_guard_end = mode_source.find("const int activeCount = coop + ctf + zombie;", coop_guard)
-    coop_guard_body = mode_source[coop_guard:coop_guard_end] if coop_guard >= 0 and coop_guard_end > coop_guard else ""
-    for token in ('gpGlobals->coop = 1;', 'gpGlobals->deathmatch = 0;',
-                  'CVAR_SET_STRING("coop", "1");',
+    # The per-frame coordinator must synchronize native flags without repeatedly
+    # writing the coop CVar; only a genuine stale deathmatch CVar is corrected.
+    native_sync_start = mode_source.find("void SyncNativeModeFlags()")
+    native_sync_end = mode_source.find("\\nvoid WriteModeValues(", native_sync_start)
+    native_sync_body = mode_source[native_sync_start:native_sync_end] if native_sync_start >= 0 and native_sync_end > native_sync_start else ""
+    for token in ('gpGlobals->coop = coop ? 1 : 0;',
+                  'if (coop && !ctf && !zombie)',
+                  'gpGlobals->deathmatch = 0;',
                   'CVAR_SET_STRING("deathmatch", "0");'):
-        if token not in coop_guard_body:
+        if token not in native_sync_body:
             failures.append(f"Native Co-op GameRules flag synchronization is missing: {token}")
 
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
