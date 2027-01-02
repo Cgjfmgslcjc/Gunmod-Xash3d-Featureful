@@ -22,6 +22,7 @@ on:
       - fix/android-mod-shim-explicit-exports
       - fix/npc-corpses-and-mp-bot-identification
       - fix/multiplayer-runtime-hud-and-corpse-fade
+      - feature/multiplayer-zombie-infection
     paths:
       - 'port/gunmod/**'
       - 'scripts/**'
