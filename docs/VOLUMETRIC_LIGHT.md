@@ -1,0 +1,36 @@
+# Gunmod Volumetric Light Prototype
+
+This prototype adds an env_volumetric_light server entity. It approximates a light shaft with three nested, soft additive beam layers using Featureful's existing CBeam network path.
+
+It does not implement true volumetric scattering, depth-aware occlusion, dynamic shadowing, or illumination of BSP surfaces. It is a compatibility-first visual approximation that requires no Xash3D engine-source changes and no custom client-library code.
+
+## Map setup
+
+Place two info_target entities:
+
+- Source: targetname vl_source
+- Destination: targetname vl_end
+
+Place an env_volumetric_light entity with:
+
+| Key | Example | Meaning |
+|---|---|---|
+| LightningStart | vl_source | Source point targetname |
+| LightningEnd | vl_end | End point targetname |
+| width | 48 | Base shaft width in world units |
+| brightness | 100 | Overall brightness, 0–255 |
+| layers | 3 | Number of soft beam layers, 1–3 |
+| color | 255 238 210 | RGB tint |
+
+The entity starts enabled. Its Use input supports On, Off and Toggle. Trigger it with a normal trigger_relay or other map entity.
+
+## Runtime asset
+
+The Android asset packager generates sprites/volumetric_beam.spr deterministically and includes it in extras.pak. The beam is additive and uses a grayscale cross-section to create a soft edge.
+
+## Limitations
+
+- Beam shafts are visible through geometry according to the underlying beam renderer; they are not physically clipped by world depth.
+- The beam does not illuminate nearby surfaces. It only adds visible light scattering in the air.
+- The current test is a static shaft between two map target points.
+- Actual visual quality and compatibility must be checked in Xash3D FWGS 0.21 on Android.
