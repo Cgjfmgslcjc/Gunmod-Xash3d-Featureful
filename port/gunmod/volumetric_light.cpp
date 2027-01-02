@@ -30,6 +30,7 @@ public:
           m_iWidth(48),
           m_iBrightness(100),
           m_iLayers(3),
+          m_flLength(512.0f),
           m_vecColor(255, 238, 210),
           m_bEnabled(true)
     {
@@ -53,6 +54,7 @@ private:
     int m_iWidth;
     int m_iBrightness;
     int m_iLayers;
+    float m_flLength;
     Vector m_vecColor;
     bool m_bEnabled;
     CBeam* m_pBeams[MAX_VOLUMETRIC_LAYERS];
@@ -67,6 +69,7 @@ TYPEDESCRIPTION CEnvVolumetricLight::m_SaveData[] =
     DEFINE_FIELD(CEnvVolumetricLight, m_iWidth, FIELD_INTEGER),
     DEFINE_FIELD(CEnvVolumetricLight, m_iBrightness, FIELD_INTEGER),
     DEFINE_FIELD(CEnvVolumetricLight, m_iLayers, FIELD_INTEGER),
+    DEFINE_FIELD(CEnvVolumetricLight, m_flLength, FIELD_FLOAT),
     DEFINE_FIELD(CEnvVolumetricLight, m_vecColor, FIELD_VECTOR),
     DEFINE_FIELD(CEnvVolumetricLight, m_bEnabled, FIELD_BOOLEAN),
 };
@@ -111,6 +114,11 @@ void CEnvVolumetricLight::KeyValue(KeyValueData* pkvd)
         m_iLayers = std::atoi(pkvd->szValue);
         pkvd->fHandled = true;
     }
+    else if (FStrEq(pkvd->szKeyName, "length"))
+    {
+        m_flLength = std::max(1.0f, static_cast<float>(std::atof(pkvd->szValue)));
+        pkvd->fHandled = true;
+    }
     else if (FStrEq(pkvd->szKeyName, "color"))
     {
         m_vecColor = UTIL_StringToVector(pkvd->szValue);
@@ -130,21 +138,30 @@ void CEnvVolumetricLight::Activate()
     if (!m_bEnabled)
         return;
 
-    if (FStringNull(m_iszStartEntity) || FStringNull(m_iszEndEntity))
+    // Named endpoints are optional. Without them, the map entity's origin
+    // and angles define a directional shaft, making placement in Hammer simple.
+    if (!FStringNull(m_iszStartEntity) && !FStringNull(m_iszEndEntity))
     {
-        ALERT(at_console, "env_volumetric_light: LightningStart and LightningEnd are required.\n");
+        CBaseEntity* startEntity = UTIL_FindEntityByTargetname(nullptr, STRING(m_iszStartEntity));
+        CBaseEntity* endEntity = UTIL_FindEntityByTargetname(nullptr, STRING(m_iszEndEntity));
+        if (!startEntity || !endEntity)
+        {
+            ALERT(at_console, "env_volumetric_light: could not resolve start/end target entities.\\n");
+            return;
+        }
+        CreateBeams(startEntity->pev->origin, endEntity->pev->origin);
         return;
     }
 
-    CBaseEntity* startEntity = UTIL_FindEntityByTargetname(nullptr, STRING(m_iszStartEntity));
-    CBaseEntity* endEntity = UTIL_FindEntityByTargetname(nullptr, STRING(m_iszEndEntity));
-    if (!startEntity || !endEntity)
+    if (!FStringNull(m_iszStartEntity) || !FStringNull(m_iszEndEntity))
     {
-        ALERT(at_console, "env_volumetric_light: could not resolve start/end target entities.\n");
+        ALERT(at_console, "env_volumetric_light: set both LightningStart and LightningEnd, or neither.\\n");
         return;
     }
 
-    CreateBeams(startEntity->pev->origin, endEntity->pev->origin);
+    UTIL_MakeVectors(pev->angles);
+    const Vector end = pev->origin + gpGlobals->v_forward * m_flLength;
+    CreateBeams(pev->origin, end);
 }
 
 void CEnvVolumetricLight::Use(CBaseEntity*, CBaseEntity*, USE_TYPE useType, float)
