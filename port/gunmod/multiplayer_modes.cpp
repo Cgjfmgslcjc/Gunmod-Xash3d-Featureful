@@ -1,5 +1,6 @@
 #include "extdll.h"
 #include "multiplayer_modes.h"
+#include <cstdio>
 
 namespace
 {
