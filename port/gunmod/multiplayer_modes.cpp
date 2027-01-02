@@ -130,27 +130,53 @@ void GunmodModes_SetActive(GunmodMultiplayerMode mode, bool enabled)
 
 void GunmodModes_ApplyPendingBeforeGameRules()
 {
-    if (!g_registered || !gpGlobals || !g_pendingCoopApply)
+    if (!g_registered || !gpGlobals)
         return;
 
-    CVAR_SET_STRING("coop", g_pendingCoopValue ? "1" : "0");
-    if (g_pendingCoopValue)
+    int coop = ReadModeValue("coop");
+    int ctf = ReadModeValue("mp_ctf");
+    int zombie = ReadModeValue("mp_zombie");
+
+    // A runtime request must override values restored from game.cfg and the
+    // old map's transition snapshot. This runs only inside InstallGameRules,
+    // after those restores and immediately before native rules selection.
+    if (g_pendingCoopApply)
     {
-        CVAR_SET_STRING("mp_ctf", "0");
-        CVAR_SET_STRING("mp_zombie", "0");
+        coop = g_pendingCoopValue;
+        if (coop)
+        {
+            CVAR_SET_STRING("coop", "1");
+            CVAR_SET_STRING("mp_ctf", "0");
+            CVAR_SET_STRING("mp_zombie", "0");
+            ctf = zombie = 0;
+        }
+        else
+        {
+            CVAR_SET_STRING("coop", "0");
+        }
+        g_pendingCoopApply = false;
+    }
+
+    if (coop && !ctf && !zombie)
+    {
+        CVAR_SET_STRING("coop", "1");
         CVAR_SET_STRING("deathmatch", "0");
         gpGlobals->coop = 1;
         gpGlobals->deathmatch = 0;
     }
+    else if (ctf || zombie)
+    {
+        CVAR_SET_STRING("coop", "0");
+        CVAR_SET_STRING("deathmatch", "1");
+        gpGlobals->coop = 0;
+        gpGlobals->deathmatch = 1;
+    }
     else
     {
         gpGlobals->coop = 0;
-        const int useDeathmatch = gpGlobals->maxClients > 1 ? 1 : 0;
-        CVAR_SET_STRING("deathmatch", useDeathmatch ? "1" : "0");
-        gpGlobals->deathmatch = useDeathmatch;
+        gpGlobals->deathmatch = ReadModeValue("deathmatch");
     }
 
-    g_pendingCoopApply = false;
     SaveSnapshot(ReadModeValue("coop"), ReadModeValue("mp_ctf"),
         ReadModeValue("mp_zombie"));
 }
