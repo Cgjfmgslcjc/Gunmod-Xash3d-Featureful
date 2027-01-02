@@ -11,6 +11,8 @@
 
 void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player);
 
+// These HUD message IDs are defined by the game DLL at global scope.
+
 namespace
 {
 const char* const kZombieTeams[2] = {"Humans", "Zombies"};
@@ -434,7 +436,7 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
         player->GiveNamedItem("weapon_crowbar");
         player->pev->armorvalue = 0.0f;
         player->pev->maxspeed = 320.0f;
-        ClientPrint(player->pev, HUD_PRINTTALK,
+        ClientPrint(player->pev, HUD_PRINTCENTER,
             "你的身份：僵尸\\n获得武器：撬棍\\n");
         return;
     }
@@ -501,7 +503,7 @@ void GunmodZombie_GiveSpawnLoadout(CBasePlayer* player)
                 std::snprintf(message + used, sizeof(message) - used, "%s%s\\n",
                     i == 0 ? "" : "、", name);
         }
-        ClientPrint(player->pev, HUD_PRINTTALK, message);
+        ClientPrint(player->pev, HUD_PRINTCENTER, message);
     }
 
     // A malformed/partial registry must never silently claim that five were
