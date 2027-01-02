@@ -420,12 +420,12 @@ def main() -> int:
     for token in ("FL_FAKECLIENT", "FL_CLIENT | FL_FAKECLIENT",
                   "showMonsterInfo = (isPlayer && isFriendPlayer)",
                   "keep player status bar active alongside MonsterInfo",
-                  "g_pGameRules->IsCoOp()",
-                  "static_cast<CBasePlayer*>(pEntity)->m_szTeamName",
+                  "GunmodHUD_AreTeammates(this, candidate)",
+                  "GunmodHUD_AreTeammates(this, static_cast<CBasePlayer*>(pEntity))",
                   'snprintf(buf, sizeof(buf), "Bot %d", entityIndex)',
                   "OLD_TRACE_TARGET", "bestTeammate", "ignore_monsters",
                   "static_cast<CBasePlayer*>(CBasePlayer::Instance(&candidateEdict->v))",
-                  "candidate->m_szTeamName"):
+                  "GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target)"):
         if token not in target_id_patch:
             failures.append(f"COOP/CTF semiclip-independent teammate HUD targeting is missing: {token}")
     bot_ai_source = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
@@ -441,6 +441,18 @@ def main() -> int:
         failures.append("bot_kill must bypass friendly-fire damage filtering")
     if "apply-featureful-ctf-target-id.py" not in build_script:
         failures.append("COOP/CTF player target HUD patch is not applied by the Android build")
+    teammate_helper = (ROOT / "port" / "gunmod" / "gunmod_rules.cpp").read_text(encoding="utf-8")
+    for token in ("bool GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target)",
+                  "g_pGameRules->IsCoOp()", "GunmodCTF_GetPlayerTeamIndex(viewer)",
+                  "g_pGameRules->PlayerRelationship(viewer, target) == GR_TEAMMATE"):
+        if token not in teammate_helper:
+            failures.append(f"Mode-aware teammate HUD relationship helper is missing: {token}")
+    mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
+    for token in ("coopChangedAtRuntime", "CVAR_SET_STRING(\"deathmatch\", \"0\")",
+                  'std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);',
+                  "SERVER_COMMAND(command);"):
+        if token not in mode_source:
+            failures.append(f"Native Co-op runtime restart behavior is missing: {token}")
     zombie_pickup_patch = (ROOT / "scripts" / "apply-featureful-zombie-pickup-guard.py").read_text(encoding="utf-8")
     for token in ("GunmodZombie_IsActive()", "GunmodZombie_IsPlayerZombie(this)",
                   'stricmp(pItem->pszName(), "weapon_crowbar")', "return DID_NOT_GET_ITEM;"):
