@@ -448,13 +448,17 @@ def main() -> int:
         if token not in teammate_helper:
             failures.append(f"Mode-aware teammate HUD relationship helper is missing: {token}")
     mode_source = (ROOT / "port" / "gunmod" / "multiplayer_modes.cpp").read_text(encoding="utf-8")
-    for token in ("coopChangedAtRuntime", "CVAR_SET_STRING(\"deathmatch\", \"0\")",
-                  'std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);',
-                  "SERVER_COMMAND(command);", "void SyncEngineModeGlobals()",
+    for token in ("coopChangedAtRuntime", "g_pendingCoopApply = true;",
+                  "void GunmodModes_ApplyPendingBeforeGameRules()",
                   "gpGlobals->coop = 1;", "gpGlobals->deathmatch = 0;",
-                  "SyncEngineModeGlobals();"):
+                  'std::snprintf(command, sizeof(command), "changelevel %s\\n", mapName);',
+                  "SERVER_COMMAND(command);"):
         if token not in mode_source:
-            failures.append(f"Native Co-op runtime restart/GameRules synchronization is missing: {token}")
+            failures.append(f"Native Co-op restart handoff is missing: {token}")
+    mode_patch = (ROOT / "scripts" / "apply-featureful-mode-coordinator.py").read_text(encoding="utf-8")
+    ordered_hooks = ("GunmodModes_EnforceExclusive();\\n    extern void GunmodModes_ApplyPendingBeforeGameRules();\\n    GunmodModes_ApplyPendingBeforeGameRules();")
+    if ordered_hooks not in mode_patch:
+        failures.append("Pending Co-op mode is not applied after transition restore and before GameRules selection")
     bot_ai = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
     for token in ("BOT_ZOMBIE_SPRINT_SPEED", "UpdateZombieSprintOverride",
                   "GunmodZombie_IsPlayerZombie(player)",
