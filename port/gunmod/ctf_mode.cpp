@@ -644,6 +644,17 @@ bool GunmodCTF_ClientCommand(CBasePlayer* player, const char* command)
  
 // Player PMove uses a separate physent filter. The moving player index in
 // pmove_t is zero-based; physent.info stores the engine entity index.
+int GunmodCTF_GetPlayerTeamIndex(CBasePlayer* player)
+{
+    if (!g_bCTFActiveRules || !player || !player->m_szTeamName[0])
+        return -1;
+    if (!stricmp(player->m_szTeamName, kCTFTeams[0]))
+        return 0;
+    if (!stricmp(player->m_szTeamName, kCTFTeams[1]))
+        return 1;
+    return -1;
+}
+
 bool GunmodCTF_ShouldIgnorePMPlayer(int movingPlayerIndex, int otherEntityIndex)
 {
     if (!g_bCTFActiveRules || movingPlayerIndex < 0 || otherEntityIndex <= 0 ||
