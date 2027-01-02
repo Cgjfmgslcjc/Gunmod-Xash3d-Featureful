@@ -769,6 +769,67 @@ bool GunmodCoopFindSafeSpawn(CBasePlayer*target,Vector&out)
     }
     return false;
 }
+
+// Find distinct, grounded destinations around the administrator so a mass
+// summon does not stack every teammate into one player hull.
+bool GunmodCoopFindSummonSpot(CBasePlayer* target, Vector& outOrigin)
+{
+    if (!target || !target->pev || !target->IsAlive() || target->IsObserver())
+        return false;
+
+    static const float directions[16][2] = {
+        {1,0}, {0.9239f,0.3827f}, {0.7071f,0.7071f}, {0.3827f,0.9239f},
+        {0,1}, {-0.3827f,0.9239f}, {-0.7071f,0.7071f}, {-0.9239f,0.3827f},
+        {-1,0}, {-0.9239f,-0.3827f}, {-0.7071f,-0.7071f}, {-0.3827f,-0.9239f},
+        {0,-1}, {0.3827f,-0.9239f}, {0.7071f,-0.7071f}, {0.9239f,-0.3827f}
+    };
+    TraceResult ground, hull;
+    for (int ring = 0; ring < 5; ++ring)
+    {
+        const float radius = 96.0f + ring * 48.0f;
+        for (int i = 0; i < 16; ++i)
+        {
+            Vector candidate = target->pev->origin +
+                Vector(directions[i][0] * radius, directions[i][1] * radius, 0);
+            UTIL_TraceLine(candidate + Vector(0,0,64), candidate - Vector(0,0,160),
+                ignore_monsters, dont_ignore_glass, target->edict(), &ground);
+            if (ground.flFraction >= 1.0f || ground.vecPlaneNormal.z < 0.70f ||
+                ground.fStartSolid || ground.fAllSolid)
+                continue;
+
+            Vector spot = ground.vecEndPos + Vector(0,0,1);
+            UTIL_TraceHull(spot, spot, dont_ignore_monsters, human_hull,
+                target->edict(), &hull);
+            if (hull.fStartSolid || hull.fAllSolid)
+                continue;
+
+            bool occupied = false;
+            const Vector mins = spot + Vector(-16,-16,0);
+            const Vector maxs = spot + Vector(16,16,72);
+            for (int j = 1; j <= gpGlobals->maxClients; ++j)
+            {
+                CBasePlayer* other = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(j));
+                if (!other || other == target || !other->pev || !other->IsAlive() || other->IsObserver())
+                    continue;
+                const Vector otherMins = other->pev->origin + other->pev->mins;
+                const Vector otherMaxs = other->pev->origin + other->pev->maxs;
+                if (mins.x < otherMaxs.x && maxs.x > otherMins.x &&
+                    mins.y < otherMaxs.y && maxs.y > otherMins.y &&
+                    mins.z < otherMaxs.z && maxs.z > otherMins.z)
+                {
+                    occupied = true;
+                    break;
+                }
+            }
+            if (occupied)
+                continue;
+
+            outOrigin = spot;
+            return true;
+        }
+    }
+    return false;
+}
 void GunmodCoopUpdateSpawnPoints()
 {
     if(!GunmodCoopCanShare()||!gpGlobals||gpGlobals->time<g_flGunmodCoopNextSpawnUpdate)return;
@@ -931,6 +992,72 @@ void GunmodCoop_DisableTransitionVoteCommand()
     g_bGunmodCoopTransitionVoteEnabled = false;
     ALERT(at_console, "Co-op transition voting disabled; 3/5 readiness will transition immediately.\n");
 }
+
+// Server console/RCON only: summon every connected non-spectating teammate
+// to safe, non-overlapping positions around the specified admin player slot.
+void GunmodCoop_SummonAllCommand()
+{
+    if (!GunmodCoopCanShare())
+    {
+        ALERT(at_console, "coop_summonall is available only in Co-op mode.\\n");
+        return;
+    }
+    if (CMD_ARGC() != 2)
+    {
+        ALERT(at_console, "Usage: coop_summonall <admin_player_slot> (server console/RCON administrator)\\n");
+        return;
+    }
+
+    const int targetIndex = atoi(CMD_ARGV(1));
+    if (targetIndex <= 0 || targetIndex > gpGlobals->maxClients)
+    {
+        ALERT(at_console, "Invalid administrator player slot. Use coop_players to list slots.\\n");
+        return;
+    }
+    CBasePlayer* target = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(targetIndex));
+    if (!target || !target->pev || !target->IsAlive() || target->IsObserver())
+    {
+        ALERT(at_console, "Administrator target must be a living Co-op player.\\n");
+        return;
+    }
+
+    int summoned = 0;
+    int skipped = 0;
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* teammate = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (!teammate || teammate == target || !teammate->pev ||
+            !teammate->IsAlive() || teammate->IsObserver() ||
+            teammate->pev->deadflag != DEAD_NO)
+            continue;
+
+        Vector destination;
+        if (!GunmodCoopFindSummonSpot(target, destination))
+        {
+            ++skipped;
+            continue;
+        }
+
+        UTIL_SetOrigin(teammate->pev, destination);
+        teammate->pev->velocity = g_vecZero;
+        teammate->pev->angles = target->pev->angles;
+        teammate->pev->v_angle = target->pev->v_angle;
+        teammate->pev->punchangle = g_vecZero;
+        teammate->pev->fixangle = 1;
+        ++summoned;
+    }
+
+    const char* targetName = STRING(target->pev->netname);
+    ALERT(at_console, "Co-op summon: moved %d teammates to %s (slot %d); %d could not be placed safely.\\n",
+        summoned, targetName ? targetName : "player", targetIndex, skipped);
+    for (int i = 1; i <= gpGlobals->maxClients; ++i)
+    {
+        CBasePlayer* recipient = static_cast<CBasePlayer*>(UTIL_PlayerByIndex(i));
+        if (recipient && recipient->pev && recipient->IsAlive() && !recipient->IsObserver())
+            ClientPrint(recipient->pev, HUD_PRINTTALK,
+                UTIL_VarArgs("管理员召集了全队！已召唤 %d 名队友。\\n", summoned));
+    }
+}
 void GunmodCoop_RegisterCommands()
 {
     static bool done=false;
@@ -939,6 +1066,7 @@ void GunmodCoop_RegisterCommands()
     g_engfuncs.pfnAddServerCommand("coop_nextmap",GunmodCoop_ForceNextMapCommand);
     g_engfuncs.pfnAddServerCommand("coop_vote_enable",GunmodCoop_EnableTransitionVoteCommand);
     g_engfuncs.pfnAddServerCommand("coop_vote_disable",GunmodCoop_DisableTransitionVoteCommand);
+    g_engfuncs.pfnAddServerCommand("coop_summonall",GunmodCoop_SummonAllCommand);
 }
 bool GunmodCoop_TransitionVoteEnabled()
 {
