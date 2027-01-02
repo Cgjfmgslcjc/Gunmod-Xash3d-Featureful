@@ -147,9 +147,13 @@ void SetCTFPlayerModel(CBasePlayer* player, bool chooseNew)
         if (!currentModelPath || stricmp(currentModelPath, modelPath) != 0)
         {
             SET_MODEL(player->edict(), modelPath);
-            player->pev->sequence = player->LookupActivity(ACT_IDLE);
+            // A model swap invalidates the previous model's sequence/gait
+            // indices. Rebuild the player animation through the normal player
+            // animation path so locomotion, idle and attack animations resume.
+            player->pev->gaitsequence = 0;
             player->pev->frame = 0.0f;
             player->pev->framerate = 1.0f;
+            player->SetAnimation(PLAYER_IDLE);
             player->ResetSequenceInfo();
         }
     }
