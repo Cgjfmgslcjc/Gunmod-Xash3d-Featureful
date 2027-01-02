@@ -307,6 +307,17 @@ def main() -> int:
         failures.append("CTF/Zombie activation must override the independent Co-op mode flag")
     if "GunmodModes_CaptureRequestedCoop()" not in mode_values:
         failures.append("Co-op request capture function is missing")
+    coop_apply_start = mode_values.find("void GunmodModes_ApplyPendingBeforeGameRules()")
+    coop_apply_end = mode_values.find("\\nvoid GunmodModes_EnforceExclusive()", coop_apply_start)
+    coop_apply_body = mode_values[coop_apply_start:coop_apply_end] if coop_apply_start >= 0 and coop_apply_end > coop_apply_start else ""
+    if 'if (!ReadModeValue("mp_gunmod_modes_initialized"))' not in coop_apply_body:
+        failures.append("Co-op persistent state must only import native coop on first initialization")
+    if "coop = nativeCoop;" not in coop_apply_body or coop_apply_body.find("coop = nativeCoop;") < coop_apply_body.find('if (!ReadModeValue("mp_gunmod_modes_initialized"))'):
+        failures.append("Captured native coop must be imported only inside first-initialization guard")
+    if 'CVAR_SET_STRING("coop", coop ? "1" : "0");' not in coop_apply_body or "gpGlobals->coop = coop ? 1 : 0;" not in coop_apply_body:
+        failures.append("Co-op persistent mode must reassert public CVar and engine global before GameRules selection")
+    if 'if (CVAR_GET_FLOAT("mp_gunmod_coop") != 0.0f)' not in ctf_rules_patch:
+        failures.append("Co-op GameRules selector must use persistent mp_gunmod_coop state")
     restore_hook = "Gunmod_RestoreTransitionRules();"
     if restore_hook not in gameplay_rules_patch:
         failures.append("Featureful transition restore hook is missing")
