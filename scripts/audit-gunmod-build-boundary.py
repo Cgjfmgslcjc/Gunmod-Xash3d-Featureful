@@ -421,9 +421,21 @@ def main() -> int:
                   "isPlayer && isFakeClient && isFriendPlayer",
                   "g_pGameRules->IsCoOp()",
                   "static_cast<CBasePlayer*>(pEntity)->m_szTeamName",
-                  'snprintf(buf, sizeof(buf), "Bot %d", entityIndex)',):
+                  'snprintf(buf, sizeof(buf), "Bot %d", entityIndex)',
+                  "OLD_TRACE_TARGET", "bestTeammate", "ignore_monsters",
+                  "candidate->m_szTeamName"):
         if token not in target_id_patch:
-            failures.append(f"COOP/CTF FakeClient teammate identification is missing: {token}")
+            failures.append(f"COOP/CTF semiclip-independent teammate HUD targeting is missing: {token}")
+    bot_ai_source = (ROOT / "port" / "gunmod" / "bot_ai.cpp").read_text(encoding="utf-8")
+    bot_kill_start = bot_ai_source.find("void BotKillCommand()")
+    bot_kill_end = bot_ai_source.find("\\nvoid BotDifficultyCommand()", bot_kill_start)
+    bot_kill_body = bot_ai_source[bot_kill_start:bot_kill_end] if bot_kill_start >= 0 and bot_kill_end > bot_kill_start else ""
+    for token in ('? g_engfuncs.pfnCmd_Argv(1) : "all"', "player->m_buddha = false;",
+                  "player->Killed(&entity->v, &entity->v, GIB_NEVER);"):
+        if token not in bot_kill_body:
+            failures.append(f"bot_kill direct all-Bot death behavior is missing: {token}")
+    if "player->TakeDamage(" in bot_kill_body:
+        failures.append("bot_kill must bypass friendly-fire damage filtering")
     if "apply-featureful-ctf-target-id.py" not in build_script:
         failures.append("COOP/CTF player target HUD patch is not applied by the Android build")
 
