@@ -873,4 +873,30 @@ void GameDLL_ExtensionPlayerRestore(CBasePlayer* player)
 #endif
 }
 
+bool GunmodHUD_AreTeammates(CBasePlayer* viewer, CBasePlayer* target)
+{
+    if (!viewer || !target || viewer == target ||
+        !viewer->IsPlayer() || !target->IsPlayer() || !g_pGameRules)
+        return false;
+
+    // Co-op is a single team: every connected player is an ally.
+    if (g_pGameRules->IsCoOp())
+        return true;
+
+    // CTF has its own fixed team table. Use it directly rather than relying
+    // on generic GameRules relationship state during team assignment/spawn.
+    if (GunmodCTF_IsActive())
+    {
+        const int viewerTeam = GunmodCTF_GetPlayerTeamIndex(viewer);
+        return viewerTeam >= 0 && viewerTeam == GunmodCTF_GetPlayerTeamIndex(target);
+    }
+
+    // Other teamplay modes use their explicit team names where available.
+    if (g_pGameRules->IsTeamplay() &&
+        viewer->m_szTeamName[0] && target->m_szTeamName[0])
+        return !stricmp(viewer->m_szTeamName, target->m_szTeamName);
+
+    return g_pGameRules->PlayerRelationship(viewer, target) == GR_TEAMMATE;
+}
+
 int GunmodBotLanguageMode() { return bot_language.value == 1.0f ? 1 : 0; }
