@@ -270,29 +270,6 @@ void GunmodModes_EnforceExclusive()
         return;
     }
 
-    const bool coopCommandChanged = nativeCoop != g_previousNativeCoop;
-    if (coopCommandChanged)
-    {
-        coop = nativeCoop;
-        CVAR_SET_STRING("mp_gunmod_coop", coop ? "1" : "0");
-        if (coop)
-        {
-            CVAR_SET_STRING("mp_ctf", "0");
-            CVAR_SET_STRING("mp_zombie", "0");
-            CVAR_SET_STRING("deathmatch", "0");
-            ctf = zombie = 0;
-        }
-        else if (!ctf && !zombie)
-        {
-            const bool multiplayerServer = gpGlobals->maxClients > 1;
-            CVAR_SET_STRING("deathmatch", multiplayerServer ? "1" : "0");
-        }
-
-        // Match CTF/Zombie: one queued changelevel applies the selected
-        // standalone GameRules. No pending state is injected into Featureful.
-        QueueCurrentMapRestart("Co-op", coop != 0);
-    }
-
     coop = ReadModeValue("mp_gunmod_coop");
     ctf = ReadModeValue("mp_ctf");
     zombie = ReadModeValue("mp_zombie");
