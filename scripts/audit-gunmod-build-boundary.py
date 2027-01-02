@@ -423,6 +423,7 @@ def main() -> int:
                   "static_cast<CBasePlayer*>(pEntity)->m_szTeamName",
                   'snprintf(buf, sizeof(buf), "Bot %d", entityIndex)',
                   "OLD_TRACE_TARGET", "bestTeammate", "ignore_monsters",
+                  "static_cast<CBasePlayer*>(CBasePlayer::Instance(&candidateEdict->v))",
                   "candidate->m_szTeamName"):
         if token not in target_id_patch:
             failures.append(f"COOP/CTF semiclip-independent teammate HUD targeting is missing: {token}")
@@ -431,6 +432,7 @@ def main() -> int:
     bot_kill_end = bot_ai_source.find("\nvoid BotDifficultyCommand()", bot_kill_start)
     bot_kill_body = bot_ai_source[bot_kill_start:bot_kill_end] if bot_kill_start >= 0 and bot_kill_end > bot_kill_start else ""
     for token in ('? g_engfuncs.pfnCmd_Argv(1) : "all"', "player->m_buddha = false;",
+                  "static_cast<CBasePlayer*>(CBasePlayer::Instance(&entity->v))",
                   "player->Killed(&entity->v, &entity->v, GIB_NEVER);"):
         if token not in bot_kill_body:
             failures.append(f"bot_kill direct all-Bot death behavior is missing: {token}")
