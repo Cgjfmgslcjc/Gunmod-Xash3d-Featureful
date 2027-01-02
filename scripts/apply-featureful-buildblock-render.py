@@ -15,7 +15,7 @@ entity_hook = """#ifdef GUNMOD_EXTENSION_BUILD
 #endif
 """
 draw_declaration = "void GunmodBuildBlock_Draw();"
-draw_hook = "\tGunmodBuildBlock_Draw();\n"
+draw_hook = "\tgHUD.m_Spectator.DrawOverview();\n\tGunmodBuildBlock_Draw();\n"
 
 if declaration not in entity or entity_hook not in entity:
     extern = 'extern "C"\n{'
@@ -29,7 +29,13 @@ if draw_declaration not in tri or draw_hook not in tri:
     function = "void DLLEXPORT HUD_DrawNormalTriangles()\n{"
     if tri.count(function) != 1:
         raise SystemExit("Could not uniquely locate Featureful HUD_DrawNormalTriangles")
-    tri = tri.replace(function, draw_declaration + "\n\n" + function + "\n" + draw_hook, 1)
+    tri = tri.replace(function, draw_declaration + "\n\n" + function, 1)
+    overview = "\t gHUD.m_Spectator.DrawOverview();"
+    if tri.count(overview) != 1:
+        overview = "\tgHUD.m_Spectator.DrawOverview();"
+    if tri.count(overview) != 1:
+        raise SystemExit("Could not uniquely locate spectator overview render anchor")
+    tri = tri.replace(overview, draw_hook, 1)
 
 entity_path.write_text(entity, encoding="utf-8")
 tri_path.write_text(tri, encoding="utf-8")
